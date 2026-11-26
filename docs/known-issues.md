@@ -87,6 +87,19 @@ Everything below passed the automated gates. None of it has been checked by a pe
   enter any area, so the world is mirrored. Enter the Happy Mask Shop in the Market to go to Majora's Mask and set
   Mirrored World to Disabled there; Majora's Mask unmirrors at once. Walk back into the Clock Tower: Ocarina of Time
   should not be mirrored. Before the fix it stayed mirrored.
+- Majora's Mask: Song of Soaring Hint and Bank Reward Hint have not been read in the game (issue #1754). A test checks
+  that both text hooks replace the text and mark the hint read, and checks the wording through the code the hooks use,
+  for items placed in Majora's Mask only. To try it: tick both on Randomizer > MM Randomizer, under Hints, and create a
+  randomizer file. Read the engraved stone in Southern Swamp where the Song of Soaring is normally learned: it should
+  say "A note is carved into the stone..." and then name the area that holds the Song of Soaring. Read the sign next to
+  the bank in West Clock Town: it should promise the bank's last reward for a deposit of 5000 Rupees (1000 with Lower
+  Bank Reward Thresholds on). Both should then show their text in the Hint Tracker.
+- Majora's Mask: the Song of Soaring Hint can say "nowhere" (issue #1839). With Shared Song of Soaring on (it needs Song
+  of Soaring (OoT)), songs shuffled and Song of Soaring Hint on, the one shared song can land on an Ocarina of Time
+  check. The stone in Southern Swamp is then expected to read "What you seek lies nowhere." and the Hint Tracker's
+  "Engraving (Song of Soaring)" row names no place. The song itself is placed and works normally. This comes from
+  reading the code; nobody has seen it in a run. The stone is right when the shared song is on a Majora's Mask check,
+  when songs are not shuffled, and with Shared Song of Soaring off.
 
 ### New in v0.5.2-alpha
 
