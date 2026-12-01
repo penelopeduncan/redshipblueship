@@ -105,7 +105,6 @@ int MM_SharedSongsTest_Held(int song);
 int MM_SharedSongsTest_PoolId(int song);
 int Rando_HeadlessSeedTest(const char* seedStr);
 int MM_Rando_HeadlessPairedHalf(void);
-int OoT_Creation_FinishPairedHalf(int writeSpoiler); // #1552: shared-songs-bag finishes its first pair
 int MM_ComboLogic_TestShuffledItems(uint16_t* outItems, uint16_t* outChecks, int cap);
 int OoT_SharedSongsTest_WorldCopies(int rg);
 int OoT_SharedSongsTest_OtherVanillaSongsAtHome(const int* sharedRgs, int sharedCount);
