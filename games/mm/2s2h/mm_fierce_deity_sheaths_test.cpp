@@ -53,12 +53,12 @@ void MM_Rando_Init(void);
 
 namespace {
 
-#define FDS_ASSERT(cond, code, msg)                                                                               \
-    do {                                                                                                          \
-        if (!(cond)) {                                                                                            \
+#define FDS_ASSERT(cond, code, msg)                                                                              \
+    do {                                                                                                         \
+        if (!(cond)) {                                                                                           \
             printf("[TEST] mm-fierce-deity-sheaths: FAIL(%d): %s (%s:%d)\n", (code), (msg), __FILE__, __LINE__); \
-            return (code);                                                                                        \
-        }                                                                                                         \
+            return (code);                                                                                       \
+        }                                                                                                        \
     } while (0)
 
 template <typename H> std::map<uint32_t, typename H::fn> SettledForId(int32_t forId) {
