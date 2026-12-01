@@ -879,8 +879,9 @@ const OptionUi kOptionUi[] = {
     { RO_HINTS_BOSS_REMAINS, COMBO_MM_GROUP_HINTS, COMBO_MM_WIDGET_CHECKBOX,
       "Boss Remains Hints", "The Clock Town recruitment posters hint where the Boss Remains are.",
       0, 0, nullptr, 0,
-      // EnTalk.cpp registers exactly one hook, OnOpenText[0x1C06], which walks
-      // the four remains across successive poster reads via nextMessageID.
+      // EnTalk.cpp registers two hooks: OnOpenText[0x1C06] (here, walking the
+      // four remains across successive poster reads via nextMessageID) and
+      // OnOpenText[0x1C18] (Transformation Mask Hints).
       COMBO_MM_LIVENESS_LIVE, "" },
     { RO_HINTS_OATH_TO_ORDER, COMBO_MM_GROUP_HINTS, COMBO_MM_WIDGET_CHECKBOX,
       "Oath to Order Hint", "Skull Kid hints where Oath to Order is once the Moon is reachable.",
@@ -890,6 +891,11 @@ const OptionUi kOptionUi[] = {
       // Both hook types dispatch, so neither half is left half-armed — which
       // mattered here, since the text alone with no talk offer is a hint the
       // player can never trigger.
+      COMBO_MM_LIVENESS_LIVE, "" },
+    { RO_HINTS_TRANSFORMATIONS, COMBO_MM_GROUP_HINTS, COMBO_MM_WIDGET_CHECKBOX,
+      "Transformation Mask Hints", "The sign in South Clock Town hints where the Transformation Masks are.",
+      0, 0, nullptr, 0,
+      // EnTalk.cpp, OnOpenText[0x1C18], armed from ActorBehavior::OnFileLoad.
       COMBO_MM_LIVENESS_LIVE, "" },
 };
 // clang-format on

@@ -177,6 +177,24 @@ const MmFixedSource kMmFixedSources[] = {
       { RC_CLOCK_TOWN_WEST_BANK_PIECE_OF_HEART, RC_UNKNOWN },
       RO_HINTS_BANK_SIGN,
       COMBO_AREA_NONE },
+    { RSBS_MM_HINT_SRC_TRANSFORM_DEKU,
+      "Clock Town Sign (Deku Mask)",
+      RI_MASK_DEKU,
+      { RC_UNKNOWN, RC_UNKNOWN },
+      RO_HINTS_TRANSFORMATIONS,
+      COMBO_AREA_MM_CLOCK_TOWN_SOUTH },
+    { RSBS_MM_HINT_SRC_TRANSFORM_GORON,
+      "Clock Town Sign (Goron Mask)",
+      RI_MASK_GORON,
+      { RC_UNKNOWN, RC_UNKNOWN },
+      RO_HINTS_TRANSFORMATIONS,
+      COMBO_AREA_MM_CLOCK_TOWN_SOUTH },
+    { RSBS_MM_HINT_SRC_TRANSFORM_ZORA,
+      "Clock Town Sign (Zora Mask)",
+      RI_MASK_ZORA,
+      { RC_UNKNOWN, RC_UNKNOWN },
+      RO_HINTS_TRANSFORMATIONS,
+      COMBO_AREA_MM_CLOCK_TOWN_SOUTH },
 };
 
 static_assert(sizeof(kMmFixedSources) / sizeof(kMmFixedSources[0]) ==
@@ -318,6 +336,60 @@ const char* RemainsBoss(uint16_t source) {
     }
 }
 
+bool IsTransformationMaskSource(uint16_t source) {
+    return source == RSBS_MM_HINT_SRC_TRANSFORM_DEKU || source == RSBS_MM_HINT_SRC_TRANSFORM_GORON ||
+           source == RSBS_MM_HINT_SRC_TRANSFORM_ZORA;
+}
+
+/** A transformation mask sign page's subject line, padded as upstream pads it. */
+const char* TransformationMaskName(uint16_t source) {
+    switch (source) {
+        case RSBS_MM_HINT_SRC_TRANSFORM_DEKU:
+            return " Butler's Son";
+        case RSBS_MM_HINT_SRC_TRANSFORM_GORON:
+            return "  Darmani";
+        default:
+            return "  Mikau";
+    }
+}
+
+/** Upstream's multi-placement rule for a transformation mask over `checks`:
+ *  any obtained MM placement, or no placement of either game (or a started
+ *  shared family, #1860), reads "Link's pocket"; otherwise every MM placement's
+ *  area joined by " %w&%y\n", or when none, an OoT host's area (#575 H3c,
+ *  #1839 shared-pair host). */
+std::string TransformationLocations(const RandoSaveCheck* checks, RandoItemId item) {
+    std::vector<RandoCheckId> placements;
+    for (auto& [placement, check] : Rando::StaticData::Checks) {
+        if (checks[placement].randoItemId == item) {
+            placements.push_back(placement);
+        }
+    }
+    if (!placements.empty()) {
+        std::string locationStr;
+        for (const RandoCheckId placement : placements) {
+            if (checks[placement].obtained) {
+                return "%gLink's pocket%w";
+            }
+            if (!locationStr.empty()) {
+                locationStr += " %w&%y\n";
+            }
+            std::string piece = "{{l}}";
+            Rando::HintArea::ReplaceLocation(&piece, "{{l}}", placement);
+            locationStr += piece;
+        }
+        return locationStr;
+    }
+    uint8_t game = (uint8_t)GAME_NONE;
+    uint16_t host = 0;
+    if (Rando::HintArea::ItemLocation(checks, item, &game, &host, nullptr) && game == (uint8_t)GAME_OOT) {
+        std::string piece = "{{l}}";
+        Rando::HintArea::ReplaceItemLocation(checks, &piece, "{{l}}", item);
+        return piece;
+    }
+    return "%gLink's pocket%w";
+}
+
 /** The message for fixed source `source` over `checks` (the hook's own text,
  *  moved here; the file header says which are upstream's verbatim). `junkName`
  *  matters to the Bomb Shop's line and the bank sign's only (BombShopItemPhrase,
@@ -419,6 +491,15 @@ std::string BuildFixedText(const MmFixedSource& row, const RandoSaveCheck* check
             CustomMessage::Replace(&msg, "{{item}}", itemName);
             break;
         }
+        case RSBS_MM_HINT_SRC_TRANSFORM_DEKU:
+        case RSBS_MM_HINT_SRC_TRANSFORM_GORON:
+        case RSBS_MM_HINT_SRC_TRANSFORM_ZORA:
+            // EnTalk.cpp ApplyTransformationHints, pages 1-3.
+            msg = "%g{{mask}}%w:\n"
+                  "%y{{locations}}%w.";
+            CustomMessage::Replace(&msg, "{{mask}}", TransformationMaskName(row.source));
+            CustomMessage::Replace(&msg, "{{locations}}", TransformationLocations(checks, row.item));
+            break;
         default:
             break;
     }
@@ -561,6 +642,28 @@ std::string Rando::HintSources::FixedText(uint16_t source, const RandoSaveCheck*
         out->type = (uint8_t)COMBO_HINT_TYPE_FIXED;
         if (row->item != RI_UNKNOWN) {
             AddItemLocation(out, checks, row->item);
+        }
+        if (IsTransformationMaskSource(row->source)) {
+            bool skippedFirst = false;
+            for (auto& [placement, check] : Rando::StaticData::Checks) {
+                if (checks[placement].randoItemId != row->item) {
+                    continue;
+                }
+                if (!skippedFirst) {
+                    skippedFirst = true;
+                    continue;
+                }
+                ComboHintTarget t = {};
+                t.checkGame = (uint8_t)GAME_MM;
+                t.check = (uint16_t)placement;
+                t.itemGame = (uint8_t)GAME_MM;
+                t.item = (uint16_t)row->item;
+                t.area = Combo_Area_OfCheck((uint8_t)GAME_MM, (uint16_t)placement);
+                (void)Combo_HintResolutionAddTarget(out, &t);
+                if (t.area.area != COMBO_AREA_NONE) {
+                    (void)Combo_HintResolutionAddArea(out, t.area);
+                }
+            }
         }
         for (const RandoCheckId check : row->checks) {
             if (check != RC_UNKNOWN) {
@@ -720,6 +823,7 @@ extern "C" void MM_HintSources_TestAuthorSave(void* image, uint32_t finalSeed, i
     save->save.shipSaveInfo.rando.randoSaveOptions[RO_HINTS_SPIDER_HOUSES] = on;
     save->save.shipSaveInfo.rando.randoSaveOptions[RO_HINTS_SONG_OF_SOARING] = on;
     save->save.shipSaveInfo.rando.randoSaveOptions[RO_HINTS_BANK_SIGN] = on;
+    save->save.shipSaveInfo.rando.randoSaveOptions[RO_HINTS_TRANSFORMATIONS] = on;
     save->save.shipSaveInfo.rando.randoSaveOptions[RO_HINTS_PURCHASEABLE] = 0;
 }
 
@@ -840,8 +944,10 @@ extern "C" void MM_HintSources_TestStreamReplica(uint64_t seed, int32_t max, int
  * the bank sign's adds ShopOfferedItemName to its #else's GetItemName(item,
  * true). Both are this tree's forms, not upstream's (file header), so their
  * parity with the hook proves the live form and the table form agree, not byte
- * parity with upstream. Returns the full length, or -1 for a source that is not
- * fixed.
+ * parity with upstream. The same holds for the three Transformation Mask sign
+ * pages (#1754, RSBS_MM_HINT_SRC_TRANSFORM_*), whose live form names areas via
+ * HintArea and falls back through ItemLocation rather than upstream's scene-name
+ * helper. Returns the full length, or -1 for a source that is not fixed.
  */
 extern "C" int MM_HintSources_TestLegacyFixedText(uint16_t source, char* out, int cap) {
     if (out == nullptr || cap <= 0 || FixedSourceOf(source) == nullptr) {
@@ -970,6 +1076,15 @@ extern "C" int MM_HintSources_TestLegacyFixedText(uint16_t source, char* out, in
             CustomMessage::Replace(&msg, "{{item}}", itemName);
             break;
         }
+        case RSBS_MM_HINT_SRC_TRANSFORM_DEKU:
+        case RSBS_MM_HINT_SRC_TRANSFORM_GORON:
+        case RSBS_MM_HINT_SRC_TRANSFORM_ZORA:
+            msg = "%g{{mask}}%w:\n"
+                  "%y{{locations}}%w.";
+            CustomMessage::Replace(&msg, "{{mask}}", TransformationMaskName(source));
+            CustomMessage::Replace(&msg, "{{locations}}",
+                                   TransformationLocations(RANDO_SAVE_CHECKS, FixedSourceOf(source)->item));
+            break;
         default:
             return -1;
     }
