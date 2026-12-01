@@ -638,10 +638,17 @@ typedef struct ComboLogicEngine {
      * ONE CALL IS ONE COPY (ABI 3, the operator's multiplicity ruling of
      * 2026-09-26). The bag holds one row per copy, and within one round the
      * coordinator calls this EXACTLY ONCE for every copy the round is meant to
-     * hold, from exactly these sources (the third since ABI 7):
+     * hold, from exactly these sources (source 3 since ABI 7; 3b and 1b are
+     * coordinator-side, no ABI change):
      *
      *   1. SEEDING — once per row of the assumed set, in the assumed set's order
      *      (the fill's own shuffled order of the not-yet-placed rows);
+     *   1b. A STARTED SHARED FAMILY's far half (#1552, Combo_Logic_SetStartCredits)
+     *      — once per credit per round, at seeding, right after source 1, with no
+     *      host and no delivered bit: the near engine already holds its started
+     *      copy from its own start, so the credit gives exactly ONE copy to the far
+     *      engine. Only MM-origin credits exist (the OoT-started direction); every
+     *      MM-side fact it opens stays behind the OoT crossing gate.
      *   2. EXCHANGE — once per foreign-origin PLACEMENT whose host became
      *      reachable across an open crossing, in host-table insertion order. A
      *      placement is delivered at most once per round (the coordinator keeps
@@ -1555,6 +1562,44 @@ int Combo_Logic_FixedCreditDeliveredCount(void);
  *  Diagnostics for the locks; never format. */
 bool Combo_Logic_FixedCreditDeliveredAt(int index);
 
+/** The most start credits in force at once: one per family slot of both words. */
+#define RSBS_COMBO_LOGIC_START_CREDIT_CAP ((int)RSBS_XFAMILY_SLOT_COUNT)
+
+/**
+ * THE STARTED SHARED FAMILY (#1552; assumeOwnItem's source 1b). When Ocarina of Time
+ * starts with the native copy of a family a frozen shared rule arms (Start with
+ * Minuet of Forest under Shared Minuet of Forest), that copy leaves OoT's pool and
+ * Majora's Mask's copy is no table row either, so without this the far engine would
+ * never hold the family during generation (OoTMM's has(X) || has(SHARED_X) holds it
+ * in both games from sphere zero). Each credit makes every round hand `farItems[i]`
+ * to its own game's engine (one `assumeOwnItem`) at seeding, before the first
+ * expand, with no host and no gate: every MM-side fact the copy opens already waits
+ * behind OoT's crossing (the arrival gate on MM's goal, hosts, exchange and travel),
+ * which is exactly when the runtime delivers the start (OoT's suspend harvest, then
+ * MM's apply).
+ *
+ * ONLY MM-ORIGIN ITEMS. An MM-started family would reach OoT only after an MM
+ * arrival, so seeding it into OoT's engine at round start would let OoT's logic use
+ * it before any crossing; the direction is empty for every creation and is refused.
+ *
+ * The list is an input of the world, like the fixed credits: Combo_Logic_ResetPlacements
+ * keeps it; Combo_SingleBag_Run sets it at the creation and Combo_SingleBag_Forget
+ * clears it. It is in no table, digest, crossing store or WotH candidate list, and
+ * nothing of it is saved. With no credit set every round is exactly today's.
+ *
+ * @param farItems  the far halves to copy, or NULL with count 0 to clear
+ * @return the number of credits now in force, or -1 (nothing changed) on a NULL with
+ *         a positive count, a negative count, more than
+ *         RSBS_COMBO_LOGIC_START_CREDIT_CAP items, or an item whose game is not MM
+ */
+int Combo_Logic_SetStartCredits(const SharedItem* farItems, int count);
+
+/** The start credits in force (Combo_Logic_SetStartCredits). */
+int Combo_Logic_StartCreditCount(void);
+
+/** Credit @p index into @p out; false (nothing written) out of range or on NULL. */
+bool Combo_Logic_StartCreditAt(int index, SharedItem* out);
+
 // ============================================================================
 // THE BAG MODEL — copies, surplus, filler and traps (operator ruling 2026-09-26)
 // ============================================================================
@@ -2020,6 +2065,11 @@ typedef struct {
      *  count, or a NULL list with a positive one, is refused. */
     const ComboLogicSharedPair* sharedPairs;
     int sharedPairCount;
+    /** #1552: parallel to `sharedPairs` (NULL = none started): nonzero where OoT's
+     *  frozen start holds that family's OoT member. Such a family with no OoT row
+     *  and an MM row pairs nothing: MM's row is TRIMMED (filler for MM's own pass),
+     *  because Combo_Logic_SetStartCredits already credits MM's engine with it. */
+    const uint8_t* sharedPairStarted;
 } ComboLogicComposeRequest;
 
 /** `ComboLogicComposeRequest.quantityFlags`: skip THE SHARED-QUANTITY TRIM (the
@@ -2034,6 +2084,8 @@ typedef struct {
     ComboLogicComposeCounts perGame[RSBS_FOREIGN_POOL_ORIGIN_COUNT]; // indexed by GameId
     int sharedPairs;   // shared-pair rows THE SHARED PAIR made (ABI 7); their trimmed halves count as TRIMMED
     int sharedCredits; // bag rows THE SHARED-QUANTITY CREDIT flagged (#1367 R5)
+    /** #1552: MM rows of an OoT-started shared family, TRIMMED instead of paired. */
+    int startedTrimmed;
 } ComboLogicComposeResult;
 
 /**

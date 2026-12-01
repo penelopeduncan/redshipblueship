@@ -136,6 +136,7 @@
 #include "3drando/fill.hpp"
 #include "3drando/random.hpp"
 #include "3drando/spoiler_log.hpp"
+#include "3drando/starting_inventory.hpp" // #1552: StartingInventory, the started shared families
 #include "soh/util.h"
 
 #include <spdlog/spdlog.h>
@@ -3235,6 +3236,22 @@ extern "C" int OoT_ComboLogic_FixedSharedSongHost(uint16_t rg) {
         }
     }
     return -1;
+}
+
+/**
+ * #1552: does OoT's starting inventory for this generation hold @p rg? StartingInventory
+ * is the list fill.cpp regenerates on every Fill attempt (GenerateStartingInventory)
+ * and applies to OoT's own logic (ApplyStartingInventory), so the far credit
+ * combo_single_bag.c builds from this answer agrees with what OoT's engine holds by
+ * construction. 0 with no seed context.
+ */
+extern "C" int OoT_ComboLogic_StartingInventoryHas(uint16_t rg) {
+    if (Rando::Context::GetInstance() == nullptr || rg == (uint16_t)RG_NONE || rg >= (uint16_t)RG_MAX) {
+        return 0;
+    }
+    return std::find(StartingInventory.begin(), StartingInventory.end(), (RandomizerGet)rg) != StartingInventory.end()
+               ? 1
+               : 0;
 }
 
 /** Does this world hold back any OoT song for the single bag (above)? */
