@@ -823,9 +823,9 @@ if(SINGLE_EXECUTABLE_BUILD)
         "2s2h/Enhancements/Minigames/FishermanJumpingGame.cpp"
         # #1850: 2Ship upstream PR 1690 / upstream PR 2010 (TingleAlwaysInClockTown), drawn in Quality of Life > Time of
         # Day (SohMenuHostedMmCycleCheats.cpp). Its registrar is file-static, as upstream's, so the archive gate covers
-        # it by member; it rides AfterRoomSceneCommands and OnActorInit[ACTOR_EN_BAL] (refactored in the next commit to
-        # OnActorEntryHalfDaysBits[ACTOR_EN_BAL]); its hook guards MM_gPlayState. No stub in mm_stubs.c; no twin in
-        # games/oot.
+        # it by member; it rides OnActorEntryHalfDaysBits[ACTOR_EN_BAL], dispatched from z_actor.c through
+        # MM_GameHooks_ExecuteOnActorEntryHalfDaysBits (GameExports_SingleExe.cpp); its hook guards MM_gPlayState. No
+        # stub in mm_stubs.c; no twin in games/oot. MMRegistrarCoverage's key-gap table and MMCycleOptions1755 attribute it.
         "2s2h/Enhancements/Cycle/TingleAlwaysInClockTown.cpp"
     )
     list(REMOVE_ITEM ship__Enhancements ${ship__Enh_registrars})

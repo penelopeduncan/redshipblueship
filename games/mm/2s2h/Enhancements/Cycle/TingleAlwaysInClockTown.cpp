@@ -9,96 +9,38 @@ Actor* MM_Actor_SpawnEntry(ActorContext* actorCtx, ActorEntry* actorEntry, PlayS
 #define CVAR_NAME "gEnhancements.Cycle.TingleAlwaysInClockTown"
 #define CVAR CVarGetInteger(CVAR_NAME, 0)
 
-static ActorEntry originalTingle;
-
-static ActorEntry* GetTingleActorEntry() {
-    ActorEntry* entry = MM_gPlayState->setupActorList;
-    for (size_t i = 0; i < MM_gPlayState->numSetupActors; i++, entry++) {
-        if (entry->id == ACTOR_EN_BAL) {
-            return entry;
-        }
-    }
-
-    return NULL;
-}
-
-// This hook modifies Tingle's actor entry so he'll always appear in Clock Town, regardless of the time.
-// This modification is permanent, which is why we also need the other hook to revert it.
-static void SetTingleAlwaysInClockTown(s16 sceneId, s8 roomNum) {
-    if (sceneId != SCENE_BACKTOWN) {
-        return;
-    }
-
-    RSBS_SINGLE_EXE_REQUIRE(MM_gPlayState != NULL);
-    ActorEntry* tingleEntry = GetTingleActorEntry();
-    if (tingleEntry == NULL) {
-        return;
-    }
-
-    // Copy original entry so we can revert it later
-    originalTingle = *tingleEntry;
-
-    // Set half-day flags all to on so he'll spawn regardless of the time of day
-    tingleEntry->rot.x |= 0x7;
-    tingleEntry->rot.z |= 0x7F;
-}
-
-static void ResetTingleActorEntry(Actor* actor) {
-    RSBS_SINGLE_EXE_REQUIRE(MM_gPlayState != NULL);
-    if (MM_gPlayState->sceneId != SCENE_BACKTOWN) {
-        return;
-    }
-
-    if (originalTingle.id != ACTOR_EN_BAL) {
-        // ActorEntry data hasn't been copied, so there's nothing to revert
-        return;
-    }
-
-    ActorEntry* tingleEntry = GetTingleActorEntry();
-    if (tingleEntry == NULL) {
-        return;
-    }
-
-    *tingleEntry = originalTingle;
-}
-
-static void SpawnTingle() {
-    Actor* tingle = SubS_FindActor(MM_gPlayState, NULL, ACTORCAT_NPC, ACTOR_EN_BAL);
-    if (tingle != NULL) {
-        // Tingle already spawned, do not spawn a second one
-        return;
-    }
-
-    ActorEntry* tingleEntry = GetTingleActorEntry();
-    if (tingleEntry == NULL) {
-        return;
-    }
-
-    MM_Actor_SpawnEntry(&MM_gPlayState->actorCtx, tingleEntry, MM_gPlayState);
-}
-
-static void DestroyTingle() {
-    Actor* tingle = SubS_FindActor(MM_gPlayState, NULL, ACTORCAT_NPC, ACTOR_EN_BAL);
-    if (tingle == NULL) {
-        // Tingle not present, nothing to destroy
-        return;
-    }
-
-    MM_Actor_Kill(tingle);
-}
-
 static void RegisterTingleAlwaysInClockTown() {
-    if (MM_gPlayState != NULL && MM_gPlayState->sceneId == SCENE_BACKTOWN &&
-        (HALFDAYBIT_NIGHTS & MM_gPlayState->actorCtx.halfDaysBit)) {
-        if (CVAR) {
-            SpawnTingle();
-        } else {
-            DestroyTingle();
+    COND_ID_HOOK(OnActorEntryHalfDaysBits, ACTOR_EN_BAL, CVAR, [](ActorEntry* entry, s32* halfDaysBits) {
+        // RSBS: the scene check below reads MM_gPlayState with no upstream check (the #516 class); expands to nothing
+        // outside the single exe.
+        RSBS_SINGLE_EXE_REQUIRE(MM_gPlayState != NULL);
+        if (MM_gPlayState->sceneId == SCENE_BACKTOWN) {
+            *halfDaysBits = HALFDAYBIT_ALL;
         }
+    });
+
+    if (MM_gPlayState == NULL || MM_gPlayState->sceneId != SCENE_BACKTOWN ||
+        !(HALFDAYBIT_NIGHTS & MM_gPlayState->actorCtx.halfDaysBit)) {
+        return;
     }
 
-    COND_HOOK(AfterRoomSceneCommands, CVAR, SetTingleAlwaysInClockTown);
-    COND_ID_HOOK(OnActorInit, ACTOR_EN_BAL, CVAR, ResetTingleActorEntry);
+    // At this point we toggled while already standing in North Clock Town at night.
+
+    Actor* tingle = SubS_FindActor(MM_gPlayState, NULL, ACTORCAT_NPC, ACTOR_EN_BAL);
+    if (CVAR && tingle == NULL) {
+        // numSetupActors is negated once the setup actors have been spawned
+        ActorEntry* entry = MM_gPlayState->setupActorList;
+
+        // Looking for the og tingle entry so we don't have to hardcode his position
+        for (s32 i = 0; i < ABS(MM_gPlayState->numSetupActors); i++, entry++) {
+            if ((entry->id & 0x1FFF) == ACTOR_EN_BAL) {
+                MM_Actor_SpawnEntry(&MM_gPlayState->actorCtx, entry, MM_gPlayState);
+                break;
+            }
+        }
+    } else if (!CVAR && tingle != NULL) {
+        MM_Actor_Kill(tingle);
+    }
 }
 
 static RegisterShipInitFunc initFunc(RegisterTingleAlwaysInClockTown, { CVAR_NAME });
