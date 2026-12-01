@@ -291,7 +291,7 @@ bool FmModelEqual(const ComboModel& a, const ComboModel& b) {
     if (a.partCount != b.partCount || a.opaSetupDl != b.opaSetupDl || a.xluSetupDl != b.xluSetupDl ||
         a.opaSetupList != b.opaSetupList || a.xluSetupList != b.xluSetupList || !FmColorEqual(a.opaColor, b.opaColor) ||
         !FmColorEqual(a.xluColor, b.xluColor) || a.grayscale != b.grayscale ||
-        std::memcmp(a.grayscaleRgb, b.grayscaleRgb, 3) != 0 || a.scale != b.scale) {
+        std::memcmp(a.grayscaleRgb, b.grayscaleRgb, 3) != 0 || a.scale != b.scale || a.identity != b.identity) {
         return false;
     }
     for (int i = 0; i < 3; i++) {
@@ -1744,10 +1744,12 @@ bool FmDrawSongColours(std::map<std::string, std::array<int, 3>>* out) {
 TestResult FmMMSongsInOoT(void) {
     std::map<std::string, std::array<int, 3>> drawSong;
     // Fifteen cases: MM's twelve songs and #1403's Double Time, Inverted Time and
-    // Saria's Song. Those three never cross: their pool options are PARTIAL, and a
-    // paired profile resolves every PARTIAL row to its default, off, whatever its
-    // key holds (Foreign.cpp ResolveProfileValues (1a)), so no paired pool holds
-    // them. They are therefore not in M19's song walk.
+    // Saria's Song. Double Time and Inverted Time never cross: their pool options
+    // are PARTIAL, and a paired profile resolves every PARTIAL row to its default,
+    // off, whatever its key holds (Foreign.cpp ResolveProfileValues (1a)), so no
+    // paired pool holds them; they are not in M19's song walk. Saria's Song is
+    // (#1587 stage D): its row is LIVE, it draws Sonata's note and colour, and
+    // OoT tells it from the Sonata by its identity (M19b).
     FM_ASSERT(FmDrawSongColours(&drawSong) && drawSong.size() == 15,
               "M19 DrawSong's fifteen env colours read off games/mm/2s2h/Rando/DrawItem.cpp");
     struct OoTHas {
@@ -1759,6 +1761,8 @@ TestResult FmMMSongsInOoT(void) {
         { "RI_SONG_TIME", { 98, 177, 211 } },
         { "RI_SONG_STORMS", { 146, 146, 146 } },
         { "RI_SONG_EPONA", { 217, 110, 48 } },
+        // #1587 stage D: by identity, not the Sonata's row.
+        { "RI_SONG_SARIA", { 62, 109, 23 } },
     };
     ComboForeignPlacement saved[RSBS_FOREIGN_PLACEMENT_CAP];
     std::memcpy(saved, gComboCtx.foreignPlacementsOoT, sizeof(saved));
@@ -1821,7 +1825,7 @@ TestResult FmMMSongsInOoT(void) {
     }
     Combo_ClearForeignPlacementsOoT();
     std::memcpy(gComboCtx.foreignPlacementsOoT, saved, sizeof(saved));
-    FM_ASSERT(songs == 13, "M19 MM's twelve songs and the progressive Goron Lullaby");
+    FM_ASSERT(songs == 14, "M19 MM's twelve songs, the progressive Goron Lullaby and Saria's Song (#1587 stage D)");
     FM_ASSERT(failures == 0, "M19 #1167: every MM song draws as a note on an OoT shelf, in DrawSong's colour or, where "
                              "OoT has the song, OoT's own (see the M19 lines above)");
 
@@ -1855,6 +1859,58 @@ TestResult FmMMSongsInOoT(void) {
                   "M19 #1167: OoT's model for MM's Song of Healing is a note, not the mystery item");
         FM_ASSERT(shown == 0, "M19 #1167: OoT's get-item cutscene shows MM's Song of Healing as a note (see the M13 "
                               "lines above)");
+    }
+
+    // M19b (#1587 stage D, ruling 2.4): MM draws Saria's Song exactly as the Sonata
+    // of Awakening (DrawSong: one note, env 98,255,98), so only the model's identity
+    // tells OoT's host-native table which of its own rows to draw. OoT's Saria row
+    // comes after Sonata's, so without the identity key Saria's Song would map to the
+    // Sonata's note: RED for the HostNativeRowMatches identity line, the OoT Saria
+    // row, or ModelForSong's identity line.
+    {
+        uint16_t sariaId = 0;
+        uint16_t sonataId = 0;
+        bool haveSaria = false;
+        bool haveSonata = false;
+        uint16_t id = 0;
+        const char* label = nullptr;
+        const char* drawCase = nullptr;
+        for (int i = 0; MM_ComboModel_TestSongItem(i, &id, &label, &drawCase) == 1; i++) {
+            if (std::strcmp(label, "RI_SONG_SARIA") == 0) {
+                sariaId = id;
+                haveSaria = true;
+            } else if (std::strcmp(label, "RI_SONG_SONATA") == 0) {
+                sonataId = id;
+                haveSonata = true;
+            }
+        }
+        FM_ASSERT(haveSaria && haveSonata, "M19b MM's song list names Saria's Song and the Sonata of Awakening");
+        ComboModel saria;
+        ComboModel sonata;
+        FM_ASSERT(MM_ComboModel(sariaId, &saria) == 1 && MM_ComboModel(sonataId, &sonata) == 1,
+                  "M19b MM models Saria's Song and the Sonata of Awakening");
+        FM_ASSERT(saria.identity == (uint8_t)COMBO_MODEL_IDENTITY_SONG_SARIA &&
+                      sonata.identity == (uint8_t)COMBO_MODEL_IDENTITY_NONE,
+                  "M19b MM's Saria's Song carries COMBO_MODEL_IDENTITY_SONG_SARIA and the Sonata no identity");
+        uint16_t sariaKey = 0xFFFF;
+        uint16_t sonataKey = 0xFFFF;
+        const char* why = nullptr;
+        int sariaRow = -1;
+        int sonataRow = -1;
+        const int sariaGot = OoT_ComboModelHostNative_TestAnswer(&saria, &sariaKey, &why, &sariaRow);
+        const int sonataGot = OoT_ComboModelHostNative_TestAnswer(&sonata, &sonataKey, &why, &sonataRow);
+        printf("[TEST]   M19b Saria's Song (MM) -> OoT key %u (row %d), Sonata -> OoT key %u (row %d)\n",
+               (unsigned)sariaKey, sariaRow, (unsigned)sonataKey, sonataRow);
+        FM_ASSERT(sariaGot == 1 && sonataGot == 1 && sariaKey != sonataKey && sariaRow != sonataRow,
+                  "M19b OoT maps Saria's Song (MM) and the Sonata of Awakening to two different rows of its own");
+        ComboModel sariaHost;
+        ComboModel sonataHost;
+        const uint8_t kOoTSaria[3] = { 62, 109, 23 }; // GetItem_DrawGenericMusicNote's Saria's Song tint
+        FM_ASSERT(OoT_ComboModel_TestForHostKey((int)sariaKey, &sariaHost, &why) == 1 && sariaHost.grayscale == 1 &&
+                      std::memcmp(sariaHost.grayscaleRgb, kOoTSaria, 3) == 0,
+                  "M19b Saria's Song (MM) draws OoT's own green Saria's Song note (GID_SONG_SARIA's tint)");
+        FM_ASSERT(OoT_ComboModel_TestForHostKey((int)sonataKey, &sonataHost, &why) == 1 && sonataHost.grayscale == 0,
+                  "M19b the Sonata of Awakening keeps OoT's untinted note in DrawSong's colour");
     }
     return TEST_PASS;
 }

@@ -1661,7 +1661,8 @@ extern "C" int MM_PairedProfile_RunHeadless(void) {
 //
 //  (a) a rule key on, MM's key unset: the half holds 1, the stamp moves and the
 //      creation stamp agrees. RED if step 2d is removed.
-//  (b) both rules off: 0 and the default digest. RED if 2d forces unconditionally.
+//  (b) both rules off, MM's own keys unset: 0 and the default digest. RED if 2d
+//      forces unconditionally.
 //  (c) not offered (the TEST ONLY level RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN, the mask
 //      before #1587 stage C), keys on: 0 and the default digest. RED if the Offered
 //      gate (Combo_SharedSongForcesMMRowIn) is dropped.
@@ -1679,6 +1680,16 @@ extern "C" int MM_PairedProfile_RunHeadless(void) {
 //      the probe with the keys off answers MATCHES at the file's word and RESTORABLE
 //      without it, and leaves no override behind (RED if the word is not carried into
 //      sClassifyRules2Override).
+//  (i) #1587 stage D: a rule off and MM's own key at 1: the row resolves 1 (the
+//      author's value, MM's own unshared copy), the digest moves, the creation stamp
+//      agrees and the key is untouched. RED if a row's liveness goes back to PARTIAL.
+//  (j) LoadOldFileKeepsRules (#1587 stage D): a file made before stage D (rows frozen
+//      off) loads and arrives with MM's Sun's Song key at 1: the arrival compare, the
+//      no-half probe and a no-half generation match through
+//      ProfileEra::PreUnsharedMMSongs and keep rows 0/0, and the .redsave restore
+//      puts the key back to 0, naming the row; a stage D world made with the key on
+//      never matches with it off, and a pre-stage-D Shared Sun's Song file keeps its
+//      forced row only at its own rules word. RED if the era leaves kOlderProfileEras.
 namespace {
 
 struct SsrcSong {
@@ -1943,6 +1954,167 @@ int SsrcRunLegs() {
         }
         if (!SsrcMMKeysUnset()) {
             return Fail(313, "(g) the probe or the restore wrote MM's own row key");
+        }
+    }
+
+    // ---- (i) #1587 stage D: with the rule off, MM's own row is the author's ---
+    // Both rows are LIVE: a paired profile reads MM's own key, so a key at 1 with
+    // its rule off resolves 1 (MM's own unshared copy), the digest moves, the
+    // creation stamp agrees, and the key is left as the author set it. RED if either
+    // row's liveness goes back to PARTIAL (step 1a would reset it to 0).
+    for (int i = 0; i < 2; i++) {
+        if (MM_RandoOptionsUi_RowIsPartial((uint16_t)kSsrcSongs[i].row) != 0) {
+            return Fail(316, "(i) MM's %s row is still PARTIAL (#1587 stage D makes it LIVE)", kSsrcSongs[i].name);
+        }
+        SsrcSetKeys(false, false);
+        CVarSetInteger(Rando::StaticData::Options[kSsrcSongs[i].row].cvar, RO_GENERIC_YES);
+        SsrcCarrier();
+        const uint32_t digest = SsrcResolve(&sun, &saria);
+        const uint32_t stamp = MM_Rando_ComputeProfileStamp();
+        const uint32_t own = i == 0 ? sun : saria;
+        const uint32_t other = i == 0 ? saria : sun;
+        const bool keyKept = Combo_CVarIsExplicitInt(Rando::StaticData::Options[kSsrcSongs[i].row].cvar) &&
+                             CVarGetInteger(Rando::StaticData::Options[kSsrcSongs[i].row].cvar, 0) == RO_GENERIC_YES;
+        CVarClear(Rando::StaticData::Options[kSsrcSongs[i].row].cvar);
+        printf("[TEST] mm-shared-song-row-coupled (i) rule off, MM's own %s key 1: rows %u/%u, digest %08X (default "
+               "%08X), creation stamp %08X\n",
+               kSsrcSongs[i].name, (unsigned)sun, (unsigned)saria, (unsigned)digest, (unsigned)defaultDigest,
+               (unsigned)stamp);
+        if (own != (uint32_t)RO_GENERIC_YES || other != 0 || digest == 0 || digest == defaultDigest ||
+            stamp != digest || !keyKept) {
+            return Fail(317,
+                        "(i) rule off, MM's own %s key 1: its row %u, the other %u, digest %08X (default %08X), stamp "
+                        "%08X, key kept %d (want 1, 0, a moved digest the stamp agrees with, the key untouched)",
+                        kSsrcSongs[i].name, (unsigned)own, (unsigned)other, (unsigned)digest, (unsigned)defaultDigest,
+                        (unsigned)stamp, keyKept ? 1 : 0);
+        }
+    }
+
+    // ---- (j) LoadOldFileKeepsRules (#1587 stage D) ---------------------------
+    // A file made before stage D froze both rows off whatever MM's key held (step 1a
+    // reset the PARTIAL rows), so its stamp is the default one even when its key was
+    // 1. Loaded or arriving with that key at 1, every route keeps the file's rules:
+    // the arrival gate (c) and a probe or generation with no half (d), (e) match
+    // through ProfileEra::PreUnsharedMMSongs, and a .redsave with its half (a) is
+    // restored from the half, writing 0 back into the key. RED if
+    // ProfileEra::PreUnsharedMMSongs is taken out of kOlderProfileEras (routes c, d
+    // and e refuse the file).
+    {
+        const char* const sunKey = Rando::StaticData::Options[kSsrcSongs[0].row].cvar;
+        SsrcSetKeys(false, false);
+        SsrcCarrier();
+        memset(&gSaveContext, 0, sizeof(gSaveContext));
+        gSaveContext.save.shipSaveInfo.saveType = SAVETYPE_RANDO;
+        const uint32_t frozen = SsrcResolve(&sun, &saria);
+        std::vector<uint8_t> half(sizeof(SaveContext));
+        memcpy(half.data(), &gSaveContext, sizeof(SaveContext));
+        if (frozen != defaultDigest || sun != 0 || saria != 0) {
+            return Fail(318, "(j) the pre-stage-D stamp is not the default one (%08X vs %08X, rows %u/%u)",
+                        (unsigned)frozen, (unsigned)defaultDigest, (unsigned)sun, (unsigned)saria);
+        }
+
+        // An explicit 0 is today's resolution: nothing to keep.
+        CVarSetInteger(sunKey, 0);
+        const int zeroMatches = MM_Rando_ProfileStampMatches(frozen);
+        const int zeroProbe = MM_Rando_ClassifyProfileForLoad(nullptr, 0, frozen);
+        if (zeroMatches != 1 || zeroProbe != RSBS_MM_PROFILE_LOAD_MATCHES) {
+            return Fail(319, "(j) MM's Sun's Song key 0: the arrival compare answered %d and the probe %d (want 1 and "
+                             "MATCHES)",
+                        zeroMatches, zeroProbe);
+        }
+
+        // The key at 1: today's resolution folds the row on, so only the era matches.
+        CVarSetInteger(sunKey, RO_GENERIC_YES);
+        SsrcCarrier();
+        const int arrival = MM_Rando_ProfileStampMatches(frozen);                      // route (c)
+        const int probe = MM_Rando_ClassifyProfileForLoad(nullptr, 0, frozen);        // route (d)
+        const int probeAtWord = MM_Rando_ClassifyProfileForLoadAtFileRules(nullptr, 0, frozen, -1, -1, -1, -1, 0);
+        gComboCtx.mmProfileDigest = frozen;                                           // route (e)
+        memset(&gSaveContext, 0, sizeof(gSaveContext));
+        gSaveContext.save.shipSaveInfo.saveType = SAVETYPE_RANDO;
+        const uint32_t generated = SsrcResolve(&sun, &saria);
+        printf("[TEST] mm-shared-song-row-coupled (j) pre-stage-D file, MM's Sun's Song key 1: arrival %d, probe %d "
+               "(at the file's word %d), generation %08X with rows %u/%u (frozen %08X)\n",
+               arrival, probe, probeAtWord, (unsigned)generated, (unsigned)sun, (unsigned)saria, (unsigned)frozen);
+        if (arrival != 1 || probe != RSBS_MM_PROFILE_LOAD_MATCHES || probeAtWord != RSBS_MM_PROFILE_LOAD_MATCHES) {
+            CVarClear(sunKey);
+            return Fail(320,
+                        "(j) a file made before stage D with MM's Sun's Song key 1 is refused: the arrival compare "
+                        "answered %d and the no-half probe %d / %d (want 1 and MATCHES): ProfileEra::PreUnsharedMMSongs "
+                        "is not a candidate",
+                        arrival, probe, probeAtWord);
+        }
+        if (generated != frozen || sun != 0 || saria != 0) {
+            CVarClear(sunKey);
+            return Fail(321,
+                        "(j) a pair with no half generated %08X with rows %u/%u for the frozen %08X (want the frozen "
+                        "digest, rows 0/0: the file's own rules)",
+                        (unsigned)generated, (unsigned)sun, (unsigned)saria, (unsigned)frozen);
+        }
+
+        // Route (a): a cold-boot .redsave load with its half restores the key to 0.
+        ComboContext_Init();
+        char names[256] = { 0 };
+        int count = -1;
+        const int restored =
+            MM_Rando_RestoreProfileForLoad(half.data(), half.size(), frozen, names, sizeof(names), &count);
+        const bool keyZero = Combo_CVarIsExplicitInt(sunKey) && CVarGetInteger(sunKey, 1) == 0;
+        printf("[TEST] mm-shared-song-row-coupled (j) the same file's .redsave restore: %d (%d key(s): %s)\n",
+               restored, count, names);
+        CVarClear(sunKey);
+        // The row is named by its page label, or by its option name when this process
+        // has not registered the page's table (MMProfileRestoreLabel's fallback).
+        const bool named = strstr(names, "Sun's Song") != nullptr || strstr(names, "RO_SHUFFLE_SONG_SUN") != nullptr;
+        if (restored != RSBS_MM_PROFILE_LOAD_RESTORED || count < 1 || !named || !keyZero) {
+            return Fail(322,
+                        "(j) the restore of a pre-stage-D half answered %d, wrote %d key(s) ('%s'), key 0 %d (want "
+                        "RESTORED, naming \"Sun's Song\", the key 0)",
+                        restored, count, names, keyZero ? 1 : 0);
+        }
+
+        // Negative 1: a stage D world made with the key at 1 is not an old file: with
+        // the key off again and no half, nothing matches it.
+        CVarSetInteger(sunKey, RO_GENERIC_YES);
+        SsrcCarrier();
+        const uint32_t made = SsrcResolve(&sun, &saria);
+        CVarClear(sunKey);
+        const int madeArrival = MM_Rando_ProfileStampMatches(made);
+        const int madeProbe = MM_Rando_ClassifyProfileForLoad(nullptr, 0, made);
+        if (made == frozen || sun != 1 || madeArrival != 0 || madeProbe != RSBS_MM_PROFILE_LOAD_UNRESTORABLE) {
+            return Fail(323,
+                        "(j) a stage D world made with MM's Sun's Song on (%08X, row %u) matched with the key off: "
+                        "arrival %d, probe %d (want 0 and UNRESTORABLE): the old era accepts a world made with the "
+                        "row on",
+                        (unsigned)made, (unsigned)sun, madeArrival, madeProbe);
+        }
+
+        // Negative 2: a file made before stage D under the Shared Sun's Song rule (Sun's
+        // row forced 1) with MM's Saria key at 1 (reset to 0 then) matches through the
+        // era only at the file's own rules word: the era keeps a forced row as it was.
+        SsrcSetKeys(true, false);
+        SsrcCarrier();
+        const uint32_t forced = SsrcResolve(&sun, &saria);
+        SsrcSetKeys(false, false);
+        const char* const sariaKey = Rando::StaticData::Options[kSsrcSongs[1].row].cvar;
+        CVarSetInteger(sariaKey, RO_GENERIC_YES);
+        ComboContext_Init();
+        const int atFileWord = MM_Rando_ClassifyProfileForLoadAtFileRules(nullptr, 0, forced, -1, -1, -1, -1,
+                                                                          (int64_t)RSBS_XITEM2_SHARED_SONG_SUN);
+        const int atKeyWord = MM_Rando_ClassifyProfileForLoadAtFileRules(nullptr, 0, forced, -1, -1, -1, -1, -1);
+        CVarClear(sariaKey);
+        printf("[TEST] mm-shared-song-row-coupled (j) pre-stage-D Shared Sun's Song file, MM's Saria key 1: at the "
+               "file's word %d, at the keys %d\n",
+               atFileWord, atKeyWord);
+        if (sun != 1 || saria != 0 || atFileWord != RSBS_MM_PROFILE_LOAD_MATCHES ||
+            atKeyWord != RSBS_MM_PROFILE_LOAD_UNRESTORABLE) {
+            return Fail(324,
+                        "(j) a pre-stage-D Shared Sun's Song file (rows %u/%u) with MM's Saria key 1 classified %d at "
+                        "its word and %d at the keys (want MATCHES and UNRESTORABLE): the era does not keep the "
+                        "forced row, or ignores the file's word",
+                        (unsigned)sun, (unsigned)saria, atFileWord, atKeyWord);
+        }
+        if (!SsrcMMKeysUnset()) {
+            return Fail(325, "(j) MM's own row keys were left set");
         }
     }
     return 0;

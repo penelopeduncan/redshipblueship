@@ -2552,6 +2552,41 @@ Locked by `SharedSunSariaRule` (legs 5a-5d, 6 and 7 on the production mask, with
 `ComboMMOptionsPage`, `ComboItemView` and `MMWarpDriveSeam` (W8: the integration
 arming no longer reveals).
 
+### 2026-12-01 -- Majora's Mask's own Sun's Song and Saria's Song in a paired world (#1587 stage D)
+
+OoTMM's `songSunMm` and `songSariasMm`: Majora's Mask's own "Sun's Song" and
+"Saria's Song" rows (Randomizer > MM Randomizer, Additional Items) go from
+PARTIAL to LIVE in a paired world, off by default. No combo key, bit, layout or
+default changes.
+
+- **Unshared, each row adds Majora's Mask's own copy** beside Ocarina of Time's
+  (GeneratePools.cpp, unchanged). With its Shared rule on, the row stays forced on
+  and greyed with the rule's reason (step 2d, stage A).
+- **A pair song.** `MM_ComboLogic_IsPairSongItem` gains `RI_SONG_SUN` and
+  `RI_SONG_SARIA`, so under the shared song pool the copy takes the song group (a
+  song check of either game), gets no Plentiful copy and is no path hint, and the
+  capacity refusal counts it. Both rows' tooltips say so. Under Shuffle Songs Off
+  it roams: Majora's Mask has no check of its own for either song.
+- **Saria's Song by identity** (ruling 2.4). Majora's Mask draws it exactly as the
+  Sonata of Awakening, so `ComboModel` gains `identity` and `ComboHostNativeRow`
+  gains `keyIdentity` (foreign_model.h, `COMBO_MODEL_IDENTITY_SONG_SARIA`, common
+  terms per ADR 0002); Ocarina of Time draws its own `GID_SONG_SARIA` note.
+- **Older files keep their rules.** A world frozen before this stage folded both
+  rows off whatever the key held. `ProfileEra::PreUnsharedMMSongs`, the newest
+  older era, resets each row its Shared rule does not force, so the arrival
+  compare, a probe or generation with no Majora's Mask half, and the frame-drawn
+  candidate all reproduce such a stamp; a `.redsave` with its half is restored
+  from the half first, as before.
+- **Worlds that move:** only paired worlds created with one of the two rows on and
+  its Shared rule off (generator 8, unreleased). Default worlds and worlds with
+  both rows off are byte-identical; so are worlds with a Shared rule on, hints
+  included.
+
+Locked by `ForeignModel` (M19, M19b), `ComboMMOptionsPage` (leg 3),
+`MenuMmRandomizerPages` (leg 4b), `SongCheckTables` ((j)),
+`MMSharedSongRowCoupled` ((i), (j) LoadOldFileKeepsRules), `SongPoolOverCapacity`
+((j)), `UnsharedMMSongSongLocations` and `UnsharedMMSongOff`.
+
 ### 2026-11-04 -- Ocarina of Time's Gerudo, Skull and Spooky Masks in Majora's Mask and their shared variants (#980)
 
 Epic #975 P5, OoTMM's `gerudoMaskMm`, `skullMaskMm`, `spookyMaskMm` and

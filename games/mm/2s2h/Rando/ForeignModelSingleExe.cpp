@@ -554,7 +554,9 @@ struct MMSongNote {
     uint8_t env[3];
 };
 
-// DrawSong's gDPSetEnvColor, case by case (DrawItem.cpp).
+// DrawSong's gDPSetEnvColor, case by case (DrawItem.cpp). #1587 stage D added MM's own
+// Saria's Song, poolable unshared: Sonata's colour, so its model also carries
+// COMBO_MODEL_IDENTITY_SONG_SARIA (ModelForSong).
 const MMSongNote kSongNotes[] = {
     { RI_SONG_SUN, { 237, 231, 62 } },      { RI_SONG_TIME, { 98, 177, 211 } },
     { RI_SONG_HEALING, { 255, 150, 230 } }, { RI_SONG_STORMS, { 146, 146, 146 } },
@@ -562,6 +564,7 @@ const MMSongNote kSongNotes[] = {
     { RI_SONG_ELEGY, { 255, 98, 0 } },      { RI_SONG_LULLABY_INTRO, { 255, 100, 100 } },
     { RI_SONG_LULLABY, { 255, 20, 20 } },   { RI_SONG_OATH, { 98, 0, 98 } },
     { RI_SONG_EPONA, { 146, 87, 49 } },     { RI_SONG_NOVA, { 20, 20, 255 } },
+    { RI_SONG_SARIA, { 98, 255, 98 } },
 };
 
 /** A song's note: 1 and *out; 0 and *reason (NULL: not a song). The progressive
@@ -578,6 +581,11 @@ int ModelForSong(RandoItemId ri, ComboModel* out, const char** reason) {
             Combo_ModelInit(out);
             *reason = "song note recipe produced a malformed model";
             return 0;
+        }
+        // #1587 stage D (ruling 2.4): DrawSong draws Saria's Song exactly as the
+        // Sonata of Awakening, so a host tells them apart by identity alone.
+        if (song == RI_SONG_SARIA) {
+            out->identity = (uint8_t)COMBO_MODEL_IDENTITY_SONG_SARIA;
         }
         return 1;
     }
@@ -1928,6 +1936,7 @@ extern "C" int MM_ComboModel_TestSongItem(int i, uint16_t* id, const char** labe
         { RI_SONG_EPONA, "RI_SONG_EPONA", "RI_SONG_EPONA" },
         { RI_SONG_NOVA, "RI_SONG_NOVA", "RI_SONG_NOVA" },
         { RI_PROGRESSIVE_LULLABY, "RI_PROGRESSIVE_LULLABY", "RI_SONG_LULLABY_INTRO" },
+        { RI_SONG_SARIA, "RI_SONG_SARIA", "RI_SONG_SARIA" }, // #1587 stage D
     };
     if (i < 0 || i >= (int)(sizeof(kSongs) / sizeof(kSongs[0]))) {
         return 0;

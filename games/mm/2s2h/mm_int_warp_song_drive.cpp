@@ -772,7 +772,8 @@ bool MwdrPrepareSunSaria(PlayState* play) {
  * (#1587): frame-free reads, no input, that main's rules-off state did not move.
  *  C1 neither shared rule is frozen in the created world;
  *  C2 MM's own Shuffle Sun's Song and Shuffle Saria's Song rows are off (the
- *     paired profile resets the PARTIAL rows to their default, Foreign.cpp 1a);
+ *     rows default off and the staged tree leaves their keys unset; #1587 stage D
+ *     made them LIVE, so Foreign.cpp's step 1a no longer resets them);
  *  C3 SariasSongHint is unregistered (the fanfare is vanilla NA_BGM_MAJORAS_LAIR);
  *  C4 neither song is playable on the rules-off rows: no quest bits, and the
  *     EnableSunsSong VB path (EnableSunsSong.cpp) is off. Read only, never set:

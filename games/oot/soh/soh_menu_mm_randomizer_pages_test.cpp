@@ -546,8 +546,10 @@ extern "C" int OoT_MenuMmRandomizerPages_RunHeadless(void) {
     // ---- Leg 4b (#1587 stage A): a shared song forces MM's own row ------------
     // Revealed, the Shared Sun's Song / Shared Saria's Song key turns MM's own row
     // into SoH's disabled row, ticked, with the rule as its reason (ruling 2.3); with
-    // the key off it is the PARTIAL block again (leg 4 above). RED when the page's
-    // SetByCombo or ShownValue branch for the two rows is reverted.
+    // the key off it is a live row with its own tooltip (#1587 stage D: MM's own
+    // unshared copy, off by default; it was the PARTIAL block before). RED when the
+    // page's SetByCombo or ShownValue branch for the two rows is reverted, or when
+    // either row's liveness in OptionsUiSingleExe.cpp goes back to PARTIAL.
     {
         const struct {
             const char* name;
@@ -585,16 +587,17 @@ extern "C" int OoT_MenuMmRandomizerPages_RunHeadless(void) {
                        TooltipShown(*row->info).c_str(), f.reason);
             (void)Combo_ComboSettingClear(f.id);
             DrawPass(*row->info);
-            MMRP_CHECK(IsDisabled(*row->info) && TooltipShown(*row->info) == SohDisabledShape(desc->disabledReason) &&
-                           !*on,
-                       "with its shared rule off, %s is not the PARTIAL block again (tooltip \"%s\")", f.name,
+            MMRP_CHECK(!IsDisabled(*row->info) && TooltipShown(*row->info) == desc->tooltip && !*on,
+                       "with its shared rule off, %s is not a live, unticked row with its own tooltip (%s, %s, "
+                       "tooltip \"%s\"; #1587 stage D)",
+                       f.name, IsDisabled(*row->info) ? "disabled" : "live", *on ? "ticked" : "unticked",
                        TooltipShown(*row->info).c_str());
         }
         Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_NONE);
         (void)Combo_ComboSettingClear(COMBO_SETTING_SHARED_SONG_SUN);
         (void)Combo_ComboSettingClear(COMBO_SETTING_SHARED_SONG_SARIAS);
         printf("[TEST] leg 4b: a shared Sun's Song or Saria's Song shows MM's own row ticked and disabled with the "
-               "rule as its reason (#1587)\n");
+               "rule as its reason (#1587), and with the rule off the row is live and unticked (#1587 stage D)\n");
     }
 
     // ---- Leg 5: staging values and the gated writers ---------------------------

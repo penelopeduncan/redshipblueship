@@ -1710,6 +1710,11 @@ extern "C" bool MM_ComboLogic_IsPairSongItem(uint16_t id) {
         case RI_SONG_REQUIEM:
         case RI_SONG_NOCTURNE:
         case RI_SONG_PRELUDE:
+        // #1587 stage D: MM's own Sun's Song and Saria's Song (MM's rows, pooled only
+        // unshared; MM has no check for either, so IsSongLocationItem misses them).
+        // OoTMM's MM_SONG_SUN and MM_SONG_SARIA are in ItemGroups.SONGS too.
+        case RI_SONG_SUN:
+        case RI_SONG_SARIA:
             return true;
         default:
             return Rando::Logic::IsSongLocationItem((RandoItemId)id);

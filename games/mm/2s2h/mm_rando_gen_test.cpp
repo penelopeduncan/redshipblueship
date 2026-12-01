@@ -4319,6 +4319,8 @@ const ComboSettingId kSpoSharedSongKeys[7] = { COMBO_SETTING_SHARED_SONG_SOARING
                                                COMBO_SETTING_SHARED_SONG_PRELUDE };
 /** #1169 XW12: OoT's Starting Zelda's Lullaby, an OoT starting song (leg (e2)). */
 const char* const kSpoStartingLullabyKey = "gRandoSettings.StartingZeldasLullaby";
+/** #1587 stage D: MM's own Sun's Song (bit 0) and Saria's Song (bit 1) rows (leg (j)). */
+const RandoOptionId kSpoMMOwnSongRows[2] = { RO_SHUFFLE_SONG_SUN, RO_SHUFFLE_SONG_SARIA };
 
 void SpoClearKeys() {
     for (const ComboSettingId key : kSpoWarpSongKeys) {
@@ -4330,6 +4332,9 @@ void SpoClearKeys() {
     CVarClear(Combo_ComboSettingKey(COMBO_SETTING_SONG_SOARING_OOT));
     CVarClear(Combo_ComboSettingKey(COMBO_SETTING_DIRECTION));
     CVarClear(kSpoStartingLullabyKey);
+    for (const RandoOptionId row : kSpoMMOwnSongRows) {
+        CVarClear(Rando::StaticData::Options[row].cvar);
+    }
     Combo_ComboItemRules2RevealForTest(0);
     Combo_SongSpotsRecordRefusal(nullptr);
     SpgClearSongsKeys();
@@ -4370,8 +4375,10 @@ void SpoSetOoTSongExcludes(int count) {
  * @p rules2 (RSBS_XITEM2_SONG_SOARING_OOT and the six RSBS_XITEM2_SONG_*_MM, set by
  * their keys, as a player sets them, on the production mask: every extension is
  * offered since IntMMWarpSongMinuet, #1169 XW13),
- * the Crossing Direction OFF when @p directionOff, and OoT's Starting Zelda's
- * Lullaby when @p startLullaby; then Generate's completion. @p wantText NULL: the
+ * the Crossing Direction OFF when @p directionOff, OoT's Starting Zelda's
+ * Lullaby when @p startLullaby, and MM's own Sun's Song (bit 0) and Saria's Song
+ * (bit 1) rows by their keys per @p mmOwnSongs (#1587 stage D); then Generate's
+ * completion. @p wantText NULL: the
  * world must create. Otherwise the completion must refuse with the shared song
  * pool's capacity refusal before any attempt, the refusal must contain
  * @p wantText after OoTMM's sentence, and the identity and the songs capture must
@@ -4379,7 +4386,7 @@ void SpoSetOoTSongExcludes(int count) {
  * @return 0, or a nonzero step code.
  */
 int SpoLeg(const char* name, const char* seed, uint32_t rules2, bool directionOff, const char* wantText,
-           bool startLullaby = false, int ootSongExcludes = 0) {
+           bool startLullaby = false, int ootSongExcludes = 0, int mmOwnSongs = 0) {
     Combo_SingleBag_Forget();
     SpgFreshSession();
     SpoClearKeys();
@@ -4402,6 +4409,11 @@ int SpoLeg(const char* name, const char* seed, uint32_t rules2, bool directionOf
     }
     if (startLullaby) {
         CVarSetInteger(kSpoStartingLullabyKey, 1);
+    }
+    for (int i = 0; i < 2; i++) {
+        if ((mmOwnSongs & (1 << i)) != 0) {
+            CVarSetInteger(Rando::StaticData::Options[kSpoMMOwnSongRows[i]].cvar, RO_GENERIC_YES);
+        }
     }
     // The production mask for every leg: the Song of Soaring (OoT) is offered since
     // XW12, the six Majora's Mask extensions since XW13 (IntMMWarpSongMinuet) and
@@ -4520,6 +4532,11 @@ int SpoLeg(const char* name, const char* seed, uint32_t rules2, bool directionOf
  *   (h) The same with shared Bolero too: 23 for 23, created.
  *   (i) Soaring (OoT) and shared Soaring, Direction Off: (b)'s world, now 12 OoT
  *       songs home for 12, created.
+ *   #1587 stage D, MM's own unshared Sun's Song and Saria's Song (pair songs under the
+ *   shared song pool, MM_ComboLogic_IsPairSongItem):
+ *   (j) both MM rows on, no rule, Both: 22 + 2 = 24 for 23, refused naming both
+ *       games. Without either pair-song case its copy takes no song group, 23 rows
+ *       fit, and the world is created.
  * No leg excludes an OoT song check: SoH keeps song checks out of its exclude list
  * under Song Locations (randomizer_check_objects.cpp), so the profile parse drops
  * such a key and Generate refuses the profile ("the menu's parse kept 0"), as the
@@ -4527,7 +4544,7 @@ int SpoLeg(const char* name, const char* seed, uint32_t rules2, bool directionOf
  * and SpoLeg's exclude count stays 0.
  * Every leg sets its rules by their keys on the production mask (the Song of
  * Soaring (OoT) offered since #1169 XW12, the MM extensions since XW13, the
- * shared songs since XW14): no leg uses the test seam. Ten paired generations.
+ * shared songs since XW14): no leg uses the test seam. Eleven paired generations.
  * @return 0, or a distinct nonzero step code (leg * 10 + the leg's step).
  */
 extern "C" int MM_SeedPackage_TestSongPoolOverCapacity(const char* seed) {
@@ -4586,6 +4603,12 @@ extern "C" int MM_SeedPackage_TestSongPoolOverCapacity(const char* seed) {
                 soaring | RSBS_XITEM2_SHARED_SONG_SOARING, true, nullptr);
     if (rc != 0) {
         return 100 + rc;
+    }
+    // #1587 stage D: MM's own Sun's Song and Saria's Song, unshared.
+    rc = SpoLeg("(j) MM's own Sun's Song + Saria's Song, Both", seed, 0u, false,
+                "24 songs for the 23 song checks of both games", false, 0, 3);
+    if (rc != 0) {
+        return 110 + rc;
     }
     fprintf(stderr, "[SONG-POOL-CAP] PASS: 28 and 24 songs for 23, 13 home-only OoT songs for 12 and 12 home-only MM "
                     "songs for 11 are refused before any attempt with OoTMM's sentence, and 23 for 23 creates; a "

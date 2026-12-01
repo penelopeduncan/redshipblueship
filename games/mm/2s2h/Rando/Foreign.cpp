@@ -404,9 +404,12 @@ static void ResolveProfileValues(uint32_t* values, bool paired,
 
     // (1a) #1403 review: a PARTIAL row (the pane's own liveness, read from MM's
     // option table) is not yet supported in a paired world: the pane greys it and
-    // presets refuse it, and a hand-set key must not reach the pool either (the
-    // songs and the Skeleton Key have no Ocarina of Time model, name or note row
-    // if they cross). So a paired profile resolves each to its default, on
+    // presets refuse it, and a hand-set key must not reach the pool either (Song
+    // of Double Time, the Inverted Song of Time and the Skeleton Key have no
+    // Ocarina of Time model, name or note row if they cross; the Sun's Song and
+    // Saria's Song rows left this set at #1587 stage D, and a world frozen while
+    // they were in it is reproduced by ProfileEra::PreUnsharedMMSongs). So a
+    // paired profile resolves each to its default, on
     // creation, arrival and load alike. A default is never folded
     // (AppendedOptionIsFolded), so no identity or seed moves. Before the
     // corrections below, which then read the default.
@@ -463,8 +466,9 @@ static void ResolveProfileValues(uint32_t* values, bool paired,
     // (2d) #1587 stage A (operator ruling 2026-11-18; OoTMM sharedSongSun /
     // sharedSongSarias): sharing the Sun's Song or Saria's Song turns MM's own row
     // for it on, so a shared song is MM's too (its quest bit plays it; the hint of
-    // SariasSongHint.cpp stays off). After (1a), which resolves both PARTIAL rows to
-    // their default, so the forced value wins, and before the logic's early return
+    // SariasSongHint.cpp stays off). After (1), which reads the author's keys
+    // (#1587 stage D: both rows are LIVE, so (1a) no longer resets them), so the
+    // forced value wins, and before the logic's early return
     // so every candidate derives it. Read from the keys (ResolvedComboRules2), and
     // forced only while the rule is offered (#1587 question 4): while both bits are
     // hidden nothing moves. Derived inside the shared resolution and never written
@@ -578,9 +582,47 @@ static bool ApplyPrePlacementDefaults(uint32_t* values) {
     return changed;
 }
 
+/** #1587 stage D: MM's own Sun's Song and Saria's Song rows as a paired profile
+ *  resolved them while they were PARTIAL: step (1a) put each at its default
+ *  (off) whatever its key held, explicit or not, and step (2d) then forced it on
+ *  while its Shared rule was on and offered, as today. Puts the default into each
+ *  row of @p values (resolved by ResolveProfileValues) that its Shared rule does
+ *  not force, and returns true when that changed one: a key at 1 with its rule
+ *  off. Otherwise writes nothing and returns false, since that candidate is
+ *  today's own. Unlike the other eras an explicit key is reset too, because (1a)
+ *  reset explicit keys. The candidate differs from today's only in those rows,
+ *  which it puts off, so it reproduces a frozen digest only for a world made
+ *  with them off. */
+static bool ApplyPreUnsharedMMSongRows(uint32_t* values) {
+    static const struct {
+        RandoOptionId row;
+        uint32_t bit;
+    } kSongRows[] = {
+        { RO_SHUFFLE_SONG_SUN, RSBS_XITEM2_SHARED_SONG_SUN },
+        { RO_SHUFFLE_SONG_SARIA, RSBS_XITEM2_SHARED_SONG_SARIAS },
+    };
+    const uint32_t rules2 = ResolvedComboRules2();
+    bool changed = false;
+    for (const auto& song : kSongRows) {
+        if (Combo_SharedSongForcesMMRowIn(rules2, song.bit)) {
+            continue; // step (2d) forced it on then too
+        }
+        const uint32_t defaultValue = (uint32_t)Rando::StaticData::Options[song.row].defaultValue;
+        if (values[song.row] != defaultValue) {
+            values[song.row] = defaultValue;
+            changed = true;
+        }
+    }
+    return changed;
+}
+
 enum class ProfileEra {
     /** Today's resolution. */
     Current,
+    /** Before Majora's Mask's own Sun's Song and Saria's Song rows were live in a
+     *  paired world (#1587 stage D): both resolved off unless their Shared rule
+     *  forced them on. */
+    PreUnsharedMMSongs,
     /** Before Majora's Mask's placement defaults and stray-fairy split (#1548):
      *  the four dungeon-item placement rows resolved to Anywhere (0). */
     PrePlacementDefaults,
@@ -594,6 +636,7 @@ enum class ProfileEra {
 
 /** The eras before today's, newest first: the order every compare tries them. */
 static constexpr ProfileEra kOlderProfileEras[] = {
+    ProfileEra::PreUnsharedMMSongs,
     ProfileEra::PrePlacementDefaults,
     ProfileEra::PreHintsOn,
     ProfileEra::PreAscendingClock,
@@ -601,15 +644,23 @@ static constexpr ProfileEra kOlderProfileEras[] = {
 
 /** Resolve @p values (from ResolveProfileValues) as @p era's build did. Returns
  *  false when the era's own change leaves them as the next newer era's, a
- *  candidate tried already; @p values is then not a candidate and is discarded. */
+ *  candidate tried already; @p values is then not a candidate and is discarded.
+ *  Every era before #1587 stage D also resolved MM's own Sun's Song and Saria's
+ *  Song rows off (ApplyPreUnsharedMMSongRows), whose change it does not report:
+ *  the newer era's candidate already carries it. */
 static bool ApplyProfileEra(uint32_t* values, ProfileEra era) {
     switch (era) {
+        case ProfileEra::PreUnsharedMMSongs:
+            return ApplyPreUnsharedMMSongRows(values);
         case ProfileEra::PrePlacementDefaults:
+            ApplyPreUnsharedMMSongRows(values);
             return ApplyPrePlacementDefaults(values);
         case ProfileEra::PreHintsOn:
+            ApplyPreUnsharedMMSongRows(values);
             ApplyPrePlacementDefaults(values);
             return ApplyPreHintsOnDefaults(values);
         case ProfileEra::PreAscendingClock:
+            ApplyPreUnsharedMMSongRows(values);
             ApplyPrePlacementDefaults(values);
             ApplyPreHintsOnDefaults(values);
             return ApplyPreAscendingClockMode(values);
@@ -621,6 +672,8 @@ static bool ApplyProfileEra(uint32_t* values, ProfileEra era) {
 /** When a world of @p era was made, for the logs. */
 static const char* ProfileEraName(ProfileEra era) {
     switch (era) {
+        case ProfileEra::PreUnsharedMMSongs:
+            return "before Majora's Mask's own Sun's Song and Saria's Song rows were live in paired worlds (#1587)";
         case ProfileEra::PrePlacementDefaults:
             return "before Majora's Mask's placement defaults and stray-fairy split (#1548)";
         case ProfileEra::PreHintsOn:
@@ -1784,7 +1837,8 @@ bool FrozenStampCandidate(Rando::Foreign::PairedLogicSource* outLogic, uint32_t*
  * search reads stand still: the live stamp (every key the identity folds) and
  * MM's own Logic row (the Authored candidate's one extra input). So a key the
  * restore writes back re-runs the search on the next draw, and a world that stays
- * unmatched costs one stamp per draw instead of up to eighteen. Game thread only
+ * unmatched costs one stamp per draw instead of up to thirty (five eras, three
+ * Shuffle Songs values, two logics). Game thread only
  * (the options page and the tracker's Logic read).
  */
 struct FrozenCandidateMemo {

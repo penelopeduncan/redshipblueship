@@ -6135,9 +6135,11 @@ static void MM_SharedSunSariaGive(uint16_t nativeId) {
     }
 }
 // Pooled answers "the shared rule is FROZEN on", never MM's own Shuffle Sun's
-// Song / Shuffle Saria's Song rows: in a paired profile those resolve to 0 (they
-// are PARTIAL rows), so a pooled that read them would never build the pair. The
-// warp songs' MM_WarpSongMM_RuleOn (WarpSongsMM.cpp) is the precedent.
+// Song / Shuffle Saria's Song rows: in a paired profile those resolve to the
+// author's key, off by default (#1587 stage D; they were PARTIAL rows, resolved to
+// 0, before), and a row on with the rule off is MM's own unshared copy, no pair, so
+// a pooled that read them would build a pair the rule never asked for. The warp
+// songs' MM_WarpSongMM_RuleOn (WarpSongsMM.cpp) is the precedent.
 static bool MM_SharedSunSariaRuleOn(uint16_t nativeId) {
     const uint32_t rule = MM_SharedSunSariaRuleBit(nativeId);
     return rule != 0u && Combo_ComboCrossItemRule2(rule);

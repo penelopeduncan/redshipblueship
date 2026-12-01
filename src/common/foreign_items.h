@@ -1748,7 +1748,11 @@ int Combo_ComboSettingsHashGeneratorVersionEx2(const ComboSettingsRecord* rec, c
  *     (#1798), so the merchant no longer counts as a bombchu refill before
  *     that nut is found, and such a world can move where the search counted
  *     on bombchus the carpet merchant refilled before the Hylian nut. DEFAULT
- *     worlds (Shuffle Speak off) do not move. Seed packages written by
+ *     worlds (Shuffle Speak off) do not move. A paired world whose own
+ *     Majora's Mask Sun's Song or Saria's Song row is on with that song's
+ *     Shared rule off moves too (#1587 stage D: the row was resolved off
+ *     before, and now adds Majora's Mask's own copy); default worlds and
+ *     worlds with both rows off do not. Seed packages written by
  *     generator 7 are refused, as designed.
  */
 #define RSBS_GENERATOR_VERSION 8u
