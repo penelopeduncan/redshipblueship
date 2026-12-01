@@ -383,6 +383,11 @@ int MM_RuntimeParity_RunHeadless(void);
 // Auto Bank Deposit's milestones and Fix Deku Butler Shock Animation. Needs the display-free
 // shared bring-up first. Returns 0 on pass, non-zero on fail.
 int MM_UpstreamFixes1754_RunHeadless(void);
+// #1754: Song of Soaring (2Ship e3bfae008 + 74e519def) and Bank Reward (2Ship 2056ebc7a) hint
+// options (games/mm/2s2h/mm_hint_options_1754_test.cpp): descriptors, HintSources Listed and
+// Resolve, Legacy/Textbox parity, and OnOpenText hooks. Needs the display-free shared bring-up
+// first. Returns 0 on pass, non-zero on fail.
+int MM_HintOptions1754_RunHeadless(void);
 // #1587 stage A (games/mm/2s2h/mm_shared_saria_test.cpp): under the frozen Shared Sun's
 // Song / Shared Saria's Song MM's GeneratePools pools no copy of its own, and a shared
 // Saria's Song runs none of 2Ship's prompt, hint or removal. Need the display-free
@@ -983,7 +988,7 @@ extern "C" {
 // #1552: the started shared families' builder, both rule words (shared-start-credit).
 #include "tests/test_shared_start_credit.c"
 // #1587 S1: the Shared Sun's Song and Shared Saria's Song rules, two more bits of
-// the second rules word, hidden until #1587 S7 (shared-sun-saria-rule).
+// the second rules word, offered since #1587 stage C (shared-sun-saria-rule).
 #include "tests/test_shared_sun_saria.c"
 // #968: Shared Fire, Ice and Light Arrows, the same three rows for the three
 // arrow families #976 reserved (shared-arrows-rule, -merge, -bag).
@@ -2020,6 +2025,14 @@ static TestResult Test_OoTHoverFishing(void) {
         return TEST_FAIL;
     }
     return OoT_HoverFishing_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// SoH c642e8c4d (#1732, the gu_pc.c hunks): guMtxIdent writes a fixed-point identity matrix when GBI_FLOATS is
+// unset, and guMtxF2L/guMtxL2F round-trip S15.16 values. Body in games/oot/soh/oot_upstream_small_fixes_test.cpp;
+// pure helper, no Context needed.
+extern "C" int OoT_GuMtxIdent_RunHeadless(void);
+static TestResult Test_OoTGuMtxIdent(void) {
+    return OoT_GuMtxIdent_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
 // #1737 (SoH 2af5d2112): Reworked Targeting answers the two Z-target vanilla behaviours only while its setting is on.
@@ -8075,6 +8088,23 @@ static TestResult Test_MMUpstreamFixes1754(void) {
     return MM_UpstreamFixes1754_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// #1754: Song of Soaring and Bank Reward hint options. Same display-free shared bring-up as
+// mm-upstream-fixes-1754: reads CVars and registers EnTimeTag/BankSignHint hooks, restoring
+// everything it touches (including re-running both Init functions under the restored save).
+static TestResult Test_MMHintOptions1754(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    if (OoT_InitSharedContextSubsystems() != 0) {
+        printf("[TEST] FAIL: shared bring-up reported failure\n");
+        return TEST_FAIL;
+    }
+
+    return MM_HintOptions1754_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // #1587 stage A. Same display-free shared bring-up as mm-upstream-fixes-1754: MM's
 // GeneratePools reads CVars, and the Saria's Song legs drive ShipInit-registered hooks
 // through the Ship::Context singleton. Both restore everything they touch; the hooks
@@ -10332,12 +10362,29 @@ TestResult Test_TrackerOoTPanelList(void) {
 // reachability crawl). Same bring-up as the rows above; bodies in
 // games/oot/soh/oot_logic_gates_test.cpp and games/mm/2s2h/mm_logic_gates_test.cpp.
 extern "C" int OoT_LogicGates_RunHeadless(void);
+extern "C" int OoT_SpoilerJsonSections_RunHeadless(void);
+extern "C" int OoT_ItemTrackerGatedSections_RunHeadless(void);
 extern "C" int MM_LogicGates_RunHeadless(void);
 TestResult Test_OoTLogicGates(void) {
     if (!TrackerReachabilityBringUp()) {
         return TEST_FAIL;
     }
     return OoT_LogicGates_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+// #1748: SoH 29948f27a const-reference spoiler JSON parsers and SoH 18f8770ea
+// item tracker section gating. Same bring-up as Test_OoTLogicGates; bodies in
+// games/oot/soh/oot_tracker_spoiler_json_test.cpp.
+TestResult Test_OoTSpoilerJsonSections(void) {
+    if (!TrackerReachabilityBringUp()) {
+        return TEST_FAIL;
+    }
+    return OoT_SpoilerJsonSections_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+TestResult Test_OoTItemTrackerGatedSections(void) {
+    if (!TrackerReachabilityBringUp()) {
+        return TEST_FAIL;
+    }
+    return OoT_ItemTrackerGatedSections_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 TestResult Test_MMLogicGates(void) {
     if (!TrackerReachabilityBringUp()) {
@@ -11068,7 +11115,7 @@ const TestDescriptor gTests[] = {
     // #1475 (lane H1): the combined Hint Tracker's MM side. The world row needs a
     // generation; skipped by `--test all` below like its siblings.
     { "mm-hint-sources",
-      "MM's 74 hint sources, the resolver's stream, the read record (cleared by a new file, round-tripped by a "
+      "MM's 76 hint sources, the resolver's stream, the read record (cleared by a new file, round-tripped by a "
       ".redsave and an OoT -> MM -> OoT crossing pair), the masked pane and the hooks' wiring (#1475)",
       Test_MmHintSources },
     { "mm-hint-sources-world",
@@ -11750,6 +11797,11 @@ const TestDescriptor gTests[] = {
     { "mm-upstream-fixes-1754",
       "Pause Owl Warp asks for the Ocarina and its buttons, and seven more 2Ship fixes hold (#1754, #1755)",
       Test_MMUpstreamFixes1754 },
+    // #1754: Song of Soaring and Bank Reward hint options. After mm-registrar-coverage (it
+    // registers hooks while it runs); restores everything it touches.
+    { "mm-hint-options-1754",
+      "Song of Soaring and Bank Reward hint options: descriptors, HintSources resolver, and OnOpenText hooks (#1754)",
+      Test_MMHintOptions1754 },
     // #1587 stage A: after mm-registrar-coverage (the hooks row registers hooks while it
     // runs); both restore everything they touch.
     { "mm-shared-song-pool-skip",
@@ -12061,6 +12113,11 @@ const TestDescriptor gTests[] = {
       "With Hover Fishing off the fishing cast checks and the stop are vanilla; on, the cast keeps Link's speed "
       "(SoH a089fa60b)",
       Test_OoTHoverFishing },
+    // SoH c642e8c4d: display-free and ROM-free; pure fixed-point matrix math, no Context needed.
+    { "oot-gu-mtx-ident",
+      "guMtxIdent writes a fixed-point identity matrix (not float bit patterns) and guMtxF2L/guMtxL2F round-trip "
+      "S15.16 values (SoH c642e8c4d)",
+      Test_OoTGuMtxIdent },
     // #1737: display-free and ROM-free; restores the two CVars (cleared, never stored, when they were unset), the
     // hooks, the fake play state and the current game.
     { "oot-camera-targeting-options",
@@ -12392,6 +12449,14 @@ const TestDescriptor gTests[] = {
       "Song from Malon and the Thieves' Hideout carpenters need the Hylian jabber nut, Talon's chickens the Power "
       "Bracelet, and the carpet merchant both the nut and the price (#1168)",
       Test_OoTLogicGates },
+    { "oot-spoiler-json-sections",
+      "OoT spoiler JSON parsers take const references, treat missing optional sections as empty without throwing, and "
+      "throw when \"seed\" is absent (SoH 29948f27a, #1748)",
+      Test_OoTSpoilerJsonSections },
+    { "oot-item-tracker-gated-sections",
+      "OoT's retired Item Tracker UpdateVectors gates Greg on IS_RANDO, Jabber Nuts on RSK_SHUFFLE_SPEAK, and Fishing "
+      "Pole on RSK_SHUFFLE_FISHING_POLE, and hides them when keys are cleared (SoH 18f8770ea, #1748)",
+      Test_OoTItemTrackerGatedSections },
     { "mm-logic-gates",
       "Romani Ranch's cows, Epona's Song and the alien drop need the Milk Road boulder broken on Day 1, and the "
       "Circus Leader's Mask needs Romani's Mask (#1168)",
@@ -13437,8 +13502,11 @@ int TestRunner_Run(const char* testName) {
                 strcmp(gTests[i].name, "mm-check-instances-per-id") == 0 ||
                 strcmp(gTests[i].name, "tracker-fill-superset") == 0 ||
                 strcmp(gTests[i].name, "tracker-oot-panel-list") == 0 ||
-                strcmp(gTests[i].name, "oot-logic-gates") == 0 || strcmp(gTests[i].name, "mm-logic-gates") == 0 ||
-                strcmp(gTests[i].name, "mm-time-edges") == 0 || strcmp(gTests[i].name, "oot-masks-mm-logic") == 0 ||
+                strcmp(gTests[i].name, "oot-logic-gates") == 0 ||
+                strcmp(gTests[i].name, "oot-spoiler-json-sections") == 0 ||
+                strcmp(gTests[i].name, "oot-item-tracker-gated-sections") == 0 ||
+                strcmp(gTests[i].name, "mm-logic-gates") == 0 || strcmp(gTests[i].name, "mm-time-edges") == 0 ||
+                strcmp(gTests[i].name, "oot-masks-mm-logic") == 0 ||
                 strcmp(gTests[i].name, "mm-fortress-evade-gerudo") == 0 ||
                 strcmp(gTests[i].name, "oot-masks-mm-pool") == 0 ||
                 // #1569: each CTest row is its own process, so the first thing it reads is the static-init state;

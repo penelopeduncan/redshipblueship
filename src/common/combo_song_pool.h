@@ -315,8 +315,9 @@ uint32_t OoT_Combo_FrozenShuffleSongs(void);
  *    writes the file's rules back before the MM profile is restored), and the
  *    file-select probe passes the file's own word (Foreign.cpp,
  *    sClassifyRules2Override). Forced only while the rule is OFFERED (#1587
- *    question 4, taken as recommended): while RSBS_XITEM2_HIDDEN holds both bits
- *    nothing is forced in production, and a hand-set hidden key forces nothing.
+ *    question 4, taken as recommended): both are offered in production since
+ *    #1587 stage C, and a hidden rule's key (the TEST ONLY level
+ *    RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN hides both again) forces nothing.
  *  - MM POOLS NO COPY of its own (OoTMM adds none under the shared rule,
  *    transform.ts): Ocarina of Time's copy is the pair row. Read from the FROZEN
  *    record, the same predicate as MM's pooled member (GameExports_SingleExe.cpp,

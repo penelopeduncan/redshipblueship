@@ -1317,8 +1317,8 @@ TestResult Test_SharedSongsOffJunkGive(void) {
     }
 
     // ---- (4) #1587 stage B: the Shared Sun's Song and Shared Saria's Song --------
-    // Both rules are second-word bits, hidden (RSBS_XITEM2_HIDDEN): frozen directly
-    // (the freeze stores the word unfiltered), so no reveal is needed.
+    // Both rules are second-word bits (offered since #1587 stage C): frozen directly
+    // (the freeze stores the word unfiltered), so no reveal level matters.
     {
         const uint32_t sunBit = RSBS_XITEM2_SHARED_SONG_SUN;
         const uint32_t sariaBit = RSBS_XITEM2_SHARED_SONG_SARIAS;

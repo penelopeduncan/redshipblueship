@@ -179,10 +179,13 @@ const ComboMMOptionDesc* CmopOptionNamed(const char* name) {
 
 /** #1587 stage A (leg 3's second half): revealed, each shared rule key forces MM's
  *  own row SET_BY_COMBO, shown on, with the rule as its reason; with the key off the
- *  row is the PARTIAL block again. Hidden (the production mask), a set key forces
- *  nothing. The caller clears the keys and the reveal on every return. RED when the
- *  page's SetByCombo or ShownValue branch for the two rows is reverted, or when the
- *  Offered gate is dropped (the hidden case). */
+ *  row is the PARTIAL block again. Hidden (the TEST ONLY level
+ *  RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN, the mask before #1587 stage C), a set key
+ *  forces nothing; on the production mask (both offered since #1587 stage C) it
+ *  forces both. The caller clears the keys and the reveal on every return. RED when
+ *  the page's SetByCombo or ShownValue branch for the two rows is reverted, when the
+ *  Offered gate is dropped (the hidden case), or when the two bits go back into
+ *  RSBS_XITEM2_HIDDEN (the production case). */
 int CmopRunSharedSongRows() {
     const struct {
         const char* name;
@@ -226,13 +229,24 @@ int CmopRunSharedSongRows() {
         setByCombo += Combo_MMOptionsPage_OptionSetByCombo(Combo_MMOptionAt(i)) ? 1 : 0;
     }
     CMOP_ASSERT(setByCombo == 4);
-    // Hidden (#1587 question 4): the keys stay on, nothing is forced.
-    Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_NONE);
+    // Hidden (#1587 question 4; the mask before #1587 stage C): the keys stay on,
+    // nothing is forced.
+    Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN);
     for (int k = 0; k < 2; k++) {
         const ComboMMOptionDesc* d = CmopOptionNamed(kRows[k].name);
         const char* reason = NULL;
         CMOP_ASSERT(Combo_MMOptionsPage_OptionState(d, &reason) == COMBO_MM_ROW_BLOCKED &&
                     strcmp(reason, d->disabledReason) == 0 && !Combo_MMOptionsPage_OptionSetByCombo(d));
+    }
+    // The production mask (#1587 stage C): the keys still on force both rows, each
+    // with its rule as the reason, shown on.
+    Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_NONE);
+    for (int k = 0; k < 2; k++) {
+        const ComboMMOptionDesc* d = CmopOptionNamed(kRows[k].name);
+        const char* reason = NULL;
+        CMOP_ASSERT(Combo_MMOptionsPage_OptionState(d, &reason) == COMBO_MM_ROW_SET_BY_COMBO &&
+                    strcmp(reason, kRows[k].reason) == 0 && Combo_MMOptionsPage_OptionSetByCombo(d) &&
+                    Combo_MMOptionsPage_OptionShownValue(d) == 1);
     }
     return TEST_PASS;
 }
@@ -353,7 +367,7 @@ extern "C" int Combo_MMOptionsPage_RunHeadless(void) {
         }
         CMOP_ASSERT(setByCombo == 2); // Logic (#1367) and Shuffle Songs (#1542)
         // #1587 stage A: the two rows the shared Sun's and Saria's rules force while
-        // offered. The rules are hidden above (production), so they were BLOCKED.
+        // offered. Their keys are unset above, so they were BLOCKED.
         const int sharedSongRows = CmopRunSharedSongRows();
         Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_NONE);
         (void)Combo_ComboSettingClear(COMBO_SETTING_SHARED_SONG_SUN);

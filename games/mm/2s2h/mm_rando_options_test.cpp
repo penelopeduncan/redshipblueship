@@ -614,7 +614,9 @@ extern "C" int MM_RandoOptions_RunHeadless(void) {
             { RO_HINTS_GOSSIP_STONES, "Hints" },
             { RO_HINTS_PURCHASEABLE, "Hints" },
             { RO_HINTS_SPIDER_HOUSES, "Hints" },
+            { RO_HINTS_SONG_OF_SOARING, "Hints" },
             { RO_HINTS_HOOKSHOT, "Hints" },
+            { RO_HINTS_BANK_SIGN, "Hints" },
             { RO_HINTS_BOSS_REMAINS, "Hints" },
             { RO_HINTS_OATH_TO_ORDER, "Hints" },
             { RO_STARTING_HEALTH, "Starting Items" },
@@ -1652,16 +1654,22 @@ extern "C" int MM_PairedProfile_RunHeadless(void) {
 // Under the Shared Sun's Song or Shared Saria's Song rule MM's own row for the song
 // resolves ON in a paired profile (Foreign.cpp, ResolveProfileValues step 2d),
 // derived from the rule KEYS and never written to MM's key, and only while the rule
-// is offered (#1587 question 4). Drives the real ResolvePairedProfile, the creation
-// stamp and the load's probe and restore over a zeroed MM SaveContext. Every leg but
-// (c) runs under Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_ALL), restored
-// on every return.
+// is offered (#1587 question 4; both are offered in production since #1587 stage C).
+// Drives the real ResolvePairedProfile, the creation stamp and the load's probe and
+// restore over a zeroed MM SaveContext. Every leg but (c), (c') and (h) runs under
+// Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_ALL), restored on every return.
 //
 //  (a) a rule key on, MM's key unset: the half holds 1, the stamp moves and the
 //      creation stamp agrees. RED if step 2d is removed.
 //  (b) both rules off: 0 and the default digest. RED if 2d forces unconditionally.
-//  (c) not offered (production mask), keys on: 0 and the default digest. RED if the
-//      Offered gate (Combo_SharedSongForcesMMRowIn) is dropped.
+//  (c) not offered (the TEST ONLY level RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN, the mask
+//      before #1587 stage C), keys on: 0 and the default digest. RED if the Offered
+//      gate (Combo_SharedSongForcesMMRowIn) is dropped.
+//  (c') the production mask, keys on: both rows 1 and (a)'s both-rules digest. RED if
+//      the two bits go back into RSBS_XITEM2_HIDDEN.
+//  (h) DefaultWorldUnmoved: keys unset, at the pre-stage-C level and on the production
+//      mask: the default digest, rows 0/0 and the resolved word 0, the stamp inputs
+//      the reveal could move. RED if 2d forces without the word's bit.
 //  (d) MM's own key is never written by (a)-(g).
 //  (e) a half made with both rules off matches with the rules off.
 //  (f) a stale frozen record: frozen rule-on with the keys off folds 0, frozen
@@ -1783,16 +1791,60 @@ int SsrcRunLegs() {
                     (unsigned)songDigest[1], (unsigned)defaultDigest);
     }
 
-    // ---- (c) not offered: the production mask forces nothing ----------------
-    Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_NONE);
+    // ---- (c) not offered: the mask before #1587 stage C forces nothing --------
+    Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN);
     SsrcCarrier();
     const uint32_t hiddenDigest = SsrcResolve(&sun, &saria);
     Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_ALL);
     if (sun != 0 || saria != 0 || hiddenDigest != defaultDigest) {
         return Fail(305,
-                    "(c) both keys on but the rules hidden: rows %u/%u, digest %08X (default %08X): a rule that is "
-                    "not offered forced MM's row (#1587 question 4)",
+                    "(c) both keys on but the rules hidden (the pre-stage-C level): rows %u/%u, digest %08X (default "
+                    "%08X): a rule that is not offered forced MM's row (#1587 question 4)",
                     (unsigned)sun, (unsigned)saria, (unsigned)hiddenDigest, (unsigned)defaultDigest);
+    }
+
+    // ---- (c') the production mask offers both since #1587 stage C -------------
+    Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_NONE);
+    SsrcCarrier();
+    const uint32_t prodDigest = SsrcResolve(&sun, &saria);
+    Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_ALL);
+    if (sun != 1 || saria != 1 || prodDigest != bothDigest) {
+        return Fail(314,
+                    "(c') both keys on, production mask: rows %u/%u, digest %08X (want 1/1 and %08X): the two rules "
+                    "are not offered in production (#1587 stage C)",
+                    (unsigned)sun, (unsigned)saria, (unsigned)prodDigest, (unsigned)bothDigest);
+    }
+
+    // ---- (h) DefaultWorldUnmoved: with both keys unset the reveal moves nothing --
+    // At the mask before #1587 stage C and at the production mask: MM's digest is
+    // the rules-off default, both rows 0 and the resolved second word 0. Those are
+    // the stamp inputs this stage could move: the fingerprint is a pure function
+    // of them (Combo_ComputeComboSettingsHashEx2), and with the word 0 it folds no
+    // second-word term, which SharedSunSariaRule leg 4 and RulesOffGoldensUnchanged
+    // pin over fixed inputs; a generated default world's placements are pinned by
+    // GoldenSeedDigestDefault and GoldenPairedAttemptDigest.
+    {
+        SsrcSetKeys(false, false);
+        const int levels[2] = { RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN, RSBS_XITEM2_REVEAL_NONE };
+        for (int l = 0; l < 2; l++) {
+            Combo_ComboItemRules2RevealForTest(levels[l]);
+            SsrcCarrier();
+            const uint32_t digest = SsrcResolve(&sun, &saria);
+            const uint32_t word = Combo_ResolveComboItemRules2();
+            printf("[TEST] mm-shared-song-row-coupled (h) keys unset at reveal level %d: rows %u/%u, digest %08X "
+                   "(default %08X), word %08X\n",
+                   levels[l], (unsigned)sun, (unsigned)saria, (unsigned)digest, (unsigned)defaultDigest,
+                   (unsigned)word);
+            if (sun != 0 || saria != 0 || digest != defaultDigest || word != 0u) {
+                Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_ALL);
+                return Fail(315,
+                            "(h) keys unset at reveal level %d: rows %u/%u, digest %08X (default %08X), word %08X: a "
+                            "default world moved",
+                            levels[l], (unsigned)sun, (unsigned)saria, (unsigned)digest, (unsigned)defaultDigest,
+                            (unsigned)word);
+            }
+        }
+        Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_ALL);
     }
 
     // ---- (f) a stale frozen record never decides ----------------------------

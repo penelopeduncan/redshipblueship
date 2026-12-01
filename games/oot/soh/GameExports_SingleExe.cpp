@@ -3756,15 +3756,11 @@ static bool MwArmWorld(void) {
     }
     // int-mm-shared-sun-saria (#1587): the Shared Sun's Song and the Shared Saria's
     // Song on too, through their keys (put back at the verdict like the others).
-    // Both bits are inside RSBS_XITEM2_HIDDEN, so the TEST ONLY reveal comes first:
-    // before the resolve and the refusal checks below, and so before the
-    // generation, the creation's freeze, the load-back and MM's arrival, which all
-    // read the reveal-aware mask (as stage A's generating rows do,
-    // test_shared_sun_saria.c). IntegrationTest_SoaringCleanup hides them again.
+    // Both rules are offered by the production mask since #1587 stage C: no test
+    // reveal, so the checks below prove the reveal end to end.
     const bool sunSaria = IntegrationTest_MMSharedSunSaria();
     const uint32_t sunSariaBits = RSBS_XITEM2_SHARED_SONG_SUN | RSBS_XITEM2_SHARED_SONG_SARIAS;
     if (sunSaria) {
-        Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_ALL);
         IntegrationTest_SoaringSetCVarInt(Combo_ComboSettingKey(COMBO_SETTING_SHARED_SONG_SUN), 1);
         IntegrationTest_SoaringSetCVarInt(Combo_ComboSettingKey(COMBO_SETTING_SHARED_SONG_SARIAS), 1);
         const uint32_t sunSariaWord = Combo_ResolveComboItemRules2();
@@ -3777,10 +3773,10 @@ static bool MwArmWorld(void) {
             sunSariaRefusedBits != 0u) {
             char reason[640];
             snprintf(reason, sizeof(reason),
-                     "int-mm-shared-sun-saria, the world: under the test reveal the Shared Sun's Song (offered %d) "
+                     "int-mm-shared-sun-saria, the world: on the production mask the Shared Sun's Song (offered %d) "
                      "or the Shared Saria's Song (offered %d) is not offered, or the resolved second word 0x%08X "
                      "does not hold both (want 0x%08X), or Generate would refuse it (refused 0x%08X: '%s'); the "
-                     "reveal, the rules' keys or the hidden mask regressed, not the pinned seed",
+                     "rules' keys or the hidden mask regressed, not the pinned seed",
                      sunOffered ? 1 : 0, sariaOffered ? 1 : 0, (unsigned)sunSariaWord, (unsigned)sunSariaBits,
                      (unsigned)sunSariaRefusedBits, sunSariaRefused);
             IntegrationTest_GameplayFail(reason);
@@ -3811,9 +3807,9 @@ static bool MwArmWorld(void) {
     }
     if (sunSaria) {
         fprintf(stderr,
-                "[PFC] mm warp song: songMinuetMm on with shared Sun/Saria (REVEALED: the test reveal, both bits "
-                "still inside RSBS_XITEM2_HIDDEN; resolved second word 0x%08X, none refused), Shuffle Songs "
-                "Anywhere, Shuffle Warp Songs at its default (off)\n",
+                "[PFC] mm warp song: songMinuetMm on with shared Sun/Saria (the production mask, no reveal; "
+                "resolved second word 0x%08X, none refused), Shuffle Songs Anywhere, Shuffle Warp Songs at its "
+                "default (off)\n",
                 (unsigned)word);
     } else {
         fprintf(stderr,

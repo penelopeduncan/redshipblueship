@@ -752,9 +752,10 @@ if(BUILD_TESTING)
     # checked from source (RSBS_SOURCE_DIR). The generated half is ComboSingleBag
     # D2's P8 (rando tier).
     redship_add_test(NAME WothHints COMMAND redship --test woth-hints)
-    # #1475 (lane H1): the combined Hint Tracker's MM side, ROM-free: MM's 74 hint
-    # sources (58 stone placements, scene versions apart, and 16 fixed hints), the
-    # resolver's caller-held stream against Ship_Random, the read record carved at
+    # #1475 (lane H1): the combined Hint Tracker's MM side, ROM-free: MM's 76 hint
+    # sources (58 stone placements, scene versions apart, and 18 fixed hints since
+    # #1754; 4 of the read record's 80 bits are left), the resolver's
+    # caller-held stream against Ship_Random, the read record carved at
     # .redsave 929 (cleared by a new file, round-tripped by a .redsave and an
     # OoT -> MM -> OoT crossing pair through the real switch commits), the masked
     # pane over an authored MM half, and the hooks' wiring from source. The
@@ -947,8 +948,9 @@ if(BUILD_TESTING)
     redship_add_test(NAME SharedSongsRule COMMAND redship --test shared-songs-rule)
     # #1587 S1: the Shared Sun's Song and Shared Saria's Song, two more second-word
     # rules: both bits (families, requiring nothing) and keys (off by default, 0 or
-    # 1), the fingerprint, HIDDEN (Generate refuses them until #1587 S7), and the
-    # restore through the API and a real .redsave. ROM-free, generates nothing.
+    # 1), the fingerprint, offered since #1587 stage C (the old hidden answers kept at
+    # RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN, and #1702's hidden bits proven still hidden),
+    # and the restore through the API and a real .redsave. ROM-free, generates nothing.
     redship_add_test(NAME SharedSunSariaRule COMMAND redship --test shared-sun-saria-rule)
     redship_add_test(NAME SharedSongsMerge COMMAND redship --test shared-songs-merge)
     # #1561: under Shuffle Songs Off, armed first-word shared songs stay fixed at
@@ -1822,6 +1824,11 @@ if(BUILD_TESTING)
     # Fix Deku Butler Shock Animation keeps the shock loop (f7ccda83a). Over a calloc'd play
     # state. Pure (no display, no ROM); games/mm/2s2h/mm_upstream_fixes_1754_test.cpp.
     redship_add_test(NAME MMUpstreamFixes1754 COMMAND redship --test mm-upstream-fixes-1754)
+    # #1754: Song of Soaring (2Ship e3bfae008 + 74e519def) and Bank Reward (2Ship 2056ebc7a)
+    # hint options: live checkbox descriptors, HintSources Listed/Resolve/Legacy parity, and
+    # EnTimeTag/BankSignHint OnOpenText hooks over a calloc'd play state with a three-row
+    # messageTableNES. Pure (no display, no ROM); games/mm/2s2h/mm_hint_options_1754_test.cpp.
+    redship_add_test(NAME MMHintOptions1754 COMMAND redship --test mm-hint-options-1754)
     # #1587 stage A: under the frozen Shared Sun's Song / Shared Saria's Song MM's real
     # GeneratePools pools no copy of its own (the red gate for that skip: the bag's pair
     # pass would trim a second copy and hide it end to end), and a shared Saria's Song
@@ -2221,6 +2228,13 @@ if(BUILD_TESTING)
     # check reads the play state's collision and is not driven. Display-free and
     # ROM-free.
     redship_add_test(NAME OoTHoverFishing COMMAND redship --test oot-hover-fishing)
+
+    # SoH c642e8c4d (#1732, the gu_pc.c hunks only): without GBI_FLOATS, Mtx is
+    # fixed-point MtxS (int[4][4]) and guMtxIdent called guMtxIdentF(m->m),
+    # writing float bit patterns into it. The row fills a Mtx with 0xCD, calls
+    # guMtxIdent, checks the exact S15.16 identity words and guMtxL2F round-trip,
+    # and locks guMtxF2L/guMtxL2F on -1.5f and 0.25f. Display-free and ROM-free.
+    redship_add_test(NAME OoTGuMtxIdent COMMAND redship --test oot-gu-mtx-ident)
 
     # #1737 (SoH 2af5d2112 #6322): Reworked Targeting. Enhancements/ReworkedTargeting.cpp answers
     # VB_TOGGLE_Z_TARGET_SWITCH_TARGETS and VB_TOGGLE_Z_TARGET_SWITCH_DIRECTION only while the setting is on. The row
@@ -3750,6 +3764,19 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
         LABEL rando
         TIMEOUT 300
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1748: SoH 29948f27a const-reference JSON spoiler parsers (missing optional
+    # sections read as empty without throwing; missing "seed" throws) and SoH
+    # 18f8770ea item tracker section gating (Greg, Jabber Nuts, Fishing Pole).
+    # Same TrackerReachabilityBringUp as OoTLogicGates: rando tier.
+    # games/oot/soh/oot_tracker_spoiler_json_test.cpp.
+    redship_add_test(NAME OoTSpoilerJsonSections COMMAND redship --test oot-spoiler-json-sections
+        LABEL rando
+        TIMEOUT 300
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    redship_add_test(NAME OoTItemTrackerGatedSections COMMAND redship --test oot-item-tracker-gated-sections
+        LABEL rando
+        TIMEOUT 300
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     redship_add_test(NAME MMLogicGates COMMAND redship --test mm-logic-gates
         LABEL rando
         TIMEOUT 300
@@ -3975,7 +4002,8 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
         TIMEOUT 600
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     # #1587 stage A: ONE copy of the Shared Sun's Song and the Shared Saria's Song (both
-    # rules on through their keys, revealed for the test), one real paired generation per
+    # rules on through their keys; offered in production since #1587 stage C, no reveal),
+    # one real paired generation per
     # Shuffle Songs value but Off (stage B's): one bag pair row each, no orphan half, MM's
     # own two rows resolved on, the goal proven. The -anywhere row runs a second
     # generation under Item Pool Plentiful, pinning #1653's OoTMM parity: two pair rows
@@ -5491,8 +5519,8 @@ crossing to refuse (#954).")
         ENVIRONMENT "RSBS_GP_WATCHDOG_SECS=120" "RSBS_GP_FRAMES=300")
     # #1587, the in-game rows of stages T (#1808) and A (#1810): the unshared
     # Minuet row with the Shared Sun's Song and the Shared Saria's Song frozen on
-    # (their keys in memory and the TEST ONLY reveal Combo_ComboItemRules2RevealForTest,
-    # both put back at the verdict; both bits stay inside RSBS_XITEM2_HIDDEN). OoT
+    # (their keys in memory, put back at the verdict; the production mask, no reveal,
+    # since #1587 stage C). OoT
     # is given its own two songs before the Happy Mask Shop door; at PREPARE MM's
     # arrival apply must have given both (the give record), MM's own rows are
     # forced on (Foreign.cpp step 2d) and SariasSongHint registered. The drive

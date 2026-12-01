@@ -306,8 +306,8 @@
 /* #1587 S1: OoTMM's sharedSongSun and sharedSongSarias, two more bits of the
  * SECOND rules word (RSBS_XITEM2_SHARED_SONG_SUN / _SARIAS): the two Sun's Songs,
  * and the two Saria's Songs, one item for both games. Boolean (0/1), DEFAULT 0
- * each, folded into comboSettingsHash only when on. Inside RSBS_XITEM2_HIDDEN
- * until #1587 S7: no row is drawn and Generate refuses a world with either on. */
+ * each, folded into comboSettingsHash only when on. Offered since #1587 stage C
+ * (the rows sit under Randomizer > Cross-Game > Shared Items). */
 #define RSBS_CVAR_COMBO_RANDO_SHARED_SONG_SUN "gCombo.Rando.SharedSongSun"
 #define RSBS_CVAR_COMBO_RANDO_SHARED_SONG_SARIAS "gCombo.Rando.SharedSongSarias"
 /* #1702 C2: the Shared Child's Wallet (operator ruling 2026-11-19: "shared child
@@ -1791,7 +1791,7 @@ inline constexpr ComboKey kComboKeys[] = {
       "ComboItemRules2Record's RSBS_XITEM2_SHARED_SONG_PRELUDE bit (#1169): the two Preludes of Light are one item "
       "for both games (OoTMM sharedSongPrelude); frozen only with the Prelude of Light in MM" },
     // #1587 S1: the Shared Sun's Song and Shared Saria's Song, two more bits of the
-    // second rules word, hidden until #1587 S7 and IDENTITY all the same.
+    // second rules word, offered since #1587 stage C, IDENTITY.
     { RSBS_CVAR_COMBO_RANDO_SHARED_SONG_SUN, ComboKeyClass::Identity,
       "ComboItemRules2Record's RSBS_XITEM2_SHARED_SONG_SUN bit (#1587): the two Sun's Songs are one item for both "
       "games (OoTMM sharedSongSun)" },

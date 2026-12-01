@@ -104,6 +104,7 @@
 
 #include <cctype>
 #include <cstdio>
+#include <cstring>
 #include <functional>
 #include <memory>
 #include <string>
@@ -382,6 +383,10 @@ extern "C" int OoT_ComboSettingsRows_RunHeadless(void) {
         { COMBO_SETTING_SHARED_SWIM, WIDGET_CHECKBOX, "" },
         // #1069: the Shared Song of Time, the lens's shape.
         { COMBO_SETTING_SHARED_SONG_TIME, WIDGET_CHECKBOX, "" },
+        // #1587 stage C: the Shared Sun's Song and Shared Saria's Song, the lens's
+        // shape over a bit of the second rules word.
+        { COMBO_SETTING_SHARED_SONG_SUN, WIDGET_CHECKBOX, "" },
+        { COMBO_SETTING_SHARED_SONG_SARIAS, WIDGET_CHECKBOX, "" },
         // #968: the three shared arrows, the lens's shape.
         { COMBO_SETTING_SHARED_ARROW_FIRE, WIDGET_CHECKBOX, "" },
         { COMBO_SETTING_SHARED_ARROW_ICE, WIDGET_CHECKBOX, "" },
@@ -704,11 +709,12 @@ extern "C" int OoT_ComboSettingsRows_RunHeadless(void) {
             ocarinaRows += retired ? 1 : 0;
             checkboxes += pageRow.first->type == WIDGET_CHECKBOX ? 1 : 0;
         }
-        ROWS_CHECK(checkboxes == 41,
-                   "the Cross-Game Rules page has %d checkbox row(s); the forty-one expected are the Shared Kokiri "
+        ROWS_CHECK(checkboxes == 43,
+                   "the Cross-Game Rules page has %d checkbox row(s); the forty-three expected are the Shared Kokiri "
                    "Sword (#886), the Shared Shields (#1068), the Shared Lens of Truth (#1065), Shared Epona's Song "
                    "and Shared Song of Storms (#1066), the Shared Ocarina Buttons (#1067), the Shared Song of Time "
-                   "(#1069), Shared Fire, Ice and Light Arrows (#968), the Shared Bottles (#970), the Shared Goron, "
+                   "(#1069), the Shared Sun's Song and Shared Saria's Song (#1587), Shared Fire, Ice and Light "
+                   "Arrows (#968), the Shared Bottles (#970), the Shared Goron, "
                    "Zora, Keaton and Truth masks and Bunny Hood (#978), the Shared Swim (#1369), the Blast and "
                    "Stone Masks (OoT) and their shared variants (#979), the Gerudo, Skull and Spooky Masks (MM) "
                    "and their shared variants (#980), and the fourteen Cross-Game Songs rows (#1169), after #879 "
@@ -717,8 +723,11 @@ extern "C" int OoT_ComboSettingsRows_RunHeadless(void) {
         // #1169 XW12/XW13/XW14: DRAWN, after each row's PreFunc: all fourteen
         // Cross-Game Songs rows are offered (Combo_ComboItemRule2Offered: the Song of
         // Soaring (OoT) since XW12, the six MM ones since XW13, the seven shared
-        // songs since XW14), so all 41 are drawn at every reveal level. Catches any
-        // Cross-Game Songs row hidden again.
+        // songs since XW14), and the Shared Sun's Song and Shared Saria's Song since
+        // #1587 stage C, so all 43 are drawn on the production mask, at the MM level
+        // and with every rule revealed. At the TEST ONLY level that hides the two
+        // again (the mask before #1587 stage C) 41 are drawn. Catches any row hidden
+        // again, and the two rows' Offered gate removed (43 at the hiding level).
         auto drawnCheckboxes = [&]() {
             int drawn = 0;
             for (PageRow& pageRow : rows) {
@@ -737,15 +746,19 @@ extern "C" int OoT_ComboSettingsRows_RunHeadless(void) {
         const int drawnMM = drawnCheckboxes();
         Combo_ComboItemRules2RevealForTest(1);
         const int drawnRevealed = drawnCheckboxes();
+        Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN);
+        const int drawnSunSariaHidden = drawnCheckboxes();
         Combo_ComboItemRules2RevealForTest(0);
-        ROWS_CHECK(drawn == 41 && drawnMM == 41 && drawnRevealed == 41,
-                   "%d checkbox row(s) are drawn (%d at the MM reveal level, %d with every rule revealed); "
-                   "expected 41 at each (every Cross-Game Songs row offered since XW14)",
-                   drawn, drawnMM, drawnRevealed);
+        ROWS_CHECK(drawn == 43 && drawnMM == 43 && drawnRevealed == 43 && drawnSunSariaHidden == 41,
+                   "%d checkbox row(s) are drawn (%d at the MM reveal level, %d with every rule revealed, %d with the "
+                   "Sun's and Saria's rules hidden); expected 43 at the first three (every Cross-Game Songs row "
+                   "offered since XW14, the Shared Sun's and Saria's Song since #1587 stage C) and 41 at the last",
+                   drawn, drawnMM, drawnRevealed, drawnSunSariaHidden);
         printf("[TEST] leg 1e: %d \"Shared Ocarina\" row(s) and %d checkbox(es) on the page, %d drawn (%d at the MM "
-               "reveal level, %d revealed), expected 0, 41, 41, 41 and 41 (#879, #886, #1068, #1065, #1066, #1067, "
-               "#1069, #968, #970, #978, #1369, #979, #980, #1169)\n",
-               ocarinaRows, checkboxes, drawn, drawnMM, drawnRevealed);
+               "reveal level, %d revealed, %d with the Sun's and Saria's rules hidden), expected 0, 43, 43, 43, 43 "
+               "and 41 (#879, #886, #1068, #1065, #1066, #1067, #1069, #1587, #968, #970, #978, #1369, #979, #980, "
+               "#1169)\n",
+               ocarinaRows, checkboxes, drawn, drawnMM, drawnRevealed, drawnSunSariaHidden);
     }
 
     // ---- Leg 1f: OoTMM's sections, in OoTMM's order (#1101, option C) -------
@@ -764,6 +777,11 @@ extern "C" int OoT_ComboSettingsRows_RunHeadless(void) {
             "Shared Epona's Song",
             "Shared Song of Storms",
             "Shared Song of Time",
+            // #1587 stage C: OoTMM's sharedSongSun and sharedSongSarias (data.ts:3080,
+            // :3280, in its crossGame.songs), placed under Shared Items by ruling 2.7,
+            // after the Shared Song of Time, the Sun's Song first.
+            "Shared Sun's Song",
+            "Shared Saria's Song",
             "Shared Lens of Truth",
             "Shared Goron Mask",
             "Shared Zora Mask",
@@ -814,8 +832,8 @@ extern "C" int OoT_ComboSettingsRows_RunHeadless(void) {
         // The first rank of OoTMM's Cross-Game Masks section (#979); every rank
         // before it is a Shared Items rule. The first rank of Cross-Game Songs
         // (#1169 XW12) ends the masks: derived from the table, so a mask rule added
-        // before it cannot shift the boundary (27 today, after the ten mask rows).
-        const int kFirstCrossGameMaskRank = 17;
+        // before it cannot shift the boundary (29 today, after the ten mask rows).
+        const int kFirstCrossGameMaskRank = 19;
         const int ranks = (int)(sizeof(kOotmmSharedOrder) / sizeof(kOotmmSharedOrder[0]));
         int firstCrossGameSongRank = ranks;
         for (int r = 0; r < ranks; r++) {
@@ -987,6 +1005,117 @@ extern "C" int OoT_ComboSettingsRows_RunHeadless(void) {
         printf("[TEST] leg 1g: %d Cross-Game Songs row(s): the seven extension rows drawn on the production "
                "mask, each with OoTMM's share-a-song advice; the seven shared rows drawn, greyed with their "
                "extension's reason while it is off\n",
+               checked);
+    }
+
+    // ---- Leg 1h: the Shared Sun's Song and Shared Saria's Song (#1587 stage C) ----
+    // Each row is drawn on the production mask under Shared Items, live before
+    // creation (it requires nothing), with its pinned tooltip; its Callback writes
+    // its key (1, then 0); and once a world is frozen it shows the file's SECOND
+    // rules word, greyed with the model's reason. Catches: the row's Callback
+    // dropped (the key never written), a tooltip that drifts (the siblings' "whatever
+    // Ocarina of Time's Shuffle Songs says" would contradict stage B, and an unscoped
+    // "it gives no hint" would contradict OoT's Saria's Hint), and the frozen read
+    // taken from the FIRST word, where 0x4000 / 0x8000 are the Shared Gerudo and
+    // Skull Masks.
+    {
+        static const struct {
+            ComboSettingId id;
+            uint32_t bit;
+            const char* tooltip;
+        } kSunSariaRows[] = {
+            { COMBO_SETTING_SHARED_SONG_SUN, 0x00004000u,
+              "Makes the Sun's Song one song across both games: learning it in either game teaches it to you in the "
+              "other, and Majora's Mask's own Sun's Song option is turned on, so you can play it there. Only one "
+              "Sun's Song is shuffled (with Shuffle Songs Off it stays at its usual Ocarina of Time check)." },
+            { COMBO_SETTING_SHARED_SONG_SARIAS, 0x00008000u,
+              "Makes Saria's Song one song across both games: learning it in either game teaches it to you in the "
+              "other, and Majora's Mask's own Saria's Song option is turned on, so you can play it there; in "
+              "Majora's Mask it gives no hint and is never used up. Only one Saria's Song is shuffled (with Shuffle "
+              "Songs Off it stays at its usual Ocarina of Time check)." },
+        };
+        int checked = 0;
+        for (const auto& s : kSunSariaRows) {
+            const std::string name = RowName(s.id);
+            WidgetInfo* row = nullptr;
+            std::string section;
+            for (PageRow& pageRow : rows) {
+                if (pageRow.first->type == WIDGET_SEPARATOR_TEXT) {
+                    section = pageRow.first->name;
+                } else if (pageRow.first->name == name) {
+                    row = pageRow.first;
+                    break;
+                }
+            }
+            ROWS_CHECK(row != nullptr && row->type == WIDGET_CHECKBOX && row->preFunc != nullptr &&
+                           row->callback != nullptr,
+                       "no Shared Items checkbox named '%s' with a PreFunc and a Callback", name.c_str());
+            if (row == nullptr || row->type != WIDGET_CHECKBOX || row->preFunc == nullptr || row->callback == nullptr) {
+                continue;
+            }
+            ROWS_CHECK(section == "Shared Items", "the row '%s' sits under '%s', expected \"Shared Items\"",
+                       name.c_str(), section.c_str());
+
+            // Before creation, on the production mask: drawn, live, off, its tooltip.
+            ComboContext_Init();
+            Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_NONE);
+            Combo_ComboSettingClear(s.id);
+            RunPreFunc(*row);
+            const std::string tip = row->options->tooltip != nullptr ? row->options->tooltip : "";
+            ROWS_CHECK(!row->isHidden && !row->options->disabled && StagedBool(*row) == 0,
+                       "before creation the row '%s' is hidden %d, disabled %d, staged %d (expected drawn, live, off)",
+                       name.c_str(), row->isHidden ? 1 : 0, row->options->disabled ? 1 : 0, StagedBool(*row));
+            ROWS_CHECK(tip == s.tooltip, "the row '%s' reads '%s', expected '%s'", name.c_str(), tip.c_str(),
+                       s.tooltip);
+
+            // The Callback is the row's only writer: on, then off.
+            int32_t stored = -1;
+            *std::get<bool*>(row->valuePointer) = true;
+            row->callback(*row);
+            ROWS_CHECK(Combo_ComboSettingReadStore(s.id, &stored) && stored == 1, "ticking '%s' stored %d, expected 1",
+                       name.c_str(), (int)stored);
+            RunPreFunc(*row);
+            ROWS_CHECK(StagedBool(*row) == 1, "after ticking, the row '%s' staged %d, expected the key's 1",
+                       name.c_str(), StagedBool(*row));
+            stored = -1;
+            *std::get<bool*>(row->valuePointer) = false;
+            row->callback(*row);
+            ROWS_CHECK(Combo_ComboSettingReadStore(s.id, &stored) && stored == 0,
+                       "unticking '%s' stored %d, expected 0", name.c_str(), (int)stored);
+            Combo_ComboSettingClear(s.id);
+
+            // Frozen: the file's SECOND word, greyed with the model's reason. A paired
+            // identity first, as leg 6 publishes one, so the record reads as a world.
+            for (int firstWordAlias = 0; firstWordAlias < 2; firstWordAlias++) {
+                ComboContext_Init();
+                gComboCtx.sourceIsRando = true;
+                gComboCtx.sharedRandoSeed = 0xC0FFEE58u;
+                gComboCtx.sharedRandoSettingsHash = 0x5EED0058u;
+                gComboCtx.mmProfileDigest = 0x4D4D0058u;
+                ComboSettingsRecord rec;
+                Combo_ComboSettingsDefaults(&rec);
+                ComboItemRulesRecord rules;
+                std::memset(&rules, 0, sizeof(rules));
+                // firstWordAlias 0: the second word holds the bit. 1: only the FIRST
+                // word holds the same value (another rule there), the second is 0.
+                rules.crossItemFlags = firstWordAlias != 0 ? s.bit : 0u;
+                Combo_FreezeComboSettingsEx2(&rec, &rules, firstWordAlias != 0 ? 0u : s.bit);
+                RunPreFunc(*row);
+                const int want = firstWordAlias != 0 ? 0 : 1;
+                ROWS_CHECK(!row->isHidden && StagedBool(*row) == want,
+                           "frozen with %s word %08X, the row '%s' is hidden %d and staged %d, expected drawn and %d",
+                           firstWordAlias != 0 ? "only the first" : "the second", (unsigned)s.bit, name.c_str(),
+                           row->isHidden ? 1 : 0, StagedBool(*row), want);
+                ExpectDecided(*row, name.c_str());
+            }
+            ComboContext_Init();
+            Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_NONE);
+            checked++;
+        }
+        ROWS_CHECK(checked == 2, "%d of the two Shared Sun's / Saria's Song rows checked", checked);
+        printf("[TEST] leg 1h: %d Shared Sun's / Saria's Song row(s) drawn under Shared Items, live before creation "
+               "with their pinned tooltips, written by their Callbacks, and showing the file's second rules word "
+               "once frozen (#1587 stage C)\n",
                checked);
     }
 
@@ -1564,8 +1693,8 @@ extern "C" int OoT_ComboSettingsRows_RunHeadless(void) {
                        "the writer refused the pre-creation value leg 9 needs for '%s'",
                        Combo_ComboSettingLabel((ComboSettingId)i));
         }
-        // #1587 S1: the Shared Sun's Song and Shared Saria's Song keys (no row until
-        // #1587 S7): the Reset button clears them too.
+        // #1587: the Shared Sun's Song and Shared Saria's Song keys (Shared Items rows
+        // since #1587 stage C): the Reset button clears them too.
         ROWS_CHECK(Combo_ComboSettingSet(COMBO_SETTING_SHARED_SONG_SUN, 1) == 1 &&
                        Combo_ComboSettingSet(COMBO_SETTING_SHARED_SONG_SARIAS, 1) == 1,
                    "the writer refused the Shared Sun's Song or Shared Saria's Song value leg 9 needs");
