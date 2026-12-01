@@ -891,12 +891,26 @@ bool Rando::HintArea::ItemLocation(const RandoSaveCheck* checks, RandoItemId ran
     }
     uint8_t game = (uint8_t)GAME_MM;
     uint16_t host = (uint16_t)randoCheckId;
+    ComboSharedHost shared = {};
+    ComboArea sharedArea = { (uint8_t)GAME_MM, (uint8_t)COMBO_AREA_NONE };
+    bool hasSharedArea = false;
     if (randoCheckId == RC_UNKNOWN) {
         // No MM check holds it: it crossed into Hyrule, or it is nowhere.
         const uint16_t ootHost = OoTHostOfItem(randoItemId);
         if (ootHost != 0) {
             game = (uint8_t)GAME_OOT;
             host = ootHost;
+        } else if (Combo_SharedHosts_Find((uint8_t)GAME_MM, (uint16_t)randoItemId, &shared)) {
+            // #1839: a shared family's one copy is OoT's own half on an OoT check
+            // (no crossing row names it), or the file starts with it: the frozen
+            // shared-pair host record names the place and its area (OoTMM's
+            // findItem, hints.ts:272-285: a location, else Link's Pocket).
+            if (shared.hostCheck != 0) {
+                game = shared.hostGame;
+                host = shared.hostCheck;
+            }
+            sharedArea = shared.area;
+            hasSharedArea = true;
         }
     }
     if (outGame != nullptr) {
@@ -906,8 +920,9 @@ bool Rando::HintArea::ItemLocation(const RandoSaveCheck* checks, RandoItemId ran
         *outCheck = host;
     }
     if (outArea != nullptr) {
-        // ReplaceLocation's and ReplaceOoTHostLocation's area ("nowhere" for RC_UNKNOWN).
-        *outArea = Combo_Area_OfCheck(game, host);
+        // ReplaceLocation's and ReplaceOoTHostLocation's area ("nowhere" for RC_UNKNOWN);
+        // a shared copy's area as the record froze it, so it needs no OoT heap (#1839).
+        *outArea = hasSharedArea ? sharedArea : Combo_Area_OfCheck(game, host);
     }
     return !(game == (uint8_t)GAME_MM && randoCheckId == RC_UNKNOWN);
 }

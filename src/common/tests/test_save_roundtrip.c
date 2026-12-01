@@ -917,12 +917,65 @@ TestResult Test_SaveComboLegacyRecord(void) {
                     gComboCtx.sharedResourcesExt2[RSBS_SHARED_RESOURCE_EXT2_CAP - 1].value == 4u,
                 "the third shared-resource block did not read back (slot 0 the bag tier at 3, slot 7 bottles at 4)");
 
+    // #1839 (layout revision 7): a revision-6 record ends at
+    // offsetof(ComboContext, comboSharedHosts). It loads the shared-pair host
+    // record with NO row whatever the live context held (the hints' old answer),
+    // while the third shared-resource block just ahead of it still lands.
+    // Catches the record not zero-extending (the scribble survives) and a member
+    // inserted ahead of it (slot 7 moves).
+    SAVE_ASSERT(RSBS_SAVE_LAYOUT_REVISION >= 7u, "the layout revision is below 7: #1839's append is not counted");
+    SaveTestSeed(tag);
+    gComboCtx.saveWatermark.layoutRevision = 6u; // what a revision-6 build stamped
+    gComboCtx.sharedResourcesExt2[RSBS_SHARED_RESOURCE_EXT2_CAP - 1].kind = (uint8_t)RSBS_SHARED_RES_BOTTLE_COUNT;
+    gComboCtx.sharedResourcesExt2[RSBS_SHARED_RESOURCE_EXT2_CAP - 1].value = 4u;
+    mgr.DeleteSave(0);
+    SAVE_ASSERT(SaveTestWriteCraftedSlot(mgr.SlotPath(0), RSBS_SAVE_VERSION_MIN,
+                                         (uint32_t)offsetof(ComboContext, comboSharedHosts)),
+                "could not write the short v6 slot file that ends before the shared-pair host record");
+    std::memset(&gComboCtx.comboSharedHosts, 0x5A, sizeof(gComboCtx.comboSharedHosts));
+    std::memset(gComboCtx.sharedResourcesExt2, 0, sizeof(gComboCtx.sharedResourcesExt2));
+    SAVE_ASSERT(mgr.Load(0), "Load refused a v6 Tier-1 record written before the shared-pair host record");
+    bool hostsEmpty = true;
+    for (size_t i = 0; i < RSBS_SHARED_HOST_CAP; i++) {
+        const ComboSharedHostRow& row = gComboCtx.comboSharedHosts.rows[i];
+        hostsEmpty = hostsEmpty && row.hostCheck == 0u && row.farId == 0u && row.farGame == 0u && row.area == 0u;
+    }
+    SAVE_ASSERT(hostsEmpty, "a revision-6 Tier-1 record did not load the shared-pair host record EMPTY");
+    SAVE_ASSERT(gComboCtx.sharedResourcesExt2[RSBS_SHARED_RESOURCE_EXT2_CAP - 1].kind ==
+                        (uint8_t)RSBS_SHARED_RES_BOTTLE_COUNT &&
+                    gComboCtx.sharedResourcesExt2[RSBS_SHARED_RESOURCE_EXT2_CAP - 1].value == 4u,
+                "the third shared-resource block just ahead of the host record did not load from the revision-6 "
+                "record");
+
+    // ... and a full-length record carries it: its first and last rows read
+    // back. Catches the record not being written.
+    SaveTestSeed(tag);
+    gComboCtx.comboSharedHosts.rows[0].hostCheck = 0x0123u;
+    gComboCtx.comboSharedHosts.rows[0].farId = 0x0456u;
+    gComboCtx.comboSharedHosts.rows[0].farGame = (uint8_t)GAME_MM;
+    gComboCtx.comboSharedHosts.rows[0].area = 15u;
+    gComboCtx.comboSharedHosts.rows[RSBS_SHARED_HOST_CAP - 1].hostCheck = 0x0789u;
+    gComboCtx.comboSharedHosts.rows[RSBS_SHARED_HOST_CAP - 1].farGame = (uint8_t)GAME_OOT;
+    mgr.DeleteSave(0);
+    SAVE_ASSERT(SaveTestWriteCraftedSlot(mgr.SlotPath(0), RSBS_SAVE_VERSION, (uint32_t)sizeof(ComboContext)),
+                "could not write the full-length v6 slot file with the shared-pair host record");
+    std::memset(&gComboCtx.comboSharedHosts, 0, sizeof(gComboCtx.comboSharedHosts));
+    SAVE_ASSERT(mgr.Load(0), "Load refused a full-length v6 Tier-1 record with the shared-pair host record");
+    SAVE_ASSERT(gComboCtx.comboSharedHosts.rows[0].hostCheck == 0x0123u &&
+                    gComboCtx.comboSharedHosts.rows[0].farId == 0x0456u &&
+                    gComboCtx.comboSharedHosts.rows[0].farGame == (uint8_t)GAME_MM &&
+                    gComboCtx.comboSharedHosts.rows[0].area == 15u &&
+                    gComboCtx.comboSharedHosts.rows[RSBS_SHARED_HOST_CAP - 1].hostCheck == 0x0789u &&
+                    gComboCtx.comboSharedHosts.rows[RSBS_SHARED_HOST_CAP - 1].farGame == (uint8_t)GAME_OOT,
+                "the shared-pair host record did not read back (row 0 {0123, 0456, MM, 15}, row 63 {0789, OoT})");
+
     mgr.DeleteSave(0);
     printf("[TEST] PASS: pre-headroom Tier-1 loads, added fields read as zero, "
            "bytes 672/676/736/824/880/884 still land in their carves, a v6 record that ends before the "
            "warp-song record loads it UNSET, one that ends before the second family word loads it 0, one that "
-           "ends before the crossing pending set loads it empty, and one that ends before the third "
-           "shared-resource block loads it EMPTY\n");
+           "ends before the crossing pending set loads it empty, one that ends before the third "
+           "shared-resource block loads it EMPTY, and one that ends before the shared-pair host record loads no "
+           "row\n");
     return TEST_PASS;
 }
 

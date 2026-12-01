@@ -31,6 +31,7 @@
 #include "../combo_tracker_view.h" // OoT_TrackerAdapter_Register: OoT's check status (H3c)
 #include "../crossing_store.h"     // Combo_Crossings_Replace: an MM item hosted in OoT (H3c)
 #include "../game.h"
+#include "../shared_resources.h" // Combo_SharedFamilyArmedBitOf: the frozen shared rules (#1839)
 #include "../test_runner.h"
 #include "test_named_items.h"
 
@@ -66,6 +67,11 @@ int OoT_TrackerAdapter_TestAuthorWorld(uint32_t seed, uint16_t outIds[3]);
 void OoT_TrackerAdapter_TestReleaseWorld(void);
 int OoT_TrackerAdapter_TestSetCollected(uint16_t rc, int collected);
 int OoT_HintArea_TestSetArea(uint16_t rc, int ra);
+// #1839: OoT's hint pass's answers for an OoT item hosted in MM (3drando/hints.cpp)
+// and the paired-world validator's expectation (3drando/menu.cpp)
+int Rando_HintAreaFromCrossingStore(int item);
+int Rando_HintForeignAreaFromCrossingStore(int item);
+int Rando_TestExpectedForeignArea(int item);
 }
 
 #define CA_ASSERT(cond)                                                    \
@@ -433,6 +439,12 @@ TestResult Test_MmHintAreaText(void) {
 //     (GossipHintText): every OoT host is a candidate after MM's checks, in
 //     insertion order; the purchasable path skips a host OoT has collected; the
 //     text names the MM item and the OoT area.
+//  3. (#1839) A shared family's one copy hosted in the other game, from the frozen
+//     shared-pair host record (H3cSharedPairLegs): the Goron and Zora Masks on
+//     OoT checks are named by their OoT areas; a shared Light Arrows copy on an MM
+//     check makes OoT's hint pass answer Termina and the check's MM area, which the
+//     paired-world validator expects too; with the rule off or no row every answer
+//     is the old one, and a crossing row of the same item still wins.
 // Failures are counted, not returned early, so one run reports every leg.
 //
 // Needs the display-free shared bring-up (OoT's check status names a found
@@ -453,6 +465,119 @@ void H3cCheck(bool ok, const char* what, const char* said) {
 
 bool H3cSaysNoPlace(const char* text) {
     return strstr(text, "Unknown") == nullptr && strstr(text, "nowhere") == nullptr;
+}
+
+/** Freeze a combo record whose first rules word is @p rules1 (no second word),
+ *  as test_shared_sun_saria.c's SsrFreezeWorld2 stamps a world. */
+void H3cFreezeRules1(uint32_t rules1) {
+    ComboSettingsRecord rec;
+    Combo_ComboSettingsDefaults(&rec);
+    ComboItemRulesRecord rules;
+    memset(&rules, 0, sizeof(rules));
+    rules.crossItemFlags = rules1;
+    (void)Combo_FreezeComboSettingsEx2(&rec, &rules, 0u);
+}
+
+/** Author gComboCtx.comboSharedHosts' row @p index. */
+void H3cSharedHostRow(int index, uint16_t hostCheck, uint16_t farId, uint8_t farGame, uint8_t area) {
+    ComboSharedHostRow* row = &gComboCtx.comboSharedHosts.rows[index];
+    row->hostCheck = hostCheck;
+    row->farId = farId;
+    row->farGame = farGame;
+    row->area = area;
+}
+
+/**
+ * Section 3 of MmHintCrossedArea (#1839): MM's static hints name an OoT host of a
+ * first-word shared family's copy (the Goron and Zora Masks, the Transformation
+ * Mask sign's items), and OoT's hint pass names the MM host of a shared Light
+ * Arrows copy (the Ganondorf and Sheik hints), with the paired-world validator
+ * expecting the same area. Leaves the crossing store as it found it (the three
+ * OoT-hosted rows in `hosted`) and the record empty.
+ */
+void H3cSharedPairLegs(const SharedItem& goronMask, const SharedItem& zoraMask, const SharedItem& lightArrows,
+                       const uint16_t ootIds[3], const ComboCrossing hosted[3], uint16_t grotto, ComboArea grottoArea,
+                       ComboArea trailArea, int idMax) {
+    char text[512];
+    const char* const kTmpl = "Last seen {{prepos}} %y{{location}}%w.";
+    const uint32_t kRules = RSBS_XITEM_SHARED_GORON | RSBS_XITEM_SHARED_ZORA | RSBS_XITEM_SHARED_ARROW_LIGHT;
+    const int la = (int)lightArrows.id;
+    // The answer with no row: RA_NONE; the only other answer is RA_TERMINA.
+    memset(&gComboCtx.comboSharedHosts, 0, sizeof(gComboCtx.comboSharedHosts));
+    H3cFreezeRules1(kRules);
+    const int raNoRow = Rando_HintAreaFromCrossingStore(la);
+    H3cCheck(Combo_SharedFamilyArmedBitOf(GAME_MM, goronMask.id) == RSBS_XITEM_SHARED_GORON &&
+                 Combo_SharedFamilyArmedBitOf(GAME_MM, zoraMask.id) == RSBS_XITEM_SHARED_ZORA &&
+                 Combo_SharedFamilyArmedBitOf(GAME_OOT, lightArrows.id) == RSBS_XITEM_SHARED_ARROW_LIGHT,
+             "precondition: the frozen first word does not arm the Goron Mask, the Zora Mask and the Light Arrows", "");
+    // Control (and proof the fixture's MM save holds no mask): no row, nowhere.
+    int len = MM_HintArea_TestItemLocationText(goronMask.id, kTmpl, "{{location}}", text, (int)sizeof(text));
+    H3cCheck(len > 0 && strstr(text, "nowhere") != nullptr, "an empty record does not keep the old \"nowhere\"",
+             len > 0 ? text : "");
+
+    H3cSharedHostRow(0, ootIds[1], goronMask.id, (uint8_t)GAME_MM, trailArea.area);
+    H3cSharedHostRow(1, ootIds[2], zoraMask.id, (uint8_t)GAME_MM, (uint8_t)COMBO_AREA_OOT_GANONS_CASTLE);
+    H3cSharedHostRow(2, grotto, lightArrows.id, (uint8_t)GAME_OOT, grottoArea.area);
+
+    // MM's side: the masks' OoT hosts, in MM's voice.
+    const std::string wantGoron = std::string("Last seen on %y") + Combo_Area_Name(trailArea) + "%w.";
+    len = MM_HintArea_TestItemLocationText(goronMask.id, kTmpl, "{{location}}", text, (int)sizeof(text));
+    printf("[TEST]   the shared Goron Mask hosted in OoT reads \"%s\"\n", len > 0 ? text : "");
+    H3cCheck(len > 0 && strstr(text, wantGoron.c_str()) != nullptr && H3cSaysNoPlace(text),
+             "a shared Goron Mask on an OoT check is not named by its OoT area", len > 0 ? text : "");
+    len = MM_HintArea_TestItemLocationText(zoraMask.id, kTmpl, "{{location}}", text, (int)sizeof(text));
+    printf("[TEST]   the shared Zora Mask hosted in OoT reads \"%s\"\n", len > 0 ? text : "");
+    H3cCheck(len > 0 && strstr(text, "Last seen %yinside Ganon's Castle%w.") != nullptr && H3cSaysNoPlace(text),
+             "a shared Zora Mask on an OoT check is not named by its OoT area", len > 0 ? text : "");
+
+    // OoT's side (the mirror): Termina, and the grotto's MM area, with the
+    // validator expecting exactly what production names.
+    const int raRow = Rando_HintAreaFromCrossingStore(la);
+    const int foreign = Rando_HintForeignAreaFromCrossingStore(la);
+    const int expected = Rando_TestExpectedForeignArea(la);
+    printf("[TEST]   shared Light Arrows hosted in MM: area %d (none %d), MM area %d, validator %d (grotto %u)\n",
+           raRow, raNoRow, foreign, expected, (unsigned)grottoArea.area);
+    H3cCheck(raRow != raNoRow && foreign == (int)grottoArea.area && foreign != (int)COMBO_AREA_NONE,
+             "OoT's hint pass does not name the MM host of a shared Light Arrows copy", "");
+    H3cCheck(expected == foreign, "the paired-world validator expects another MM area than OoT's hint names", "");
+
+    // Control: the rule off, the same rows: every answer is the old one.
+    H3cFreezeRules1(0u);
+    len = MM_HintArea_TestItemLocationText(goronMask.id, kTmpl, "{{location}}", text, (int)sizeof(text));
+    H3cCheck(len > 0 && strstr(text, "nowhere") != nullptr, "a row read with the shared rule off", len > 0 ? text : "");
+    H3cCheck(Rando_HintAreaFromCrossingStore(la) == raNoRow &&
+                 Rando_HintForeignAreaFromCrossingStore(la) == (int)COMBO_AREA_NONE,
+             "OoT's hint pass read a shared row with the shared rule off", "");
+    H3cFreezeRules1(kRules);
+
+    // Control: a crossing row still wins over the record (the extension without
+    // sharing places the Light Arrows as an ordinary crossing). The store is
+    // frozen with three rows, so it is cleared before the four-row set.
+    uint16_t grotto2 = 0;
+    for (int id = 1; id < idMax && grotto2 == 0; id++) {
+        int isEnemyDrop = 0;
+        const ComboArea a = Combo_Area_OfCheck((uint8_t)GAME_MM, (uint16_t)id);
+        if (MM_HintArea_TestCheckRow((uint16_t)id, &isEnemyDrop) && a.area != COMBO_AREA_NONE &&
+            a.area != grottoArea.area) {
+            grotto2 = (uint16_t)id;
+        }
+    }
+    const uint8_t grotto2Area = Combo_Area_OfCheck((uint8_t)GAME_MM, grotto2).area;
+    ComboCrossing mmRows[1];
+    memset(mmRows, 0, sizeof(mmRows));
+    mmRows[0].hostCheck = grotto2;
+    mmRows[0].itemClass = (uint16_t)RSBS_ITEMCLASS_PROGRESSION;
+    mmRows[0].item = lightArrows;
+    Combo_Crossings_Clear();
+    const int replaced = Combo_Crossings_Replace(hosted, 3, mmRows, 1);
+    H3cCheck(grotto2 != 0 && replaced == 4, "the crossing-row control's store did not take its four rows", "");
+    H3cCheck(Rando_HintAreaFromCrossingStore(la) == raRow &&
+                 Rando_HintForeignAreaFromCrossingStore(la) == (int)grotto2Area &&
+                 Rando_TestExpectedForeignArea(la) == (int)grotto2Area,
+             "a crossing row of the Light Arrows did not win over the shared-pair host record", "");
+    Combo_Crossings_Clear();
+    H3cCheck(Combo_Crossings_Replace(hosted, 3, NULL, 0) == 3, "the leg's crossing store did not go back", "");
+    memset(&gComboCtx.comboSharedHosts, 0, sizeof(gComboCtx.comboSharedHosts));
 }
 
 /** The RandomizerArea whose OoT-half area is `area`, or -1. */
@@ -511,6 +636,14 @@ TestResult MmHintCrossedArea_RunHeadless(void) {
     CA_ASSERT(TestNamedItem((uint8_t)GAME_MM, "Oath to Order", &oath));
     CA_ASSERT(TestNamedItem((uint8_t)GAME_MM, "Odolwa's Remains", &odolwa));
     CA_ASSERT(TestNamedItem((uint8_t)GAME_MM, "Bottle With Gold Dust", &goldDust));
+    // #1839: two shared families of the first rule word (MM's halves) and the
+    // Light Arrows (OoT's half), for the shared-pair legs (section 3).
+    SharedItem goronMask;
+    SharedItem zoraMask;
+    SharedItem lightArrows;
+    CA_ASSERT(TestNamedItem((uint8_t)GAME_MM, "Goron Mask", &goronMask));
+    CA_ASSERT(TestNamedItem((uint8_t)GAME_MM, "Zora Mask", &zoraMask));
+    CA_ASSERT(TestNamedItem((uint8_t)GAME_OOT, "Light Arrows", &lightArrows));
     uint16_t grotto = 0;
     for (int id = 1; id < idMax && grotto == 0; id++) {
         int isEnemyDrop = 0;
@@ -673,6 +806,13 @@ TestResult MmHintCrossedArea_RunHeadless(void) {
                          "a stone does not name the MM item and its OoT area", len > 0 ? text : "");
             }
         }
+
+        // ---- 3. #1839: a shared family's one copy hosted in the other game -------
+        // No MM check holds either mask and no crossing row names one; the frozen
+        // shared-pair host record is the only place that says where they are.
+        // The fixture's checks hold crossings or MM's own item too, which no real
+        // world allows, but these assertions read text and areas only.
+        H3cSharedPairLegs(goronMask, zoraMask, lightArrows, ootIds, hosted, grotto, grottoArea, trailArea, idMax);
     } else {
         printf("[TEST] FAIL: the fixture did not build (OoT areas %d/%d/%d, crossings %d)\n", forestArea.area,
                trailArea.area, ganonArea.area, Combo_Crossings_Count(GAME_OOT));

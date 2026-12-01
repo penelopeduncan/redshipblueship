@@ -467,6 +467,9 @@ void Context_InvalidateSessionState(ComboSeedStampPolicy seedPolicy) {
     // creation record, at Generate, before the file-create invalidation), so it is
     // KEPT with them; without that the creation would wipe its own output.
     const ComboOoTWarpRecord savedComboOoTWarps = gComboCtx.comboOoTWarps;
+    // #1839: the shared-pair host record is written by the same creation
+    // (OoT_Creation_FinishPairedHalf, a creation record), so it is KEPT with them.
+    const ComboSharedHostRecord savedComboSharedHosts = gComboCtx.comboSharedHosts;
 
     // Frozen blobs and shadow copies in one call — they are the same storage
     // (FrozenStateManager::ClearFrozenState memsets the buffer AND clears
@@ -544,6 +547,8 @@ void Context_InvalidateSessionState(ComboSeedStampPolicy seedPolicy) {
         // as damage at the next compare (#1169 XW2).
         gComboCtx.comboItemRules2 = savedComboItemRules2;
         gComboCtx.comboOoTWarps = savedComboOoTWarps; // #1169 XW7
+        // #1839: the shared-pair host record, the same creation's.
+        gComboCtx.comboSharedHosts = savedComboSharedHosts;
         // The crossing store (ADR 0010 O7) is KEPT by not being cleared: it
         // lives outside gComboCtx, so the ComboContext_Init above never touched
         // it. Same author and same moment as the stamp; see

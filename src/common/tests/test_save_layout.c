@@ -106,12 +106,21 @@ TestResult Test_SaveLayoutPins(void) {
                            mismatches); // #1635
     RSBS_LAYOUT_PIN_REPORT(RSBS_PIN_COMBO_SHARED_RES_EXT2, offsetof(ComboContext, sharedResourcesExt2),
                            mismatches); // #1702 C7
+    RSBS_LAYOUT_PIN_REPORT(RSBS_PIN_COMBO_SHARED_HOSTS, offsetof(ComboContext, comboSharedHosts), mismatches); // #1839
     RSBS_LAYOUT_PIN_REPORT(RSBS_PIN_COMBO_CONTEXT_SIZEOF, sizeof(ComboContext), mismatches);
     // #1702 C7's append is counted: the third shared-resource block is layout
     // revision 6. Catches the revision left at 5 (an older build would read a
     // revision-6 file without the block instead of refusing it).
     if (RSBS_SAVE_LAYOUT_REVISION < 6u) {
         printf("[TEST] FAIL: RSBS_SAVE_LAYOUT_REVISION is %u, want 6 or later (#1702 C7 appended a block)\n",
+               (unsigned)RSBS_SAVE_LAYOUT_REVISION);
+        failures++;
+    }
+    // #1839's append is counted: the shared-pair host record is layout revision
+    // 7. Catches the revision left at 6 (an older build would read a revision-7
+    // file without the record instead of refusing it).
+    if (RSBS_SAVE_LAYOUT_REVISION < 7u) {
+        printf("[TEST] FAIL: RSBS_SAVE_LAYOUT_REVISION is %u, want 7 or later (#1839 appended a record)\n",
                (unsigned)RSBS_SAVE_LAYOUT_REVISION);
         failures++;
     }

@@ -613,10 +613,27 @@ extern "C" int OoT_Rando_Foreign_HostCollected(uint16_t rc) {
 }
 
 /**
+ * #1839: the MM check that holds the one copy of the shared family whose OoT half
+ * is `rg`, when a frozen shared rule arms it and the copy is MM's own half (the
+ * shared-pair host record, crossing_store.h), or 0. A STARTED family has no check
+ * and answers 0 here, so OoT's own Link's Pocket rule (#1435) stays the one that
+ * names it.
+ */
+static int OoTSharedPairMMHost(int rg) {
+    ComboSharedHost shared = {};
+    if (rg <= 0 || rg > 0xFFFF || !Combo_SharedHosts_Find((uint8_t)GAME_OOT, (uint16_t)rg, &shared)) {
+        return 0;
+    }
+    return shared.hostCheck != 0 ? (int)shared.hostCheck : 0;
+}
+
+/**
  * Does the crossing store host OoT item `rg` on an MM check (the single-bag fill
  * put it in Termina)? Read by OoT's hint pass (3drando/hints.cpp), which runs in
  * OoT's remainder AFTER the creation captured the crossings, so an item hint whose
- * target is not at any OoT location can say where it is (PR #743 review).
+ * target is not at any OoT location can say where it is (PR #743 review). #1839:
+ * also when `rg` is a shared family's OoT half whose one copy is MM's own half on
+ * an MM check (the shared-pair host record, captured beside the crossings).
  */
 extern "C" int OoT_Combo_ItemHostedInMM(int rg) {
     for (int i = 0; i < Combo_Crossings_Count(GAME_MM); ++i) {
@@ -626,14 +643,15 @@ extern "C" int OoT_Combo_ItemHostedInMM(int rg) {
             return 1;
         }
     }
-    return 0;
+    return OoTSharedPairMMHost(rg) != 0 ? 1 : 0;
 }
 
 /**
  * #575 H3a: the MM check that hosts OoT item `rg` in the crossing store, the first
  * such row in insertion order (an item the fill placed more than once is named by
  * its first host), or 0 when the store hosts it nowhere in MM (no row has host 0).
- * Read by OoT's hint pass under the same gate as OoT_Combo_ItemHostedInMM.
+ * Read by OoT's hint pass under the same gate as OoT_Combo_ItemHostedInMM. #1839:
+ * with no crossing row, the MM host of `rg`'s shared family copy, if any.
  */
 extern "C" int OoT_Combo_MMHostOfItem(int rg) {
     for (int i = 0; i < Combo_Crossings_Count(GAME_MM); ++i) {
@@ -643,7 +661,7 @@ extern "C" int OoT_Combo_MMHostOfItem(int rg) {
             return (int)row.hostCheck;
         }
     }
-    return 0;
+    return OoTSharedPairMMHost(rg);
 }
 
 // ComboLogicEngineOoT.cpp: 1 while OoT's remainder hints the paired world just
@@ -989,21 +1007,37 @@ extern "C" int OoT_ComboLogic_FinishGeneralPass(int writeSpoiler);
  * @return the number of crossings stored (>= 0); negative when the creation must
  *         fail (-1 the store refused the crossings, -2 OoT's remainder could not
  *         run, -3 the warp-song record could not be frozen while a Majora's Mask
- *         warp-song rule is on, #1169 XW12). On failure the store is left empty.
+ *         warp-song rule is on, #1169 XW12, -4 the shared-pair host record
+ *         overflowed, #1839). On failure the store and the shared-pair host
+ *         record are left empty.
  */
 extern "C" int OoT_Creation_FinishPairedHalf(int writeSpoiler) {
     // #1169 XW7: no previous world's warp-song record survives a step that fails
     // below (Combo_SingleBag_Run clears comboWoth per attempt the same way).
     Combo_OoTWarpRecord_Clear(&gComboCtx.comboOoTWarps);
+    // #1839: nor a previous world's shared-pair host record.
+    memset(&gComboCtx.comboSharedHosts, 0, sizeof(gComboCtx.comboSharedHosts));
     const int crossings = Combo_Crossings_CaptureFromCoordinator();
     if (crossings < 0) {
         fprintf(stderr, "[OoT] creation: the crossing store refused the single bag's crossings (%s)\n",
                 Combo_Crossings_StatusName(crossings));
         return -1;
     }
+    // #1839: where each shared family's one copy sits, captured from the same
+    // tables BEFORE OoT's remainder, whose hint pass reads it (OoT_Combo_MMHostOfItem)
+    // to name a shared copy hosted in Majora's Mask. Reads the tables and the area
+    // adapters only (OoT's areas exist: SetAreas ran before the deferral seam), draws
+    // nothing.
+    if (Combo_SharedHosts_Capture(&gComboCtx.comboSharedHosts) < 0) {
+        fprintf(stderr, "[OoT] creation: the shared-pair host record overflowed\n");
+        Combo_Crossings_Clear();
+        memset(&gComboCtx.comboSharedHosts, 0, sizeof(gComboCtx.comboSharedHosts));
+        return -4;
+    }
     if (OoT_ComboLogic_FinishGeneralPass(writeSpoiler) != 0) {
         fprintf(stderr, "[OoT] creation: OoT's remainder after the single-bag fill could not run\n");
         Combo_Crossings_Clear();
+        memset(&gComboCtx.comboSharedHosts, 0, sizeof(gComboCtx.comboSharedHosts));
         return -2;
     }
     // #1169 XW7: the remainder created this world's entrance overrides and
@@ -1025,6 +1059,7 @@ extern "C" int OoT_Creation_FinishPairedHalf(int writeSpoiler) {
                         "could not be frozen; the creation fails (#1169 XW12)\n");
         Combo_Crossings_Clear();
         Combo_OoTWarpRecord_Clear(&gComboCtx.comboOoTWarps);
+        memset(&gComboCtx.comboSharedHosts, 0, sizeof(gComboCtx.comboSharedHosts));
         return -3;
     }
     return crossings;

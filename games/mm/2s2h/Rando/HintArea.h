@@ -63,9 +63,10 @@ bool HasArea(RandoCheckId randoCheckId);
 /** #575 H3c: replace `key` in `*msg` with where MM item `randoItemId` is: the
  *  MM check Rando::FindItemPlacement finds, as ReplaceLocation names it, or,
  *  when no MM check holds it, the area of the OoT check that hosts it (the
- *  first OoT-hosted row of the crossing store carrying it, insertion order).
- *  The static hints (Oath, remains, Hookshot, gold dust) fill their location
- *  through it. Defined in HintAreaSingleExe.cpp. */
+ *  first OoT-hosted row of the crossing store carrying it, insertion order, or
+ *  for a shared family's copy the shared-pair host record, #1839; ItemLocation).
+ *  The static hints (Oath, remains, Hookshot, gold dust, Song of Soaring) fill
+ *  their location through it. Defined in HintAreaSingleExe.cpp. */
 void ReplaceItemLocation(std::string* msg, const char* key, RandoItemId randoItemId);
 
 /** #1475: ReplaceItemLocation over the save table `checks` (a SaveContext
@@ -77,9 +78,13 @@ void ReplaceItemLocation(const RandoSaveCheck* checks, std::string* msg, const c
 /** #1475: where ReplaceItemLocation(checks, ...) says MM item `randoItemId` is,
  *  as data: the MM check holding it in `checks` (Rando::FindItemPlacement's rule,
  *  the first in check order), or else the OoT host the crossing store puts it on,
- *  in `*outGame` / `*outCheck` (either may be NULL), and the area the text names
- *  in `*outArea` (may be NULL; "nowhere" when no check holds it). False when no
- *  check of either game holds it. */
+ *  or else (#1839) the OoT check holding the one copy of the shared family
+ *  `randoItemId` belongs to (the frozen shared-pair host record, crossing_store.h,
+ *  only while a frozen shared rule arms it), in `*outGame` / `*outCheck` (either
+ *  may be NULL), and the area the text names in `*outArea` (may be NULL; for a
+ *  shared copy the area the record froze, {GAME_MM, COMBO_AREA_POCKET} for a
+ *  shared family the file starts with, and "nowhere" when nothing holds it).
+ *  False when no check of either game holds it. */
 bool ItemLocation(const RandoSaveCheck* checks, RandoItemId randoItemId, uint8_t* outGame, uint16_t* outCheck,
                   ComboArea* outArea);
 

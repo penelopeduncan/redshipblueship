@@ -139,7 +139,12 @@
 //      the third shared-resource block) after crossingPendingOoT at offset 2976
 //      (ADR 0009 claim 25); sizeof(ComboContext) 2976 -> 3008; a revision-5
 //      record zero-extends to eight EMPTY slots.
-#define RSBS_SAVE_LAYOUT_REVISION 6u
+//   7  #1839 appends ComboContext.comboSharedHosts (ComboSharedHostRecord, 64
+//      six-byte rows: where each shared family's one copy sits in the other game)
+//      after sharedResourcesExt2 at offset 3008 (ADR 0009 claim 26);
+//      sizeof(ComboContext) 3008 -> 3392; a revision-6 record zero-extends to no
+//      row, the hints' old answer.
+#define RSBS_SAVE_LAYOUT_REVISION 7u
 #define RSBS_SAVE_ENDIAN_LE 1
 #define RSBS_SAVE_MAX_SLOTS 3 // matches each game's MaxFiles
 
