@@ -196,6 +196,7 @@ games/oot/soh/oot_shuffled_fairy_test.cpp
 games/oot/soh/oot_butterfly_fairy_test.cpp
 games/oot/soh/oot_mask_shop_night_door_test.cpp
 games/oot/soh/oot_dark_link_fixes_test.cpp
+games/oot/soh/oot_enemy_rando_cleanup_test.cpp
 games/oot/soh/oot_camera_targeting_options_test.cpp
 games/oot/soh/oot_upstream_small_fixes_test.cpp
 games/oot/soh/oot_tracker_spoiler_json_test.cpp

@@ -1921,6 +1921,16 @@ static TestResult Test_OoTDarkLinkFixes(void) {
     return OoT_DarkLinkFixes_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+extern "C" int OoT_EnemyRandoCleanup_RunHeadless(void);
+static TestResult Test_OoTEnemyRandoCleanup(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_EnemyRandoCleanup_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // Backport #1753 (SoH 236c9c81f, 5c55c01c6, cca66cdc5): the Bombchu Bowling, frogs' Ocarina game and Shooting
 // Gallery options are GameInteractor_Should hooks. Body in games/oot/soh/oot_minigame_hookify_test.cpp; return 0
 // on pass. The display-free shared bring-up, because the row writes and clears the option CVars.
@@ -12080,6 +12090,12 @@ const TestDescriptor gTests[] = {
       "enemy randomizer, Crowd Control or Sail is on and only then, Link is never refused, and the Gerudo Fighter "
       "labels read Gerudo Thief (SoH #7054, #7272)",
       Test_OoTDarkLinkFixes },
+    // Backport #1852: display-free and ROM-free; restores RandomizedEnemies,
+    // BetterDebugWarpScreenMQMode and the current game on pass or fail.
+    { "oot-enemy-rando-cleanup",
+      "Enemy rando GameInteractor_Should dispatch replaces Actor_Spawn canRandomize and leaves ActorEntry unmutated "
+      "(SoH b35883e1f, upstream PR 6327; ccdd8e63f, upstream PR 6395)",
+      Test_OoTEnemyRandoCleanup },
     // Backport #1753: display-free and ROM-free; restores the thirteen option
     // CVars (cleared, never stored, when unset), OoT_gPlayState, the age, the
     // frog pointers, the hooks and the current game.
