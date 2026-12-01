@@ -2154,6 +2154,10 @@ if(BUILD_TESTING)
     # actors pass: options off -> every answer vanilla; one leg per moved
     # behaviour (ten) with the option on. Display-free and ROM-free.
     redship_add_test(NAME OoTMinigameHookify COMMAND redship --test oot-minigame-hookify)
+    # Backport #1847 (slice of #1751; SoH 1c58bcc3e, 65ffd5445): Ivan the Fairy
+    # ShipInit registration, immediate despawn on toggle-off, and ShouldActorUpdate
+    # distance patch/clamp for far pots and crates. Display-free and ROM-free.
+    redship_add_test(NAME OoTIvanCoop COMMAND redship --test oot-ivan-coop)
 
     # SoH c93b6188c (#1748): a swim void without Swim moves the respawn to the
     # entrance's position and now also to the entrance's room. The row drives
