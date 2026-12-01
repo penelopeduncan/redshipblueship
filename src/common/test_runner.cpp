@@ -471,6 +471,11 @@ int MM_TingleMapDisplay_RunHeadless(void);
 // frames, and Faster Song Playback leaves a falling song alone. Needs the
 // display-free shared bring-up first (it runs MM_Rando_Init). Return 0 on pass.
 int MM_OcarinaDive_RunHeadless(void);
+// #1843 (games/mm/2s2h/mm_fierce_deity_sheaths_test.cpp, 2Ship upstream PR 1606 /
+// upstream PR 1623): the always-on Fierce Deity sheaths registrant is linked and leaves
+// human Link and unmodded Fierce Deity sheathDLists unchanged. Needs the display-free
+// shared bring-up first (it runs MM_Rando_Init). Return 0 on pass.
+int MM_FierceDeitySheaths_RunHeadless(void);
 // The curated MM enhancement keys' liveness evidence
 // (games/mm/2s2h/mm_enhancement_toggles_test.cpp, #682): the EVIDENCE half of the
 // pair above, MM-side because the registries are. Per key: exactly one
@@ -8454,6 +8459,21 @@ static TestResult Test_MMOcarinaDive(void) {
     return MM_OcarinaDive_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// #1843: Fierce Deity sheaths modding hook. Same display-free bring-up as mm-ocarina-dive.
+static TestResult Test_MMFierceDeitySheaths(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    if (OoT_InitSharedContextSubsystems() != 0) {
+        printf("[TEST] FAIL: shared bring-up reported failure\n");
+        return TEST_FAIL;
+    }
+
+    return MM_FierceDeitySheaths_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // #682's evidence half. Same display-free shared bring-up and the same reason as
 // mm-clock-shuffle-songs: it drives MM's registrars through CVarSetInteger +
 // MM_ShipInit_OnCVarChanged, and reads the Ship::Context singleton's
@@ -11907,6 +11927,11 @@ const TestDescriptor gTests[] = {
     { "mm-ocarina-dive",
       "MM's ocarina dive: two grace frames while hovering, no faster song while falling (2Ship #1842)",
       Test_MMOcarinaDive },
+    // #1843. After mm-registrar-coverage for the same reason as mm-ocarina-dive
+    // (it runs MM_Rando_Init); restores the stand-in's fields.
+    { "mm-fierce-deity-sheaths",
+      "MM's Fierce Deity sheaths hook is registered once and leaves unmodded sheathDLists unchanged (#1843)",
+      Test_MMFierceDeitySheaths },
     // The two MM resume-contract tests below mutate process-global state
     // (mm-resume-arena re-inits the MM system arena + heaps; mm-startup-restore
     // scribbles and re-zeroes the unified gSaveContext). Both clean up after
