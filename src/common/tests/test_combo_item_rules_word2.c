@@ -16,7 +16,7 @@
  *   (OoTMM's names, off by default, exactly 0 or 1) and the resolver (a shared
  *   song without its extension resolves off); THE GATE: an unallocated bit and a
  *   shared song alone (every warp-song rule is offered since #1169 XW14; #1587's
- *   two hidden rules are shared-sun-saria-rule's) are refused by the one
+ *   two rules, offered since its stage C, are shared-sun-saria-rule's) are refused by the one
  *   predicate Generate, a seed package's validation and a .redsave load ask, and
  *   from source, Generate asks it before the freeze and the package validation
  *   asks it; the fingerprint (folded only when set, pinned vectors computed
@@ -298,8 +298,8 @@ TestResult ComboItemRulesSecondWord_Run(void) {
         XW2_CHECK(RSBS_XITEM2_SONG_SOARING_OOT == kXw2Soaring && RSBS_XITEM2_SHARED_SONG_SOARING == kXw2SharedSoaring &&
                       RSBS_XITEM2_SONG_PRELUDE_MM == 0x40u && RSBS_XITEM2_SHARED_SONG_PRELUDE == 0x2000u,
                   "a warp-song bit moved; they are .redsave format, append-only");
-        // Only the warp-song rules: #1587's Sun's and Saria's rules are hidden until
-        // #1587 S7, which shared-sun-saria-rule pins.
+        // Only the warp-song rules: #1587's Sun's and Saria's rules (offered since
+        // #1587 stage C) are shared-sun-saria-rule's to pin.
         XW2_CHECK((RSBS_XITEM2_HIDDEN & 0x00003FFFu) == 0u,
                   "since XW14 no warp-song rule is hidden (the seven shared warp songs are offered), not %08X",
                   (unsigned)RSBS_XITEM2_HIDDEN);

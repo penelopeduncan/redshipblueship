@@ -240,12 +240,13 @@ void MwdCheckSunSariaAnchors(const std::string& hooks) {
               "GP_VARIANT_MM_SHARED_SUN_SARIA\n");
     const std::string ootExports = MwpReadSource("games/oot/soh/GameExports_SingleExe.cpp");
     const std::string arm = MwpFunctionBody(ootExports, "static bool MwArmWorld(void)");
-    MWD_CHECK(MwpInOrder(arm, { "IntegrationTest_MMSharedSunSaria()",
-                                "Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_ALL);",
-                                "COMBO_SETTING_SHARED_SONG_SUN", "COMBO_SETTING_SHARED_SONG_SARIAS",
-                                "Combo_ResolveComboItemRules2()" }),
-              "W8: OoT's MwArmWorld does not turn the test reveal on and set both shared Sun/Saria keys before it "
-              "resolves the rules word\n");
+    // #1587 stage C: both rules are offered by the production mask, so the arm sets
+    // their keys with no test reveal, and the row proves the reveal end to end.
+    MWD_CHECK(MwpInOrder(arm, { "IntegrationTest_MMSharedSunSaria()", "COMBO_SETTING_SHARED_SONG_SUN",
+                                "COMBO_SETTING_SHARED_SONG_SARIAS", "Combo_ResolveComboItemRules2()" }) &&
+                  arm.find("Combo_ComboItemRules2RevealForTest") == std::string::npos,
+              "W8: OoT's MwArmWorld does not set both shared Sun/Saria keys before it resolves the rules word, or it "
+              "still turns a test reveal on (since #1587 stage C the production mask offers both)\n");
     const std::string mmExports = MwpReadSource("games/mm/2s2h/GameExports_SingleExe.cpp");
     const std::string tick = MwpFunctionBody(mmExports, "void MM_IntegrationGameplayFrameTick(void)");
     MWD_CHECK(MwpInOrder(tick, { "IntegrationTest_MMSharedSunSaria() ? 3600 : 0", "sGpMMWatchdogFrames == " }),

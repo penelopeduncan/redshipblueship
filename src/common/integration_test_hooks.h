@@ -174,8 +174,8 @@ typedef struct {
  *   GP_VARIANT_MM_SHARED_SUN_SARIA (int-mm-shared-sun-saria; #1587, the in-game
  *       rows of stages T and A): the unshared Minuet variant with the Shared
  *       Sun's Song and the Shared Saria's Song frozen on too (their keys in
- *       memory and the TEST ONLY reveal, Combo_ComboItemRules2RevealForTest, both
- *       put back at the verdict; both bits stay inside RSBS_XITEM2_HIDDEN).
+ *       memory, put back at the verdict; the production mask, no reveal, since
+ *       #1587 stage C).
  *       IntegrationTest_PairedFirstCrossing() and IntegrationTest_MMWarpSongMinuet()
  *       are true for it; IntegrationTest_MMWarpSongMinuetShared() is not. OoT is
  *       given its own two songs before the Happy Mask Shop door; the MM drive

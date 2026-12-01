@@ -138,6 +138,8 @@ static bool comboRuleSharedSongStorms;     // #1066: the item rules' RSBS_XITEM_
 static bool comboRuleSharedOcarinaButtons; // #1067: ComboItemRulesRecord.crossItemFlags' shared-buttons bit
 static bool comboRuleSharedSwim;           // #1369: the item rules' RSBS_XITEM_SHARED_SWIM bit (shuffle-gated)
 static bool comboRuleSharedSongTime;       // #1069: the item rules' RSBS_XITEM_SHARED_SONG_TIME bit
+static bool comboRuleSharedSongSun;        // #1587: the second rules word's RSBS_XITEM2_SHARED_SONG_SUN bit
+static bool comboRuleSharedSongSarias;     // #1587: the second rules word's RSBS_XITEM2_SHARED_SONG_SARIAS bit
 static bool comboRuleSharedArrowFire;      // #968: the item rules' RSBS_XITEM_SHARED_ARROW_FIRE bit
 static bool comboRuleSharedArrowIce;       // #968: the item rules' RSBS_XITEM_SHARED_ARROW_ICE bit
 static bool comboRuleSharedArrowLight;     // #968: the item rules' RSBS_XITEM_SHARED_ARROW_LIGHT bit
@@ -964,6 +966,54 @@ void AddComboRulesWidgets(SohMenu& menu, WidgetPath& path) {
             "Behavior is New Cycle whatever that option says: when the moon falls, a new cycle starts and you keep "
             "your progress. Only one Song of Time is shuffled, whatever Ocarina of Time's Shuffle Songs says; the "
             "song spot it would have taken holds another item."));
+
+    // The Shared Sun's Song and Shared Saria's Song (#1587; OoTMM sharedSongSun,
+    // sharedSongSarias, off by default, data.ts:3080 and :3280, Sun's first).
+    // OoTMM lists them under items.extensions.crossGame.songs; this project puts
+    // them under Shared Items (ruling 2.7 of #1587). The lens row's shape, but
+    // each is a bit of the SECOND rules word, read through the second-word
+    // accessor (first-word 0x4000 and 0x8000 are the shared Gerudo and Skull
+    // Masks), and drawn only while this build offers its rule, as the Cross-Game
+    // Songs rows are (Combo_ComboItemRule2Offered).
+    menu.AddWidget(path, ComboRuleRowName(COMBO_SETTING_SHARED_SONG_SUN), WIDGET_CHECKBOX)
+        .ValuePointer(&comboRuleSharedSongSun)
+        .PreFunc([](WidgetInfo& info) {
+            info.isHidden = !Combo_ComboItemRule2Offered(RSBS_XITEM2_SHARED_SONG_SUN);
+            if (info.isHidden) {
+                return;
+            }
+            const bool decided = Combo_ComboSettingsFrozen();
+            comboRuleSharedSongSun = decided ? Combo_ComboCrossItemRule2(RSBS_XITEM2_SHARED_SONG_SUN)
+                                             : Combo_ComboSettingResolved(COMBO_SETTING_SHARED_SONG_SUN) != 0;
+            ComboRuleApplyDecided(info, decided);
+        })
+        .Callback([](WidgetInfo& info) {
+            Combo_ComboSettingSet(COMBO_SETTING_SHARED_SONG_SUN, comboRuleSharedSongSun ? 1 : 0);
+        })
+        .Options(CheckboxOptions().Tooltip(
+            "Makes the Sun's Song one song across both games: learning it in either game teaches it to you in the "
+            "other, and Majora's Mask's own Sun's Song option is turned on, so you can play it there. Only one Sun's "
+            "Song is shuffled (with Shuffle Songs Off it stays at its usual Ocarina of Time check)."));
+    menu.AddWidget(path, ComboRuleRowName(COMBO_SETTING_SHARED_SONG_SARIAS), WIDGET_CHECKBOX)
+        .ValuePointer(&comboRuleSharedSongSarias)
+        .PreFunc([](WidgetInfo& info) {
+            info.isHidden = !Combo_ComboItemRule2Offered(RSBS_XITEM2_SHARED_SONG_SARIAS);
+            if (info.isHidden) {
+                return;
+            }
+            const bool decided = Combo_ComboSettingsFrozen();
+            comboRuleSharedSongSarias = decided ? Combo_ComboCrossItemRule2(RSBS_XITEM2_SHARED_SONG_SARIAS)
+                                                : Combo_ComboSettingResolved(COMBO_SETTING_SHARED_SONG_SARIAS) != 0;
+            ComboRuleApplyDecided(info, decided);
+        })
+        .Callback([](WidgetInfo& info) {
+            Combo_ComboSettingSet(COMBO_SETTING_SHARED_SONG_SARIAS, comboRuleSharedSongSarias ? 1 : 0);
+        })
+        .Options(CheckboxOptions().Tooltip(
+            "Makes Saria's Song one song across both games: learning it in either game teaches it to you in the "
+            "other, and Majora's Mask's own Saria's Song option is turned on, so you can play it there; in Majora's "
+            "Mask it gives no hint and is never used up. Only one Saria's Song is shuffled (with Shuffle Songs Off it "
+            "stays at its usual Ocarina of Time check)."));
 
     // The Shared Lens of Truth (#1065; OoTMM sharedLens, off by default), the
     // first rule of the cross-game item rules record (#976). The sword row's

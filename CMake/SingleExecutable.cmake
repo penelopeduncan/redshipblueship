@@ -947,8 +947,9 @@ if(BUILD_TESTING)
     redship_add_test(NAME SharedSongsRule COMMAND redship --test shared-songs-rule)
     # #1587 S1: the Shared Sun's Song and Shared Saria's Song, two more second-word
     # rules: both bits (families, requiring nothing) and keys (off by default, 0 or
-    # 1), the fingerprint, HIDDEN (Generate refuses them until #1587 S7), and the
-    # restore through the API and a real .redsave. ROM-free, generates nothing.
+    # 1), the fingerprint, offered since #1587 stage C (the old hidden answers kept at
+    # RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN, and #1702's hidden bits proven still hidden),
+    # and the restore through the API and a real .redsave. ROM-free, generates nothing.
     redship_add_test(NAME SharedSunSariaRule COMMAND redship --test shared-sun-saria-rule)
     redship_add_test(NAME SharedSongsMerge COMMAND redship --test shared-songs-merge)
     # #1561: under Shuffle Songs Off, armed first-word shared songs stay fixed at
@@ -3964,7 +3965,8 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
         TIMEOUT 600
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     # #1587 stage A: ONE copy of the Shared Sun's Song and the Shared Saria's Song (both
-    # rules on through their keys, revealed for the test), one real paired generation per
+    # rules on through their keys; offered in production since #1587 stage C, no reveal),
+    # one real paired generation per
     # Shuffle Songs value but Off (stage B's): one bag pair row each, no orphan half, MM's
     # own two rows resolved on, the goal proven. The -anywhere row runs a second
     # generation under Item Pool Plentiful, pinning the #1653 trim of OoT's spare (#1587
@@ -5479,8 +5481,8 @@ crossing to refuse (#954).")
         ENVIRONMENT "RSBS_GP_WATCHDOG_SECS=120" "RSBS_GP_FRAMES=300")
     # #1587, the in-game rows of stages T (#1808) and A (#1810): the unshared
     # Minuet row with the Shared Sun's Song and the Shared Saria's Song frozen on
-    # (their keys in memory and the TEST ONLY reveal Combo_ComboItemRules2RevealForTest,
-    # both put back at the verdict; both bits stay inside RSBS_XITEM2_HIDDEN). OoT
+    # (their keys in memory, put back at the verdict; the production mask, no reveal,
+    # since #1587 stage C). OoT
     # is given its own two songs before the Happy Mask Shop door; at PREPARE MM's
     # arrival apply must have given both (the give record), MM's own rows are
     # forced on (Foreign.cpp step 2d) and SariasSongHint registered. The drive

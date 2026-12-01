@@ -801,7 +801,7 @@ bool MMItemDeriveGated(const SaveContext* src, int index, ComboItemRow* out) {
 
 // ---- #1169 XW11: Ocarina of Time's warp songs added to Majora's Mask ----------------
 //
-// Zero to six rows right after the Oath to Order, in OoTMM's order (WarpSongsMM.cpp kWarpSongs), each only in a
+// Zero to six rows after the Oath to Order and MM's own Sun's and Saria's Song rows (#1587 stage C), in OoTMM's order (WarpSongsMM.cpp kWarpSongs), each only in a
 // randomizer file whose frozen second rules word has its extension on (Combo_AddedSongRow): a file with every rule
 // off has exactly the rows and indices it had before. Each is MM's own item (its name and MM's note, Items.cpp and
 // MM_WarpSongMM_IconPath), tinted in the colour both trackers give the OoT song (SoH's songMapping, ImGuiUtils.cpp)
@@ -889,6 +889,60 @@ int MMItemSongsEnd(void) {
         return kMMItemRowCount;
     }();
     return sEnd;
+}
+
+// ---- #1587 stage C: Majora's Mask's own Sun's Song and Saria's Song -------------------
+//
+// Zero to two rows right after the Oath to Order and before the added warp songs above, 2Ship's own order
+// (ItemTrackerSettings.cpp: the Oath, then the Sun's Song, then Saria's Song), each only in a randomizer file whose
+// FROZEN option for it (RO_SHUFFLE_SONG_SUN / _SARIA) is on: a file with both off, every paired world with its Shared
+// rule off included (Foreign.cpp step (1a) resolves both PARTIAL rows to their default), has exactly the rows and
+// indices it had before. The Shared Sun's Song / Saria's Song rule turns the option on (step (2d)). Held through the
+// song's quest bit, or, under its shared rule, through the family held now (Combo_SharedFamilies2HeldNow), as the Song
+// of Soaring row is in MMItemDerive; Ocarina of Time's own rows read the same answer, so both games show the song held
+// once either has it (OoTMM item_add.c gives both games' items). Each game keeps its own row (sharedFamily stays 0:
+// the Shared group is first-word only). Not in the catalog, as the added songs are not.
+struct MMItemOwnSongDef {
+    RandoOptionId option;
+    uint32_t quest;
+    RandoItemId rando;
+    uint32_t shared; // its RSBS_XITEM2_* family (second word)
+    const char* slotKey;
+};
+const MMItemOwnSongDef kMMItemOwnSongs[] = {
+    { RO_SHUFFLE_SONG_SUN, (uint32_t)QUEST_SONG_SUN, RI_SONG_SUN, RSBS_XITEM2_SHARED_SONG_SUN, "song_sun" },
+    { RO_SHUFFLE_SONG_SARIA, (uint32_t)QUEST_SONG_SARIA, RI_SONG_SARIA, RSBS_XITEM2_SHARED_SONG_SARIAS, "song_saria" },
+};
+constexpr int kMMItemOwnSongCount = (int)(sizeof(kMMItemOwnSongs) / sizeof(kMMItemOwnSongs[0]));
+
+/** How many of MM's own Sun's and Saria's Song rows the buffer's file shows. */
+int MMItemOwnSongRows(const SaveContext* src) {
+    int n = 0;
+    for (int i = 0; i < kMMItemOwnSongCount; i++) {
+        n += MMItemOptionOn(src, kMMItemOwnSongs[i].option) ? 1 : 0;
+    }
+    return n;
+}
+
+/** Own song row `index` (0-based over the rows shown), or false past the last. */
+bool MMItemDeriveOwnSong(const SaveContext* src, int index, ComboItemRow* out) {
+    for (int i = 0; i < kMMItemOwnSongCount; i++) {
+        const MMItemOwnSongDef& def = kMMItemOwnSongs[i];
+        if (!MMItemOptionOn(src, def.option)) {
+            continue;
+        }
+        if (index == 0) {
+            out->group = "Songs";
+            out->slotKey = def.slotKey;
+            MMItemFillRando(out, def.rando);
+            out->iconAspect = 32.0f / 46.0f; // as MMItemDerive gives every song
+            out->have = CHECK_QUEST_ITEM(def.quest) != 0;
+            out->have = out->have || (Combo_SharedFamilies2HeldNow() & def.shared) != 0u;
+            return true;
+        }
+        index--;
+    }
+    return false;
 }
 
 // ---- #1570: Ocarina of Time's Gerudo, Skull and Spooky Masks added to Majora's Mask ------
@@ -993,7 +1047,8 @@ int MMItemCountFor(const void* buf) {
         return kMMItemRowCount;
     }
     const SaveContext* src = static_cast<const SaveContext*>(buf);
-    return kMMItemRowCount + MMItemAddedMaskRows(src) + MMItemAddedSongRows(src) + MMItemGatedRowCount(src);
+    return kMMItemRowCount + MMItemAddedMaskRows(src) + MMItemOwnSongRows(src) + MMItemAddedSongRows(src) +
+           MMItemGatedRowCount(src);
 }
 
 bool MMItemHasSave(const void* buf) {
@@ -1118,8 +1173,16 @@ bool MMItemRowAt(const void* buf, int index, ComboItemRow* out) {
         }
         index -= addedMasks;
     }
-    // #1169 XW11: the added warp songs after the Oath to Order, only where their frozen rules are on.
+    // #1587 stage C: MM's own Sun's and Saria's Song after the Oath to Order, only where their frozen options are on;
+    // then #1169 XW11: the added warp songs, only where their frozen rules are on.
     const int songsEnd = MMItemSongsEnd();
+    if (index >= songsEnd) {
+        const int own = MMItemOwnSongRows(src);
+        if (index - songsEnd < own) {
+            return MMItemDeriveOwnSong(src, index - songsEnd, out);
+        }
+        index -= own;
+    }
     if (index >= songsEnd) {
         const int added = MMItemAddedSongRows(src);
         if (index - songsEnd < added) {
@@ -1649,7 +1712,9 @@ extern "C" int MM_ItemAdapter_TestPutBlastMask(void* buf, size_t size) {
  * vanilla file carrying the same option bytes. `options` bit 0
  * RO_SHUFFLE_BOSS_SOULS, 1 RO_SHUFFLE_ENEMY_SOULS, 2 RO_SHUFFLE_OWL_STATUES,
  * 3 RO_CLOCK_SHUFFLE, 4 RO_SHUFFLE_SWIM, 5 RO_SHUFFLE_TRIFORCE_PIECES (each
- * RO_GENERIC_YES when set), bit 6 the Clock Town fairy's WEEKEVENTREG_08_80.
+ * RO_GENERIC_YES when set), bit 6 the Clock Town fairy's WEEKEVENTREG_08_80,
+ * bit 7 RO_SHUFFLE_SONG_SUN and bit 8 RO_SHUFFLE_SONG_SARIA (#1587 stage C; each
+ * RO_GENERIC_YES when set, left at 0 otherwise).
  * Returns 1, or 0 as above.
  */
 extern "C" int MM_ItemAdapter_TestAuthorTrackerWorld(void* buf, size_t size, int rando, unsigned options) {
@@ -1672,6 +1737,12 @@ extern "C" int MM_ItemAdapter_TestAuthorTrackerWorld(void* buf, size_t size, int
     }
     if ((options & 0x40u) != 0) {
         info.weekEventReg[WEEKEVENTREG_08_80 >> 8] |= (u8)(WEEKEVENTREG_08_80 & 0xFF);
+    }
+    if ((options & 0x80u) != 0) {
+        r.randoSaveOptions[RO_SHUFFLE_SONG_SUN] = RO_GENERIC_YES;
+    }
+    if ((options & 0x100u) != 0) {
+        r.randoSaveOptions[RO_SHUFFLE_SONG_SARIA] = RO_GENERIC_YES;
     }
     info.skullTokenCount = (12u << 16) | 5u;
     inv.strayFairies[DUNGEON_SCENE_INDEX_WOODFALL_TEMPLE] = 10;
