@@ -115,6 +115,40 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   Items > Ocarina, in the Majora's Mask block; off by default), playing the Sun's Song in Majora's Mask now shows "You
   played the Sun's Song!" with the song's name in yellow, as OoTMM does, instead of an empty text box. Checked by tests
   without a running game; nobody has played it yet.
+- **Two new hint options from 2Ship: Song of Soaring Hint and Bank Reward Hint** (issue #1754). Both are checkboxes on
+  Randomizer > MM Randomizer, under Hints. Both are off by default and act only in a randomizer file. Like the other
+  Majora's Mask randomizer options they are fixed when the file is created: ticking one later does nothing for a file
+  that already exists, and a file made before this version has both off.
+  - **Song of Soaring Hint.** With it on, the engraved stone in Southern Swamp, where the Song of Soaring is normally
+    learned, says "A note is carved into the stone..." and then, in a second box, "What you seek lies" followed by the
+    area that holds the Song of Soaring, with the word that fits the area (in, on, around, inside or at). The stone says
+    this every time you read it, also after you have found the song. If Majora's Mask's song was placed in Ocarina of
+    Time, the stone names that Ocarina of Time area. With Song of Soaring (OoT) on there are two songs, and the stone
+    only points to Majora's Mask's own. With the hint off the stone keeps its usual text. Either way, reading the stone
+    still makes its own check collectable, as before.
+  - **The stone can say "nowhere"** (issue #1839). With Shared Song of Soaring on and songs shuffled, the one shared
+    song can land on an Ocarina of Time check. The stone is then expected to read "What you seek lies nowhere." and the
+    Hint Tracker's row for it names no place. The song itself is placed and works normally. This comes from reading the
+    code; nobody has seen it in a run. The stone is right when the shared song is on a Majora's Mask check and when
+    songs are not shuffled.
+  - **Bank Reward Hint.** With it on, the sign next to the bank in West Clock Town reads "Special Promotion! Deposit
+    5000 Rupees in your account and receive", then the item on the bank's last reward (a Piece of Heart in the original
+    game), and is signed "-Clock Town Bank". The amount reads 1000 while Lower Bank Reward Thresholds is on; it follows
+    the current setting, not the one the file was made with. The sign shows this only while that check is shuffled and
+    not yet collected; otherwise it shows its usual text. If an Ocarina of Time item was placed there, the sign names
+    that item.
+  - **Hint Tracker.** While its option is on, each hint has a row on the Hint Tracker's Locations tab: "Engraving (Song
+    of Soaring)" and "Bank Sign (Bank Reward)". The row shows "???" until you read the hint; then its text shows and it
+    also appears on the Journal tab. The bank sign counts as read only when you read it while it shows the promotion, so
+    its row stays "???" if you collect the reward first.
+  - **Seeds.** In a paired file, turning either option on makes the same seed give a different world. In a Majora's Mask
+    file on its own, the same seed gives the same placements either way. With both off, every seed gives the world it
+    gave before.
+  - **Tested how.** A test runs both text hooks over a made-up message table and checks that each one replaces the text
+    and marks the hint read. The texts themselves (the stone's opening and area, the bank's 5000 or 1000) are checked
+    through the code the hooks use, for items placed in Majora's Mask only. Nobody has read the stone or the sign in the
+    game, so the look of the two text boxes is unchecked, and no test covers a song or a bank item placed in Ocarina of
+    Time.
 
 ### Options and quality of life
 
@@ -270,6 +304,17 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   both. The Sun's Song must show its played text and speed the clock up until past 18:00. Saria's Song must end without
   Majora's Mask's "You can't use that song here" text or any extra prompt, and must still be owned afterwards. No world,
   no placement and no option changes.
+- **Small clean-ups from Ship of Harkinian** (issue #1748). The readers of spoiler logs and of tracker presets no longer
+  copy the whole file each time they read part of it. A solo Ocarina of Time spoiler log that lacks an optional section
+  still loads, and one without its "seed" or "finalSeed" entry is still refused, with only a line in the log, as before.
+  The look-up behind the swim-void respawn in the Ocarina of Time randomizer is simpler and behaves the same. Ship of
+  Harkinian's own Item Tracker window is never shown to players in this build: it stays because its set-up feeds the
+  Item Tracker you do see, and the UI snapshot test draws it for reference. That window now hides Greg outside
+  randomizer files, hides the Fishing Pole, Bean Souls, Jabber Nuts and Ocarina Buttons unless they are shuffled, and
+  hides Overworld Keys unless Lock Overworld Doors is on. Nothing a player sees changes. Two new test rows in the
+  randomizer tier cover part of this: one checks that six of the eight spoiler-log readers accept a log with sections
+  missing and that a log without its seed is refused; the other checks that Greg, Jabber Nuts and the Fishing Pole are
+  left out of that window's main panel when their condition is not met.
 
 # Release notes: v0.5.3-alpha ("Ellen Delta")
 
