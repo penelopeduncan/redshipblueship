@@ -962,6 +962,10 @@ if(BUILD_TESTING)
     # first-word rule off, the matchers widened and a far copy credited at pickup.
     # ROM-free, the rules frozen directly (no Generate, so nothing to reveal).
     redship_add_test(NAME SharedWarpFamilyStorage COMMAND redship --test shared-warp-family-storage)
+    # #1552: a shared family OoT STARTS with becomes one start credit of MM's member
+    # (Combo_SingleBag_StartedSharedCredits), in both rule words, only under its
+    # frozen rule. ROM-free, no generation, nothing installed.
+    redship_add_test(NAME SharedStartCredit COMMAND redship --test shared-start-credit)
     redship_add_test(NAME WarpSongHeld COMMAND redship --test warp-song-held)
     redship_add_test(NAME SharedWarpSongsMerge COMMAND redship --test shared-warp-songs-merge)
     # #1587 S2: the Shared Sun's Song and Shared Saria's Song members (OoTMM
@@ -3436,6 +3440,11 @@ if(BUILD_TESTING)
     # once per round when reached, through the gate, never from a forbidden host.
     # Same stub fixture, same `redship` tier; it generates nothing.
     redship_add_test(NAME ComboLogicFixedCredit COMMAND redship --test combo-logic-fixed-credit)
+    # THE STARTED SHARED FAMILY (#1552): a shared family OoT starts with credits
+    # MM's engine once per round at seeding, behind OoT's crossing gate; an
+    # OoT-origin credit is refused. Same stub fixture, same `redship` tier; it
+    # generates nothing.
+    redship_add_test(NAME ComboLogicStartCredit COMMAND redship --test combo-logic-start-credit)
     # THE HOST GROUPS (ABI 9, #1502): a confined row (MM's Own Dungeon and Song
     # Locations) lands only on its own game's hosts in its group, is drawn first,
     # drops alone as surplus, and a group with more rows than hosts is refused
