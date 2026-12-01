@@ -252,7 +252,8 @@ extern "C" int Soh_PresetMigrations_RunHeadless(const char* sourceDir) {
                           "leg 6: InitOTRImpl must not register updaters individually");
             }
 
-            const std::string handleConfigDrop = PmSliceBetween(otrGlobals, "\nbool SoH_HandleConfigDrop(", "\n}\n");
+            const std::string handleConfigDrop =
+                PmSliceBetween(otrGlobals, "\nbool SoH_HandleConfigDrop(char* filePath) {", "\n}\n");
             PM_ASSERT(!handleConfigDrop.empty(), "leg 6: SoH_HandleConfigDrop must be found once in OTRGlobals.cpp");
             if (!handleConfigDrop.empty()) {
                 const size_t runPos = handleConfigDrop.find("SOH::RunVersionUpdatesFrom(configVersion);");
