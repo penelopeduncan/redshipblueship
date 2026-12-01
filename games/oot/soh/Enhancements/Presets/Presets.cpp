@@ -403,6 +403,32 @@ void DeletePreset(std::string& presetName) {
     presets.erase(presetName);
 }
 
+#ifdef RSBS_SINGLE_EXECUTABLE
+std::vector<std::string> Presets_DeleteInFolderForTest(const std::string& folder, const std::string& name) {
+    if (folder.empty()) {
+        return {};
+    }
+    struct PresetsFolderTestRestore {
+        std::map<std::string, PresetInfo> savedPresets = presets;
+        std::string savedFolder = presetFolder;
+        ~PresetsFolderTestRestore() {
+            presets = savedPresets;
+            presetFolder = savedFolder;
+        }
+    } restore;
+    presets.clear();
+    presetFolder = folder;
+    LoadUserPresets();
+    std::string target = name;
+    DeletePreset(target);
+    std::vector<std::string> remaining;
+    for (const auto& [presetName, info] : presets) {
+        remaining.push_back(presetName);
+    }
+    return remaining;
+}
+#endif
+
 static std::string newPresetName, oldPresetName;
 static bool saveSection[PRESET_SECTION_MAX];
 

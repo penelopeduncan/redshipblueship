@@ -1,0 +1,293 @@
+/**
+ * @file soh_preset_migrations_test.cpp
+ * ROM-free, display-free lock for #1842 (backport packet from #1733: upstream
+ * PRs 7312 and 5994). CTest label "redship", row OoTPresetMigrations in
+ * CMake/SingleExecutable.cmake, dispatch "oot-preset-migrations" in
+ * src/common/test_runner.cpp.
+ *
+ * Legs:
+ *   1. SOH::GetConfigVersion parses uint ConfigVersion or returns the default.
+ *   2. SOH::GetLatestConfigVersion() == 11 (GetVersionUpdaters list).
+ *   3. SOH::RunVersionUpdatesFrom runs updaters > fromVersion only (11 -> no-op;
+ *      10 -> version 11 retires SkipChildZelda/KakarikoGate into
+ *      StartingZeldasLetter + RO_WEIRD_EGG_SKIP_TALON), restoring all 4 CVars.
+ *   4. All nine shipped built-in presets under games/oot/assets/custom/presets/
+ *      parse and carry ConfigVersion == 11.
+ *   5. DeletePreset via Presets_DeleteInFolderForTest deletes the target file
+ *      from disk and leaves sibling presets intact.
+ *   6. Source text call sites in OTRGlobals.cpp (InitOTRImpl,
+ *      SoH_HandleConfigDrop) and Presets.cpp (applyPreset, SavePreset).
+ */
+
+#ifdef RSBS_SINGLE_EXECUTABLE
+
+#include "soh/config/ConfigUpdaters.h"
+#include "Enhancements/Presets/Presets.h"
+#include "soh/Enhancements/randomizer/randomizerTypes.h"
+#include "test_scratch.h"
+
+#include <libultraship/bridge/consolevariablebridge.h>
+#include <nlohmann/json.hpp>
+
+#include <cstdint>
+#include <cstdio>
+#include <exception>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <vector>
+
+namespace {
+
+#define PM_ASSERT(cond, ...)                          \
+    do {                                              \
+        if (!(cond)) {                                \
+            printf("[TEST] FAIL: ");                  \
+            printf(__VA_ARGS__);                      \
+            printf(" (%s:%d)\n", __FILE__, __LINE__); \
+            failures++;                               \
+        }                                             \
+    } while (0)
+
+struct SavedIntCvar {
+    const char* key;
+    bool present;
+    int32_t value;
+};
+
+class ScopedCvarBackup {
+  public:
+    explicit ScopedCvarBackup(const std::vector<const char*>& keys) {
+        mEntries.reserve(keys.size());
+        for (const char* key : keys) {
+            const bool present = (CVarGet(key) != nullptr);
+            const int32_t value = present ? CVarGetInteger(key, 0) : 0;
+            mEntries.push_back({ key, present, value });
+        }
+    }
+
+    ~ScopedCvarBackup() {
+        for (const SavedIntCvar& entry : mEntries) {
+            if (entry.present) {
+                CVarSetInteger(entry.key, entry.value);
+            } else {
+                CVarClear(entry.key);
+            }
+        }
+    }
+
+  private:
+    std::vector<SavedIntCvar> mEntries;
+};
+
+void PmWriteFile(const std::filesystem::path& path, const std::string& text) {
+    std::ofstream out(path, std::ios::binary);
+    out << text;
+}
+
+std::string PmReadSource(const char* sourceDir, const char* relPath) {
+    std::ifstream in(std::string(sourceDir) + "/" + relPath, std::ios::binary);
+    if (!in) {
+        return std::string();
+    }
+    std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    // Normalize CRLF checkouts to LF so function delimiters match uniformly.
+    std::string normalized;
+    normalized.reserve(text.size());
+    for (const char c : text) {
+        if (c != '\r') {
+            normalized += c;
+        }
+    }
+    return normalized;
+}
+
+std::string PmSliceBetween(const std::string& src, const char* start, const char* end) {
+    const size_t at = src.find(start);
+    if (at == std::string::npos || src.find(start, at + 1) != std::string::npos) {
+        return std::string();
+    }
+    const size_t close = src.find(end, at);
+    if (close == std::string::npos) {
+        return std::string();
+    }
+    return src.substr(at, close - at);
+}
+
+} // namespace
+
+extern "C" int Soh_PresetMigrations_RunHeadless(const char* sourceDir) {
+    printf("[TEST] oot-preset-migrations: ConfigVersion migrations, shipped preset stamps, and DeletePreset seam "
+           "(#1842)\n");
+    int failures = 0;
+
+    // Leg 1: SOH::GetConfigVersion (parsed from JSON text so integers are unsigned).
+    try {
+        const nlohmann::json missing = nlohmann::json::parse("{}");
+        const nlohmann::json valid = nlohmann::json::parse("{\"ConfigVersion\": 5}");
+        const nlohmann::json negative = nlohmann::json::parse("{\"ConfigVersion\": -1}");
+        const nlohmann::json asString = nlohmann::json::parse("{\"ConfigVersion\": \"7\"}");
+
+        PM_ASSERT(SOH::GetConfigVersion(missing, 3) == 3,
+                  "leg 1: missing ConfigVersion should return default 3, got %u", SOH::GetConfigVersion(missing, 3));
+        PM_ASSERT(SOH::GetConfigVersion(valid, 3) == 5, "leg 1: ConfigVersion 5 should return 5, got %u",
+                  SOH::GetConfigVersion(valid, 3));
+        PM_ASSERT(SOH::GetConfigVersion(negative, 3) == 3,
+                  "leg 1: negative ConfigVersion should return default 3, got %u", SOH::GetConfigVersion(negative, 3));
+        PM_ASSERT(SOH::GetConfigVersion(asString, 3) == 3,
+                  "leg 1: string ConfigVersion should return default 3, got %u", SOH::GetConfigVersion(asString, 3));
+    } catch (const std::exception& e) {
+        PM_ASSERT(false, "leg 1: unexpected exception: %s", e.what());
+    } catch (...) {
+        PM_ASSERT(false, "leg 1: unexpected non-std exception");
+    }
+
+    // Leg 2: SOH::GetLatestConfigVersion() == 11 (from GetVersionUpdaters, the list InitOTRImpl registers).
+    const uint32_t latestVersion = SOH::GetLatestConfigVersion();
+    PM_ASSERT(latestVersion == 11,
+              "leg 2: expected GetLatestConfigVersion() == 11 (matching GetVersionUpdaters registered by InitOTRImpl), "
+              "got %u",
+              latestVersion);
+
+    // Leg 3: SOH::RunVersionUpdatesFrom over the live CVar store (restoring all 4 v11 keys; never call < 10).
+    {
+        ScopedCvarBackup cvarBackup({
+            "gRandoSettings.SkipChildZelda",
+            "gRandoSettings.StartingZeldasLetter",
+            "gRandoSettings.ShuffleWeirdEgg",
+            "gRandoSettings.KakarikoGate",
+        });
+
+        CVarSetInteger("gRandoSettings.SkipChildZelda", 1);
+        CVarClear("gRandoSettings.StartingZeldasLetter");
+        CVarClear("gRandoSettings.ShuffleWeirdEgg");
+
+        SOH::RunVersionUpdatesFrom(11);
+        PM_ASSERT(CVarGet("gRandoSettings.SkipChildZelda") != nullptr &&
+                      CVarGetInteger("gRandoSettings.SkipChildZelda", 0) == 1,
+                  "leg 3: RunVersionUpdatesFrom(11) must not clear SkipChildZelda");
+        PM_ASSERT(CVarGet("gRandoSettings.StartingZeldasLetter") == nullptr,
+                  "leg 3: RunVersionUpdatesFrom(11) must not set StartingZeldasLetter");
+
+        SOH::RunVersionUpdatesFrom(10);
+        PM_ASSERT(CVarGetInteger("gRandoSettings.StartingZeldasLetter", 0) == 1,
+                  "leg 3: RunVersionUpdatesFrom(10) must set StartingZeldasLetter to 1");
+        PM_ASSERT(CVarGetInteger("gRandoSettings.ShuffleWeirdEgg", -1) == RO_WEIRD_EGG_SKIP_TALON,
+                  "leg 3: RunVersionUpdatesFrom(10) must set ShuffleWeirdEgg to RO_WEIRD_EGG_SKIP_TALON");
+        PM_ASSERT(CVarGet("gRandoSettings.SkipChildZelda") == nullptr,
+                  "leg 3: RunVersionUpdatesFrom(10) must clear SkipChildZelda");
+    }
+
+    // Leg 4: All nine shipped built-in presets parse and carry ConfigVersion == 11.
+    if (sourceDir == nullptr || sourceDir[0] == '\0') {
+        PM_ASSERT(false, "leg 4: sourceDir is null or empty");
+    } else {
+        const std::vector<const char*> builtInPresets = {
+            "Enhancements - Curated First Time Vanilla.json",
+            "Enhancements - Curated Randomizer.json",
+            "Enhancements - Curated Returning Vanilla.json",
+            "Enhancements - Reset to Default.json",
+            "Rando Seed Settings - Advanced.json",
+            "Rando Seed Settings - Beginner.json",
+            "Rando Seed Settings - Hell Mode.json",
+            "Rando Seed Settings - Reset to Default.json",
+            "Rando Seed Settings - Standard.json",
+        };
+        const std::filesystem::path presetDir =
+            std::filesystem::path(sourceDir) / "games" / "oot" / "assets" / "custom" / "presets";
+        for (const char* fileName : builtInPresets) {
+            const std::filesystem::path presetPath = presetDir / fileName;
+            try {
+                std::ifstream ifs(presetPath);
+                PM_ASSERT(ifs.is_open(), "leg 4: failed to open shipped preset %s", fileName);
+                if (ifs.is_open()) {
+                    const nlohmann::json json = nlohmann::json::parse(ifs);
+                    const uint32_t ver = SOH::GetConfigVersion(json, 3);
+                    PM_ASSERT(ver == 11, "leg 4: shipped preset %s must have ConfigVersion == 11, got %u", fileName,
+                              ver);
+                }
+            } catch (const std::exception& e) {
+                PM_ASSERT(false, "leg 4: failed to parse shipped preset %s: %s", fileName, e.what());
+            } catch (...) {
+                PM_ASSERT(false, "leg 4: non-std exception parsing shipped preset %s", fileName);
+            }
+        }
+    }
+
+    // Leg 5: DeletePreset through Presets_DeleteInFolderForTest seam.
+    {
+        const std::filesystem::path dir = rsbs::test::ScratchDir("rsbs_soh_preset_migrations_test");
+        std::error_code ec;
+        std::filesystem::remove_all(dir, ec);
+        std::filesystem::create_directories(dir, ec);
+        PmWriteFile(dir / "RsbsPresetA.json",
+                    "{\n    \"presetName\": \"RsbsPresetA\",\n    \"fileType\": 0,\n    \"blocks\": {}\n}\n");
+        PmWriteFile(dir / "RsbsPresetB.json",
+                    "{\n    \"presetName\": \"RsbsPresetB\",\n    \"fileType\": 0,\n    \"blocks\": {}\n}\n");
+
+        const std::vector<std::string> remaining = Presets_DeleteInFolderForTest(dir.string(), "RsbsPresetA");
+        PM_ASSERT(!std::filesystem::exists(dir / "RsbsPresetA.json"),
+                  "leg 5: RsbsPresetA.json must be removed from disk");
+        PM_ASSERT(std::filesystem::exists(dir / "RsbsPresetB.json"), "leg 5: RsbsPresetB.json must remain on disk");
+        PM_ASSERT(remaining.size() == 1 && remaining[0] == "RsbsPresetB",
+                  "leg 5: expected remaining presets == {\"RsbsPresetB\"}, got %zu entry(s)", remaining.size());
+
+        std::filesystem::remove_all(dir, ec);
+    }
+
+    // Leg 6: Source text call-site checks.
+    if (sourceDir == nullptr || sourceDir[0] == '\0') {
+        PM_ASSERT(false, "leg 6: sourceDir is null or empty");
+    } else {
+        const std::string otrGlobals = PmReadSource(sourceDir, "games/oot/soh/OTRGlobals.cpp");
+        PM_ASSERT(!otrGlobals.empty(), "leg 6: failed to read games/oot/soh/OTRGlobals.cpp");
+        if (!otrGlobals.empty()) {
+            const std::string initOtrImpl = PmSliceBetween(otrGlobals, "\nstatic void InitOTRImpl(", "\n}\n");
+            PM_ASSERT(!initOtrImpl.empty(), "leg 6: InitOTRImpl must be found once in OTRGlobals.cpp");
+            if (!initOtrImpl.empty()) {
+                PM_ASSERT(initOtrImpl.find("SOH::RegisterVersionUpdaters(conf.get());") != std::string::npos,
+                          "leg 6: InitOTRImpl must call SOH::RegisterVersionUpdaters(conf.get())");
+                PM_ASSERT(initOtrImpl.find("RegisterVersionUpdater(std::make_shared") == std::string::npos,
+                          "leg 6: InitOTRImpl must not register updaters individually");
+            }
+
+            const std::string handleConfigDrop = PmSliceBetween(otrGlobals, "\nbool SoH_HandleConfigDrop(", "\n}\n");
+            PM_ASSERT(!handleConfigDrop.empty(), "leg 6: SoH_HandleConfigDrop must be found once in OTRGlobals.cpp");
+            if (!handleConfigDrop.empty()) {
+                const size_t runPos = handleConfigDrop.find("SOH::RunVersionUpdatesFrom(configVersion);");
+                const size_t updatePos = handleConfigDrop.find("Rando::Settings::GetInstance()->UpdateAllOptions();");
+                PM_ASSERT(runPos != std::string::npos && updatePos != std::string::npos && runPos < updatePos,
+                          "leg 6: SoH_HandleConfigDrop must call SOH::RunVersionUpdatesFrom(configVersion) before "
+                          "UpdateAllOptions");
+            }
+        }
+
+        const std::string presetsCpp = PmReadSource(sourceDir, "games/oot/soh/Enhancements/Presets/Presets.cpp");
+        PM_ASSERT(!presetsCpp.empty(), "leg 6: failed to read games/oot/soh/Enhancements/Presets/Presets.cpp");
+        if (!presetsCpp.empty()) {
+            const std::string applyPresetBody = PmSliceBetween(presetsCpp, "\nvoid applyPreset(", "\n}\n");
+            PM_ASSERT(!applyPresetBody.empty(), "leg 6: applyPreset must be found once in Presets.cpp");
+            if (!applyPresetBody.empty()) {
+                const size_t runPos = applyPresetBody.find("SOH::RunVersionUpdatesFrom(presetVersion);");
+                const size_t initPos = applyPresetBody.find("ShipInit::InitAll();");
+                PM_ASSERT(runPos != std::string::npos && initPos != std::string::npos && runPos < initPos,
+                          "leg 6: applyPreset must call SOH::RunVersionUpdatesFrom(presetVersion) before "
+                          "ShipInit::InitAll()");
+            }
+
+            const std::string savePresetBody = PmSliceBetween(presetsCpp, "\nvoid SavePreset(", "\n}\n");
+            PM_ASSERT(!savePresetBody.empty(), "leg 6: SavePreset must be found once in Presets.cpp");
+            if (!savePresetBody.empty()) {
+                PM_ASSERT(savePresetBody.find("[\"ConfigVersion\"] = SOH::GetLatestConfigVersion();") !=
+                              std::string::npos,
+                          "leg 6: SavePreset must stamp [\"ConfigVersion\"] = SOH::GetLatestConfigVersion()");
+            }
+        }
+    }
+
+    printf("[TEST] oot-preset-migrations: %s (%d failure(s))\n", failures == 0 ? "PASS" : "FAIL", failures);
+    return failures;
+}
+
+#endif // RSBS_SINGLE_EXECUTABLE

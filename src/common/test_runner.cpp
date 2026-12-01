@@ -7359,6 +7359,27 @@ static TestResult Test_PresetsSkipNonJson(void) {
     return Soh_PresetsSkipNonJson_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// games/oot/soh/soh_preset_migrations_test.cpp (#1842): ConfigVersion
+// migrations for presets and dropped configs, shipped preset stamps, and
+// DeletePreset through its scratch-folder seam (legs 1-5), plus source
+// call-site checks (leg 6). ROM-free and display-free; needs the shared
+// Context bring-up for the live CVar store.
+extern "C" int Soh_PresetMigrations_RunHeadless(const char* sourceDir);
+
+static TestResult Test_OoTPresetMigrations(void) {
+#ifndef RSBS_SOURCE_DIR
+    printf("[TEST] FAIL (oot-preset-migrations): RSBS_SOURCE_DIR is undefined\n");
+    return TEST_FAIL;
+#else
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return Soh_PresetMigrations_RunHeadless(RSBS_SOURCE_DIR) == 0 ? TEST_PASS : TEST_FAIL;
+#endif
+}
+
 // games/oot/soh/soh_write_file_safely_test.cpp (#1467 item 2):
 // SaveManager::WriteFileSafely, Presets_WriteFile and
 // Plandomizer_WriteSpoilerFile write atomically via <target>.tmp and leave the
@@ -11992,6 +12013,9 @@ const TestDescriptor gTests[] = {
       Test_OoTMenuRobustness },
     { "presets-skip-non-json", "A non-JSON file in presets/ is skipped with one log line, not thrown (#1210)",
       Test_PresetsSkipNonJson },
+    { "oot-preset-migrations",
+      "Preset/drop ConfigVersion migrations, shipped preset stamps, and custom-preset delete seam (#1842)",
+      Test_OoTPresetMigrations },
     { "write-file-safely-writers",
       "WriteFileSafely, Presets and Plandomizer write via temp+rename and keep target on failure (#1467)",
       Test_WriteFileSafelyWriters },

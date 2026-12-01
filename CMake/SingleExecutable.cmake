@@ -2022,6 +2022,14 @@ if(BUILD_TESTING)
     # and names each bad file in one log line. Display-free and ROM-free.
     # games/oot/soh/soh_presets_folder_test.cpp.
     redship_add_test(NAME PresetsSkipNonJson COMMAND redship --test presets-skip-non-json)
+    # #1842 (backport #1733): ConfigVersion migrations on presets and dropped
+    # configs (upstream PR 7312) and custom preset DeletePreset (upstream PR
+    # 5994). Checks GetConfigVersion, GetLatestConfigVersion == 11,
+    # RunVersionUpdatesFrom (v11 SkipChildZelda -> StartingZeldasLetter +
+    # ShuffleWeirdEgg), the nine shipped built-in preset stamps, DeletePreset
+    # via its seam, and source call sites. Display-free and ROM-free.
+    # games/oot/soh/soh_preset_migrations_test.cpp.
+    redship_add_test(NAME OoTPresetMigrations COMMAND redship --test oot-preset-migrations)
     # #1467 (item 2): SaveManager::WriteFileSafely is public and Presets_WriteFile /
     # Plandomizer_WriteSpoilerFile write via <target>.tmp + rename instead of
     # truncating in place. Fresh write, overwrite, stale temp and non-empty temp
