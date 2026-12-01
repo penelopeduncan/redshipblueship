@@ -920,6 +920,20 @@ uint32_t Combo_SharedFamilyArmedBitOf(GameId game, uint16_t nativeId);
  *  OoT or MM). The one bit-to-member scan every caller shares. */
 uint32_t Combo_SharedFamily2ArmedBitOf(GameId game, uint16_t nativeId);
 
+/** #1653 (OoTMM parity, operator ruling 2026-11-15): does the shared family at
+ *  slot @p bit of rule word @p word (0 the first, RSBS_XFAMILY_SLOTS_ALL; 1 the
+ *  second, RSBS_XITEM2_FAMILY_MASK) take ONE extra shared copy under Plentiful?
+ *  OoTMM's ITEM_POOL_PLENTIFUL list decides (transform.ts): true for the five
+ *  ocarina button slots, the three magic arrows, the Lens of Truth, the Goron,
+ *  Zora, Bunny, Keaton and Truth Masks, Blast, Stone and Kamaro, Epona's Song,
+ *  the Song of Storms, the Song of Time and every second-word shared song; false
+ *  for Swim (OoTMM's SHARED_SCALE Plentiful copy is OoT's progressive-scale spare,
+ *  not the bronze/swim row), the shields, the Mirror Shield and the Gerudo, Skull
+ *  and Spooky Masks (not on OoTMM's list), and for every other slot, word or a
+ *  value that is not exactly one bit. Pure: no frozen record, no registry.
+ *  SingleBagBuildSharedPairs copies it into ComboLogicSharedPair.keepSpare. */
+bool Combo_SharedFamilyTakesPlentifulSpare(int word, uint32_t bit);
+
 /**
  * #1169 XW15 / #1561 / #1587 (operator rulings: "a shared song should be at its
  * default location if the songs aren't shuffled"): is @p nativeId, @p game's member

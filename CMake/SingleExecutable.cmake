@@ -4006,8 +4006,9 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # one real paired generation per
     # Shuffle Songs value but Off (stage B's): one bag pair row each, no orphan half, MM's
     # own two rows resolved on, the goal proven. The -anywhere row runs a second
-    # generation under Item Pool Plentiful, pinning the #1653 trim of OoT's spare (#1587
-    # question 13 is open). End-to-end only: MMSharedSongPoolSkip is the pool skip's gate.
+    # generation under Item Pool Plentiful, pinning #1653's OoTMM parity: two pair rows
+    # per song (OoTMM's one extra shared copy). End-to-end only: MMSharedSongPoolSkip is
+    # the pool skip's gate.
     # #1587 stage B: the -off row, one paired generation under Shuffle Songs Off: each song
     # on OoT's default check, no MM copy, no bag row, one fixed credit OoT -> MM each,
     # delivered in an exit round and withheld with Royal Family's Tomb forbidden.
