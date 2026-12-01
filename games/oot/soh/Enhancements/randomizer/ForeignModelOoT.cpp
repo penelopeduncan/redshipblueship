@@ -583,6 +583,8 @@ int ModelForHostKey(int key, ComboModel* out, const char** reason) {
 // songs, OoT's own note (#1167, keyed by its env colour as well). The ForeignModel row
 // (M11) walks every MM draw row and item against this table, so a colliding MM
 // model without a row, and a row no MM model reaches, both fail.
+// #1587 stage D: the identity half of the Saria's Song (MM) row's key (ruling 2.4).
+constexpr uint8_t kNoteIdentitySaria = (uint8_t)COMBO_MODEL_IDENTITY_SONG_SARIA;
 const ComboHostNativeRow kHostNativeRows[] = {
     // MM GID_BOTTLE
     { { "object_gi_bottle/gGiEmptyBottleCorkDL", "object_gi_bottle/gGiEmptyBottleGlassDL" }, GID_BOTTLE, nullptr },
@@ -814,8 +816,7 @@ const ComboHostNativeRow kHostNativeRows[] = {
     { { "object_gi_melody/gGiSongNoteDL" }, kNoteHealing, nullptr, 0, {}, 1, { 255, 150, 230 } },
     { { "object_gi_melody/gGiSongNoteDL" }, kNoteSoaring, nullptr, 0, {}, 1, { 200, 160, 255 } },
     { { "object_gi_melody/gGiSongNoteDL" }, kNoteSonata, nullptr, 0, {}, 1, { 98, 255, 98 } },
-    { { "object_gi_melody/gGiSongNoteDL" }, GID_SONG_SARIA, nullptr, 0, {}, 1, { 98, 255, 98 },
-      COMBO_MODEL_IDENTITY_SONG_SARIA },
+    { { "object_gi_melody/gGiSongNoteDL" }, GID_SONG_SARIA, nullptr, 0, {}, 1, { 98, 255, 98 }, kNoteIdentitySaria },
     { { "object_gi_melody/gGiSongNoteDL" }, kNoteElegy, nullptr, 0, {}, 1, { 255, 98, 0 } },
     { { "object_gi_melody/gGiSongNoteDL" }, kNoteGoronLullabyIntro, nullptr, 0, {}, 1, { 255, 100, 100 } },
     { { "object_gi_melody/gGiSongNoteDL" }, kNoteGoronLullaby, nullptr, 0, {}, 1, { 255, 20, 20 } },

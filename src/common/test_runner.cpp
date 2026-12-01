@@ -9711,6 +9711,27 @@ TestResult Test_SharedSunSariaOneCopyAnywhere(void) {
     return SharedSunSariaOneCopyRow(3);
 }
 
+// #1587 stage D: Majora's Mask's own, unshared Sun's Song and Saria's Song (both
+// Shared rules off, MM's own rows on), the same bring-up as the rows above.
+static TestResult UnsharedMMSongRow(int shuffleSongs) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton
+");
+        return TEST_FAIL;
+    }
+    static char umsArg0[] = "redship";
+    static char* umsArgv[] = { umsArg0, nullptr };
+    InitOTRForMMFirstBoot(1, umsArgv);
+    return UnsharedMMSong_Run(shuffleSongs);
+}
+TestResult Test_UnsharedMMSongOff(void) {
+    return UnsharedMMSongRow(0);
+}
+TestResult Test_UnsharedMMSongSongLocations(void) {
+    return UnsharedMMSongRow(1);
+}
+
 // #1502: the confined golden's profile (Small Keys, Boss Keys and Stray Fairies at
 // Own Dungeon, Shuffle Songs at Song Locations) created for real, and the world
 // checked against 2Ship's groups. shared-lens-bag's bring-up.
@@ -12591,6 +12612,16 @@ const TestDescriptor gTests[] = {
       "With the Shared Sun's Song and Shared Saria's Song on and Shuffle Songs Anywhere, each is one bag pair row over "
       "both worlds, under Balanced and under Plentiful (the #1653 trim), never Link's Pocket (#1587)",
       Test_SharedSunSariaOneCopyAnywhere },
+    // #1587 stage D: MM's own, unshared copy (both Shared rules off, MM's own rows on).
+    // Each needs a paired creation; skipped by `--test all` below like its siblings.
+    { "unshared-mm-song-off",
+      "With both Shared rules off and Shuffle Songs Off, MM's own Sun's Song and Saria's Song are pooled once each "
+      "with no group, placed once, unpaired, with no fixed credit, and OoT's songs stay home (#1587)",
+      Test_UnsharedMMSongOff },
+    { "unshared-mm-song-song-locations",
+      "With both Shared rules off and Shuffle Songs at Song Locations, MM's own Sun's Song is one pool row with the "
+      "song group, placed on a song check of either game, with no Plentiful copy (#1587)",
+      Test_UnsharedMMSongSongLocations },
     { "shared-warp-songs-edges",
       "The Song of Soaring (OoT) beside a shared Minuet fits Dungeon Rewards, under Off the songs family is armed for "
       "a lone Soaring (OoT) whatever the shared rules and never for a shared warp song alone, and a started shared "
@@ -13525,6 +13556,7 @@ int TestRunner_Run(const char* testName) {
                 strncmp(gTests[i].name, "shared-songs-one-copy-", 22) == 0 ||
                 strncmp(gTests[i].name, "shared-warp-songs-one-copy-", 27) == 0 ||
                 strncmp(gTests[i].name, "shared-sun-saria-one-copy-", 26) == 0 ||
+                strncmp(gTests[i].name, "unshared-mm-song-", 17) == 0 ||
                 strcmp(gTests[i].name, "shared-warp-songs-edges") == 0 ||
                 strcmp(gTests[i].name, "mm-placement-confined-world") == 0 ||
                 strcmp(gTests[i].name, "mm-placement-default-world") == 0 ||
