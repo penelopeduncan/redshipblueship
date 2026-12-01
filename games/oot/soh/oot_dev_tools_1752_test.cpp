@@ -207,9 +207,9 @@ extern "C" int OoTTest_SaveEditorStateNames(void) {
     for (const StateExpectation& entry : expectations) {
         DEV1752_ASSERT(entry.bitIndex < entry.list.size(), "%s (%s): bitIndex %u out of range (%zu)", entry.listName,
                        entry.macroName, entry.bitIndex, entry.list.size());
-        DEV1752_ASSERT(entry.list[entry.bitIndex] == entry.expectedName,
-                       "%s[%u] (%s) == \"%s\", expected \"%s\"", entry.listName, entry.bitIndex, entry.macroName,
-                       entry.list[entry.bitIndex].c_str(), entry.expectedName);
+        DEV1752_ASSERT(entry.list[entry.bitIndex] == entry.expectedName, "%s[%u] (%s) == \"%s\", expected \"%s\"",
+                       entry.listName, entry.bitIndex, entry.macroName, entry.list[entry.bitIndex].c_str(),
+                       entry.expectedName);
     }
 
     printf("[TEST] PASS: oot-save-editor-state-names (3 widths, 13 renamed entries)\n");
