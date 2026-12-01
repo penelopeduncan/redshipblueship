@@ -547,7 +547,8 @@ void Context_InvalidateSessionState(ComboSeedStampPolicy seedPolicy) {
         // as damage at the next compare (#1169 XW2).
         gComboCtx.comboItemRules2 = savedComboItemRules2;
         gComboCtx.comboOoTWarps = savedComboOoTWarps; // #1169 XW7
-        gComboCtx.comboSharedHosts = savedComboSharedHosts; // #1839
+        // #1839: the shared-pair host record, the same creation's.
+        gComboCtx.comboSharedHosts = savedComboSharedHosts;
         // The crossing store (ADR 0010 O7) is KEPT by not being cleared: it
         // lives outside gComboCtx, so the ComboContext_Init above never touched
         // it. Same author and same moment as the stamp; see

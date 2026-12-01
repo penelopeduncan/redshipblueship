@@ -91,6 +91,7 @@
 #include "../combo_logic.h"
 #include "../combo_single_bag.h" // Combo_SingleBag_StatusIsWorldDeadEnd: which refusals may climb the ladder
 #include "../context.h"
+#include "../crossing_store.h" // Combo_SharedHosts_Capture (#1839, ComboLogicSharedPair legs 2c / 3c)
 #include "../shared_items.h"
 #include "../test_runner.h"
 
@@ -3965,6 +3966,47 @@ TestResult Test_ComboLogicSharedPair(void) {
                   "(2) MM's half crossed while OoT's crossing was closed: the far half must wait for the gate");
         CLP_CHECK(ClPairCopies(&gClOoT, kOotPairMask) == 1, "(2) OoT's own half needs no gate");
         CLP_CHECK(ClContractClean(), "(2) no engine saw the other game's id");
+
+        // ---- (2c) #1839: the shared-pair host record names the OoT host --------
+        // The crossing capture skips the placement (OoT's own half on an OoT
+        // host is no crossing), so the record is the only place the MM half's
+        // host is kept. This world has no OoT heap areas, so the row's area is
+        // not asserted here; leg (3c) asserts one.
+        {
+            const bool priorRando = gComboCtx.sourceIsRando;
+            const uint32_t priorHash = gComboCtx.sharedRandoSettingsHash;
+            gComboCtx.sourceIsRando = true; // a live pairing: the crossing capture's precondition
+            gComboCtx.sharedRandoSettingsHash = 0x18390C2Cu;
+            const int crossings = Combo_Crossings_CaptureFromCoordinator();
+            // Catches a shared pair leaking into the crossing rows (the give path).
+            CLP_CHECK(crossings == 0 && Combo_Crossings_Count(GAME_OOT) == 0 && Combo_Crossings_Count(GAME_MM) == 0,
+                      "(2c) the OoT-hosted shared pair became a crossing row");
+            ComboSharedHostRecord rec;
+            memset(&rec, 0xA5, sizeof(rec));
+            const int rows = Combo_SharedHosts_Capture(&rec);
+            printf("[TEST] (2c) shared hosts: %d row(s), row 0 {%u, %u, %u, area %u}, row 1 game %u (expected 1, "
+                   "{10, %u, %u}, 0)\n",
+                   rows, (unsigned)rec.rows[0].hostCheck, (unsigned)rec.rows[0].farId, (unsigned)rec.rows[0].farGame,
+                   (unsigned)rec.rows[0].area, (unsigned)rec.rows[1].farGame, (unsigned)kMmPairMask, (unsigned)M);
+            // Catches a missing row, a wrong host, a far half not copied from
+            // `pair`, and a record not cleared past its last row.
+            CLP_CHECK(rows == 1 && rec.rows[0].hostCheck == 10 && rec.rows[0].farId == kMmPairMask &&
+                          rec.rows[0].farGame == M && rec.rows[1].farGame == (uint8_t)GAME_NONE,
+                      "(2c) the record does not hold exactly {OoT host 10, MM's half} for the OoT-hosted pair");
+
+            // Control: an ordinary own-origin placement (no `pair`) gives no row.
+            Combo_Logic_ResetPlacements();
+            SharedItem own;
+            memset(&own, 0, sizeof(own));
+            own.originGame = O;
+            own.id = kOotPairMask;
+            const bool authored = Combo_Logic_Place(GAME_OOT, 10, own, (uint16_t)RSBS_ITEMCLASS_PROGRESSION);
+            CLP_CHECK(authored && Combo_SharedHosts_Capture(&rec) == 0 && rec.rows[0].farGame == (uint8_t)GAME_NONE,
+                      "(2c) control: an ordinary placement with no pair gave a shared-pair host row");
+            Combo_Crossings_Clear();
+            gComboCtx.sourceIsRando = priorRando;
+            gComboCtx.sharedRandoSettingsHash = priorHash;
+        }
     }
 
     // ---- (3) PLACED ON AN MM HOST: the far half needs BOTH crossings ---------
@@ -3997,6 +4039,27 @@ TestResult Test_ComboLogicSharedPair(void) {
                   "(3) OoT's half crossed from an MM host with MM's crossing closed: it needs both crossings");
         CLP_CHECK(ClPairCopies(&gClMM, kMmPairMask) == 1, "(3) MM's own half needs no gate");
         CLP_CHECK(ClContractClean(), "(3) no engine saw the other game's id");
+
+        // ---- (3c) #1839: the MM-hosted mirror, with its area ---------------------
+        // MM's area table is static (HintAreaSingleExe.cpp, MmAreaTable), so MM
+        // check 20 has an area here whatever OoT's heap holds.
+        {
+            const uint8_t mmArea20 = Combo_Area_OfCheck(M, 20).area;
+            CLP_CHECK(mmArea20 != (uint8_t)COMBO_AREA_NONE,
+                      "(3c) precondition: MM check 20 has no area, so the stored area cannot be told from none");
+            ComboSharedHostRecord rec;
+            memset(&rec, 0xA5, sizeof(rec));
+            const int rows = Combo_SharedHosts_Capture(&rec);
+            printf("[TEST] (3c) shared hosts: %d row(s), row 0 {%u, %u, %u, area %u} (expected 1, {20, %u, %u, %u})\n",
+                   rows, (unsigned)rec.rows[0].hostCheck, (unsigned)rec.rows[0].farId, (unsigned)rec.rows[0].farGame,
+                   (unsigned)rec.rows[0].area, (unsigned)kOotPairMask, (unsigned)O, (unsigned)mmArea20);
+            // Catches the host's area not being stored (the reader needs no heap
+            // only because it is), and the far half or game being MM's own.
+            CLP_CHECK(rows == 1 && rec.rows[0].hostCheck == 20 && rec.rows[0].farId == kOotPairMask &&
+                          rec.rows[0].farGame == O && rec.rows[0].area == mmArea20 &&
+                          rec.rows[1].farGame == (uint8_t)GAME_NONE,
+                      "(3c) the record does not hold exactly {MM host 20, OoT's half, check 20's MM area}");
+        }
     }
 
     // ---- (4) THE ROW IS REFUSED WITH HOME_ONLY -------------------------------

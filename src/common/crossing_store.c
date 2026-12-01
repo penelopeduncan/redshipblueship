@@ -356,8 +356,9 @@ int Combo_SharedHosts_Capture(ComboSharedHostRecord* out) {
                 // Refused, never truncated: a record that kept the first rows would
                 // name no place for a family it dropped while claiming to be whole.
                 memset(out, 0, sizeof(*out));
-                fprintf(stderr, "[SharedHosts] capture REFUSED: more than %d shared families placed; record left "
-                                "empty\n",
+                fprintf(stderr,
+                        "[SharedHosts] capture REFUSED: more than %d shared families placed; record left "
+                        "empty\n",
                         (int)RSBS_SHARED_HOST_CAP);
                 return RSBS_SHARED_HOST_ERR_CAPACITY;
             }
@@ -369,8 +370,9 @@ int Combo_SharedHosts_Capture(ComboSharedHostRecord* out) {
             if (row->area == (uint8_t)COMBO_AREA_NONE) {
                 // Stored as it is: the reader skips it, so a hint of this family
                 // keeps the old "nowhere" rather than naming a wrong place.
-                fprintf(stderr, "[SharedHosts] %s check %u holds a shared family's copy but has no area; its hint "
-                                "keeps naming no place\n",
+                fprintf(stderr,
+                        "[SharedHosts] %s check %u holds a shared family's copy but has no area; its hint "
+                        "keeps naming no place\n",
                         Game_ToString((GameId)host), (unsigned)p.hostCheck);
             }
         }
