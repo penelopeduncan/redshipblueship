@@ -1955,12 +1955,22 @@ TestResult SharedWarpSongsEdges_Run(void) {
                       "(3) the creation itself owned the family word (%08X); MM receives the started song at its "
                       "first arrival, through OoT's harvest and MM's apply",
                       (unsigned)Combo_SharedFamilies2Owned());
-            // G6, THE KNOWN UNDER-CREDIT (#1552): the created world's exit round over
+            // G6, THE STARTED SHARED FAMILY (#1552): the created world's exit round over
             // both real engines. A started shared Minuet is OoT's starting item and no
-            // bag row, so nothing hands MM's engine its copy and MM's logic plays no
-            // Minuet into OoT during generation (OoTMM credits both sides). The
-            // conservative answer is recorded here on purpose: the #1552 fix flips
-            // the Minuet assertion below, and must change it with that fix.
+            // bag row, so only the start credit hands MM's engine its copy; with it,
+            // MM's logic plays the Minuet into OoT during generation, as OoTMM's
+            // has_song_tp_forest = has(SONG_TP_FOREST) || has(SHARED_SONG_TP_FOREST)
+            // credits both sides from the start.
+            SharedItem started;
+            memset(&started, 0, sizeof(started));
+            const bool haveStarted = Combo_Logic_StartCreditAt(0, &started);
+            printf("[TEST] (3) G6 start credits: %d, first {%u, %u} (expected 1, {%u, %u})\n",
+                   Combo_Logic_StartCreditCount(), (unsigned)started.originGame, (unsigned)started.id,
+                   (unsigned)GAME_MM, (unsigned)mmId);
+            SWS_CHECK(Combo_Logic_StartCreditCount() == 1 && haveStarted && started.originGame == (uint8_t)GAME_MM &&
+                          started.id == mmId,
+                      "(3) G6: the creation did not install exactly one start credit, MM's Minuet (count %d)",
+                      Combo_Logic_StartCreditCount());
             ComboLogicRoundRequest req;
             memset(&req, 0, sizeof(req));
             req.goal = gComboCtx.comboSettings.goal;
@@ -1976,9 +1986,9 @@ TestResult SharedWarpSongsEdges_Run(void) {
                       "(3) G6: the started-Minuet world's exit round did not run, prove the goal or open OoT's "
                       "crossing (status %d, goal %d, crossing %d)",
                       roundStatus, exitRound.goalExpression, exitRound.crossingOpenOoT);
-            SWS_CHECK((exitRound.travelToOoT & RSBS_XITEM2_SONG_MINUET_MM) == 0u,
-                      "(3) G6: MM's logic credited the started shared Minuet as travel into OoT (%08X). If #1552 "
-                      "landed this is the intended flip: change this assertion with it",
+            SWS_CHECK((exitRound.travelToOoT & RSBS_XITEM2_SONG_MINUET_MM) != 0u,
+                      "(3) G6: MM's logic did not credit the started shared Minuet as travel into OoT (%08X): the "
+                      "start credit (#1552) never reached MM's engine",
                       (unsigned)exitRound.travelToOoT);
             (void)OoT_Creation_FinishPairedHalf(0);
 

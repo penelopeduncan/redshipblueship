@@ -80,6 +80,8 @@ int MM_SharedSwimTest_Held(void);
 int MM_SharedSwimTest_PoolId(void);
 int MM_SharedSwimTest_WorldShuffles(int ownSwim, int ownButtons, int vanilla);
 int MM_SharedSwimTest_ComputedStart(int ownSwim, int ownButtons, int vanilla);
+// The same file (#1552): how many MM members of the given families MM's paired start holds.
+int MM_PairedStartTest_MembersInStart(uint32_t word1Slots, uint32_t word2Bits);
 void OoT_SharedButtonsTest_Begin(void);
 void OoT_SharedButtonsTest_End(void);
 void OoT_SharedButtonsTest_Set(int shuffle, unsigned heldMask);
@@ -593,6 +595,37 @@ TestResult Test_SharedSwimPairs(void) {
         MM_Rando_PublishProfileGiveCaps(/*fromSave=*/1);
         SSW_CHECK((Combo_ForeignGiveCaps((uint8_t)GAME_MM) & RSBS_GIVECAP_SWIM) == 0u,
                   "a Vanilla-logic MM must not arm swim: it places nothing without a check of its own");
+    }
+
+    // ---- (7) #1552: MM's start never holds an ARMED shared family's MM member ------
+    // The start credit runs OoT to MM only (combo_logic.h, source 1b): seeding an
+    // MM-started half into OoT's engine would be unsound, because OoT is played
+    // first. That direction is empty because every armed family's MM member leaves
+    // MM's start: the Song of Time under its rule (Foreign.cpp), swim and the
+    // buttons through the pair's one shuffle. The control shows the probe sees a
+    // member the start does hold.
+    {
+        const uint32_t kSswSongTime = 0x04000000u; // RSBS_XITEM_SHARED_SONG_TIME (#1069)
+        SswFreezeWorld(0u, 0u);
+        MM_SharedSwordTest_ArmLive();
+        const int control = MM_PairedStartTest_MembersInStart(kSswSongTime | kSswSwim, 0u);
+        SswFreezeWorld((uint32_t)RSBS_XITEM_FAMILY_MASK, kSswCoupledButtons);
+        Combo_ComboItemRules2Store(&gComboCtx.comboItemRules2, (uint32_t)RSBS_XITEM2_FAMILY_MASK);
+        MM_SharedSwordTest_ArmLive();
+        const uint32_t armed1 = Combo_SharedFamiliesArmed();
+        const uint32_t armed2 = Combo_SharedFamilies2Armed();
+        const int held = MM_PairedStartTest_MembersInStart(armed1, armed2);
+        printf("[TEST] (7) rules off: MM's start holds %d of the Song of Time and swim (expected 2); every family "
+               "armed (%08X, %08X): it holds %d armed member(s) (expected 0)\n",
+               control, (unsigned)armed1, (unsigned)armed2, held);
+        SSW_CHECK(control == 2,
+                  "(7) with the rules off MM's start held %d of the Song of Time and swim: the probe "
+                  "does not see MM's start, so the leg below proves nothing",
+                  control);
+        SSW_CHECK(armed1 != 0u && armed2 != 0u && held == 0,
+                  "(7) MM's paired start holds %d armed shared family member(s): an MM-started family would reach "
+                  "OoT only after an MM arrival, so the OoT-only start credit would under-credit it",
+                  held);
     }
 
     OoT_SharedSwimTest_End();

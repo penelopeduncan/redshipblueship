@@ -63,6 +63,11 @@ extern "C" void MM_SharedPossessionTest_Ids(int* walletId, int* bagId) {
         *bagId = -1;
     }
 }
+extern "C" int MM_PairedStartTest_MembersInStart(uint32_t word1Slots, uint32_t word2Bits) {
+    (void)word1Slots;
+    (void)word2Bits;
+    return -1;
+}
 #else
 
 extern "C" {
@@ -72,6 +77,8 @@ extern SaveContext gSaveContext;
 
 #include "2s2h/Rando/Rando.h"
 #include "2s2h/Rando/Foreign.h"
+
+#include "shared_resources.h" // src/common: the family registry (#1552)
 
 namespace {
 
@@ -191,6 +198,46 @@ extern "C" void MM_SharedPossessionTest_Ids(int* walletId, int* bagId) {
     if (bagId != nullptr) {
         *bagId = -1;
     }
+}
+
+// ---- #1552: MM's start never holds an armed shared family's MM member -----------
+
+/** How many registered MM members of the first-word family slots @p word1Slots and
+ *  the second-word families @p word2Bits MM's paired start holds: the paired list
+ *  (Rando::Foreign::PairedStartingItemsForWorld, under the CURRENT frozen record)
+ *  and the computed start (Rando::GetComputedStartingItems) over a save with MM's
+ *  own swim and button shuffles off and Glitchless logic, so a start that the pair's
+ *  one shuffle does not remove is counted. The start-credit direction is OoT to MM
+ *  only (combo_logic.h, source 1b) because this is 0 for every armed family. */
+extern "C" int MM_PairedStartTest_MembersInStart(uint32_t word1Slots, uint32_t word2Bits) {
+    std::vector<RandoItemId> start = Rando::Foreign::PairedStartingItemsForWorld();
+    auto info = std::make_unique<RandoSaveInfo>();
+    std::memset(info.get(), 0, sizeof(RandoSaveInfo));
+    const std::vector<uint32_t> options = MMSwimOptions(0, 0, 0);
+    for (int i = 0; i < (int)RO_MAX; i++) {
+        info->randoSaveOptions[i] = options[(size_t)i];
+    }
+    const std::vector<RandoItemId> computed = Rando::GetComputedStartingItems(*info);
+    start.insert(start.end(), computed.begin(), computed.end());
+    int found = 0;
+    for (int word = 0; word < 2; word++) {
+        const uint32_t mask = word == 0 ? word1Slots : word2Bits;
+        for (int b = 0; b < 32; b++) {
+            const uint32_t bit = 1u << b;
+            uint16_t id = 0;
+            if ((mask & bit) == 0u || !(word == 0 ? Combo_SharedFamilyMemberId(GAME_MM, bit, &id)
+                                                  : Combo_SharedFamily2MemberId(GAME_MM, bit, &id))) {
+                continue;
+            }
+            for (RandoItemId item : start) {
+                if ((uint16_t)item == id) {
+                    found++;
+                    break;
+                }
+            }
+        }
+    }
+    return found;
 }
 
 #endif
