@@ -14,11 +14,9 @@
 #include "soh/resource/type/scenecommand/SetRoomList.h"
 #include "soh/resource/type/scenecommand/SetTimeSettings.h"
 
-extern "C" {
 #include "z64.h"
 #include "macros.h"
 #include "variables.h"
-}
 
 // Misc cutscene command types
 enum {
