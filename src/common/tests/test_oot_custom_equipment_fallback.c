@@ -99,8 +99,7 @@ std::string CefBodyOf(const std::string& src, const std::string& name) {
                                          (prefix.back() == ' ' || prefix.back() == '*');
         if (topLevel) {
             size_t p = CefMatchClose(src, at + name.size());
-            while (p != std::string::npos && p < src.size() &&
-                   (src[p] == ' ' || src[p] == '\n' || src[p] == '\t')) {
+            while (p != std::string::npos && p < src.size() && (src[p] == ' ' || src[p] == '\n' || src[p] == '\t')) {
                 p++;
             }
             if (p != std::string::npos && p < src.size() && src[p] == '{') {
