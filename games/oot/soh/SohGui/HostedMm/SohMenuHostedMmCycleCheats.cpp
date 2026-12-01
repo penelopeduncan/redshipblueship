@@ -96,6 +96,11 @@ void AddMmTimeCycleBlock(SohMenu& menu, WidgetPath& path) {
         .CVar(RSBS_CVAR_MM_CYCLE_DO_NOT_RESET_TIME_SPEED)
         .Options(CheckboxOptions().Tooltip("Playing the Song of Time keeps the clock speed the Inverted Song of Time "
                                            "set. Majora's Mask only."));
+    // 2Ship upstream PR 1619: after Do Not Reset Time Speed, as in 2Ship's Cycle section.
+    AddHostedMmWidget(menu, path, kHostedMmBlockLabel, "Do Not Reset Chateau Status", WIDGET_CVAR_CHECKBOX)
+        .CVar(RSBS_CVAR_MM_CYCLE_DO_NOT_RESET_CHATEAU)
+        .Options(CheckboxOptions().Tooltip("Playing the Song of Time will not reset the infinite magic status granted "
+                                           "by Chateau Romani. Majora's Mask only."));
     AddHostedMmWidget(menu, path, kHostedMmBlockLabel, "Keep Express Mail", WIDGET_CVAR_CHECKBOX)
         .CVar(RSBS_CVAR_MM_CYCLE_KEEP_EXPRESS_MAIL)
         .Options(CheckboxOptions().Tooltip("Keeps the Express Mail to Mama after its first delivery, so both "
