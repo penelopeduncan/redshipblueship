@@ -137,9 +137,7 @@ extern "C" int Soh_PresetMigrations_RunHeadless(const char* sourceDir) {
                   "leg 1: negative ConfigVersion should return default 3, got %u", SOH::GetConfigVersion(negative, 3));
         PM_ASSERT(SOH::GetConfigVersion(asString, 3) == 3,
                   "leg 1: string ConfigVersion should return default 3, got %u", SOH::GetConfigVersion(asString, 3));
-    } catch (const std::exception& e) {
-        PM_ASSERT(false, "leg 1: unexpected exception: %s", e.what());
-    } catch (...) {
+    } catch (const std::exception& e) { PM_ASSERT(false, "leg 1: unexpected exception: %s", e.what()); } catch (...) {
         PM_ASSERT(false, "leg 1: unexpected non-std exception");
     }
 
@@ -209,9 +207,7 @@ extern "C" int Soh_PresetMigrations_RunHeadless(const char* sourceDir) {
                 }
             } catch (const std::exception& e) {
                 PM_ASSERT(false, "leg 4: failed to parse shipped preset %s: %s", fileName, e.what());
-            } catch (...) {
-                PM_ASSERT(false, "leg 4: non-std exception parsing shipped preset %s", fileName);
-            }
+            } catch (...) { PM_ASSERT(false, "leg 4: non-std exception parsing shipped preset %s", fileName); }
         }
     }
 
