@@ -4126,7 +4126,8 @@ TestResult Test_ComboLogicSharedPair(void) {
         // The pair's kept row is the family's one copy; OoT's and MM's Plentiful
         // spares (SURPLUS, as both engines mark them) are dead pickups (the family
         // is one bit), so each is TRIMMED under its own game, never a second shared
-        // row. MM's own copy is the pair's dropped half, trimmed as in (5).
+        // row. MM's own copy is the pair's dropped half, trimmed as in (5). `fam`
+        // names two ids, so its keepSpare reads 0: (5i) is the same pool with it set.
         const uint16_t P = (uint16_t)RSBS_COMBO_POOL_PLENTIFUL;
         const ComboLogicPoolRow spares[] = { ClPoolRow(O, 1, 0), ClPoolRow(O, 1, P), ClPoolRow(O, 4, 0),
                                              ClPoolRow(M, 1, 0), ClPoolRow(M, 1, P) };
