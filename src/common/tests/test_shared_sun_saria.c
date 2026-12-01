@@ -988,10 +988,10 @@ TestResult SharedSunSariaMerge_Run(void) {
 // 2d), and the goal is proven. These rows are NOT the red gate for MM's GeneratePools
 // skip: with the skip reverted the bag's pair pass trims MM's second copy to MM filler
 // (combo_logic.c pass 2b, combo_single_bag.c), so one copy is still placed;
-// MMSharedSongPoolSkip is that gate. The Plentiful leg PINS THE COMPOSER'S CURRENT
-// #1653 TRIM of OoT's Plentiful spare (combo_logic.c, "NO PLENTIFUL SPARE OF A SHARED
-// ROW"); #1587 question 13 is open, and OoTMM would add a spare (transform.ts,
-// plentifulPool over ItemGroups.SONGS): flip this leg if the operator rules one in.
+// MMSharedSongPoolSkip is that gate. The Plentiful leg pins #1653's OoTMM parity
+// (operator ruling 2026-11-15; OoTMM transform.ts plentifulPool over ItemGroups.SONGS):
+// each song's first Plentiful spare is a SECOND shared pair row (combo_logic.c, "THE
+// PLENTIFUL SPARE OF A SHARED ROW"), so TWO copies over both worlds, both as the pair.
 // Placement is asserted structurally, never by seed.
 //
 // shared-sun-saria-one-copy-off (#1587 stage B; CTest SharedSunSariaOneCopyOff, rando
@@ -1117,11 +1117,12 @@ void SsocOneWorld(int shuffleSongs, bool plentiful) {
         const SwsPlaced placed = SwsCountPlaced(ootId, mmId);
         printf("[TEST]   %s: OoT %d, MM %d, bag pair rows %d (%d on a song check), orphans %d\n", kSsrSongNames[song],
                ootCopies, mmCopies, placed.pairRows, placed.onSongCheck, placed.orphanRows);
-        SSR_CHECK(ootCopies >= 0 && ootCopies + mmCopies == 1,
-                  "the %s is held by %d OoT and %d MM checks (%s, %s); want ONE over both worlds (the pair's one "
+        const int wantCopies = plentiful ? 2 : 1; // #1653: OoTMM's one extra shared copy under Plentiful
+        SSR_CHECK(ootCopies >= 0 && ootCopies + mmCopies == wantCopies,
+                  "the %s is held by %d OoT and %d MM checks (%s, %s); want %d over both worlds (each a pair "
                   "placement, as the hosting game's half)",
-                  kSsrSongNames[song], ootCopies, mmCopies, name, pool);
-        const int wantPairRows = off ? 0 : 1;
+                  kSsrSongNames[song], ootCopies, mmCopies, name, pool, wantCopies);
+        const int wantPairRows = off ? 0 : wantCopies;
         SSR_CHECK(placed.pairRows == wantPairRows && placed.orphanRows == 0,
                   "the %s was placed by the bag %d time(s) as the shared pair and %d time(s) without it (%s, %s); "
                   "want %d pair row(s) and no orphan copy of either half",
@@ -1238,8 +1239,7 @@ TestResult SharedSunSariaOneCopy_Run(int shuffleSongs) {
     SsocRestore restore;
     SsocOneWorld(shuffleSongs, false);
     if (shuffleSongs == 3) {
-        // Pins the composer's current #1653 trim of OoT's Plentiful spare; #1587
-        // question 13 is open (OoTMM would add a spare).
+        // #1653 OoTMM parity: one extra shared copy of each song under Plentiful.
         SsocOneWorld(shuffleSongs, true);
     }
     printf("[TEST] shared-sun-saria-one-copy (%s): %s\n", kSsocShuffleNames[shuffleSongs],

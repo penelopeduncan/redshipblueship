@@ -1901,19 +1901,31 @@ bool Combo_Logic_FixedCreditDeliveredAt(int index);
 // origin game's own junk pass, THE SHARED-QUANTITY TRIM rule 5): that is OoTMM's
 // replace-both-then-remove-one. A family with a REQUIRED row on one side only
 // turns that row into the shared row and trims nothing (OoTMM would leave zero
-// copies; here the one copy is kept and both engines credit it). Surplus and
-// confined rows are never paired, and a family whose ids match no REQUIRED row
-// changes nothing. ComboLogicComposeResult.sharedPairs counts the rows made.
-// NO PLENTIFUL SPARE (#1653): once a family's shared row is made, every SURPLUS
-// row of its two ids, of either origin (a Plentiful spare), is TRIMMED too and
-// counted so under its origin game: the family is one bit, so the spare is a dead
-// pickup, and left in the bag it would cross as the other game's tagged item.
-// Spares are never paired into a second shared row. A second REQUIRED copy of
-// either id (a real copy, such as MM's shop Hero's Shields) is NOT trimmed: it
-// stays unpaired, its own game's item, as before, so with no Plentiful row the
-// bag is unchanged. A shared-quantity kind is left to its own trim, and a family
-// with no shared row made (no pair handed in, or no REQUIRED row of either id)
-// keeps every row it had.
+// copies; here the one copy is kept and both engines credit it). Confined rows
+// are never paired, a SURPLUS row only as the family's one spare below, and a
+// family whose ids match no REQUIRED row changes nothing.
+// ComboLogicComposeResult.sharedPairs counts the shared rows made from REQUIRED
+// rows (one per family).
+// THE PLENTIFUL SPARE (#1653): once a family's shared row is made, its SURPLUS
+// rows of either id and origin (Plentiful spares) are handled as one group:
+//   - with `keepSpare` set (Combo_SharedFamilyTakesPlentifulSpare, OoTMM's
+//     ITEM_POOL_PLENTIFUL list), the FIRST such row in pool order becomes a
+//     SECOND shared row of the family that stays SURPLUS: written with
+//     RSBS_COMBO_BAG_SHARED_PAIR | RSBS_COMBO_BAG_SURPLUS and the other half's id
+//     in `pairId`, never assumed by the proof, hosted on either side as that
+//     side's own half like any shared row. That is OoTMM's plentifulPool adding
+//     one copy of a SHARED_* item after setupSharedItems. It counts in
+//     ComboLogicComposeResult.sharedSpares and stays SURPLUS in the counts;
+//   - every other such row is TRIMMED and counted so under its origin game: the
+//     family is one bit, so a further spare is a dead pickup, and left in the bag
+//     it would cross as the other game's tagged item.
+// With `keepSpare` 0 (every family before the parity change, and every pair a
+// lock builds without naming the field) every spare is TRIMMED. A second
+// REQUIRED copy of either id (a real copy, such as MM's shop Hero's Shields) is
+// NOT trimmed: it stays unpaired, its own game's item, as before, so with no
+// Plentiful row the bag is unchanged. A shared-quantity kind is left to its own
+// trim, and a family with no shared row made (no pair handed in, or no REQUIRED
+// row of either id) keeps every row it had.
 //
 // SEED. An assumed shared-pair row is assumed in BOTH engines: its OoT id in
 // OoT's, its MM id in MM's. One row, one copy per engine (ABI 3's rules).
@@ -1943,6 +1955,10 @@ bool Combo_Logic_FixedCreditDeliveredAt(int index);
 typedef struct {
     uint16_t ootId; // the family's id in OoT's id-space
     uint16_t mmId;  // the family's id in MM's id-space
+    /** #1653 (OoTMM parity): nonzero keeps the family's first Plentiful spare as a
+     *  second, SURPLUS shared row (THE PLENTIFUL SPARE above); 0 trims every
+     *  spare. Appended last, so a brace initialiser naming two ids reads 0. */
+    uint8_t keepSpare;
 } ComboLogicSharedPair;
 
 /** `ComboLogicPoolRow.poolFlags`: this copy was added by its port's PLENTIFUL
@@ -2034,6 +2050,7 @@ typedef struct {
     ComboLogicComposeCounts perGame[RSBS_FOREIGN_POOL_ORIGIN_COUNT]; // indexed by GameId
     int sharedPairs;   // shared-pair rows THE SHARED PAIR made (ABI 7); their trimmed halves count as TRIMMED
     int sharedCredits; // bag rows THE SHARED-QUANTITY CREDIT flagged (#1367 R5)
+    int sharedSpares;  // #1653: Plentiful spares kept as a SURPLUS shared row (at most one per family)
 } ComboLogicComposeResult;
 
 /**

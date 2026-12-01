@@ -4009,6 +4009,57 @@ TestResult Test_ComboLogicSharedPair(void) {
             ClRunFill(bag, 1, (uint8_t)RSBS_COMBO_GOAL_BEAT_BOTH, (uint8_t)RSBS_COMBO_RUNG_BEATABLE, 0x0976A003u, &fr);
         CLP_CHECK(rc == RSBS_COMBO_LOGIC_ERR_BAD_REQUEST, "(4) a shared pair marked HOME_ONLY must be refused");
     }
+
+    // ---- (4b) #1653 THE PLENTIFUL SPARE IN THE FILL: SHARED_PAIR | SURPLUS ------
+    // The composer's kept spare (5i) is a shared row that stays SURPLUS. The fill
+    // must accept the combination, place it after the proof like any surplus row,
+    // on either side as that side's own half, and never assume it.
+    {
+        ClBuildPairWorld(true, true);
+        ComboLogicBagItem bag[2] = { ClPairRow(), ClPairRow() };
+        bag[1].bagFlags = (uint16_t)(RSBS_COMBO_BAG_SHARED_PAIR | RSBS_COMBO_BAG_SURPLUS);
+        ComboLogicFillResult fr;
+        memset(&fr, 0, sizeof(fr));
+        const int rc =
+            ClRunFill(bag, 2, (uint8_t)RSBS_COMBO_GOAL_BEAT_BOTH, (uint8_t)RSBS_COMBO_RUNG_BEATABLE, 0x1653A001u, &fr);
+        ComboLogicPlacement pO;
+        ComboLogicPlacement pM;
+        memset(&pO, 0, sizeof(pO));
+        memset(&pM, 0, sizeof(pM));
+        const bool placedO = Combo_Logic_GetPlacement(GAME_OOT, 10, &pO);
+        const bool placedM = Combo_Logic_GetPlacement(GAME_MM, 20, &pM);
+        printf("[TEST] (4b) spare pair fill: rc %d proven %d required %d surplus %d dropped %d; OoT host %d %u/%u pair "
+               "%u/%u, MM host %d %u/%u pair %u/%u (expected 0 1 1 1 0; 1 %u/%u pair %u/%u, 1 %u/%u pair %u/%u)\n",
+               rc, fr.goalProven ? 1 : 0, fr.requiredPlaced, fr.surplusPlaced, fr.surplusDropped, placedO ? 1 : 0,
+               (unsigned)pO.item.originGame, (unsigned)pO.item.id, (unsigned)pO.pair.originGame, (unsigned)pO.pair.id,
+               placedM ? 1 : 0, (unsigned)pM.item.originGame, (unsigned)pM.item.id, (unsigned)pM.pair.originGame,
+               (unsigned)pM.pair.id, (unsigned)O, (unsigned)kOotPairMask, (unsigned)M, (unsigned)kMmPairMask,
+               (unsigned)M, (unsigned)kMmPairMask, (unsigned)O, (unsigned)kOotPairMask);
+        CLP_CHECK(rc == RSBS_COMBO_LOGIC_OK && fr.goalProven && fr.requiredPlaced == 1 && fr.surplusPlaced == 1 &&
+                      fr.surplusDropped == 0,
+                  "(4b) a bag with one shared row and one SURPLUS shared row must prove and place both, the spare in "
+                  "the surplus phase");
+        CLP_CHECK(placedO && pO.item.originGame == O && pO.item.id == kOotPairMask && pO.pair.originGame == M &&
+                      pO.pair.id == kMmPairMask,
+                  "(4b) the OoT host must hold OoT's own half with MM's half as `pair`, whichever row it took");
+        CLP_CHECK(placedM && pM.item.originGame == M && pM.item.id == kMmPairMask && pM.pair.originGame == O &&
+                      pM.pair.id == kOotPairMask,
+                  "(4b) the MM host must hold MM's own half with OoT's half as `pair`, whichever row it took");
+        CLP_CHECK(ClContractClean(), "(4b) no engine saw the other game's id");
+
+        // The spare alone proves nothing: a SURPLUS row is never assumed, so the
+        // goal that needs the family's item is not proven and nothing is placed.
+        ClBuildPairWorld(true, true);
+        const ComboLogicBagItem spareOnly[1] = { bag[1] };
+        ComboLogicFillResult frSpare;
+        memset(&frSpare, 0, sizeof(frSpare));
+        const int rcSpare = ClRunFill(spareOnly, 1, (uint8_t)RSBS_COMBO_GOAL_BEAT_BOTH,
+                                      (uint8_t)RSBS_COMBO_RUNG_BEATABLE, 0x1653A002u, &frSpare);
+        printf("[TEST] (4b) spare pair alone: rc %d proven %d surplus placed %d (expected non-zero, 0, 0)\n", rcSpare,
+               frSpare.goalProven ? 1 : 0, frSpare.surplusPlaced);
+        CLP_CHECK(rcSpare != RSBS_COMBO_LOGIC_OK && !frSpare.goalProven && frSpare.surplusPlaced == 0,
+                  "(4b) a SURPLUS shared row proved the goal on its own: the spare was assumed or placed as REQUIRED");
+    }
     ClUninstall();
 
     // ---- (5) COMPOSE: both games' rows become ONE row ------------------------
@@ -4239,6 +4290,93 @@ TestResult Test_ComboLogicSharedPair(void) {
                           res.perGame[O].rows[RSBS_COMBO_COMPOSE_JUNK] == 1,
                       "(5h) in every pool order the other half and both spares must be TRIMMED, no SURPLUS row left");
         }
+
+        // ---- (5i) #1653 OoTMM PARITY: `keepSpare` keeps ONE spare as a SURPLUS shared row ----
+        // (5b)'s pool with the flag set: OoT's spare (the FIRST spare in pool order)
+        // becomes the family's second shared row and stays SURPLUS; MM's spare and
+        // MM's own copy are TRIMMED. (5b) itself is the control: the same pool with
+        // the flag 0 (a two-id initialiser) keeps one row and trims every spare.
+        const ComboLogicSharedPair famKeep = { 1, 1, 1 };
+        req.rows = spares;
+        req.rowCount = 5;
+        req.sharedPairs = &famKeep;
+        req.sharedPairCount = 1;
+        const int rcKeep = Combo_Logic_ComposeBag(&req, bag, 8, index, &res);
+        int keepAt0 = -1;
+        int keepAt1 = -1;
+        const bool keepTrimmed = Combo_Logic_ComposeTrimmedCount() == 2 && Combo_Logic_ComposeTrimmedAt(0, &keepAt0) &&
+                                 Combo_Logic_ComposeTrimmedAt(1, &keepAt1) && keepAt0 == 3 && keepAt1 == 4;
+        printf("[TEST] (5i) keepSpare: rc %d bag %d pairs %d spares %d; row1 %u/%u flags %04X pairId %u at %d; trimmed "
+               "%d at %d %d; OoT req %d surplus %d trimmed %d junk %d, MM req %d surplus %d trimmed %d (expected 0, 2, "
+               "1, 1; %u/1 flags %04X pairId 1 at 1; 2 at 3 4; 1 1 0 1, 0 0 2)\n",
+               rcKeep, res.bagCount, res.sharedPairs, res.sharedSpares, (unsigned)bag[1].item.originGame,
+               (unsigned)bag[1].item.id, (unsigned)bag[1].bagFlags, (unsigned)bag[1].pairId, index[1],
+               Combo_Logic_ComposeTrimmedCount(), keepAt0, keepAt1, res.perGame[O].rows[RSBS_COMBO_COMPOSE_REQUIRED],
+               res.perGame[O].rows[RSBS_COMBO_COMPOSE_SURPLUS], res.perGame[O].rows[RSBS_COMBO_COMPOSE_TRIMMED],
+               res.perGame[O].rows[RSBS_COMBO_COMPOSE_JUNK], res.perGame[M].rows[RSBS_COMBO_COMPOSE_REQUIRED],
+               res.perGame[M].rows[RSBS_COMBO_COMPOSE_SURPLUS], res.perGame[M].rows[RSBS_COMBO_COMPOSE_TRIMMED],
+               (unsigned)O, (unsigned)(RSBS_COMBO_BAG_SHARED_PAIR | RSBS_COMBO_BAG_SURPLUS));
+        CLP_CHECK(rcKeep == RSBS_COMBO_LOGIC_OK && res.sharedPairs == 1 && res.sharedSpares == 1 && res.bagCount == 2,
+                  "(5i) with keepSpare the family must leave TWO bag rows: the shared row and ONE kept spare");
+        CLP_CHECK(res.bagCount >= 1 && bag[0].item.originGame == O && bag[0].item.id == 1 &&
+                      bag[0].bagFlags == RSBS_COMBO_BAG_SHARED_PAIR && bag[0].pairId == 1 && index[0] == 0,
+                  "(5i) the REQUIRED shared row must be unchanged by the flag");
+        CLP_CHECK(res.bagCount >= 2 && bag[1].item.originGame == O && bag[1].item.id == 1 &&
+                      bag[1].bagFlags == (uint16_t)(RSBS_COMBO_BAG_SHARED_PAIR | RSBS_COMBO_BAG_SURPLUS) &&
+                      bag[1].pairId == 1 && index[1] == 1,
+                  "(5i) the FIRST spare in pool order must be a shared row that stays SURPLUS, naming the far id");
+        CLP_CHECK(keepTrimmed,
+                  "(5i) MM's own copy and every spare after the kept one must be TRIMMED (pool rows 3 and 4)");
+        CLP_CHECK(res.perGame[O].rows[RSBS_COMBO_COMPOSE_REQUIRED] == 1 &&
+                      res.perGame[O].rows[RSBS_COMBO_COMPOSE_SURPLUS] == 1 &&
+                      res.perGame[O].rows[RSBS_COMBO_COMPOSE_TRIMMED] == 0 &&
+                      res.perGame[O].rows[RSBS_COMBO_COMPOSE_JUNK] == 1 &&
+                      res.perGame[M].rows[RSBS_COMBO_COMPOSE_REQUIRED] == 0 &&
+                      res.perGame[M].rows[RSBS_COMBO_COMPOSE_SURPLUS] == 0 &&
+                      res.perGame[M].rows[RSBS_COMBO_COMPOSE_TRIMMED] == 2,
+                  "(5i) the kept spare must stay SURPLUS in its game's counts and the others move to TRIMMED");
+
+        // MM's spare is the first one when OoT has none: it names OoT's id.
+        const ComboLogicPoolRow mmSpareFirst[] = { ClPoolRow(O, 1, 0), ClPoolRow(M, 1, 0), ClPoolRow(M, 1, P) };
+        req.rows = mmSpareFirst;
+        req.rowCount = 3;
+        CLP_CHECK(Combo_Logic_ComposeBag(&req, bag, 8, index, &res) == RSBS_COMBO_LOGIC_OK && res.bagCount == 2 &&
+                      res.sharedSpares == 1 && bag[1].item.originGame == M &&
+                      bag[1].bagFlags == (uint16_t)(RSBS_COMBO_BAG_SHARED_PAIR | RSBS_COMBO_BAG_SURPLUS) &&
+                      bag[1].pairId == 1 && index[1] == 2 && Combo_Logic_ComposeTrimmedCount() == 1 &&
+                      res.perGame[M].rows[RSBS_COMBO_COMPOSE_SURPLUS] == 1 &&
+                      res.perGame[M].rows[RSBS_COMBO_COMPOSE_TRIMMED] == 1,
+                  "(5i) with only MM's spare, MM's spare must be the kept SURPLUS shared row");
+
+        // The far id is the OTHER game's member: one-sided families tell the two apart.
+        const ComboLogicSharedPair famKeepOoT = { 1, 77, 1 };
+        const ComboLogicPoolRow ootPair[] = { ClPoolRow(O, 1, 0), ClPoolRow(O, 1, P) };
+        req.rows = ootPair;
+        req.rowCount = 2;
+        req.sharedPairs = &famKeepOoT;
+        CLP_CHECK(Combo_Logic_ComposeBag(&req, bag, 8, index, &res) == RSBS_COMBO_LOGIC_OK && res.bagCount == 2 &&
+                      res.sharedSpares == 1 && bag[1].item.originGame == O && bag[1].pairId == 77 &&
+                      Combo_Logic_ComposeTrimmedCount() == 0,
+                  "(5i) an OoT spare must name the family's MM id (77)");
+        const ComboLogicSharedPair famKeepMM = { 77, 1, 1 };
+        const ComboLogicPoolRow mmPair[] = { ClPoolRow(M, 1, 0), ClPoolRow(M, 1, P) };
+        req.rows = mmPair;
+        req.sharedPairs = &famKeepMM;
+        CLP_CHECK(Combo_Logic_ComposeBag(&req, bag, 8, index, &res) == RSBS_COMBO_LOGIC_OK && res.bagCount == 2 &&
+                      res.sharedSpares == 1 && bag[1].item.originGame == M && bag[1].pairId == 77 &&
+                      Combo_Logic_ComposeTrimmedCount() == 0,
+                  "(5i) an MM spare must name the family's OoT id (77)");
+
+        // No pair made (no REQUIRED row of either id): the flag keeps nothing and
+        // the spare stays its own game's ordinary SURPLUS row, as with the flag 0.
+        const ComboLogicPoolRow spareOnlyPool[] = { ClPoolRow(O, 1, P) };
+        req.rows = spareOnlyPool;
+        req.rowCount = 1;
+        req.sharedPairs = &famKeep;
+        CLP_CHECK(Combo_Logic_ComposeBag(&req, bag, 8, index, &res) == RSBS_COMBO_LOGIC_OK && res.bagCount == 1 &&
+                      res.sharedPairs == 0 && res.sharedSpares == 0 && bag[0].bagFlags == RSBS_COMBO_BAG_SURPLUS &&
+                      Combo_Logic_ComposeTrimmedCount() == 0,
+                  "(5i) with no shared row made the flag must change nothing");
 
         // (5d) One side only (OoT's copy is not REQUIRED, as OoT's Hylian Shield is
         // RENEWABLE): MM's REQUIRED copy is the shared row and MM's spare is trimmed.

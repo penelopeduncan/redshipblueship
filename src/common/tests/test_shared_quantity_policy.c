@@ -518,7 +518,8 @@ struct SqpStandInGuard {
 bool SqpSameCompose(const SqpComposed& a, const SqpComposed& b) {
     if (a.status != b.status || a.bag.size() != b.bag.size() || a.poolIndex != b.poolIndex || a.trimmed != b.trimmed ||
         a.res.bagCount != b.res.bagCount || a.res.sharedCredits != b.res.sharedCredits ||
-        a.res.sharedPairs != b.res.sharedPairs || a.res.noOrigin != b.res.noOrigin) {
+        a.res.sharedPairs != b.res.sharedPairs || a.res.sharedSpares != b.res.sharedSpares ||
+        a.res.noOrigin != b.res.noOrigin) {
         return false;
     }
     for (int g = 0; g < (int)RSBS_FOREIGN_POOL_ORIGIN_COUNT; ++g) {

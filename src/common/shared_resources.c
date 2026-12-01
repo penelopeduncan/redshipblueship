@@ -1206,6 +1206,57 @@ uint32_t Combo_SharedFamily2ArmedBitOf(GameId game, uint16_t nativeId) {
     return 0u;
 }
 
+// #1653: OoTMM's ITEM_POOL_PLENTIFUL (packages/logic/src/world/transform.ts
+// :149-358), added one copy each by plentifulPool (:596-686, :674-683) AFTER
+// setupSharedItems (:1940 before :2175), so a listed SHARED_* item is placed twice.
+// The songs are added through ItemGroups.SONGS under songs=anywhere (:600-602);
+// each port here adds a song spare only under its own Anywhere, so a song answers
+// true and has a spare to keep only there.
+bool Combo_SharedFamilyTakesPlentifulSpare(int word, uint32_t bit) {
+    if (bit == 0u || (bit & (bit - 1u)) != 0u) {
+        return false; // exactly one family slot
+    }
+    if (word == 1) {
+        // ItemGroups.SONGS (items/groups.ts): SHARED_SONG_SOARING (:235),
+        // SHARED_SONG_SARIA, SHARED_SONG_SUN and SHARED_SONG_TP_* (:256-263).
+        return (bit & (uint32_t)RSBS_XITEM2_SHARED_SONGS) != 0u;
+    }
+    if (word != 0) {
+        return false;
+    }
+    switch (bit) {
+        case RSBS_XITEM_SHARED_OCARINA_BUTTONS: // SHARED_BUTTON_A, transform.ts:339
+        case RSBS_XFAMILY_SLOT_OCARINA_C_RIGHT: // SHARED_BUTTON_C_RIGHT, :340
+        case RSBS_XFAMILY_SLOT_OCARINA_C_LEFT:  // SHARED_BUTTON_C_LEFT, :341
+        case RSBS_XFAMILY_SLOT_OCARINA_C_UP:    // SHARED_BUTTON_C_UP, :342
+        case RSBS_XFAMILY_SLOT_OCARINA_C_DOWN:  // SHARED_BUTTON_C_DOWN, :343
+        case RSBS_XITEM_SHARED_ARROW_FIRE:      // SHARED_ARROW_FIRE, :307
+        case RSBS_XITEM_SHARED_ARROW_ICE:       // SHARED_ARROW_ICE, :308
+        case RSBS_XITEM_SHARED_ARROW_LIGHT:     // SHARED_ARROW_LIGHT, :309
+        case RSBS_XITEM_SHARED_LENS:            // SHARED_LENS, :311
+        case RSBS_XITEM_SHARED_TRUTH:           // SHARED_MASK_TRUTH, :313
+        case RSBS_XITEM_SHARED_BUNNY:           // SHARED_MASK_BUNNY, :314
+        case RSBS_XITEM_SHARED_KEATON:          // SHARED_MASK_KEATON, :315
+        case RSBS_XITEM_SHARED_GORON:           // SHARED_MASK_GORON, :154 (ItemGroups.MASKS_TRANSFORM)
+        case RSBS_XITEM_SHARED_ZORA:            // SHARED_MASK_ZORA, :154 (ItemGroups.MASKS_TRANSFORM)
+        case RSBS_XITEM_SHARED_BLAST:           // SHARED_MASK_BLAST, :247
+        case RSBS_XITEM_SHARED_STONE:           // SHARED_MASK_STONE, :249
+        case RSBS_XITEM_SHARED_KAMARO:          // SHARED_MASK_KAMARO, :251
+        case RSBS_XITEM_SHARED_SONG_EPONA:      // SHARED_SONG_EPONA, groups.ts:227 (:600-602)
+        case RSBS_XITEM_SHARED_SONG_STORMS:     // SHARED_SONG_STORMS, groups.ts:229
+        case RSBS_XITEM_SHARED_SONG_TIME:       // SHARED_SONG_TIME, groups.ts:228
+            return true;
+        default:
+            // RSBS_XITEM_SHARED_SWIM: OoTMM's SHARED_SCALE Plentiful copy (:351) is
+            // OoT's progressive-scale spare, not the bronze/swim row (item_pool.cpp
+            // gives RG_PROGRESSIVE_SCALE one more under Plentiful). The shields, the
+            // Mirror Shield and the Gerudo, Skull and Spooky Masks: OoTMM lists only
+            // their OOT_/MM_ items (:180-181, :214-216, :267-268), never the SHARED_
+            // ones. The bottles are a quantity kind, never a pair.
+            return false;
+    }
+}
+
 bool Combo_SharedWarpSongFixedAtHome(GameId game, uint16_t nativeId, uint32_t ootShuffleSongs) {
     if (ootShuffleSongs != RSBS_SONG_SPOTS_OFF) {
         return false;
