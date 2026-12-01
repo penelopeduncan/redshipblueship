@@ -31,7 +31,9 @@
  *   (so both games' copies are general-pass bag rows): the composer pairs each
  *   song's two copies into ONE row both solvers credit, each is placed exactly
  *   once over both games as a shared pair, MM's own world holds no second copy,
- *   and the GOAL is still proven.
+ *   and the GOAL is still proven. A second generation (#1552) starts OoT with the
+ *   shared Epona's Song: MM's engine is credited from the start, MM's copy is
+ *   trimmed to filler, and neither game's world holds the song.
  *
  *   shared-songs-one-copy-off / -song-locations / -dungeon-rewards / -anywhere
  *   (CTest SharedSongsOneCopy*, rando tier, #1085; Off revised by #1561) --
@@ -103,6 +105,7 @@ int MM_SharedSongsTest_Held(int song);
 int MM_SharedSongsTest_PoolId(int song);
 int Rando_HeadlessSeedTest(const char* seedStr);
 int MM_Rando_HeadlessPairedHalf(void);
+int OoT_Creation_FinishPairedHalf(int writeSpoiler); // #1552: shared-songs-bag finishes its first pair
 int MM_ComboLogic_TestShuffledItems(uint16_t* outItems, uint16_t* outChecks, int cap);
 int OoT_SharedSongsTest_WorldCopies(int rg);
 int OoT_SharedSongsTest_OtherVanillaSongsAtHome(const int* sharedRgs, int sharedCount);
@@ -677,6 +680,8 @@ namespace {
  *  there too; the shared-songs-one-copy-* rows cover those values. */
 const char* const kSsSongShuffleKey = "gRandoSettings.ShuffleSongs";
 const int kSsSongShuffleAnywhere = 3;
+/** #1552: OoT's "Start with Epona's Song" (RSK_STARTING_EPONAS_SONG). */
+const char* const kSsStartEponaKey = "gRandoSettings.StartingEponasSong";
 } // namespace
 
 TestResult SharedSongsBag_Run(void) {
@@ -699,6 +704,7 @@ TestResult SharedSongsBag_Run(void) {
             }
             CVarClear(SsKey(0).c_str());
             CVarClear(SsKey(1).c_str());
+            CVarClear(kSsStartEponaKey);
         }
     } restore{ priorShuffle };
 
@@ -793,6 +799,74 @@ TestResult SharedSongsBag_Run(void) {
         SS_CHECK(shuffled > 0 && mmChecks == expectMM,
                  "MM's world holds %d %s check(s), expected %d: the trimmed half is still the song", mmChecks,
                  kSsSongs[s].itemName, expectMM);
+    }
+
+    // ---- (S) #1552: Shared Epona's Song that OoT STARTS with --------------------
+    // OoTMM (data/macros/macros_common.yml has_song_epona = has(SONG_EPONA) ||
+    // has(SHARED_SONG_EPONA); solve.ts removes a started item's copies from the
+    // pools): MM's logic holds the song from the start and the world holds no copy
+    // of it. OoT's copy left OoT's pool, so MM's pooled copy would be a dead shared
+    // row: the composer trims it to filler and the coordinator credits MM's engine.
+    {
+        // Finish the first pair, so the second creation starts from nothing
+        // (oot_butterfly_fairy_test.cpp's BfFinishPairAndCountPlaced shape).
+        (void)OoT_Creation_FinishPairedHalf(0);
+        Combo_SingleBag_Forget();
+        ComboContext_Init();
+        CVarClear(SsKey(1).c_str()); // Shared Epona's Song alone
+        CVarSetInteger(kSsStartEponaKey, 1);
+        const int genS = Rando_HeadlessSeedTest("RSBSSHAREDSONGS1START");
+        const int mmS = (genS == 0) ? MM_Rando_HeadlessPairedHalf() : -1;
+        SS_CHECK(genS == 0 && mmS == 0, "(S) the started shared Epona's Song world did not generate (%d, %d)", genS,
+                 mmS);
+        if (genS == 0 && mmS == 0) {
+            uint16_t ootId = 0;
+            uint16_t mmId = 0;
+            (void)Combo_SharedFamilyMemberId(GAME_OOT, kSsSongs[0].bit, &ootId);
+            (void)Combo_SharedFamilyMemberId(GAME_MM, kSsSongs[0].bit, &mmId);
+            const ComboSingleBagReport bagS = *Combo_SingleBag_LastReport();
+            SharedItem credit;
+            memset(&credit, 0, sizeof(credit));
+            const bool haveCredit = Combo_Logic_StartCreditAt(0, &credit);
+            int copies = 0;
+            for (GameId host : { GAME_OOT, GAME_MM }) {
+                ComboLogicPlacement p;
+                for (int i = 0; i < Combo_Logic_PlacementCount(host); i++) {
+                    if (Combo_Logic_PlacementAt(host, i, &p) &&
+                        ((p.item.originGame == (uint8_t)GAME_OOT && p.item.id == ootId) ||
+                         (p.item.originGame == (uint8_t)GAME_MM && p.item.id == mmId))) {
+                        copies++;
+                    }
+                }
+            }
+            const int shuffledS = MM_ComboLogic_TestShuffledItems(nullptr, nullptr, 0);
+            std::vector<uint16_t> itemsS((size_t)(shuffledS > 0 ? shuffledS : 1));
+            const int gotS = MM_ComboLogic_TestShuffledItems(itemsS.data(), nullptr, (int)itemsS.size());
+            int mmChecks = 0;
+            for (int i = 0; i < gotS && i < (int)itemsS.size(); i++) {
+                mmChecks += (itemsS[(size_t)i] == mmId) ? 1 : 0;
+            }
+            printf("[TEST] (S) started Epona's Song: start credits %d {%u, %u}, started-trimmed %d, pairs %d, placed "
+                   "copies %d, MM checks holding it %d, goal proven %d (expected 1 {%u, %u}, 1, 0, 0, 0, 1)\n",
+                   Combo_Logic_StartCreditCount(), (unsigned)credit.originGame, (unsigned)credit.id,
+                   bagS.compose.startedTrimmed, bagS.compose.sharedPairs, copies, mmChecks,
+                   bagS.fill.goalProven ? 1 : 0, (unsigned)GAME_MM, (unsigned)mmId);
+            SS_CHECK(Combo_Logic_StartCreditCount() == 1 && haveCredit && credit.originGame == (uint8_t)GAME_MM &&
+                         credit.id == mmId,
+                     "(S) the creation did not credit MM's engine with exactly MM's Epona's Song from the start");
+            SS_CHECK(bagS.compose.startedTrimmed == 1 && bagS.compose.sharedPairs == 0,
+                     "(S) the composer trimmed %d started row(s) and made %d pair(s): MM's copy of a family OoT "
+                     "starts with must be filler, never a shared row",
+                     bagS.compose.startedTrimmed, bagS.compose.sharedPairs);
+            SS_CHECK(copies == 0 && mmChecks == 0,
+                     "(S) the world still holds Epona's Song (%d placement(s), %d MM check(s)): OoT starts with it, "
+                     "so neither game's copy is a pool item (OoTMM solve.ts)",
+                     copies, mmChecks);
+            SS_CHECK(bagS.status == RSBS_COMBO_LOGIC_OK && bagS.fill.goalProven,
+                     "(S) the single-bag fill did not prove the GOAL with the started shared Epona's Song");
+            (void)OoT_Creation_FinishPairedHalf(0);
+        }
+        Combo_SingleBag_Forget();
     }
 
     printf("[TEST] shared-songs-bag: %s\n", sSsFailures == 0 ? "PASS" : "FAIL");

@@ -3916,9 +3916,11 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # #1066: each shared song's ONE bag row over a real paired generation (OoT's
     # songs shuffled anywhere, so both halves are bag rows): one copy per song,
     # both solvers credit it, MM's world holds no second copy, the GOAL proven.
+    # #1552: a second paired generation in which OoT starts with the shared
+    # Epona's Song: MM's engine is credited from the start and no copy is placed.
     redship_add_test(NAME SharedSongsBag COMMAND redship --test shared-songs-bag
         LABEL rando
-        TIMEOUT 600
+        TIMEOUT 900
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     # #1085: ONE copy of each shared song (Epona's, Storms, Time) in the paired
     # world whatever OoT's Shuffle Songs says, one real paired generation per value.
