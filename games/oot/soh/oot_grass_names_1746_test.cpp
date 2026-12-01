@@ -148,9 +148,8 @@ extern "C" int OoT_GrassNames1746Test_Run(void) {
     {
         const std::string& kokiriName = Rando::StaticData::GetLocation(RC_KF_KOKIRI_SWORD_CHEST)->GetName();
         RandomizerCheck found = RC_UNKNOWN_CHECK;
-        const bool mapped =
-            Rando::StaticData::FindName(Rando::StaticData::locationNameToEnum, kokiriName, &found) &&
-            found == RC_KF_KOKIRI_SWORD_CHEST;
+        const bool mapped = Rando::StaticData::FindName(Rando::StaticData::locationNameToEnum, kokiriName, &found) &&
+                            found == RC_KF_KOKIRI_SWORD_CHEST;
         Gn1746CheckBool("GN0", mapped, "RC_KF_KOKIRI_SWORD_CHEST round-trips through locationNameToEnum");
         Gn1746CheckBool("GN0", Rando::StaticData::locationNameToEnum.size() > 2,
                         "locationNameToEnum holds more than two entries");
@@ -207,9 +206,7 @@ extern "C" int OoT_GrassNames1746Test_Run(void) {
         bool threwOldGuardGs = false;
         try {
             settings->ParseExcludedLocationsJson(nlohmann::json::array({ "Market Market GS Guard House" }));
-        } catch (const std::runtime_error&) {
-            threwOldGuardGs = true;
-        }
+        } catch (const std::runtime_error&) { threwOldGuardGs = true; }
         Gn1746CheckBool("GN3", threwOldGuardGs,
                         "ParseExcludedLocationsJson throws std::runtime_error on Market Market GS Guard House");
         Gn1746CheckBool("GN3", !guardGsLoc->IsExcluded(),
