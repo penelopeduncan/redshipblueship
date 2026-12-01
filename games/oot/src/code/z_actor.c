@@ -3485,7 +3485,7 @@ Actor* OoT_Actor_SpawnEntry(ActorContext* actorCtx, ActorEntry* actorEntry, Play
     gMapLoading = 1;
     Actor* ret = NULL;
 
-    if (GameInteractor_Should(VB_SPAWN_ACTOR_ENTRY, true, actorCtx, actorEntry, play, ret)) {
+    if (GameInteractor_Should(VB_SPAWN_ACTOR_ENTRY, true, actorCtx, actorEntry, play, &ret)) {
         ret = OoT_Actor_Spawn(actorCtx, play, actorEntry->id, actorEntry->pos.x, actorEntry->pos.y, actorEntry->pos.z,
                           actorEntry->rot.x, actorEntry->rot.y, actorEntry->rot.z, actorEntry->params);
     }
