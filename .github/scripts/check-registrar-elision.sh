@@ -757,6 +757,8 @@ main() {
         # Backport M8 (2Ship #1842): the always-on ocarina-dive restoration (Restorations/OcarinaDive.cpp), in
         # lib2ship_enh_registrars.a. No OoT twin (grep games/oot).
         "RegisterOcarinaDive()"
+        # #1843 (2Ship upstream PR 1606, upstream PR 1623): Fierce Deity sheaths (GfxPatcher/FierceDeitySheaths.cpp), in lib2ship_enh_registrars.a. No OoT twin.
+        "RegisterCustomFDSheath()"
         "RegisterInfiniteEponaCarrots()"
         # PR #1762 (one of its eight 2Ship fixes): Fix Deku Butler Shock Animation
         # (Fixes/FixDekuButlerShockLoopAnimation.cpp), in lib2ship_enh_registrars.a. Exported, not file-scope

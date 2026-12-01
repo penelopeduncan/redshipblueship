@@ -370,6 +370,7 @@ games/mm/2s2h/Rando/WarpSongsMM.cpp
 games/mm/2s2h/mm_warp_songs_mm_test.cpp
 games/mm/2s2h/Enhancements/Restorations/OcarinaDive.cpp
 games/mm/2s2h/mm_ocarina_dive_test.cpp
+games/mm/2s2h/Enhancements/GfxPatcher/FierceDeitySheaths.cpp
 games/mm/2s2h/mm_warp_travel_test.cpp
 games/mm/2s2h/mm_warp_song_play_test.cpp
 games/mm/2s2h/mm_suns_song_played_text_test.cpp
