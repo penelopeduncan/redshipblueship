@@ -29,6 +29,7 @@
 #include "soh/Enhancements/randomizer/randomizerTypes.h"
 #include "soh/Enhancements/randomizer/SeedContext.h"
 #include "soh/Enhancements/randomizer/logic.h"
+#include "soh/Enhancements/randomizer/ForeignModelHostOoT.h" // the show-only get-item entry (#1653's naming leg)
 
 namespace {
 
@@ -107,4 +108,29 @@ extern "C" unsigned OoT_SharedButtonsTest_Held(void) {
 /** OoT's pool id for button @p button (RG_OCARINA_A_BUTTON + button). */
 extern "C" int OoT_SharedButtonsTest_PoolId(int button) {
     return (int)RG_OCARINA_A_BUTTON + button;
+}
+
+// #1653's OoT naming leg: the show-only get-item entry (ForeignModelHostOoT.cpp)
+// and the cutscene's words for it (Messages/ItemMessages.cpp), as the ForeignModel
+// row's M13 drives them.
+extern "C" int OoT_Rando_Foreign_TestShowOnlyMessage(const GetItemEntry* entry, char* out, int cap);
+extern "C" void OoT_ForeignModel_TestSetMountOverride(int value);
+
+/** The words OoT's get-item cutscene shows for the MM item OoT check @p rc holds
+ *  (the placement table), colour codes removed, copied to @p out; returns their
+ *  length, or -1 when @p rc holds no MM item. The entry is built and disarmed
+ *  again without the drain's queue slot (Take releases only a slot it holds),
+ *  and with no archive probe (the mount override "unmounted", as M13's
+ *  unmounted leg; the text does not depend on the model). */
+extern "C" int OoT_SharedButtonsTest_ShowOnlyText(uint16_t rc, char* out, int cap) {
+    GetItemEntry entry = {};
+    OoT_ForeignModel_TestSetMountOverride(0);
+    const int built = OoT_Rando_Foreign_BuildShowOnlyGetItem(rc, &entry);
+    OoT_ForeignModel_TestSetMountOverride(-1);
+    if (built != 1) {
+        return -1;
+    }
+    const int len = OoT_Rando_Foreign_TestShowOnlyMessage(&entry, out, cap);
+    OoT_Rando_Foreign_TakeShowOnlyGetItem(&entry);
+    return len;
 }

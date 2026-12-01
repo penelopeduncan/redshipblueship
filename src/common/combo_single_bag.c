@@ -285,6 +285,8 @@ static int SingleBagBuildSharedPairs(ComboLogicSharedPair* out, int cap) {
             if (out != NULL && n < cap) {
                 out[n].ootId = ootId;
                 out[n].mmId = mmId;
+                // #1653: OoTMM's Plentiful spare of this family (combo_logic.h).
+                out[n].keepSpare = (uint8_t)(Combo_SharedFamilyTakesPlentifulSpare(word, bit) ? 1u : 0u);
             }
             n++;
         }

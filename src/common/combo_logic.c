@@ -3738,13 +3738,19 @@ int Combo_Logic_ComposeBag(const ComboLogicComposeRequest* req, ComboLogicBagIte
         } else {
             res.startedTrimmed++;
         }
-        // #1653: NO PLENTIFUL SPARE OF A SHARED ROW. The family is one bit, so a
-        // SURPLUS row of its two ids (a Plentiful spare of either game) is a dead
-        // pickup that would cross as the other game's tagged item: TRIMMED, filler
-        // for its own game's junk pass, never paired into a second shared row. A
-        // second REQUIRED copy (a real one, such as MM's shop Hero's Shields) is
-        // left exactly as before: unpaired, its own game's item. A shared-quantity
-        // kind is left to its own trim above.
+        // #1653: THE PLENTIFUL SPARE OF A SHARED ROW (combo_logic.h). With
+        // `keepSpare` (OoTMM's plentifulPool adds one copy of the SHARED_* item),
+        // the family's FIRST SURPLUS row in pool order becomes a second shared row
+        // that stays SURPLUS. Every other SURPLUS row of its two ids (a Plentiful
+        // spare of either game) is a dead pickup of the one family bit that would
+        // cross as the other game's tagged item: TRIMMED, filler for its own
+        // game's junk pass. A second REQUIRED copy (a real one, such as MM's shop
+        // Hero's Shields) is left exactly as before: unpaired, its own game's
+        // item. A shared-quantity kind is left to its own trim above. A family OoT
+        // STARTS with (#1552, keep < 0) runs the same loop: its kept spare is then
+        // the family's only row, as OoTMM keeps one SHARED_* copy of a started item
+        // under Plentiful (plentifulPool runs before its solver removes the start).
+        bool spareKept = false;
         for (int i = 0; i < req->rowCount; ++i) {
             if (pairOf[i] >= 0 || disp[i] != (uint8_t)RSBS_COMBO_COMPOSE_SURPLUS) {
                 continue;
@@ -3753,6 +3759,15 @@ int Combo_Logic_ComposeBag(const ComboLogicComposeRequest* req, ComboLogicBagIte
             const bool member = (it.originGame == (uint8_t)GAME_OOT && it.id == fam->ootId) ||
                                 (it.originGame == (uint8_t)GAME_MM && it.id == fam->mmId);
             if (!member || Combo_ItemClassSharedKind(it) != (uint8_t)RSBS_SHARED_RES_NONE) {
+                continue;
+            }
+            if (fam->keepSpare != 0u && !spareKept) {
+                // Kept SURPLUS (its counts do not move), naming the far half.
+                spareKept = true;
+                const int32_t spareFar =
+                    (it.originGame == (uint8_t)GAME_OOT) ? (int32_t)fam->mmId : (int32_t)fam->ootId;
+                pairOf[i] = spareFar;
+                res.sharedSpares++;
                 continue;
             }
             res.perGame[it.originGame].rows[disp[i]]--;
@@ -3793,9 +3808,11 @@ int Combo_Logic_ComposeBag(const ComboLogicComposeRequest* req, ComboLogicBagIte
             b->bagFlags =
                 (uint16_t)((surplus ? RSBS_COMBO_BAG_SURPLUS : 0u) | (confinedHome ? RSBS_COMBO_BAG_HOME_ONLY : 0u));
             if (pairOf[i] >= 0) {
-                // Only REQUIRED rows are paired, so this row is neither surplus
-                // nor confined: the shared pair's flag is its only one.
-                b->bagFlags = (uint16_t)RSBS_COMBO_BAG_SHARED_PAIR;
+                // A paired row is never confined (pass 2b pairs REQUIRED rows, and
+                // with `keepSpare` one SURPLUS spare per family), so the shared
+                // pair's flag is its only one, beside SURPLUS for that spare (#1653).
+                const bool spareRow = disp[i] == (uint8_t)RSBS_COMBO_COMPOSE_SURPLUS;
+                b->bagFlags = (uint16_t)(RSBS_COMBO_BAG_SHARED_PAIR | (spareRow ? RSBS_COMBO_BAG_SURPLUS : 0u));
                 b->pairId = (uint16_t)pairOf[i];
             } else if (creditKinds != 0u && !confinedHome) {
                 // THE SHARED-QUANTITY CREDIT: a copy of a family the trim kept as one,

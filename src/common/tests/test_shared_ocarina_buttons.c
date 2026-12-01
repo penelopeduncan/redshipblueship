@@ -20,10 +20,15 @@
  *   and a game without the shuffle never sees a button given there, so with one
  *   shuffle off no pair is built and each game's buttons stay its own items.
  *   With the rule off nothing is armed and no pair exists. #1653: under Plentiful
- *   (a spare of each copy in each game) every spare of a paired family, of
- *   either origin, is TRIMMED, for the buttons and for one family of each other
- *   kind (a shield, a magic arrow, Lens of Truth, a mask, swim); and a crossed
- *   item of an armed family is named with no game tag (Combo_ForeignItemTag).
+ *   (a spare of each copy in each game) a paired family whose item is on OoTMM's
+ *   Plentiful list keeps ONE spare as a SURPLUS shared row (OoTMM's extra shared
+ *   copy) and every other spare, of either origin, is TRIMMED, for the buttons
+ *   and for one family of each other kind (a shield, a magic arrow, Lens of
+ *   Truth, masks of each registration, swim, a first-word song and a second-word
+ *   song; the shields, swim and the Gerudo Mask keep no spare); and a crossed
+ *   item of an armed family is named with no game tag (Combo_ForeignItemTag), in
+ *   the helper and in each game's own pickup text (OoT's get-item cutscene, MM's
+ *   pickup sentence).
  *
  *   SharedOcarinaButtonsArrival ("shared-ocarina-buttons-arrival") - THE
  *   ARRIVAL. Through both games' REAL harvest and apply shims (driven as
@@ -74,6 +79,14 @@ void OoT_RegisterSharedShieldFamilies(void);
 void MM_RegisterSharedShieldFamilies(void);
 void OoT_RegisterSharedSwimFamily(void);
 void MM_RegisterSharedSwimFamily(void);
+void MM_OoTMasks_RegisterRuntime(void); // MM's Gerudo, Skull and Spooky halves (Rando/OoTMasksMM.cpp)
+// #1653's naming legs: OoT's get-item cutscene words for the MM item an OoT check
+// holds (oot_shared_ocarina_buttons_test.cpp, through Messages/ItemMessages.cpp),
+// and MM's pickup sentence for an OoT item (Rando/ForeignTextboxIconSingleExe.cpp,
+// through MiscBehavior/CheckQueue.cpp's Rando::Foreign::ForeignPickupMessage).
+int OoT_SharedButtonsTest_ShowOnlyText(uint16_t rc, char* out, int cap);
+int MM_ForeignTextboxIcon_TestPickupLayout(const char* article, const char* name, uint16_t ootId, char* out, int cap,
+                                           int* lines, int* pages);
 void OoT_HarvestSharedResources(void);
 void OoT_ApplySharedResources(void);
 void MM_HarvestSharedResources(void);
@@ -245,18 +258,21 @@ static int SobCompose(ComboLogicPoolRow* pool, int rowCount, const ComboLogicSha
 }
 
 /**
- * #1653 NO PLENTIFUL SPARE, over the real composer and both real classifications:
+ * #1653 THE PLENTIFUL SPARE, over the real composer and both real classifications:
  * a Plentiful pool of family (@p ootId, @p mmId) holds each game's own copy and
  * one PLENTIFUL spare each, which the rule table makes SURPLUS as both engines
- * mark them. Every armed-word bit is set, so no row is confined. With the pair
- * handed in, exactly one row of the family survives (the shared row): the pair's
- * other REQUIRED half is dropped as before and every SURPLUS spare, of either
- * origin, is TRIMMED and counted so under its own game; with no pair, every such
- * copy stays a bag row. A copy the rule table does not admit (OoT's RENEWABLE
- * Hylian Shield) is left alone, and a second REQUIRED copy is never trimmed
- * (ComboLogicSharedPair (5f) pins that).
+ * mark them. Every armed-word bit is set, so no row is confined. The pair carries
+ * `keepSpare` from Combo_SharedFamilyTakesPlentifulSpare(@p word, @p slot), as
+ * SingleBagBuildSharedPairs sets it. With the pair handed in, @p expectRows rows
+ * of the family survive: the shared row, and with the flag OoTMM's one extra
+ * shared copy (the first spare in pool order, a SURPLUS shared row naming the far
+ * id); the pair's other REQUIRED half is dropped as before and every other spare,
+ * of either origin, is TRIMMED and counted so under its own game. With no pair,
+ * every such copy stays a bag row. A copy the rule table does not admit (OoT's
+ * RENEWABLE Hylian Shield) is left alone, and a second REQUIRED copy is never
+ * trimmed (ComboLogicSharedPair (5f) pins that).
  */
-static void SobPlentifulLeg(const char* what, uint16_t ootId, uint16_t mmId) {
+static void SobPlentifulLeg(const char* what, int word, uint32_t slot, int expectRows, uint16_t ootId, uint16_t mmId) {
     const uint16_t P = (uint16_t)RSBS_COMBO_POOL_PLENTIFUL;
     ComboLogicPoolRow pool[4];
     memset(pool, 0, sizeof(pool));
@@ -277,7 +293,11 @@ static void SobPlentifulLeg(const char* what, uint16_t ootId, uint16_t mmId) {
               "(4c) %s: the premise moved (%d REQUIRED copies, MM admits %d of 2); the leg needs MM's copy and spare "
               "in the bag",
               what, required, live[GAME_MM]);
-    const ComboLogicSharedPair fam = { ootId, mmId };
+    ComboLogicSharedPair fam;
+    memset(&fam, 0, sizeof(fam));
+    fam.ootId = ootId;
+    fam.mmId = mmId;
+    fam.keepSpare = (uint8_t)(Combo_SharedFamilyTakesPlentifulSpare(word, slot) ? 1u : 0u);
     ComboLogicComposeRequest req;
     memset(&req, 0, sizeof(req));
     req.rows = pool;
@@ -293,32 +313,48 @@ static void SobPlentifulLeg(const char* what, uint16_t ootId, uint16_t mmId) {
     memset(&res, 0, sizeof(res));
     const int rc = Combo_Logic_ComposeBag(&req, bag, 8, index, &res);
     int family = 0;
+    int spareRows = 0;
+    bool spareNamesFar = true;
+    int keptPer[3] = { 0, 0, 0 }; // bag rows per GameId
     uint8_t keptOrigin = (uint8_t)GAME_NONE;
     for (int i = 0; i < res.bagCount && i < 8; ++i) {
         family++;
-        if ((bag[i].bagFlags & RSBS_COMBO_BAG_SHARED_PAIR) != 0u) {
-            keptOrigin = bag[i].item.originGame;
+        const uint8_t og = bag[i].item.originGame;
+        if (og == (uint8_t)GAME_OOT || og == (uint8_t)GAME_MM) {
+            keptPer[og]++;
+        }
+        const uint16_t f = bag[i].bagFlags;
+        if (f == (uint16_t)RSBS_COMBO_BAG_SHARED_PAIR) {
+            keptOrigin = og;
+        } else if (f == (uint16_t)(RSBS_COMBO_BAG_SHARED_PAIR | RSBS_COMBO_BAG_SURPLUS)) {
+            spareRows++;
+            spareNamesFar = spareNamesFar && bag[i].pairId == (og == (uint8_t)GAME_OOT ? mmId : ootId);
         }
     }
     const int liveAll = live[GAME_OOT] + live[GAME_MM];
     printf(
-        "[TEST] (4c) %s plentiful (OoT %u, MM %u): rc %d, %d family row(s), shared row from %u, %d trimmed of %d "
-        "admitted; OoT req %d surplus %d trimmed %d, MM req %d surplus %d trimmed %d\n",
-        what, (unsigned)ootId, (unsigned)mmId, rc, family, (unsigned)keptOrigin, Combo_Logic_ComposeTrimmedCount(),
-        liveAll, res.perGame[GAME_OOT].rows[RSBS_COMBO_COMPOSE_REQUIRED],
+        "[TEST] (4c) %s plentiful (OoT %u, MM %u, keepSpare %u): rc %d, %d family row(s) (expected %d), shared row "
+        "from %u, %d spare row(s), %d trimmed of %d admitted; OoT req %d surplus %d trimmed %d, MM req %d surplus %d "
+        "trimmed %d\n",
+        what, (unsigned)ootId, (unsigned)mmId, (unsigned)fam.keepSpare, rc, family, expectRows, (unsigned)keptOrigin,
+        spareRows, Combo_Logic_ComposeTrimmedCount(), liveAll, res.perGame[GAME_OOT].rows[RSBS_COMBO_COMPOSE_REQUIRED],
         res.perGame[GAME_OOT].rows[RSBS_COMBO_COMPOSE_SURPLUS], res.perGame[GAME_OOT].rows[RSBS_COMBO_COMPOSE_TRIMMED],
         res.perGame[GAME_MM].rows[RSBS_COMBO_COMPOSE_REQUIRED], res.perGame[GAME_MM].rows[RSBS_COMBO_COMPOSE_SURPLUS],
         res.perGame[GAME_MM].rows[RSBS_COMBO_COMPOSE_TRIMMED]);
-    SOB_CHECK(rc == RSBS_COMBO_LOGIC_OK && res.sharedPairs == 1 && family == 1 && keptOrigin != (uint8_t)GAME_NONE,
-              "(4c) %s: %d bag row(s) of the family under Plentiful; exactly ONE, the shared row, must survive", what,
-              family);
-    SOB_CHECK(Combo_Logic_ComposeTrimmedCount() == liveAll - 1,
-              "(4c) %s: %d copies trimmed, expected %d: every spare of either origin is a dead pickup", what,
-              Combo_Logic_ComposeTrimmedCount(), liveAll - 1);
+    SOB_CHECK(rc == RSBS_COMBO_LOGIC_OK && res.sharedPairs == 1 && family == expectRows &&
+                  keptOrigin != (uint8_t)GAME_NONE,
+              "(4c) %s: %d bag row(s) of the family under Plentiful; exactly %d (the shared row%s) must survive", what,
+              family, expectRows, expectRows == 2 ? " and OoTMM's one extra shared copy" : "");
+    SOB_CHECK(spareRows == expectRows - 1 && res.sharedSpares == expectRows - 1 && spareNamesFar,
+              "(4c) %s: %d SURPLUS shared row(s) (counted %d), expected %d, each naming the other game's id", what,
+              spareRows, res.sharedSpares, expectRows - 1);
+    SOB_CHECK(Combo_Logic_ComposeTrimmedCount() == liveAll - expectRows,
+              "(4c) %s: %d copies trimmed, expected %d: every further spare of either origin is a dead pickup", what,
+              Combo_Logic_ComposeTrimmedCount(), liveAll - expectRows);
     const GameId games[2] = { GAME_OOT, GAME_MM };
     for (int g = 0; g < 2; ++g) {
         const ComboLogicComposeCounts* c = &res.perGame[games[g]];
-        const int kept = keptOrigin == (uint8_t)games[g] ? 1 : 0;
+        const int kept = keptPer[games[g]];
         int total = 0;
         for (int d = 0; d < RSBS_COMBO_COMPOSE_COUNT; ++d) {
             total += c->rows[d];
@@ -334,13 +370,18 @@ static void SobPlentifulLeg(const char* what, uint16_t ootId, uint16_t mmId) {
     req.sharedPairCount = 0;
     const int rcOff = Combo_Logic_ComposeBag(&req, bag, 8, index, &res);
     SOB_CHECK(rcOff == RSBS_COMBO_LOGIC_OK && res.bagCount == liveAll && res.sharedPairs == 0 &&
-                  Combo_Logic_ComposeTrimmedCount() == 0,
+                  res.sharedSpares == 0 && Combo_Logic_ComposeTrimmedCount() == 0,
               "(4c) %s: with no pair built the family must keep all %d copies (bag %d, trimmed %d)", what, liveAll,
               res.bagCount, Combo_Logic_ComposeTrimmedCount());
 }
 
-/** The registered (OoT, MM) ids of family slot @p slot, or false. */
-static bool SobFamilyIds(uint32_t slot, uint16_t* outOoT, uint16_t* outMM) {
+/** The registered (OoT, MM) ids of family slot @p slot of rule word @p word (0
+ *  the first word, 1 the second: the two words reuse bit values, so a second-word
+ *  slot read through the first word's registry names another family), or false. */
+static bool SobFamilyIds(int word, uint32_t slot, uint16_t* outOoT, uint16_t* outMM) {
+    if (word == 1) {
+        return Combo_SharedFamily2MemberId(GAME_OOT, slot, outOoT) && Combo_SharedFamily2MemberId(GAME_MM, slot, outMM);
+    }
     return Combo_SharedFamilyMemberId(GAME_OOT, slot, outOoT) && Combo_SharedFamilyMemberId(GAME_MM, slot, outMM);
 }
 
@@ -539,10 +580,14 @@ TestResult Test_SharedOcarinaButtonsPairs(void) {
                       Combo_Logic_ComposeTrimmedCount() == 0,
                   "with OoT's buttons in no pool, MM's five rows must stay MM's own items, none shared, none trimmed");
 
-        // ---- (4c) #1653 PLENTIFUL: one copy per shared item, every spare trimmed ----
+        // ---- (4c) #1653 PLENTIFUL: OoTMM's one extra shared copy, every other spare trimmed ----
         // The playtest's world: Plentiful adds a spare of each button in each
         // game, and the MM spare crossed as "C Down Button (MM)". All five pairs
-        // over one pool, then one family of each other kind through the same leg.
+        // over one pool, as the bag builds them (each button slot takes OoTMM's
+        // Plentiful copy, SHARED_BUTTON_* in ITEM_POOL_PLENTIFUL): per button, the
+        // shared row, OoT's spare (the first in pool order) as a SURPLUS shared
+        // row, and MM's own copy and spare TRIMMED. Then one family of each other
+        // kind through the same leg.
         {
             const uint16_t P = (uint16_t)RSBS_COMBO_POOL_PLENTIFUL;
             ComboLogicPoolRow plentiful[4 * SOB_BUTTONS];
@@ -556,33 +601,49 @@ TestResult Test_SharedOcarinaButtonsPairs(void) {
                     r->poolFlags = (k % 2 == 1) ? P : (uint16_t)0u;
                 }
             }
+            int keepFlags = 0;
+            for (int i = 0; i < pairCount; ++i) {
+                keepFlags += pairs[i].keepSpare != 0u ? 1 : 0;
+            }
             ComboLogicBagItem pbag[4 * SOB_BUTTONS];
             const int rcP = SobCompose(plentiful, 4 * SOB_BUTTONS, pairs, pairCount, pbag, 4 * SOB_BUTTONS, &res);
             int sharedRows = 0;
+            int spareRows = 0;
             for (int i = 0; i < res.bagCount && i < 4 * SOB_BUTTONS; ++i) {
                 sharedRows += ((pbag[i].bagFlags & RSBS_COMBO_BAG_SHARED_PAIR) != 0u) ? 1 : 0;
+                spareRows += (pbag[i].bagFlags == (uint16_t)(RSBS_COMBO_BAG_SHARED_PAIR | RSBS_COMBO_BAG_SURPLUS) &&
+                              pbag[i].item.originGame == (uint8_t)GAME_OOT)
+                                 ? 1
+                                 : 0;
             }
-            printf("[TEST] (4c) buttons plentiful: rc %d, %d bag row(s), %d shared, %d trimmed; OoT req %d surplus %d "
-                   "trimmed %d, MM req %d surplus %d trimmed %d (expected 0, 5, 5, 15; 5 0 5, 0 0 10)\n",
-                   rcP, res.bagCount, sharedRows, Combo_Logic_ComposeTrimmedCount(),
+            printf("[TEST] (4c) buttons plentiful: %d pair(s) keep a spare; rc %d, %d bag row(s), %d shared, %d spare, "
+                   "%d trimmed; OoT req %d surplus %d trimmed %d, MM req %d surplus %d trimmed %d (expected 5; 0, 10, "
+                   "10, 5, 10; 5 5 0, 0 0 10)\n",
+                   keepFlags, rcP, res.bagCount, sharedRows, spareRows, Combo_Logic_ComposeTrimmedCount(),
                    res.perGame[GAME_OOT].rows[RSBS_COMBO_COMPOSE_REQUIRED],
                    res.perGame[GAME_OOT].rows[RSBS_COMBO_COMPOSE_SURPLUS],
                    res.perGame[GAME_OOT].rows[RSBS_COMBO_COMPOSE_TRIMMED],
                    res.perGame[GAME_MM].rows[RSBS_COMBO_COMPOSE_REQUIRED],
                    res.perGame[GAME_MM].rows[RSBS_COMBO_COMPOSE_SURPLUS],
                    res.perGame[GAME_MM].rows[RSBS_COMBO_COMPOSE_TRIMMED]);
-            SOB_CHECK(rcP == RSBS_COMBO_LOGIC_OK && res.bagCount == SOB_BUTTONS && sharedRows == SOB_BUTTONS,
-                      "(4c) Plentiful left %d bag row(s), %d shared: each button must be ONE row, the shared one",
-                      res.bagCount, sharedRows);
-            SOB_CHECK(Combo_Logic_ComposeTrimmedCount() == 3 * SOB_BUTTONS &&
+            SOB_CHECK(keepFlags == SOB_BUTTONS,
+                      "(4c) %d of the bag's %d button pairs keep a Plentiful spare; every button slot takes OoTMM's "
+                      "extra shared copy (Combo_SharedFamilyTakesPlentifulSpare)",
+                      keepFlags, pairCount);
+            SOB_CHECK(rcP == RSBS_COMBO_LOGIC_OK && res.bagCount == 2 * SOB_BUTTONS && sharedRows == 2 * SOB_BUTTONS &&
+                          spareRows == SOB_BUTTONS && res.sharedSpares == SOB_BUTTONS,
+                      "(4c) Plentiful left %d bag row(s), %d shared, %d SURPLUS shared from OoT: each button must be "
+                      "the shared row plus ONE extra shared copy",
+                      res.bagCount, sharedRows, spareRows);
+            SOB_CHECK(Combo_Logic_ComposeTrimmedCount() == 2 * SOB_BUTTONS &&
                           res.perGame[GAME_OOT].rows[RSBS_COMBO_COMPOSE_REQUIRED] == SOB_BUTTONS &&
-                          res.perGame[GAME_OOT].rows[RSBS_COMBO_COMPOSE_SURPLUS] == 0 &&
-                          res.perGame[GAME_OOT].rows[RSBS_COMBO_COMPOSE_TRIMMED] == SOB_BUTTONS &&
+                          res.perGame[GAME_OOT].rows[RSBS_COMBO_COMPOSE_SURPLUS] == SOB_BUTTONS &&
+                          res.perGame[GAME_OOT].rows[RSBS_COMBO_COMPOSE_TRIMMED] == 0 &&
                           res.perGame[GAME_MM].rows[RSBS_COMBO_COMPOSE_REQUIRED] == 0 &&
                           res.perGame[GAME_MM].rows[RSBS_COMBO_COMPOSE_SURPLUS] == 0 &&
                           res.perGame[GAME_MM].rows[RSBS_COMBO_COMPOSE_TRIMMED] == 2 * SOB_BUTTONS,
-                      "(4c) every button spare of either game, and MM's own copy, must be TRIMMED and counted so "
-                      "under its own game (no second C-Down to find)");
+                      "(4c) MM's own copy and MM's spare of every button must be TRIMMED, OoT's spare kept SURPLUS "
+                      "(no MM-tagged C-Down to find)");
             // The rule off: no pair, every copy stays its own game's item.
             const int rcOffP = SobCompose(plentiful, 4 * SOB_BUTTONS, NULL, 0, pbag, 4 * SOB_BUTTONS, &res);
             SOB_CHECK(rcOffP == RSBS_COMBO_LOGIC_OK && res.bagCount == 4 * SOB_BUTTONS &&
@@ -595,27 +656,109 @@ TestResult Test_SharedOcarinaButtonsPairs(void) {
             MM_RegisterSharedShieldFamilies();
             OoT_RegisterSharedSwimFamily();
             MM_RegisterSharedSwimFamily();
+            // MM's halves of the Gerudo, Skull and Spooky families, as its ship init
+            // registers them (idempotent); every other family below registers at
+            // static init in both games' GameExports_SingleExe.cpp.
+            MM_OoTMasks_RegisterRuntime();
+            // `rows`: the family's bag rows under Plentiful with the pair built: 2
+            // where OoTMM's ITEM_POOL_PLENTIFUL lists the SHARED_* item (one extra
+            // shared copy), 1 where it does not (shields, Gerudo) or where OoTMM's
+            // extra copy is OoT's own progressive-scale spare (swim).
             static const struct {
+                int word; // the rule word: 0 the first, 1 the second (RSBS_XITEM2_*)
                 uint32_t slot;
+                int rows;
                 const char* what;
             } kKinds[] = {
-                { (uint32_t)RSBS_XFAMILY_SLOT_MIRROR_SHIELD, "Mirror Shield" },
-                { (uint32_t)RSBS_XITEM_SHARED_SHIELDS, "Hylian/Hero's Shield" }, // OoT's copy is RENEWABLE: one-sided
-                { (uint32_t)RSBS_XITEM_SHARED_ARROW_FIRE, "Fire Arrows" },
-                { (uint32_t)RSBS_XITEM_SHARED_LENS, "Lens of Truth" },
-                { (uint32_t)RSBS_XITEM_SHARED_GORON, "Goron Mask" },
-                { (uint32_t)RSBS_XITEM_SHARED_SWIM, "swim" },
+                { 0, (uint32_t)RSBS_XFAMILY_SLOT_MIRROR_SHIELD, 1, "Mirror Shield" },
+                { 0, (uint32_t)RSBS_XITEM_SHARED_SHIELDS, 1, "Hylian/Hero's Shield" }, // OoT's copy is RENEWABLE
+                { 0, (uint32_t)RSBS_XITEM_SHARED_ARROW_FIRE, 2, "Fire Arrows" },
+                { 0, (uint32_t)RSBS_XITEM_SHARED_LENS, 2, "Lens of Truth" },
+                { 0, (uint32_t)RSBS_XITEM_SHARED_GORON, 2, "Goron Mask" },
+                { 0, (uint32_t)RSBS_XITEM_SHARED_SWIM, 1, "swim" },
+                { 0, (uint32_t)RSBS_XITEM_SHARED_GERUDO, 1, "Gerudo Mask" },
+                { 0, (uint32_t)RSBS_XITEM_SHARED_BLAST, 2, "Blast Mask" },
+                { 0, (uint32_t)RSBS_XITEM_SHARED_SONG_EPONA, 2, "Epona's Song" },
+                { 1, (uint32_t)RSBS_XITEM2_SHARED_SONG_SUN, 2, "Sun's Song" },
             };
-            for (int k = 0; k < (int)(sizeof(kKinds) / sizeof(kKinds[0])); ++k) {
+            const int kindCount = (int)(sizeof(kKinds) / sizeof(kKinds[0]));
+            uint16_t kindOoT[sizeof(kKinds) / sizeof(kKinds[0])] = { 0 };
+            uint16_t kindMM[sizeof(kKinds) / sizeof(kKinds[0])] = { 0 };
+            int gerudoKind = -1;
+            int sunKind = -1;
+            for (int k = 0; k < kindCount; ++k) {
                 uint16_t o = 0;
                 uint16_t m = 0;
-                const bool ok = SobFamilyIds(kKinds[k].slot, &o, &m);
+                const bool ok = SobFamilyIds(kKinds[k].word, kKinds[k].slot, &o, &m);
                 SOB_CHECK(ok, "(4c) the %s family is not registered in both games", kKinds[k].what);
+                kindOoT[k] = o;
+                kindMM[k] = m;
+                if (kKinds[k].word == 0 && kKinds[k].slot == (uint32_t)RSBS_XITEM_SHARED_GERUDO) {
+                    gerudoKind = k;
+                } else if (kKinds[k].word == 1 && kKinds[k].slot == (uint32_t)RSBS_XITEM2_SHARED_SONG_SUN) {
+                    sunKind = k;
+                }
                 if (ok) {
-                    SobPlentifulLeg(kKinds[k].what, o, m);
+                    SobPlentifulLeg(kKinds[k].what, kKinds[k].word, kKinds[k].slot, kKinds[k].rows, o, m);
                 }
             }
+            // The second word reuses the first word's bit values (the Sun's Song's
+            // bit is the Gerudo Mask's): its ids must come from its own registry.
+            SOB_CHECK(gerudoKind >= 0 && sunKind >= 0 && kindOoT[sunKind] != kindOoT[gerudoKind] &&
+                          kindMM[sunKind] != kindMM[gerudoKind],
+                      "(4c) the Sun's Song resolved to the Gerudo Mask's ids (OoT %u, MM %u): a second-word family "
+                      "was read through the first word's registry",
+                      sunKind >= 0 ? (unsigned)kindOoT[sunKind] : 0u, sunKind >= 0 ? (unsigned)kindMM[sunKind] : 0u);
         }
+    }
+
+    // ---- (4d) #1653 THE PLENTIFUL-SPARE TABLE: OoTMM's ITEM_POOL_PLENTIFUL ----
+    // Every bit of both rule words against the families OoTMM's list names
+    // (transform.ts:149-358, ItemGroups.SONGS under songs=anywhere). Swim is
+    // false: OoTMM's SHARED_SCALE copy is OoT's own progressive-scale spare here.
+    {
+        const uint32_t want0 =
+            (uint32_t)(RSBS_XITEM_SHARED_OCARINA_BUTTONS | RSBS_XFAMILY_SLOT_OCARINA_C_UP |
+                       RSBS_XFAMILY_SLOT_OCARINA_C_DOWN | RSBS_XFAMILY_SLOT_OCARINA_C_LEFT |
+                       RSBS_XFAMILY_SLOT_OCARINA_C_RIGHT | RSBS_XITEM_SHARED_ARROW_FIRE | RSBS_XITEM_SHARED_ARROW_ICE |
+                       RSBS_XITEM_SHARED_ARROW_LIGHT | RSBS_XITEM_SHARED_LENS | RSBS_XITEM_SHARED_GORON |
+                       RSBS_XITEM_SHARED_ZORA | RSBS_XITEM_SHARED_BUNNY | RSBS_XITEM_SHARED_KEATON |
+                       RSBS_XITEM_SHARED_TRUTH | RSBS_XITEM_SHARED_BLAST | RSBS_XITEM_SHARED_STONE |
+                       RSBS_XITEM_SHARED_KAMARO | RSBS_XITEM_SHARED_SONG_EPONA | RSBS_XITEM_SHARED_SONG_STORMS |
+                       RSBS_XITEM_SHARED_SONG_TIME);
+        const uint32_t want1 = (uint32_t)RSBS_XITEM2_SHARED_SONGS;
+        uint32_t got0 = 0u;
+        uint32_t got1 = 0u;
+        uint32_t gotOther = 0u;
+        for (uint32_t b = 0; b < 32u; ++b) {
+            const uint32_t bit = 1u << b;
+            got0 |= Combo_SharedFamilyTakesPlentifulSpare(0, bit) ? bit : 0u;
+            got1 |= Combo_SharedFamilyTakesPlentifulSpare(1, bit) ? bit : 0u;
+            gotOther |= Combo_SharedFamilyTakesPlentifulSpare(2, bit) ? bit : 0u;
+        }
+        printf("[TEST] (4d) Plentiful spare table: word 0 %08X, word 1 %08X, word 2 %08X (expected %08X, %08X, "
+               "00000000)\n",
+               (unsigned)got0, (unsigned)got1, (unsigned)gotOther, (unsigned)want0, (unsigned)want1);
+        SOB_CHECK(got0 == want0,
+                  "(4d) the first word's Plentiful-spare families are %08X, want %08X (missing %08X, extra %08X)",
+                  (unsigned)got0, (unsigned)want0, (unsigned)(want0 & ~got0), (unsigned)(got0 & ~want0));
+        SOB_CHECK(got1 == want1,
+                  "(4d) the second word's Plentiful-spare families are %08X, want every shared song %08X",
+                  (unsigned)got1, (unsigned)want1);
+        SOB_CHECK(gotOther == 0u, "(4d) a word that is neither rule word answered %08X", (unsigned)gotOther);
+        SOB_CHECK(!Combo_SharedFamilyTakesPlentifulSpare(0, (uint32_t)RSBS_XITEM_SHARED_SWIM) &&
+                      !Combo_SharedFamilyTakesPlentifulSpare(0, (uint32_t)RSBS_XITEM_SHARED_SHIELDS) &&
+                      !Combo_SharedFamilyTakesPlentifulSpare(0, (uint32_t)RSBS_XFAMILY_SLOT_MIRROR_SHIELD) &&
+                      !Combo_SharedFamilyTakesPlentifulSpare(0, (uint32_t)RSBS_XITEM_SHARED_GERUDO) &&
+                      !Combo_SharedFamilyTakesPlentifulSpare(0, (uint32_t)RSBS_XITEM_SHARED_SKULL) &&
+                      !Combo_SharedFamilyTakesPlentifulSpare(0, (uint32_t)RSBS_XITEM_SHARED_SPOOKY),
+                  "(4d) swim, the shields, the Mirror Shield or the Gerudo, Skull or Spooky Mask takes a Plentiful "
+                  "spare; OoTMM adds none of them");
+        SOB_CHECK(!Combo_SharedFamilyTakesPlentifulSpare(0, 0u) &&
+                      !Combo_SharedFamilyTakesPlentifulSpare(
+                          0, (uint32_t)(RSBS_XITEM_SHARED_LENS | RSBS_XITEM_SHARED_ARROW_FIRE)) &&
+                      !Combo_SharedFamilyTakesPlentifulSpare(1, (uint32_t)RSBS_XITEM2_SHARED_SONGS),
+                  "(4d) no slot, or more than one, must answer false");
     }
 
     // ---- (5) #1653 THE NAME: an armed shared family's item carries no game tag ----
@@ -638,6 +781,49 @@ TestResult Test_SharedOcarinaButtonsPairs(void) {
                   "(5) an item of no armed family lost its tag (\"%s\"): only a shared item goes untagged", unrelated);
         SOB_CHECK(std::strcmp(off, " (MM)") == 0, "(5) with the rule off the same button reads \"%s\", want \" (MM)\"",
                   off);
+    }
+
+    // ---- (5b) #1653 THE NAME AT EACH GAME'S PICKUP TEXT ---------------------------
+    // The playtest's textbox, through each game's own sentence builder: OoT's
+    // get-item cutscene for MM's C-Down held by an OoT check, and MM's pickup
+    // sentence for OoT's C-Down. With the rule frozen on neither carries a game
+    // tag; the same item with the rule off keeps it (the control that tells the
+    // family test from its absence).
+    {
+        const uint16_t host = 0x0124; // an OoT check id; the placement table keys on it alone (as M13's host)
+        SharedItem cDownMM;
+        memset(&cDownMM, 0, sizeof(cDownMM));
+        cDownMM.originGame = (uint8_t)GAME_MM;
+        cDownMM.id = mmId[2];
+        char ootOn[192] = "";
+        char ootOff[192] = "";
+        char mmOn[192] = "";
+        char mmOff[192] = "";
+        SobFreezeWorld(true); // ComboContext_Init clears the placement table
+        const int placedOn = Combo_SetForeignPlacementOoT(host, cDownMM);
+        const int ootLenOn = OoT_SharedButtonsTest_ShowOnlyText(host, ootOn, (int)sizeof(ootOn));
+        MM_ForeignTextboxIcon_TestPickupLayout("the ", "C Down Button", ootId[2], mmOn, (int)sizeof(mmOn), NULL, NULL);
+        SobFreezeWorld(false);
+        const int placedOff = Combo_SetForeignPlacementOoT(host, cDownMM);
+        const int ootLenOff = OoT_SharedButtonsTest_ShowOnlyText(host, ootOff, (int)sizeof(ootOff));
+        MM_ForeignTextboxIcon_TestPickupLayout("the ", "C Down Button", ootId[2], mmOff, (int)sizeof(mmOff), NULL,
+                                               NULL);
+        Combo_ClearForeignPlacementsOoT();
+        printf("[TEST] (5b) OoT cutscene: on \"%s\" (%d), off \"%s\" (%d); MM pickup: on \"%s\", off \"%s\"\n", ootOn,
+               ootLenOn, ootOff, ootLenOff, mmOn, mmOff);
+        SOB_CHECK(placedOn >= 0 && placedOff >= 0 && ootLenOn > 0 && ootLenOff > 0,
+                  "(5b) OoT built no show-only entry for MM's C-Down on an OoT check (placed %d/%d, text %d/%d)",
+                  placedOn, placedOff, ootLenOn, ootLenOff);
+        SOB_CHECK(std::strstr(ootOn, "C Down Button!") != NULL && std::strstr(ootOn, " (MM)") == NULL,
+                  "(5b) OoT's get-item cutscene reads \"%s\" under Shared Ocarina Buttons; the button is both games' "
+                  "own, named with no \" (MM)\"",
+                  ootOn);
+        SOB_CHECK(std::strstr(ootOff, "C Down Button (MM)!") != NULL,
+                  "(5b) with the rule off OoT's cutscene reads \"%s\", want the \" (MM)\" tag", ootOff);
+        SOB_CHECK(std::strcmp(mmOn, "You found the C Down Button!") == 0,
+                  "(5b) MM's pickup sentence reads \"%s\" under Shared Ocarina Buttons, want no \" (OoT)\"", mmOn);
+        SOB_CHECK(std::strcmp(mmOff, "You found the C Down Button (OoT)!") == 0,
+                  "(5b) with the rule off MM's pickup sentence reads \"%s\", want the \" (OoT)\" tag", mmOff);
     }
 
     SobUnregisterButtons();
