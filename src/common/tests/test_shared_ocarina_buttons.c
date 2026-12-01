@@ -22,8 +22,11 @@
  *   With the rule off nothing is armed and no pair exists. #1653: under Plentiful
  *   (a spare of each copy in each game) every spare of a paired family, of
  *   either origin, is TRIMMED, for the buttons and for one family of each other
- *   kind (a shield, a magic arrow, Lens of Truth, a mask, swim); and a crossed
- *   item of an armed family is named with no game tag (Combo_ForeignItemTag).
+ *   kind (a shield, a magic arrow, Lens of Truth, masks of each registration,
+ *   swim, a first-word song and a second-word song); and a crossed item of an
+ *   armed family is named with no game tag (Combo_ForeignItemTag), in the helper
+ *   and in each game's own pickup text (OoT's get-item cutscene, MM's pickup
+ *   sentence).
  *
  *   SharedOcarinaButtonsArrival ("shared-ocarina-buttons-arrival") - THE
  *   ARRIVAL. Through both games' REAL harvest and apply shims (driven as
@@ -74,6 +77,14 @@ void OoT_RegisterSharedShieldFamilies(void);
 void MM_RegisterSharedShieldFamilies(void);
 void OoT_RegisterSharedSwimFamily(void);
 void MM_RegisterSharedSwimFamily(void);
+void MM_OoTMasks_RegisterRuntime(void); // MM's Gerudo, Skull and Spooky halves (Rando/OoTMasksMM.cpp)
+// #1653's naming legs: OoT's get-item cutscene words for the MM item an OoT check
+// holds (oot_shared_ocarina_buttons_test.cpp, through Messages/ItemMessages.cpp),
+// and MM's pickup sentence for an OoT item (Rando/ForeignTextboxIconSingleExe.cpp,
+// through MiscBehavior/CheckQueue.cpp's Rando::Foreign::ForeignPickupMessage).
+int OoT_SharedButtonsTest_ShowOnlyText(uint16_t rc, char* out, int cap);
+int MM_ForeignTextboxIcon_TestPickupLayout(const char* article, const char* name, uint16_t ootId, char* out, int cap,
+                                           int* lines, int* pages);
 void OoT_HarvestSharedResources(void);
 void OoT_ApplySharedResources(void);
 void MM_HarvestSharedResources(void);
@@ -339,8 +350,13 @@ static void SobPlentifulLeg(const char* what, uint16_t ootId, uint16_t mmId) {
               res.bagCount, Combo_Logic_ComposeTrimmedCount());
 }
 
-/** The registered (OoT, MM) ids of family slot @p slot, or false. */
-static bool SobFamilyIds(uint32_t slot, uint16_t* outOoT, uint16_t* outMM) {
+/** The registered (OoT, MM) ids of family slot @p slot of rule word @p word (0
+ *  the first word, 1 the second: the two words reuse bit values, so a second-word
+ *  slot read through the first word's registry names another family), or false. */
+static bool SobFamilyIds(int word, uint32_t slot, uint16_t* outOoT, uint16_t* outMM) {
+    if (word == 1) {
+        return Combo_SharedFamily2MemberId(GAME_OOT, slot, outOoT) && Combo_SharedFamily2MemberId(GAME_MM, slot, outMM);
+    }
     return Combo_SharedFamilyMemberId(GAME_OOT, slot, outOoT) && Combo_SharedFamilyMemberId(GAME_MM, slot, outMM);
 }
 
@@ -595,26 +611,54 @@ TestResult Test_SharedOcarinaButtonsPairs(void) {
             MM_RegisterSharedShieldFamilies();
             OoT_RegisterSharedSwimFamily();
             MM_RegisterSharedSwimFamily();
+            // MM's halves of the Gerudo, Skull and Spooky families, as its ship init
+            // registers them (idempotent); every other family below registers at
+            // static init in both games' GameExports_SingleExe.cpp.
+            MM_OoTMasks_RegisterRuntime();
             static const struct {
+                int word; // the rule word: 0 the first, 1 the second (RSBS_XITEM2_*)
                 uint32_t slot;
                 const char* what;
             } kKinds[] = {
-                { (uint32_t)RSBS_XFAMILY_SLOT_MIRROR_SHIELD, "Mirror Shield" },
-                { (uint32_t)RSBS_XITEM_SHARED_SHIELDS, "Hylian/Hero's Shield" }, // OoT's copy is RENEWABLE: one-sided
-                { (uint32_t)RSBS_XITEM_SHARED_ARROW_FIRE, "Fire Arrows" },
-                { (uint32_t)RSBS_XITEM_SHARED_LENS, "Lens of Truth" },
-                { (uint32_t)RSBS_XITEM_SHARED_GORON, "Goron Mask" },
-                { (uint32_t)RSBS_XITEM_SHARED_SWIM, "swim" },
+                { 0, (uint32_t)RSBS_XFAMILY_SLOT_MIRROR_SHIELD, "Mirror Shield" },
+                { 0, (uint32_t)RSBS_XITEM_SHARED_SHIELDS, "Hylian/Hero's Shield" }, // OoT's copy is RENEWABLE
+                { 0, (uint32_t)RSBS_XITEM_SHARED_ARROW_FIRE, "Fire Arrows" },
+                { 0, (uint32_t)RSBS_XITEM_SHARED_LENS, "Lens of Truth" },
+                { 0, (uint32_t)RSBS_XITEM_SHARED_GORON, "Goron Mask" },
+                { 0, (uint32_t)RSBS_XITEM_SHARED_SWIM, "swim" },
+                { 0, (uint32_t)RSBS_XITEM_SHARED_GERUDO, "Gerudo Mask" },
+                { 0, (uint32_t)RSBS_XITEM_SHARED_BLAST, "Blast Mask" },
+                { 0, (uint32_t)RSBS_XITEM_SHARED_SONG_EPONA, "Epona's Song" },
+                { 1, (uint32_t)RSBS_XITEM2_SHARED_SONG_SUN, "Sun's Song" },
             };
-            for (int k = 0; k < (int)(sizeof(kKinds) / sizeof(kKinds[0])); ++k) {
+            const int kindCount = (int)(sizeof(kKinds) / sizeof(kKinds[0]));
+            uint16_t kindOoT[sizeof(kKinds) / sizeof(kKinds[0])] = { 0 };
+            uint16_t kindMM[sizeof(kKinds) / sizeof(kKinds[0])] = { 0 };
+            int gerudoKind = -1;
+            int sunKind = -1;
+            for (int k = 0; k < kindCount; ++k) {
                 uint16_t o = 0;
                 uint16_t m = 0;
-                const bool ok = SobFamilyIds(kKinds[k].slot, &o, &m);
+                const bool ok = SobFamilyIds(kKinds[k].word, kKinds[k].slot, &o, &m);
                 SOB_CHECK(ok, "(4c) the %s family is not registered in both games", kKinds[k].what);
+                kindOoT[k] = o;
+                kindMM[k] = m;
+                if (kKinds[k].word == 0 && kKinds[k].slot == (uint32_t)RSBS_XITEM_SHARED_GERUDO) {
+                    gerudoKind = k;
+                } else if (kKinds[k].word == 1 && kKinds[k].slot == (uint32_t)RSBS_XITEM2_SHARED_SONG_SUN) {
+                    sunKind = k;
+                }
                 if (ok) {
                     SobPlentifulLeg(kKinds[k].what, o, m);
                 }
             }
+            // The second word reuses the first word's bit values (the Sun's Song's
+            // bit is the Gerudo Mask's): its ids must come from its own registry.
+            SOB_CHECK(gerudoKind >= 0 && sunKind >= 0 && kindOoT[sunKind] != kindOoT[gerudoKind] &&
+                          kindMM[sunKind] != kindMM[gerudoKind],
+                      "(4c) the Sun's Song resolved to the Gerudo Mask's ids (OoT %u, MM %u): a second-word family "
+                      "was read through the first word's registry",
+                      sunKind >= 0 ? (unsigned)kindOoT[sunKind] : 0u, sunKind >= 0 ? (unsigned)kindMM[sunKind] : 0u);
         }
     }
 
@@ -638,6 +682,49 @@ TestResult Test_SharedOcarinaButtonsPairs(void) {
                   "(5) an item of no armed family lost its tag (\"%s\"): only a shared item goes untagged", unrelated);
         SOB_CHECK(std::strcmp(off, " (MM)") == 0, "(5) with the rule off the same button reads \"%s\", want \" (MM)\"",
                   off);
+    }
+
+    // ---- (5b) #1653 THE NAME AT EACH GAME'S PICKUP TEXT ---------------------------
+    // The playtest's textbox, through each game's own sentence builder: OoT's
+    // get-item cutscene for MM's C-Down held by an OoT check, and MM's pickup
+    // sentence for OoT's C-Down. With the rule frozen on neither carries a game
+    // tag; the same item with the rule off keeps it (the control that tells the
+    // family test from its absence).
+    {
+        const uint16_t host = 0x0124; // an OoT check id; the placement table keys on it alone (as M13's host)
+        SharedItem cDownMM;
+        memset(&cDownMM, 0, sizeof(cDownMM));
+        cDownMM.originGame = (uint8_t)GAME_MM;
+        cDownMM.id = mmId[2];
+        char ootOn[192] = "";
+        char ootOff[192] = "";
+        char mmOn[192] = "";
+        char mmOff[192] = "";
+        SobFreezeWorld(true); // ComboContext_Init clears the placement table
+        const int placedOn = Combo_SetForeignPlacementOoT(host, cDownMM);
+        const int ootLenOn = OoT_SharedButtonsTest_ShowOnlyText(host, ootOn, (int)sizeof(ootOn));
+        MM_ForeignTextboxIcon_TestPickupLayout("the ", "C Down Button", ootId[2], mmOn, (int)sizeof(mmOn), NULL, NULL);
+        SobFreezeWorld(false);
+        const int placedOff = Combo_SetForeignPlacementOoT(host, cDownMM);
+        const int ootLenOff = OoT_SharedButtonsTest_ShowOnlyText(host, ootOff, (int)sizeof(ootOff));
+        MM_ForeignTextboxIcon_TestPickupLayout("the ", "C Down Button", ootId[2], mmOff, (int)sizeof(mmOff), NULL,
+                                               NULL);
+        Combo_ClearForeignPlacementsOoT();
+        printf("[TEST] (5b) OoT cutscene: on \"%s\" (%d), off \"%s\" (%d); MM pickup: on \"%s\", off \"%s\"\n", ootOn,
+               ootLenOn, ootOff, ootLenOff, mmOn, mmOff);
+        SOB_CHECK(placedOn >= 0 && placedOff >= 0 && ootLenOn > 0 && ootLenOff > 0,
+                  "(5b) OoT built no show-only entry for MM's C-Down on an OoT check (placed %d/%d, text %d/%d)",
+                  placedOn, placedOff, ootLenOn, ootLenOff);
+        SOB_CHECK(std::strstr(ootOn, "C Down Button!") != NULL && std::strstr(ootOn, " (MM)") == NULL,
+                  "(5b) OoT's get-item cutscene reads \"%s\" under Shared Ocarina Buttons; the button is both games' "
+                  "own, named with no \" (MM)\"",
+                  ootOn);
+        SOB_CHECK(std::strstr(ootOff, "C Down Button (MM)!") != NULL,
+                  "(5b) with the rule off OoT's cutscene reads \"%s\", want the \" (MM)\" tag", ootOff);
+        SOB_CHECK(std::strcmp(mmOn, "You found the C Down Button!") == 0,
+                  "(5b) MM's pickup sentence reads \"%s\" under Shared Ocarina Buttons, want no \" (OoT)\"", mmOn);
+        SOB_CHECK(std::strcmp(mmOff, "You found the C Down Button (OoT)!") == 0,
+                  "(5b) with the rule off MM's pickup sentence reads \"%s\", want the \" (OoT)\" tag", mmOff);
     }
 
     SobUnregisterButtons();
