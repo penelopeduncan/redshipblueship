@@ -743,6 +743,18 @@ extern "C" int OoT_UpdateModFilesHeadless(const char* modsRoot, const char* mmMo
     }
     return UpdateModFilesAt(std::string(modsRoot), std::string(mmModsRoot), true, false);
 }
+
+/**
+ * Headless seam for the #1752/#1848 row (oot-mod-menu-group-select in
+ * games/oot/soh/oot_dev_tools_1752_test.cpp): drives the same four-statement
+ * drop release path as HandleModDropBoundaries().
+ */
+extern "C" void OoT_ModMenu_DropSelectedHeadless(int sourceIndex, size_t insertionIndex) {
+    dragSourceIndex = sourceIndex;
+    MoveSelectedModsToInsertionIndex(insertionIndex);
+    dragSourceIndex = -1;
+    AfterModChange();
+}
 #endif
 
 extern "C" void gfx_texture_cache_clear();
