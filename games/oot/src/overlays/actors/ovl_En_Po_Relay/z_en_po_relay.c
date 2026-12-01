@@ -223,7 +223,7 @@ void EnPoRelay_Race(EnPoRelay* this, PlayState* play) {
             OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_EN_HONOTRAP,
                         OoT_Math_CosS(this->unk_19A) * speed + this->actor.world.pos.x, this->actor.world.pos.y,
                         OoT_Math_SinS(this->unk_19A) * speed + this->actor.world.pos.z, 0,
-                        (this->unk_19A + 0x8000) - (0x2000 * multiplier), 0, HONOTRAP_FLAME_DROP, true);
+                        (this->unk_19A + 0x8000) - (0x2000 * multiplier), 0, HONOTRAP_FLAME_DROP);
         }
     }
     OoT_Math_SmoothStepToS(&this->actor.world.rot.y, this->unk_19A, 2, 0x1000, 0x100);
@@ -355,7 +355,7 @@ void EnPoRelay_DisappearAndReward(EnPoRelay* this, PlayState* play) {
                 OoT_Item_DropCollectible2(play, &posAtGround, (this->actor.params << 8) + (0x4000 | ITEM00_HEART_PIECE));
             } else {
                 OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_EN_ITEM00, posAtGround.x, posAtGround.y, posAtGround.z, 0, 0,
-                            0, 2, true);
+                            0, 2);
             }
         } else {
             Flags_SetTempClear(play, 4);

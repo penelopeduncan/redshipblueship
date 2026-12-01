@@ -74,7 +74,7 @@ void BgGndSoulmeiro_Init(Actor* thisx, PlayState* play) {
             if (OoT_Flags_GetSwitch(play, (this->actor.params >> 8) & 0x3F)) {
 
                 OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_MIR_RAY, this->actor.world.pos.x, this->actor.world.pos.y,
-                            this->actor.world.pos.z, 0, 0, 0, 9, true);
+                            this->actor.world.pos.z, 0, 0, 0, 9);
                 this->actor.draw = NULL;
                 OoT_Actor_Kill(&this->actor);
                 return;
@@ -122,7 +122,7 @@ void func_8087AF38(BgGndSoulmeiro* this, PlayState* play) {
         OoT_Flags_SetSwitch(play, (thisx->params >> 8) & 0x3F);
         OoT_Actor_Kill(&this->actor);
         OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_MIR_RAY, thisx->world.pos.x, thisx->world.pos.y, thisx->world.pos.z, 0,
-                    0, 0, 9, true);
+                    0, 0, 9);
     } else if ((this->unk_198 % 6) == 0) {
         s32 i;
         s16 temp_2 = OoT_Rand_ZeroOne() * (10922.0f); // This should be: 0x10000 / 6.0f
