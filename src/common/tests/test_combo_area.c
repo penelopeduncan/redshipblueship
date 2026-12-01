@@ -577,6 +577,36 @@ void H3cSharedPairLegs(const SharedItem& goronMask, const SharedItem& zoraMask, 
              "a crossing row of the Light Arrows did not win over the shared-pair host record", "");
     Combo_Crossings_Clear();
     H3cCheck(Combo_Crossings_Replace(hosted, 3, NULL, 0) == 3, "the leg's crossing store did not go back", "");
+
+    // #1860: a STARTED family, through the REAL capture (no hand-made row). OoT
+    // starts with the shared Goron Mask (starting_inventory.cpp's Goron Mask
+    // option, #1552's start credit names MM's half) and no copy is placed, so the
+    // creation records it as STARTED and MM's hint says Link's Pocket (OoTMM's
+    // findItem). The Zora Mask has no credit and keeps "nowhere".
+    memset(&gComboCtx.comboSharedHosts, 0, sizeof(gComboCtx.comboSharedHosts));
+    const bool emptied = Combo_Logic_HydrateTables(NULL, 0, NULL, 0); // nothing placed, no engine call
+    const int creditSet = Combo_Logic_SetStartCredits(&goronMask, 1);
+    const int startedRows = Combo_SharedHosts_Capture(&gComboCtx.comboSharedHosts);
+    H3cCheck(emptied && creditSet == 1 && startedRows == 1,
+             "the capture did not write exactly one row for the one start credit", "");
+    const ComboArea pocket = { (uint8_t)GAME_MM, (uint8_t)COMBO_AREA_POCKET };
+    const char* pocketPrepos = Combo_Area_Prepos(pocket);
+    const std::string wantPocket = std::string("Last seen ") + (pocketPrepos != nullptr ? pocketPrepos : "") +
+                                   (pocketPrepos != nullptr ? " %y" : "%y") + Combo_Area_Name(pocket) + "%w.";
+    len = MM_HintArea_TestItemLocationText(goronMask.id, kTmpl, "{{location}}", text, (int)sizeof(text));
+    printf("[TEST]   the shared Goron Mask OoT starts with reads \"%s\" (expected \"%s\")\n", len > 0 ? text : "",
+           wantPocket.c_str());
+    // Catches the capture writing no STARTED row, or one the reader skips (an
+    // area other than Link's Pocket): the hint would keep "nowhere".
+    H3cCheck(len > 0 && strstr(text, wantPocket.c_str()) != nullptr && strstr(text, "Link's Pocket") != nullptr &&
+                 H3cSaysNoPlace(text),
+             "a started shared Goron Mask is not named \"inside Link's Pocket\"", len > 0 ? text : "");
+    len = MM_HintArea_TestItemLocationText(zoraMask.id, kTmpl, "{{location}}", text, (int)sizeof(text));
+    // Catches a STARTED row for a family the file does not start with.
+    H3cCheck(len > 0 && strstr(text, "nowhere") != nullptr && strstr(text, "Link's Pocket") == nullptr,
+             "the shared Zora Mask, which the file does not start with, no longer reads \"nowhere\"",
+             len > 0 ? text : "");
+    (void)Combo_Logic_SetStartCredits(NULL, 0);
     memset(&gComboCtx.comboSharedHosts, 0, sizeof(gComboCtx.comboSharedHosts));
 }
 

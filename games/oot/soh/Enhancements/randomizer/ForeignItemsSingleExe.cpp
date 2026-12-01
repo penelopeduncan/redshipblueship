@@ -1027,7 +1027,9 @@ extern "C" int OoT_Creation_FinishPairedHalf(int writeSpoiler) {
     // tables BEFORE OoT's remainder, whose hint pass reads it (OoT_Combo_MMHostOfItem)
     // to name a shared copy hosted in Majora's Mask. Reads the tables and the area
     // adapters only (OoT's areas exist: SetAreas ran before the deferral seam), draws
-    // nothing.
+    // nothing. #1860: it also reads the coordinator's start credits for its STARTED
+    // rows; they are still this world's here, because Combo_SingleBag_Forget runs
+    // only after this step.
     if (Combo_SharedHosts_Capture(&gComboCtx.comboSharedHosts) < 0) {
         fprintf(stderr, "[OoT] creation: the shared-pair host record overflowed\n");
         Combo_Crossings_Clear();

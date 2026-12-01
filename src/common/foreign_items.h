@@ -1750,6 +1750,16 @@ int Combo_ComboSettingsHashGeneratorVersionEx2(const ComboSettingsRecord* rec, c
  *     on bombchus the carpet merchant refilled before the Hylian nut. DEFAULT
  *     worlds (Shuffle Speak off) do not move. Seed packages written by
  *     generator 7 are refused, as designed.
+ *     Also on 8 (the same unreleased window): a shared family Ocarina of Time
+ *     starts with (#1552, PR #1855) is held by Majora's Mask's logic from the
+ *     start (Combo_Logic_SetStartCredits) and Majora's Mask's pooled copy of it
+ *     is trimmed to filler, so a world that starts with an item a Shared rule
+ *     shares can move; and with Plentiful on in either game, a Shared rule whose
+ *     family takes OoTMM's extra copy (Combo_SharedFamilyTakesPlentifulSpare)
+ *     keeps one Plentiful spare as a second shared row instead of trimming it
+ *     (#1653, PR #1841), so every such world can move. DEFAULT worlds do not
+ *     move: every starting item, both Plentiful options and every Shared rule
+ *     are off by default, and no golden turns one on.
  */
 #define RSBS_GENERATOR_VERSION 8u
 

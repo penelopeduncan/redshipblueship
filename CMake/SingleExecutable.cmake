@@ -3944,7 +3944,10 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # songs shuffled anywhere, so both halves are bag rows): one copy per song,
     # both solvers credit it, MM's world holds no second copy, the GOAL proven.
     # #1552: a second paired generation in which OoT starts with the shared
-    # Epona's Song: MM's engine is credited from the start and no copy is placed.
+    # Epona's Song: MM's engine is credited from the start and no copy is placed,
+    # so the shared-pair host record holds one STARTED row (#1860). A third (#1860,
+    # #1653) adds MM's Plentiful Items: the one kept spare is placed and the
+    # record names it, with no STARTED row. Three paired generations, about 15 s.
     redship_add_test(NAME SharedSongsBag COMMAND redship --test shared-songs-bag
         LABEL rando
         TIMEOUT 900

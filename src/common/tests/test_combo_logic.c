@@ -4127,6 +4127,112 @@ TestResult Test_ComboLogicSharedPair(void) {
         CLP_CHECK(rcSpare != RSBS_COMBO_LOGIC_OK && !frSpare.goalProven && frSpare.surplusPlaced == 0,
                   "(4b) a SURPLUS shared row proved the goal on its own: the spare was assumed or placed as REQUIRED");
     }
+
+    // ---- (4c) #1860 THE STARTED ROW: a start credit with no placed copy ----------
+    // OoT starts with the family (#1552), so MM's half is a start credit and no
+    // copy is placed: the capture records it as STARTED {0, MM's half, MM, Link's
+    // Pocket}, OoTMM's findItem answer. Any placed copy, as `pair` (an OoT host,
+    // #1841's Plentiful spare) or as its own item (an MM host, paired or not),
+    // suppresses that row.
+    {
+        const SharedItem started = ClItem(M, kMmPairMask);
+        ComboSharedHostRecord rec;
+
+        // (a) STARTED: nothing placed, one credit.
+        ClBuildPairWorld(true, true); // ClInstall clears the credits
+        CLP_CHECK(Combo_Logic_SetStartCredits(&started, 1) == 1, "(4c) one start credit is set");
+        memset(&rec, 0xA5, sizeof(rec));
+        const int rowsA = Combo_SharedHosts_Capture(&rec);
+        printf("[TEST] (4c-a) started, nothing placed: %d row(s), row 0 {%u, %u, %u, area %u}, row 1 game %u "
+               "(expected 1, {0, %u, %u, area %u}, 0)\n",
+               rowsA, (unsigned)rec.rows[0].hostCheck, (unsigned)rec.rows[0].farId, (unsigned)rec.rows[0].farGame,
+               (unsigned)rec.rows[0].area, (unsigned)rec.rows[1].farGame, (unsigned)kMmPairMask, (unsigned)M,
+               (unsigned)COMBO_AREA_POCKET);
+        // Catches no STARTED row (MM's hint keeps "nowhere"), a wrong far half or
+        // game, an area the reader skips, and a record not cleared past its row.
+        CLP_CHECK(rowsA == 1 && rec.rows[0].hostCheck == 0u && rec.rows[0].farId == kMmPairMask &&
+                      rec.rows[0].farGame == M && rec.rows[0].area == (uint8_t)COMBO_AREA_POCKET &&
+                      rec.rows[1].farGame == (uint8_t)GAME_NONE,
+                  "(4c-a) a start credit with no placed copy is not exactly one STARTED row {0, MM's half, MM, "
+                  "Link's Pocket}");
+
+        // (b) Control: no credit, nothing placed, no row (guards "a row for every
+        // armed or paired family").
+        (void)Combo_Logic_SetStartCredits(NULL, 0);
+        memset(&rec, 0xA5, sizeof(rec));
+        CLP_CHECK(Combo_SharedHosts_Capture(&rec) == 0 && rec.rows[0].farGame == (uint8_t)GAME_NONE,
+                  "(4c-b) control: an unstarted family with no copy got a row");
+
+        // (c) The started family's Plentiful spare is placed (on OoT host 10, the
+        // only host): its own hosted row stands and no STARTED row is written.
+        ClBuildPairWorld(true, false);
+        gClOoT.goalRequires = 0u; // OoT's own start holds its half
+        CLP_CHECK(Combo_Logic_SetStartCredits(&started, 1) == 1, "(4c-c) one start credit is set");
+        ComboLogicBagItem spareBag[1] = { ClPairRow() };
+        spareBag[0].bagFlags = (uint16_t)(RSBS_COMBO_BAG_SHARED_PAIR | RSBS_COMBO_BAG_SURPLUS);
+        ComboLogicFillResult fr;
+        memset(&fr, 0, sizeof(fr));
+        const int rc = ClRunFill(spareBag, 1, (uint8_t)RSBS_COMBO_GOAL_BEAT_BOTH, (uint8_t)RSBS_COMBO_RUNG_BEATABLE,
+                                 0x1860A001u, &fr);
+        ComboLogicPlacement p;
+        memset(&p, 0, sizeof(p));
+        const bool placed = Combo_Logic_GetPlacement(GAME_OOT, 10, &p);
+        memset(&rec, 0xA5, sizeof(rec));
+        const int rowsC = Combo_SharedHosts_Capture(&rec);
+        int startedRowsC = 0;
+        for (int i = 0; i < rowsC && i < (int)RSBS_SHARED_HOST_CAP; ++i) {
+            startedRowsC += (rec.rows[i].hostCheck == 0u) ? 1 : 0;
+        }
+        printf("[TEST] (4c-c) started with a placed spare: fill rc %d proven %d required %d surplus %d; OoT 10 %d "
+               "%u/%u pair %u/%u; %d row(s), row 0 {%u, %u, %u}, STARTED rows %d (expected 0 1 0 1; 1 %u/%u pair "
+               "%u/%u; 1, {10, %u, %u}, 0)\n",
+               rc, fr.goalProven ? 1 : 0, fr.requiredPlaced, fr.surplusPlaced, placed ? 1 : 0,
+               (unsigned)p.item.originGame, (unsigned)p.item.id, (unsigned)p.pair.originGame, (unsigned)p.pair.id,
+               rowsC, (unsigned)rec.rows[0].hostCheck, (unsigned)rec.rows[0].farId, (unsigned)rec.rows[0].farGame,
+               startedRowsC, (unsigned)O, (unsigned)kOotPairMask, (unsigned)M, (unsigned)kMmPairMask,
+               (unsigned)kMmPairMask, (unsigned)M);
+        // Catches a fill that refuses a lone spare with no REQUIRED partner
+        // (#1841's gate note) or places it as REQUIRED.
+        CLP_CHECK(rc == RSBS_COMBO_LOGIC_OK && fr.goalProven && fr.requiredPlaced == 0 && fr.surplusPlaced == 1,
+                  "(4c-c) a started family's lone Plentiful spare was not proven and placed in the surplus phase");
+        CLP_CHECK(placed && p.item.originGame == O && p.item.id == kOotPairMask && p.pair.originGame == M &&
+                      p.pair.id == kMmPairMask,
+                  "(4c-c) OoT host 10 does not hold OoT's own half with MM's half as `pair`");
+        // Catches a STARTED row written beside the placed copy's own row.
+        CLP_CHECK(rowsC == 1 && rec.rows[0].hostCheck == 10 && rec.rows[0].farId == kMmPairMask &&
+                      rec.rows[0].farGame == M && startedRowsC == 0 && rec.rows[1].farGame == (uint8_t)GAME_NONE,
+                  "(4c-c) the record is not exactly the placed spare's own row {10, MM's half}: a family with a "
+                  "placed copy must never read Link's Pocket");
+        CLP_CHECK(ClContractClean(), "(4c-c) no engine saw the other game's id");
+
+        // (d) An unpaired MM copy (a hydrated row never keeps `pair`) also
+        // suppresses the STARTED row: the copy is an MM check's own item.
+        ClBuildPairWorld(true, true);
+        ComboLogicPlacement mmRow;
+        memset(&mmRow, 0, sizeof(mmRow));
+        mmRow.hostCheck = 20;
+        mmRow.itemClass = (uint16_t)RSBS_ITEMCLASS_PROGRESSION;
+        mmRow.item = started;
+        const bool hydrated = Combo_Logic_HydrateTables(NULL, 0, &mmRow, 1);
+        CLP_CHECK(Combo_Logic_SetStartCredits(&started, 1) == 1, "(4c-d) one start credit is set");
+        ComboLogicPlacement got;
+        memset(&got, 0, sizeof(got));
+        const bool held = Combo_Logic_GetPlacement(GAME_MM, 20, &got);
+        memset(&rec, 0xA5, sizeof(rec));
+        const int rowsD = Combo_SharedHosts_Capture(&rec);
+        printf("[TEST] (4c-d) started with an unpaired MM copy: hydrated %d, MM 20 %d %u/%u pair game %u; %d row(s) "
+               "(expected 1, 1 %u/%u pair game 0; 0)\n",
+               hydrated ? 1 : 0, held ? 1 : 0, (unsigned)got.item.originGame, (unsigned)got.item.id,
+               (unsigned)got.pair.originGame, rowsD, (unsigned)M, (unsigned)kMmPairMask);
+        CLP_CHECK(hydrated && held && got.item.originGame == M && got.item.id == kMmPairMask &&
+                      got.pair.originGame == (uint8_t)GAME_NONE,
+                  "(4c-d) precondition: MM check 20 does not hold MM's half as an unpaired own item");
+        // Catches the helper reading only `pair`: a Link's Pocket row for an
+        // item MM's own check holds.
+        CLP_CHECK(rowsD == 0 && rec.rows[0].farGame == (uint8_t)GAME_NONE,
+                  "(4c-d) an MM check holding the started family's MM half still got a STARTED row");
+        (void)Combo_Logic_SetStartCredits(NULL, 0);
+    }
     ClUninstall();
 
     // ---- (5) COMPOSE: both games' rows become ONE row ------------------------
