@@ -9716,8 +9716,7 @@ TestResult Test_SharedSunSariaOneCopyAnywhere(void) {
 static TestResult UnsharedMMSongRow(int shuffleSongs) {
     auto ctx = CreateHarnessStyleContext();
     if (!ctx) {
-        printf("[TEST] FAIL: could not create Ship::Context singleton
-");
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
         return TEST_FAIL;
     }
     static char umsArg0[] = "redship";

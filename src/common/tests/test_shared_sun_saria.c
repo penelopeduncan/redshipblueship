@@ -1495,6 +1495,10 @@ void UmsOneWorld(int shuffleSongs, int mmRows, bool mmPlentiful) {
         } else {
             SSR_CHECK(r.ungrouped == 1, "under Shuffle Songs %s MM's own %s carries a group; want none (it roams)",
                       name, kSsrSongNames[song]);
+            // A sanity check, not a stage D mutation guard: fixed credits and
+            // Combo_SharedWarpSongFixedAtHome answer only for armed shared families, and this
+            // world froze both Shared rules off (checked above). The guards here are
+            // poolRows, placed/paired and ungrouped.
             int naming = 0;
             for (int c = 0; c < Combo_Logic_FixedCreditCount(); c++) {
                 ComboLogicFixedCredit at;
