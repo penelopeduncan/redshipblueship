@@ -4383,6 +4383,86 @@ TestResult Test_ComboLogicSharedPair(void) {
                       Combo_Logic_ComposeTrimmedCount() == 0,
                   "(5i) with no shared row made the flag must change nothing");
 
+        // ---- (5j) #1552 x #1653: a family OoT STARTS with, under Plentiful ----
+        // OoT's pool holds no copy of a started item (item_pool.cpp skips its
+        // AddItemToPool, Plentiful copy included); MM's holds its REQUIRED copy and,
+        // under MM's Plentiful, a spare. Part B trims MM's REQUIRED copy (MM's engine
+        // is credited from the start). OoTMM runs plentifulPool before its solver
+        // removes the started SHARED_* copy, so it still places ONE copy: with
+        // keepSpare MM's spare stays as the family's only row, a SURPLUS shared row.
+        // Family A {77, 1} is started, family B {1, 78} is not: B's pair and spare
+        // must be exactly what they are without any start.
+        const ComboLogicSharedPair famStarted[2] = { { 77, 1, 1 }, { 1, 78, 1 } };
+        const uint8_t startedFlags[2] = { 1u, 0u };
+        const ComboLogicPoolRow startedPool[] = { ClPoolRow(M, 1, 0), ClPoolRow(M, 1, P), ClPoolRow(O, 1, 0),
+                                                  ClPoolRow(O, 1, P) };
+        req.rows = startedPool;
+        req.rowCount = 4;
+        req.sharedPairs = famStarted;
+        req.sharedPairCount = 2;
+        req.sharedPairStarted = startedFlags;
+        const int rcStarted = Combo_Logic_ComposeBag(&req, bag, 8, index, &res);
+        int startedAt = -1;
+        const bool startedTrimmedAt0 =
+            Combo_Logic_ComposeTrimmedCount() == 1 && Combo_Logic_ComposeTrimmedAt(0, &startedAt) && startedAt == 0;
+        printf("[TEST] (5j) started + Plentiful: rc %d bag %d pairs %d spares %d started-trimmed %d; row0 %u/%u flags "
+               "%04X pairId %u at %d; trimmed %d at %d; MM req %d surplus %d trimmed %d, OoT req %d surplus %d "
+               "(expected 0, 3, 1, 2, 1; %u/1 flags %04X pairId 77 at 1; 1 at 0; 0 1 1, 1 1)\n",
+               rcStarted, res.bagCount, res.sharedPairs, res.sharedSpares, res.startedTrimmed,
+               (unsigned)bag[0].item.originGame, (unsigned)bag[0].item.id, (unsigned)bag[0].bagFlags,
+               (unsigned)bag[0].pairId, index[0], Combo_Logic_ComposeTrimmedCount(), startedAt,
+               res.perGame[M].rows[RSBS_COMBO_COMPOSE_REQUIRED], res.perGame[M].rows[RSBS_COMBO_COMPOSE_SURPLUS],
+               res.perGame[M].rows[RSBS_COMBO_COMPOSE_TRIMMED], res.perGame[O].rows[RSBS_COMBO_COMPOSE_REQUIRED],
+               res.perGame[O].rows[RSBS_COMBO_COMPOSE_SURPLUS], (unsigned)M,
+               (unsigned)(RSBS_COMBO_BAG_SHARED_PAIR | RSBS_COMBO_BAG_SURPLUS));
+        CLP_CHECK(rcStarted == RSBS_COMBO_LOGIC_OK && res.bagCount == 3 && res.sharedPairs == 1 &&
+                      res.startedTrimmed == 1 && res.sharedSpares == 2,
+                  "(5j) the started family must make no pair and keep one spare; the unstarted one a pair and a spare");
+        CLP_CHECK(res.bagCount >= 1 && bag[0].item.originGame == M && bag[0].item.id == 1 &&
+                      bag[0].bagFlags == (uint16_t)(RSBS_COMBO_BAG_SHARED_PAIR | RSBS_COMBO_BAG_SURPLUS) &&
+                      bag[0].pairId == 77 && index[0] == 1,
+                  "(5j) MM's spare must be the started family's only row: a SURPLUS shared row naming OoT's id");
+        CLP_CHECK(startedTrimmedAt0, "(5j) MM's REQUIRED copy of the started family must be TRIMMED (pool row 0)");
+        CLP_CHECK(res.bagCount >= 3 && bag[1].item.originGame == O && bag[1].bagFlags == RSBS_COMBO_BAG_SHARED_PAIR &&
+                      bag[1].pairId == 78 && index[1] == 2 && bag[2].item.originGame == O &&
+                      bag[2].bagFlags == (uint16_t)(RSBS_COMBO_BAG_SHARED_PAIR | RSBS_COMBO_BAG_SURPLUS) &&
+                      bag[2].pairId == 78 && index[2] == 3,
+                  "(5j) the unstarted family's pair and spare must be untouched by the other family's start");
+        CLP_CHECK(res.perGame[M].rows[RSBS_COMBO_COMPOSE_REQUIRED] == 0 &&
+                      res.perGame[M].rows[RSBS_COMBO_COMPOSE_SURPLUS] == 1 &&
+                      res.perGame[M].rows[RSBS_COMBO_COMPOSE_TRIMMED] == 1 &&
+                      res.perGame[O].rows[RSBS_COMBO_COMPOSE_REQUIRED] == 1 &&
+                      res.perGame[O].rows[RSBS_COMBO_COMPOSE_SURPLUS] == 1 &&
+                      res.perGame[O].rows[RSBS_COMBO_COMPOSE_TRIMMED] == 0,
+                  "(5j) the counts must move only MM's REQUIRED copy to TRIMMED and keep both spares SURPLUS");
+
+        // The same started family alone, in both pool orders, with and without the
+        // flag, and with no MM spare (Plentiful in OoT only adds none for a start).
+        const ComboLogicPoolRow startedRev[] = { ClPoolRow(M, 1, P), ClPoolRow(M, 1, 0) };
+        const ComboLogicPoolRow startedNoSpare[] = { ClPoolRow(M, 1, 0) };
+        req.sharedPairCount = 1;
+        req.rows = startedRev;
+        req.rowCount = 2;
+        CLP_CHECK(Combo_Logic_ComposeBag(&req, bag, 8, index, &res) == RSBS_COMBO_LOGIC_OK && res.bagCount == 1 &&
+                      res.sharedPairs == 0 && res.startedTrimmed == 1 && res.sharedSpares == 1 &&
+                      bag[0].bagFlags == (uint16_t)(RSBS_COMBO_BAG_SHARED_PAIR | RSBS_COMBO_BAG_SURPLUS) &&
+                      bag[0].pairId == 77 && index[0] == 0 && Combo_Logic_ComposeTrimmedCount() == 1,
+                  "(5j) with the spare first in pool order the started family must still keep exactly that spare");
+        const ComboLogicSharedPair famStartedNoKeep = { 77, 1 };
+        req.sharedPairs = &famStartedNoKeep;
+        CLP_CHECK(Combo_Logic_ComposeBag(&req, bag, 8, index, &res) == RSBS_COMBO_LOGIC_OK && res.bagCount == 0 &&
+                      res.sharedPairs == 0 && res.startedTrimmed == 1 && res.sharedSpares == 0 &&
+                      Combo_Logic_ComposeTrimmedCount() == 2 && res.perGame[M].rows[RSBS_COMBO_COMPOSE_TRIMMED] == 2 &&
+                      res.perGame[M].rows[RSBS_COMBO_COMPOSE_SURPLUS] == 0,
+                  "(5j) with keepSpare 0 the started family must leave no row: both MM copies TRIMMED");
+        req.sharedPairs = famStarted;
+        req.rows = startedNoSpare;
+        req.rowCount = 1;
+        CLP_CHECK(Combo_Logic_ComposeBag(&req, bag, 8, index, &res) == RSBS_COMBO_LOGIC_OK && res.bagCount == 0 &&
+                      res.startedTrimmed == 1 && res.sharedSpares == 0 && Combo_Logic_ComposeTrimmedCount() == 1,
+                  "(5j) with no MM spare the started family must leave no row (#1552 alone)");
+        req.sharedPairStarted = NULL;
+
         // (5d) One side only (OoT's copy is not REQUIRED, as OoT's Hylian Shield is
         // RENEWABLE): MM's REQUIRED copy is the shared row and MM's spare is trimmed.
         const ComboLogicPoolRow oneSideSpare[] = { ClPoolRow(M, 1, 0), ClPoolRow(M, 1, P) };

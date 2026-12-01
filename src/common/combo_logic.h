@@ -1971,6 +1971,13 @@ bool Combo_Logic_StartCreditAt(int index, SharedItem* out);
 // Plentiful row the bag is unchanged. A shared-quantity kind is left to its own
 // trim, and a family with no shared row made (no pair handed in, or no REQUIRED
 // row of either id) keeps every row it had.
+// A STARTED FAMILY (#1552, ComboLogicComposeRequest.sharedPairStarted) makes no
+// shared row from REQUIRED rows: OoT's pool holds no copy of it and MM's REQUIRED
+// row is TRIMMED (ComboLogicComposeResult.startedTrimmed). Its spares are handled
+// exactly as above, so with `keepSpare` its first spare stays as the family's ONLY
+// row, a SURPLUS shared row: OoTMM's plentifulPool adds that copy before its
+// solver removes the started SHARED_* copy, so OoTMM places one copy of a started
+// shared item under Plentiful and none without it.
 //
 // SEED. An assumed shared-pair row is assumed in BOTH engines: its OoT id in
 // OoT's, its MM id in MM's. One row, one copy per engine (ABI 3's rules).
@@ -2084,7 +2091,8 @@ typedef struct {
     /** #1552: parallel to `sharedPairs` (NULL = none started): nonzero where OoT's
      *  frozen start holds that family's OoT member. Such a family with no OoT row
      *  and an MM row pairs nothing: MM's row is TRIMMED (filler for MM's own pass),
-     *  because Combo_Logic_SetStartCredits already credits MM's engine with it. */
+     *  because Combo_Logic_SetStartCredits already credits MM's engine with it.
+     *  Its Plentiful spares go through THE PLENTIFUL SPARE all the same (#1653). */
     const uint8_t* sharedPairStarted;
 } ComboLogicComposeRequest;
 

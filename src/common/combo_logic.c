@@ -3746,7 +3746,10 @@ int Combo_Logic_ComposeBag(const ComboLogicComposeRequest* req, ComboLogicBagIte
         // cross as the other game's tagged item: TRIMMED, filler for its own
         // game's junk pass. A second REQUIRED copy (a real one, such as MM's shop
         // Hero's Shields) is left exactly as before: unpaired, its own game's
-        // item. A shared-quantity kind is left to its own trim above.
+        // item. A shared-quantity kind is left to its own trim above. A family OoT
+        // STARTS with (#1552, keep < 0) runs the same loop: its kept spare is then
+        // the family's only row, as OoTMM keeps one SHARED_* copy of a started item
+        // under Plentiful (plentifulPool runs before its solver removes the start).
         bool spareKept = false;
         for (int i = 0; i < req->rowCount; ++i) {
             if (pairOf[i] >= 0 || disp[i] != (uint8_t)RSBS_COMBO_COMPOSE_SURPLUS) {
