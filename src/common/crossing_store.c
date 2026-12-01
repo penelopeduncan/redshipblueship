@@ -14,7 +14,9 @@
  */
 
 #include "crossing_store.h"
-#include "foreign_items.h" // Combo_ForeignPairingActive
+#include "combo_area.h"       // Combo_Area_OfCheck, Combo_Area_IsValid (#1839)
+#include "foreign_items.h"    // Combo_ForeignPairingActive, RSBS_XFAMILY_SLOT_COUNT
+#include "shared_resources.h" // Combo_SharedFamilyArmedBitOf / Combo_SharedFamily2ArmedBitOf (#1839)
 
 #include <stdio.h>
 #include <string.h>
@@ -28,6 +30,11 @@ RSBS_CTX_STATIC_ASSERT(RSBS_SHARED_ITEM_LOGICAL_CAP >= RSBS_CROSSING_STORE_CAP,
 RSBS_CTX_STATIC_ASSERT(RSBS_CROSSING_PENDING_OOT_CAP == RSBS_CROSSING_STORE_CAP,
                        "ComboContext.crossingPendingOoT must have exactly one bit per crossing row one host game can "
                        "carry");
+// #1839: one shared-pair host row per family, and at most one pair buffer per
+// family slot exists (combo_single_bag.c refuses more), so the record cannot
+// overflow in a world the composer builds.
+RSBS_CTX_STATIC_ASSERT(RSBS_SHARED_HOST_CAP >= RSBS_XFAMILY_SLOT_COUNT,
+                       "ComboSharedHostRecord must hold one row per shared family slot");
 
 // Index 0 = OoT hosts (MM-origin items), 1 = MM hosts (OoT-origin items).
 static ComboCrossing sRows[2][RSBS_CROSSING_STORE_CAP];
@@ -296,6 +303,132 @@ int Combo_Crossings_HydrateCoordinator(void) {
         return RSBS_CROSSING_ERR_COORDINATOR;
     }
     return sCount[0] + sCount[1];
+}
+
+// ---- The shared-pair host record (#1839) ---------------------------------------
+
+/** The game that is not @p game, for a real game; GAME_NONE otherwise. */
+static uint8_t CrossingSharedHostOther(uint8_t game) {
+    if (game == (uint8_t)GAME_OOT) {
+        return (uint8_t)GAME_MM;
+    }
+    if (game == (uint8_t)GAME_MM) {
+        return (uint8_t)GAME_OOT;
+    }
+    return (uint8_t)GAME_NONE;
+}
+
+/** Does a row of the first @p count rows of @p rec already stand for the family
+ *  of the pair placement whose host is @p host? The same far half (a second copy
+ *  on the same side), or the far game's half being this placement's own item (a
+ *  copy on the other side). */
+static bool CrossingSharedHostFamilyListed(const ComboSharedHostRecord* rec, int count, uint8_t host,
+                                           const ComboLogicPlacement* p) {
+    for (int i = 0; i < count; ++i) {
+        const ComboSharedHostRow* row = &rec->rows[i];
+        if ((row->farGame == p->pair.originGame && row->farId == p->pair.id) ||
+            (row->farGame == host && row->farId == p->item.id)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+int Combo_SharedHosts_Capture(ComboSharedHostRecord* out) {
+    if (out == NULL) {
+        return 0;
+    }
+    memset(out, 0, sizeof(*out));
+    int count = 0;
+    for (int side = 0; side < 2; ++side) {
+        const uint8_t host = CrossingHostGame(side);
+        const int placed = Combo_Logic_PlacementCount((GameId)host);
+        for (int i = 0; i < placed; ++i) {
+            ComboLogicPlacement p;
+            if (!Combo_Logic_PlacementAt((GameId)host, i, &p) || CrossingSide(p.pair.originGame) < 0 ||
+                p.pair.originGame == host) {
+                continue; // not a shared pair's placement
+            }
+            if (CrossingSharedHostFamilyListed(out, count, host, &p)) {
+                continue; // the family's first copy is already recorded
+            }
+            if (count >= (int)RSBS_SHARED_HOST_CAP) {
+                // Refused, never truncated: a record that kept the first rows would
+                // name no place for a family it dropped while claiming to be whole.
+                memset(out, 0, sizeof(*out));
+                fprintf(stderr, "[SharedHosts] capture REFUSED: more than %d shared families placed; record left "
+                                "empty\n",
+                        (int)RSBS_SHARED_HOST_CAP);
+                return RSBS_SHARED_HOST_ERR_CAPACITY;
+            }
+            ComboSharedHostRow* row = &out->rows[count++];
+            row->hostCheck = p.hostCheck;
+            row->farId = p.pair.id;
+            row->farGame = p.pair.originGame;
+            row->area = (uint8_t)Combo_Area_OfCheck(host, p.hostCheck).area;
+            if (row->area == (uint8_t)COMBO_AREA_NONE) {
+                // Stored as it is: the reader skips it, so a hint of this family
+                // keeps the old "nowhere" rather than naming a wrong place.
+                fprintf(stderr, "[SharedHosts] %s check %u holds a shared family's copy but has no area; its hint "
+                                "keeps naming no place\n",
+                        Game_ToString((GameId)host), (unsigned)p.hostCheck);
+            }
+        }
+    }
+    fprintf(stderr, "[SharedHosts] captured %d shared-pair host row(s)\n", count);
+    return count;
+}
+
+/** Is @p row, matched for a far half of game @p farGame, one a hint may name? */
+static bool CrossingSharedHostRowValid(const ComboSharedHostRow* row, uint8_t farGame) {
+    const ComboArea hostArea = { CrossingSharedHostOther(farGame), row->area };
+    if (row->hostCheck == 0u) {
+        return row->area == (uint8_t)COMBO_AREA_POCKET; // a STARTED family
+    }
+    return row->area != (uint8_t)COMBO_AREA_NONE && row->area != (uint8_t)COMBO_AREA_POCKET &&
+           Combo_Area_IsValid(hostArea);
+}
+
+bool Combo_SharedHosts_Find(uint8_t farGame, uint16_t farId, ComboSharedHost* out) {
+    if (out == NULL) {
+        return false;
+    }
+    memset(out, 0, sizeof(*out));
+    const uint8_t hostGame = CrossingSharedHostOther(farGame);
+    if (hostGame == (uint8_t)GAME_NONE) {
+        return false;
+    }
+    // The "rule off" answer: only a family a frozen shared rule arms has a copy
+    // the other game can host, whatever a row says.
+    if (Combo_SharedFamilyArmedBitOf((GameId)farGame, farId) == 0u &&
+        Combo_SharedFamily2ArmedBitOf((GameId)farGame, farId) == 0u) {
+        return false;
+    }
+    for (int i = 0; i < (int)RSBS_SHARED_HOST_CAP; ++i) {
+        const ComboSharedHostRow* row = &gComboCtx.comboSharedHosts.rows[i];
+        if (row->farGame == (uint8_t)GAME_NONE) {
+            break; // the rows end at the first empty one
+        }
+        if (row->farGame != farGame || row->farId != farId) {
+            continue;
+        }
+        if (!CrossingSharedHostRowValid(row, farGame)) {
+            continue;
+        }
+        if (row->hostCheck == 0u) {
+            // A STARTED family: in the asking game's own pocket (OoTMM's findItem).
+            out->hostGame = farGame;
+            out->area.game = farGame;
+            out->area.area = (uint8_t)COMBO_AREA_POCKET;
+            return true;
+        }
+        out->hostGame = hostGame;
+        out->hostCheck = row->hostCheck;
+        out->area.game = hostGame;
+        out->area.area = row->area;
+        return true;
+    }
+    return false;
 }
 
 // ---- The codec ----------------------------------------------------------------

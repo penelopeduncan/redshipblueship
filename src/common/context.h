@@ -171,10 +171,10 @@ int Context_ArmShadowAsFrozen(GameId game, uint16_t returnEntrance);
  * amendment of the same date). A lane that adds saved state follows it without
  * asking; anything it does not cover is a save format generation.
  *
- *   1. ComboContext. APPEND after the last member (today sharedResourcesExt2, below).
+ *   1. ComboContext. APPEND after the last member (today comboSharedHosts, below).
  *      Never carve reserved[] (it is frozen at 64 bytes) and never insert. Move
  *      the LAST-MEMBER assert below (`sizeof(ComboContext) == offsetof(ComboContext,
- *      <last>) + sizeof(<it>)`, today written against sharedResourcesExt2) to the new
+ *      <last>) + sizeof(<it>)`, today written against comboSharedHosts) to the new
  *      member, and tie the new member to the one before it by a contiguity assert
  *      (mind its alignment: say where any padding falls); the members before it
  *      keep theirs. Update RSBS_PIN_COMBO_CONTEXT_SIZEOF (save_layout_pins.h)
@@ -1003,6 +1003,60 @@ RSBS_CTX_STATIC_ASSERT(offsetof(ComboOoTWarpRecord, flags) == 1 && offsetof(Comb
                        "ComboOoTWarpRecord member offsets are .redsave format and must not move");
 
 /**
+ * THE SHARED-PAIR HOST RECORD (#1839): where the one copy of each shared family
+ * sits when that copy is the OTHER game's half, so a hint of either game can name
+ * the place. A shared family is one RSBS_COMBO_BAG_SHARED_PAIR bag row, placed on
+ * a host of game H as H's OWN item; the far half lives only in the coordinator's
+ * RAM (`ComboLogicPlacement.pair`), never in the crossing store, so without this
+ * record Majora's Mask's Song of Soaring engraving said "nowhere" for a shared
+ * Song of Soaring on an Ocarina of Time check, and Ocarina of Time's Light Arrows
+ * hints said the same of a shared copy in Termina.
+ *
+ * One row per family (the first pair placement of the family, OoT's table then
+ * MM's, each in insertion order; crossing_store.h, Combo_SharedHosts_Capture):
+ * `farGame` / `farId` is the half the other game asks about (its own id), the
+ * host game is the game that is not `farGame`, `hostCheck` is the host check in
+ * the host game's id-space and `area` is that check's area in the HOST game's
+ * half (combo_area.h), frozen at creation so no reader needs either game's heap
+ * (Ocarina of Time's areas exist only on its Rando::Context heap, which a session
+ * that boots Majora's Mask first from a .redsave never builds). A row with
+ * `hostCheck` 0 and `area` COMBO_AREA_POCKET is a STARTED family (no copy placed,
+ * the file starts with it); no writer authors one yet (#1552 / PR #1855), and the
+ * reader already answers it as OoTMM's findItem does (Link's Pocket).
+ *
+ * A CREATION record (ComboCreationRecords, foreign_items.h): written once by
+ * OoT_Creation_FinishPairedHalf, rolled back, retracted, KEPT and copied by the
+ * seed package's world record with the others; never written by an arrival or a
+ * load. Not folded into comboSettingsHash or any digest: it is a function of the
+ * placements, which the coordinator digest already pins. Kept apart from the
+ * crossing store on purpose: the crossing rows drive the give path, and a shared
+ * pair is never given across.
+ *
+ * ZERO MEANS EMPTY: the rows end at the first one whose farGame is GAME_NONE, so
+ * a record from before layout revision 7 (save.h) zero-extends to no row, which
+ * is exactly today's answer ("nowhere"). Native u16 like ComboSharedResource
+ * (the .redsave is little-endian, RSBS_SAVE_ENDIAN_LE); alignment 2.
+ */
+#define RSBS_SHARED_HOST_CAP 64u /* one row per family slot (RSBS_XFAMILY_SLOT_COUNT, asserted in crossing_store.c) */
+typedef struct {
+    uint16_t hostCheck; /* the HOST game's check id (the game that is not farGame); 0 on a STARTED row */
+    uint16_t farId;     /* the pair's far half, in farGame's id-space */
+    uint8_t farGame;    /* GAME_OOT / GAME_MM; GAME_NONE (0) = empty, and the rows end at the first empty one */
+    uint8_t area;       /* the host check's area in the HOST game's half; COMBO_AREA_POCKET on a STARTED row */
+} ComboSharedHostRow;
+
+typedef struct {
+    ComboSharedHostRow rows[RSBS_SHARED_HOST_CAP];
+} ComboSharedHostRecord;
+
+RSBS_CTX_STATIC_ASSERT(sizeof(ComboSharedHostRow) == 6 && sizeof(ComboSharedHostRecord) == 384,
+                       "ComboSharedHostRecord is serialized raw inside the .redsave Tier-1 record; its layout is "
+                       "format (#1839)");
+RSBS_CTX_STATIC_ASSERT(offsetof(ComboSharedHostRow, farId) == 2 && offsetof(ComboSharedHostRow, farGame) == 4 &&
+                           offsetof(ComboSharedHostRow, area) == 5,
+                       "ComboSharedHostRow member offsets are .redsave format and must not move");
+
+/**
  * THE SECOND CROSS-GAME RULES WORD (#1169 lane XW2; ADR 0011's 2026-11-04
  * amendment is its format note, ADR 0009's claim 19 its byte spend): a second
  * full 32-bit bitset of frozen item rules, RSBS_XITEM2_* in foreign_items.h,
@@ -1664,8 +1718,22 @@ typedef struct {
     // folded into comboSettingsHash. ZERO MEANS EMPTY: a revision-5 record
     // zero-extends to eight EMPTY slots, which is every world before C7 (no
     // build armed a kind that needed a twenty-first slot).
-    // THE LAST MEMBER: the next field is appended after it.
     ComboSharedResource sharedResourcesExt2[RSBS_SHARED_RESOURCE_EXT2_CAP];
+
+    // #1839 (ADR 0009 claim 26): THE SHARED-PAIR HOST RECORD (ComboSharedHostRecord
+    // above), where each shared family's one copy sits when it is the other
+    // game's half, so a hint can name that place. A CREATION record, like
+    // comboOoTWarps: written once by OoT_Creation_FinishPairedHalf, in
+    // ComboCreationRecords (rollback, retract, restore), in the invalidation KEEP
+    // set, and in a seed package's world record; not folded into
+    // comboSettingsHash. APPENDED after sharedResourcesExt2 (growth rule 1;
+    // RSBS_SAVE_LAYOUT_REVISION 7) at offset 3008: it has alignment 2 and 3008 is
+    // a multiple of 2, so no padding precedes it; it is 64 x 6 = 384 bytes and
+    // ends at 3392, a multiple of ComboContext's 4-byte alignment, so no tail
+    // padding follows. ZERO MEANS EMPTY: a revision-6 record zero-extends to no
+    // row, which is the answer every hint gave before it.
+    // THE LAST MEMBER: the next field is appended after it.
+    ComboSharedHostRecord comboSharedHosts;
 } ComboContext;
 
 /**
@@ -1978,17 +2046,22 @@ RSBS_CTX_STATIC_ASSERT(offsetof(ComboContext, crossingPendingOoT) ==
                                offsetof(ComboContext, sharedFamilyOwned2) + sizeof(uint32_t) &&
                            sizeof(((ComboContext*)0)->crossingPendingOoT) == RSBS_CROSSING_PENDING_OOT_CAP / 8u,
                        "crossingPendingOoT (#1635) is appended directly after sharedFamilyOwned2");
-// [RSBS #1702 C7] The third shared-resource block's append (layout revision 6),
-// and THE LAST MEMBER, so sizeof is its end. sharedResourcesExt2 has alignment 2
-// (ComboSharedResource is {u8,u8,u16}) and 2976 is a multiple of 2, so no
-// padding precedes it; it is 8 x 4 = 32 bytes and ends at 3008, a multiple of
-// ComboContext's 4-byte alignment, so no tail padding follows.
+// [RSBS #1702 C7] The third shared-resource block's append (layout revision 6).
+// sharedResourcesExt2 has alignment 2 (ComboSharedResource is {u8,u8,u16}) and
+// 2976 is a multiple of 2, so no padding precedes it; it is 8 x 4 = 32 bytes and
+// ends at 3008. It was the last member until #1839's append below.
+RSBS_CTX_STATIC_ASSERT(offsetof(ComboContext, sharedResourcesExt2) ==
+                           offsetof(ComboContext, crossingPendingOoT) + RSBS_CROSSING_PENDING_OOT_CAP / 8u,
+                       "sharedResourcesExt2 (#1702 C7) is appended directly after crossingPendingOoT");
+// #1839's append (layout revision 7), and THE LAST MEMBER, so sizeof is its end.
+// comboSharedHosts has alignment 2 and sharedResourcesExt2 ends at 3008, a
+// multiple of 2, so no padding precedes it; it is 384 bytes and ends at 3392, a
+// multiple of ComboContext's 4-byte alignment, so no tail padding follows.
 RSBS_CTX_STATIC_ASSERT(
-    offsetof(ComboContext, sharedResourcesExt2) ==
-            offsetof(ComboContext, crossingPendingOoT) + RSBS_CROSSING_PENDING_OOT_CAP / 8u &&
-        sizeof(ComboContext) ==
-            offsetof(ComboContext, sharedResourcesExt2) + RSBS_SHARED_RESOURCE_EXT2_CAP * sizeof(ComboSharedResource),
-    "sharedResourcesExt2 (#1702 C7) is appended directly after crossingPendingOoT and is "
+    offsetof(ComboContext, comboSharedHosts) ==
+            offsetof(ComboContext, sharedResourcesExt2) + RSBS_SHARED_RESOURCE_EXT2_CAP * sizeof(ComboSharedResource) &&
+        sizeof(ComboContext) == offsetof(ComboContext, comboSharedHosts) + sizeof(ComboSharedHostRecord),
+    "comboSharedHosts (#1839) is appended directly after sharedResourcesExt2 and is "
     "ComboContext's last member: the next append moves this last-member term to the new member, "
     "raises RSBS_SAVE_LAYOUT_REVISION and re-measures RSBS_PIN_COMBO_CONTEXT_SIZEOF (growth rule 1)");
 RSBS_LAYOUT_PIN_ASSERT(RSBS_PIN_COMBO_TRACKER_AVAIL_MM, offsetof(ComboContext, trackerAvailMM));
@@ -1999,6 +2072,7 @@ RSBS_LAYOUT_PIN_ASSERT(RSBS_PIN_COMBO_OOT_WARPS, offsetof(ComboContext, comboOoT
 RSBS_LAYOUT_PIN_ASSERT(RSBS_PIN_COMBO_FAMILY_OWNED2, offsetof(ComboContext, sharedFamilyOwned2));
 RSBS_LAYOUT_PIN_ASSERT(RSBS_PIN_COMBO_CROSSING_PENDING_OOT, offsetof(ComboContext, crossingPendingOoT));
 RSBS_LAYOUT_PIN_ASSERT(RSBS_PIN_COMBO_SHARED_RES_EXT2, offsetof(ComboContext, sharedResourcesExt2));
+RSBS_LAYOUT_PIN_ASSERT(RSBS_PIN_COMBO_SHARED_HOSTS, offsetof(ComboContext, comboSharedHosts));
 RSBS_LAYOUT_PIN_ASSERT(RSBS_PIN_COMBO_CONTEXT_SIZEOF, sizeof(ComboContext));
 RSBS_CTX_STATIC_ASSERT(RSBS_TRACKER_AVAIL_OOT_CAP % 64u == 0 && RSBS_TRACKER_AVAIL_MM_CAP % 64u == 0 &&
                            RSBS_TRACKER_AVAIL_OOT_CAP <= 0xFFFFu && RSBS_TRACKER_AVAIL_MM_CAP <= 0xFFFFu,

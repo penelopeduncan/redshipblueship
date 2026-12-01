@@ -210,6 +210,9 @@ static int OoT_ComboLogic_TestSetNativeGeneralPass(int) {
 extern "C" int OoT_Combo_CheckHostsCrossing(int rc);
 extern "C" int Rando_HintAreaForItemOutsideHyrule(int item);
 extern "C" int Rando_HintAreaFromCrossingStore(int item);
+// ForeignItemsSingleExe.cpp (#575 H3a, #1839): the MM host production names for an OoT
+// item: its first crossing row, else its shared family's host record.
+extern "C" int OoT_Combo_MMHostOfItem(int rg);
 // hints.cpp / ComboLogicEngineOoT.cpp (#575 H3a): the MM area a Termina slot names.
 extern "C" int Rando_HintForeignAreaFromCrossingStore(int item);
 extern "C" int Rando_HintForeignAreaForItem(int item);
@@ -307,10 +310,17 @@ static uint16_t P4FirstHostOf(uint16_t item) {
 }
 
 /** (P6) The MM area a Termina slot for OoT item `item` must name: the area of the
- *  item's first MM host, or 0 when the store hosts it nowhere in MM. */
+ *  MM host production names: the first crossing row, else the shared-pair host
+ *  record (#1839); 0 when neither hosts it in MM. P4FirstHostOf stays
+ *  crossing-only for the P4 rows. */
 static uint8_t ExpectedForeignArea(RandomizerGet item) {
-    const uint16_t host = P4FirstHostOf((uint16_t)item);
-    return host == 0 ? (uint8_t)COMBO_AREA_NONE : Combo_Area_OfCheck((uint8_t)GAME_MM, host).area;
+    const int host = OoT_Combo_MMHostOfItem((int)item);
+    return host <= 0 ? (uint8_t)COMBO_AREA_NONE : Combo_Area_OfCheck((uint8_t)GAME_MM, (uint16_t)host).area;
+}
+
+/** TEST BRIDGE (#1839, MmHintCrossedArea): the validator's expected MM area for `item`. */
+extern "C" int Rando_TestExpectedForeignArea(int item) {
+    return (int)ExpectedForeignArea((RandomizerGet)item);
 }
 
 static std::string ForeignAreaLabel(uint8_t area) {

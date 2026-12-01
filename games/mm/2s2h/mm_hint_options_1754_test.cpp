@@ -15,6 +15,16 @@
  *   3. Soaring resolver: RI_SONG_SOARING on a chosen MM check resolves to FIXED with
  *      that check and its Combo_Area_OfCheck, text starting "A note is carved into the stone..."
  *      and naming that area (Combo_Area_Name, the name ReplaceItemLocation inserts).
+ *   3b. (#1839) Shared Song of Soaring hosted in Ocarina of Time: with the frozen
+ *      Shared Song of Soaring rule on, no MM check holding RI_SONG_SOARING and no
+ *      crossing row, an authored shared-pair host row {OoT check, RI_SONG_SOARING,
+ *      MM, Kakariko Village} makes the engraving read "lies in %yKakariko Village%w"
+ *      with the tracker target {OoT, that check, MM, RI_SONG_SOARING, {OoT,
+ *      Kakariko}}; a STARTED row reads "lies inside %yLink's Pocket%w" with no
+ *      check and {MM, Link's Pocket}. Controls that keep "nowhere" and no check:
+ *      the rule off with a row present, an empty record (an older file), an area
+ *      byte outside OoT's half, a hosted row with no area; and a row authored for
+ *      the Hookshot (no shared family) is never answered.
  *   4. Bank resolver: bank check shuffled holding RI_HOOKSHOT; text contains
  *      "Deposit %r5000 Rupees" with LowerBankRewardThresholds at 0 and
  *      "Deposit %r1000 Rupees" at 1,
@@ -36,7 +46,9 @@
  * the pairing flags, so the assert checks the tables, not
  * Combo_ForeignPairingActive.
  *
- * CLEANUP. Restores SaveContext, MM_gPlayState, the bank threshold key, both option
+ * CLEANUP. Restores the whole combo context (leg 3b freezes a record and authors
+ * shared-pair host rows; restored right after it and again at the end),
+ * SaveContext, MM_gPlayState, the bank threshold key, both option
  * CVars, and both read bits, then re-runs InitEnTimeTagBehavior() and BankSignHint()
  * under the restored save.
  */
@@ -74,6 +86,7 @@ extern "C" int MM_HintOptions1754_RunHeadless(void) {
 #include "crossing_store.h"
 #include "foreign_items.h"
 #include "game.h"
+#include "shared_resources.h" // Combo_SharedFamily2ArmedBitOf (#1839, leg 3b)
 
 extern "C" {
 #include "variables.h"
@@ -257,6 +270,132 @@ int Ho1754RunListedAndResolverLegs() {
     return 0;
 }
 
+// #1839: an arbitrary nonzero Ocarina of Time check id. The row stores its area,
+// so the leg needs no OoT heap and no real OoT check behind the id.
+constexpr uint16_t kHo1754OoTHost = 0x00C5u;
+
+/** Author gComboCtx.comboSharedHosts' first row (the rest left empty). */
+void Ho1754AuthorSharedHostRow(uint16_t hostCheck, uint16_t farId, uint8_t farGame, uint8_t area) {
+    std::memset(&gComboCtx.comboSharedHosts, 0, sizeof(gComboCtx.comboSharedHosts));
+    gComboCtx.comboSharedHosts.rows[0].hostCheck = hostCheck;
+    gComboCtx.comboSharedHosts.rows[0].farId = farId;
+    gComboCtx.comboSharedHosts.rows[0].farGame = farGame;
+    gComboCtx.comboSharedHosts.rows[0].area = area;
+}
+
+/** Freeze a combo record whose second rules word is @p rules2 (every first-word
+ *  rule off), the way test_shared_sun_saria.c's SsrFreezeWorld stamps a world. */
+void Ho1754FreezeRules2(uint32_t rules2) {
+    gComboCtx.sourceIsRando = true;
+    gComboCtx.sharedRandoSeed = 0x18390001u;
+    gComboCtx.sharedRandoSettingsHash = 0x18390002u;
+    gComboCtx.mmProfileDigest = 0x18390003u;
+    ComboSettingsRecord rec;
+    Combo_ComboSettingsDefaults(&rec);
+    (void)Combo_FreezeComboSettingsEx2(&rec, nullptr, rules2);
+}
+
+/**
+ * Leg 3b (#1839): the Song of Soaring engraving when the one shared copy is OoT's
+ * own half on an OoT check (no MM check holds RI_SONG_SOARING, no crossing row
+ * names it): the shared-pair host record names that check and its frozen area,
+ * and the tracker target carries them. The caller saved gComboCtx and restores it.
+ */
+int Ho1754RunSharedHostLeg() {
+    auto save = std::make_unique<SaveContext>();
+    Ho1754InitAuthoredSave(save.get());
+    save->save.shipSaveInfo.rando.randoSaveOptions[RO_HINTS_SONG_OF_SOARING] = 1;
+
+    const uint32_t kSharedSoaring = RSBS_XITEM2_SONG_SOARING_OOT | RSBS_XITEM2_SHARED_SONG_SOARING;
+    Ho1754FreezeRules2(kSharedSoaring);
+    HO1754_ASSERT(Combo_SharedFamily2ArmedBitOf(GAME_MM, (uint16_t)RI_SONG_SOARING) == RSBS_XITEM2_SHARED_SONG_SOARING,
+                  70, "(3b) precondition: the frozen Shared Song of Soaring rule does not arm RI_SONG_SOARING");
+
+    // Hosted on an OoT check in Kakariko Village.
+    Ho1754AuthorSharedHostRow(kHo1754OoTHost, (uint16_t)RI_SONG_SOARING, (uint8_t)GAME_MM,
+                              (uint8_t)COMBO_AREA_OOT_KAKARIKO_VILLAGE);
+    ComboHintResolution res{};
+    HO1754_ASSERT(Rando::HintSources::Resolve(save.get(), RSBS_MM_HINT_SRC_SONG_OF_SOARING, &res), 71,
+                  "(3b) the Soaring hint did not resolve with the shared copy hosted in OoT");
+    const ComboArea kakariko = { (uint8_t)GAME_OOT, (uint8_t)COMBO_AREA_OOT_KAKARIKO_VILLAGE };
+    printf("[TEST] mm-hint-options-1754: (3b) OoT-hosted shared Soaring reads \"%s\"\n", res.text);
+    // Catches the host check not being taken from the record (target check 0 or MM).
+    HO1754_ASSERT(res.targetCount == 1 && res.targets[0].checkGame == (uint8_t)GAME_OOT &&
+                      res.targets[0].check == kHo1754OoTHost && res.targets[0].itemGame == (uint8_t)GAME_MM &&
+                      res.targets[0].item == (uint16_t)RI_SONG_SOARING,
+                  72, "(3b) the tracker target does not name the OoT host of the shared Song of Soaring");
+    // Catches the frozen area not reaching the target and the area list.
+    HO1754_ASSERT(res.targets[0].area.game == kakariko.game && res.targets[0].area.area == kakariko.area &&
+                      res.areaCount == 1 && res.areas[0].game == kakariko.game && res.areas[0].area == kakariko.area,
+                  73, "(3b) the tracker target / area is not {OoT, Kakariko Village}");
+    const std::string wantPlace = std::string("lies in %y") + Combo_Area_Name(kakariko) + "%w";
+    // Catches the text still saying "nowhere" (the #1839 defect).
+    HO1754_ASSERT(std::strstr(res.text, wantPlace.c_str()) != nullptr && std::strstr(res.text, "nowhere") == nullptr,
+                  74, "(3b) the engraving does not say the shared Song of Soaring lies in Kakariko Village");
+
+    // STARTED: no check holds it; the asking game's pocket (OoTMM's findItem).
+    Ho1754AuthorSharedHostRow(0u, (uint16_t)RI_SONG_SOARING, (uint8_t)GAME_MM, (uint8_t)COMBO_AREA_POCKET);
+    ComboHintResolution pocket{};
+    HO1754_ASSERT(Rando::HintSources::Resolve(save.get(), RSBS_MM_HINT_SRC_SONG_OF_SOARING, &pocket), 75,
+                  "(3b) the Soaring hint did not resolve for a started shared family");
+    printf("[TEST] mm-hint-options-1754: (3b) started shared Soaring reads \"%s\"\n", pocket.text);
+    // Catches a STARTED answer that names a check, or tags the pocket with OoT.
+    HO1754_ASSERT(pocket.targetCount == 1 && pocket.targets[0].checkGame == (uint8_t)GAME_NONE &&
+                      pocket.targets[0].check == 0u && pocket.targets[0].area.game == (uint8_t)GAME_MM &&
+                      pocket.targets[0].area.area == (uint8_t)COMBO_AREA_POCKET && pocket.areaCount == 1 &&
+                      pocket.areas[0].game == (uint8_t)GAME_MM && pocket.areas[0].area == (uint8_t)COMBO_AREA_POCKET,
+                  76, "(3b) a started shared Song of Soaring is not {no check, {MM, Link's Pocket}}");
+    HO1754_ASSERT(std::strstr(pocket.text, "lies inside %yLink's Pocket%w") != nullptr, 77,
+                  "(3b) a started shared Song of Soaring does not read \"inside Link's Pocket\"");
+
+    // Controls: every one keeps today's "nowhere" and names no check.
+    struct Ho1754Control {
+        const char* what;
+        uint16_t hostCheck;
+        uint8_t area;
+        uint32_t rules2;
+        bool authored;
+    };
+    const Ho1754Control controls[] = {
+        // The rule off (only the extension): a row the frozen rule does not arm.
+        { "the rule off with a row present", kHo1754OoTHost, (uint8_t)COMBO_AREA_OOT_KAKARIKO_VILLAGE,
+          RSBS_XITEM2_SONG_SOARING_OOT, true },
+        // A file from before the record: no row.
+        { "an empty record (an older file)", 0u, 0u, kSharedSoaring, false },
+        // A damaged row: an area outside OoT's half.
+        { "an out-of-range area byte", kHo1754OoTHost, (uint8_t)(Combo_Area_Count((uint8_t)GAME_OOT) + 1),
+          kSharedSoaring, true },
+        // A host whose area the capture could not read.
+        { "a hosted row with no area", kHo1754OoTHost, (uint8_t)COMBO_AREA_NONE, kSharedSoaring, true },
+    };
+    int code = 78;
+    for (const Ho1754Control& c : controls) {
+        Ho1754FreezeRules2(c.rules2);
+        if (c.authored) {
+            Ho1754AuthorSharedHostRow(c.hostCheck, (uint16_t)RI_SONG_SOARING, (uint8_t)GAME_MM, c.area);
+        } else {
+            std::memset(&gComboCtx.comboSharedHosts, 0, sizeof(gComboCtx.comboSharedHosts));
+        }
+        ComboHintResolution ctl{};
+        const bool resolved = Rando::HintSources::Resolve(save.get(), RSBS_MM_HINT_SRC_SONG_OF_SOARING, &ctl);
+        printf("[TEST] mm-hint-options-1754: (3b) control, %s: \"%s\"\n", c.what, ctl.text);
+        HO1754_ASSERT(resolved && ctl.targetCount == 1 && ctl.targets[0].check == 0u &&
+                          std::strstr(ctl.text, "lies %ynowhere%w") != nullptr,
+                      code, c.what);
+        code++;
+    }
+
+    // The Hookshot is in no shared family: a row authored for it is never read.
+    Ho1754FreezeRules2(kSharedSoaring);
+    Ho1754AuthorSharedHostRow(kHo1754OoTHost, (uint16_t)RI_HOOKSHOT, (uint8_t)GAME_MM,
+                              (uint8_t)COMBO_AREA_OOT_KAKARIKO_VILLAGE);
+    ComboSharedHost hookshot = {};
+    HO1754_ASSERT(!Combo_SharedHosts_Find((uint8_t)GAME_MM, (uint16_t)RI_HOOKSHOT, &hookshot) &&
+                      hookshot.hostCheck == 0u && hookshot.area.area == (uint8_t)COMBO_AREA_NONE,
+                  82, "(3b) a row authored for the Hookshot (no shared family) was answered");
+    return 0;
+}
+
 int Ho1754RunHookLegs(PlayState* play) {
     play->msgCtx.messageTableNES = kTestMessageTable;
     MM_gPlayState = play;
@@ -353,9 +492,18 @@ extern "C" int MM_HintOptions1754_RunHeadless(void) {
                   2,
                   "foreign placements or crossings are present at entry - an earlier row left them, and the bank "
                   "and Soaring legs would read them");
+    // #1839: nor a shared-pair host row, which leg 3b authors and the Soaring
+    // location reads after the crossing store.
+    HO1754_ASSERT(gComboCtx.comboSharedHosts.rows[0].farGame == (uint8_t)GAME_NONE, 2,
+                  "a shared-pair host row is present at entry - an earlier row left it, and the Soaring legs would "
+                  "read it");
 
     auto saved = std::make_unique<uint8_t[]>(sizeof(gSaveContext));
     std::memcpy(saved.get(), &gSaveContext, sizeof(gSaveContext));
+    // Leg 3b freezes a combo record and authors shared-pair host rows: the whole
+    // combo context goes back afterwards.
+    auto savedCombo = std::make_unique<ComboContext>();
+    std::memcpy(savedCombo.get(), &gComboCtx, sizeof(ComboContext));
     PlayState* const savedPlay = MM_gPlayState;
     const bool savedSoaringRead = Ho1754GetReadBit(RSBS_MM_HINT_SRC_SONG_OF_SOARING);
     const bool savedBankRead = Ho1754GetReadBit(RSBS_MM_HINT_SRC_BANK_REWARD);
@@ -373,6 +521,10 @@ extern "C" int MM_HintOptions1754_RunHeadless(void) {
             rc = Ho1754RunListedAndResolverLegs();
         }
         if (rc == 0) {
+            rc = Ho1754RunSharedHostLeg();
+            std::memcpy(&gComboCtx, savedCombo.get(), sizeof(ComboContext));
+        }
+        if (rc == 0) {
             rc = Ho1754RunHookLegs(play);
         }
     } else {
@@ -385,6 +537,7 @@ extern "C" int MM_HintOptions1754_RunHeadless(void) {
     for (const Ho1754SavedKey& key : savedKeys) {
         key.Restore();
     }
+    std::memcpy(&gComboCtx, savedCombo.get(), sizeof(ComboContext));
     Ho1754SetReadBit(RSBS_MM_HINT_SRC_SONG_OF_SOARING, savedSoaringRead);
     Ho1754SetReadBit(RSBS_MM_HINT_SRC_BANK_REWARD, savedBankRead);
     Rando::ActorBehavior::InitEnTimeTagBehavior();
@@ -395,7 +548,8 @@ extern "C" int MM_HintOptions1754_RunHeadless(void) {
         return rc;
     }
     printf("[TEST] mm-hint-options-1754: PASS (descriptors LIVE under Hints, Listed/Resolve/Legacy parity hold, "
-           "EnTimeTag and BankSignHint OnOpenText hooks pass all six legs)\n");
+           "the OoT-hosted and started shared Song of Soaring are named, EnTimeTag and BankSignHint OnOpenText hooks "
+           "pass all six legs)\n");
     return 0;
 }
 

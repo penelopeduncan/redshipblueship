@@ -249,6 +249,10 @@ std::string WorldRecordBytes(const ComboContext& live) {
     // package written before it carries zeros there, or ends before it, and its
     // record reads UNSET (ComboRecordFromPackageBytes zero-extends).
     memcpy(&rec->comboOoTWarps, &live.comboOoTWarps, sizeof(rec->comboOoTWarps));
+    // #1839: the shared-pair host record, the world's (its creation wrote it).
+    // Appended at layout revision 7, so a package written before it ends before
+    // it or carries zeros there: no row, the hints' old answer.
+    memcpy(&rec->comboSharedHosts, &live.comboSharedHosts, sizeof(rec->comboSharedHosts));
     std::string bytes(reinterpret_cast<const char*>(rec.get()), sizeof(ComboContext));
     bytes.resize(RSBS_COMBO_CONTEXT_RECORD_SIZE, '\0');
     return bytes;
@@ -690,6 +694,7 @@ void ApplyComboWorld(const ComboContext& rec) {
     records.comboWoth = rec.comboWoth;               // #1439
     records.comboItemRules2 = rec.comboItemRules2;   // #1169 XW2
     records.comboOoTWarps = rec.comboOoTWarps;       // #1169 XW7
+    records.comboSharedHosts = rec.comboSharedHosts; // #1839
     Combo_RestoreCreationRecords(&records);
     // #1542: a package's MM half already holds the world's Shuffle Songs, so a
     // songs capture left from another Generate describes no part of it.

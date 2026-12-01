@@ -129,6 +129,7 @@
 #ifndef RSBS_COMMON_CROSSING_STORE_H
 #define RSBS_COMMON_CROSSING_STORE_H
 
+#include "combo_area.h"  // ComboArea (#1839, ComboSharedHost)
 #include "combo_logic.h" // RSBS_COMBO_LOGIC_PLACEMENT_CAP, ComboLogicPlacement
 #include "context.h"     // SharedItem, GameId
 
@@ -296,6 +297,70 @@ int Combo_Crossings_ValidateBlock(const uint8_t* block, size_t len);
  * given its world a crossing.
  */
 int Combo_Crossings_LoadBlock(const uint8_t* block, size_t len);
+
+/* ============================================================================
+ * THE SHARED-PAIR HOST RECORD (#1839; ComboSharedHostRecord, context.h)
+ * ============================================================================
+ *
+ * A shared family's one copy is a RSBS_COMBO_BAG_SHARED_PAIR bag row placed on
+ * a host of game H as H's OWN item, so the capture above skips it (an own-origin
+ * row is no crossing) and the far half lived only in the coordinator's RAM. A
+ * hint of the OTHER game about that family then found no check of its own and no
+ * crossing row, and said "nowhere". This record keeps, per family, where that
+ * copy sits, APART from the crossing rows: those drive the give path, and a
+ * shared pair is never given across (the family bitset delivers it).
+ *
+ * The answer follows OoTMM's findItem (packages/logic/src/hints.ts:272-285,
+ * read-only): a location holding the native id or the SHARED id, else Link's
+ * Pocket when the file starts with it, else nowhere. OoTMM's findItems
+ * (hints.ts:243-270) orders a family's locations by playthrough sphere, which is
+ * not persisted here; a family with two copies (#1841's Plentiful spare) is named
+ * by a copy the asking game hosts itself first (its own lookup), then a crossing
+ * row, then this record's one row: the first pair placement in OoT's table, then
+ * MM's, which is the REQUIRED copy when both sit on one side (surplus rows are
+ * placed after the proof). Every copy named is a real copy.
+ */
+
+/** Combo_SharedHosts_Capture refused: more families than RSBS_SHARED_HOST_CAP. */
+#define RSBS_SHARED_HOST_ERR_CAPACITY (-1)
+
+/** One answer of Combo_SharedHosts_Find. */
+typedef struct {
+    uint8_t hostGame;   /* the game holding the copy; the asking game on a STARTED answer */
+    uint16_t hostCheck; /* in hostGame's id-space; 0 on a STARTED answer (no check holds it) */
+    ComboArea area;     /* {hostGame, the host check's area}, or {asking game, COMBO_AREA_POCKET} */
+} ComboSharedHost;
+
+/**
+ * THE CREATION WRITER: walk the coordinator's two placement tables
+ * (Combo_Logic_PlacementAt, OoT's then MM's, each in insertion order) and write
+ * one row per shared family for its FIRST pair placement: a placement whose
+ * `pair` names a real game other than its host. A later placement of the same
+ * family (the same far half, or the far game's own half of it) is skipped. The
+ * row's area is Combo_Area_OfCheck(host, hostCheck) at that moment (stored even
+ * when it is COMBO_AREA_NONE; the reader skips such a row, so its hint keeps the
+ * old "nowhere"). Reads nothing but the tables and the area adapters, draws
+ * nothing and writes nothing but `*out`.
+ *
+ * @return the number of rows written (>= 0), or RSBS_SHARED_HOST_ERR_CAPACITY
+ *         with `*out` zeroed (refused, never truncated). `out == NULL` writes
+ *         nothing and returns 0.
+ */
+int Combo_SharedHosts_Capture(ComboSharedHostRecord* out);
+
+/**
+ * THE READER (gComboCtx.comboSharedHosts): where the copy of the family whose
+ * `farGame` half is `farId` sits, when that copy is the other game's half. Clears
+ * `*out` on entry. False (with `*out` cleared) unless a frozen shared rule of
+ * either word arms (farGame, farId) (Combo_SharedFamilyArmedBitOf /
+ * Combo_SharedFamily2ArmedBitOf) and a VALID row matches: a hosted row needs a
+ * nonzero host check and an area of the host game's half (not NONE, not POCKET);
+ * a STARTED row needs host check 0 and COMBO_AREA_POCKET and answers
+ * {farGame, 0, {farGame, COMBO_AREA_POCKET}}. Any other matching row is skipped,
+ * so a damaged row gives the old answer, never a blank or a wrong place. Reads
+ * neither game's heap, so the answer is the same in every session shape.
+ */
+bool Combo_SharedHosts_Find(uint8_t farGame, uint16_t farId, ComboSharedHost* out);
 
 #ifdef __cplusplus
 }
