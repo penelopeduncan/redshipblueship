@@ -3,7 +3,7 @@
  * @brief Locks for the Shared Sun's Song and Shared Saria's Song RULES (#1587
  *        stage S1; OoTMM sharedSongSun and sharedSongSarias, data.ts:3080 and
  *        :3280): two bits of the SECOND cross-game rules word, their keys and
- *        their settings entries, hidden until #1587 S7.
+ *        their settings entries, offered since #1587 stage C.
  *
  *   shared-sun-saria-rule (CTest SharedSunSariaRule, redship tier, ROM-free;
  *   needs the CVar store, so the runner brings up the display-free shared
@@ -14,12 +14,20 @@
  *   every earlier id, OoTMM's labels, off by default, exactly 0 or 1, each
  *   authoring its own bit. (3) The resolver: each key reaches only its own bit
  *   and never the first word. (4) The fingerprint: a frozen bit is folded into
- *   it, each differently, and with both off it is today's. (5) HIDDEN: on the
- *   production mask neither rule is offered and Generate's question refuses a
- *   world with either on, by OoTMM's name; the test reveal offers both (#1587 S7
- *   flips this leg). (6) The restore through the API and (7) through a real
- *   .redsave: refused on the production mask, restored into both keys revealed,
- *   the second family word riding the file.
+ *   it, each differently, and with both off it is today's. (5) OFFERED since
+ *   #1587 stage C: on the production mask both rules are offered, Generate's
+ *   question takes them and each forces its own MM row, while #1702 C2's Shared
+ *   Child's Wallet and own-child-wallets marker stay hidden; the TEST ONLY level
+ *   RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN keeps the old hidden answers (refused by
+ *   OoTMM's name, no MM row forced). (6) The restore through the API and (7)
+ *   through a real .redsave: restored into both keys on the production mask, the
+ *   second family word riding the file; refused at the pre-stage-C level.
+ *
+ *   Placements are not this file's to pin: a default world (every Cross-Game key
+ *   unset) is pinned across builds by GoldenSeedDigestDefault and
+ *   GoldenPairedAttemptDigest (stored digests, not self-diffs), which #1587 stage C
+ *   leaves green with no golden regenerated; MMSharedSongRowCoupled (h) pins its
+ *   stamps across the reveal.
  *
  *   shared-sun-saria-merge (CTest SharedSunSariaMerge, redship tier, ROM-free, no
  *   bring-up, as shared-warp-songs-merge; generates nothing) -- THE MEMBERS (#1587
@@ -30,7 +38,7 @@
  *   its own song and never Epona's; a far copy is credited at pickup; a shared
  *   copy is named untagged; and a Saria's Song MM loses comes back at the next
  *   apply (the pool is OR-only). The rules are frozen directly (no Generate), so
- *   the hidden bits need no reveal.
+ *   no reveal level matters.
  *
  * Every key is spelled from the identity prefix rather than as a literal, so
  * the tier-4 classification scan sees only the manifest's spelling.
@@ -197,7 +205,7 @@ std::vector<uint8_t> SsrReadBytes(const std::string& path) {
 
 TestResult SharedSunSariaRule_Run(void) {
     printf("[TEST] shared-sun-saria-rule: Shared Sun's Song and Shared Saria's Song are two second-word Cross-Game "
-           "Rules, off by default, hidden (Generate refuses them), frozen into the fingerprint, and restored from "
+           "Rules, off by default, offered since #1587 stage C, frozen into the fingerprint, and restored from "
            "the file at load (#1587)\n");
     sSsrFailures = 0;
     SSR_CHECK(Combo_ComboSettingStoreAvailable(), "no CVar store: every key leg below would pass on the defaults");
@@ -387,95 +395,164 @@ TestResult SharedSunSariaRule_Run(void) {
         ComboContext_Init();
     }
 
-    // ---- (5) HIDDEN until #1587 S7 (S7 flips this leg) -------------------------------
-    // Catches: the bits offered (a row drawn, Generate taking them) before their
-    // integration proof exists.
+    // ---- (5) OFFERED since #1587 stage C; #1702's hidden bits stay hidden -------------
+    // Catches: (5a) the two bits put back into RSBS_XITEM2_HIDDEN (no row drawn,
+    // Generate refusing them, MM's own row not forced); (5b) the Shared Child's
+    // Wallet rule or the own-child-wallets marker (#1702 C2) leaving the mask with
+    // them, or an unallocated bit offered; (5c) the test level that keeps the old
+    // answers, and so the two Offered gates, covered losing its two bits; (5d) the
+    // full reveal not offering both.
     {
         char names[192];
-        // Both inside the mask (#1702 C2 added its own two bits beside them).
-        SSR_CHECK((RSBS_XITEM2_HIDDEN & kSsrBoth) == kSsrBoth && (RSBS_XITEM2_HIDDEN & 0x00003FFFu) == 0u,
-                  "(5) the hidden mask is %08X, want both 0000C000 inside it until #1587 S7 and no warp song",
+        const uint32_t kSsrChildWallet = 0x00010000u;     // #1702 C2 sharedChildWallet, hidden until C5
+        const uint32_t kSsrOwnChildWallets = 0x00080000u; // #1702 C2 ownChildWallets, derived, never offered
+
+        // (5a) The production mask: both offered, neither refused, each forcing its
+        // own MM row only.
+        SSR_CHECK((RSBS_XITEM2_HIDDEN & kSsrBoth) == 0u &&
+                      RSBS_XITEM2_HIDDEN == (kSsrChildWallet | kSsrOwnChildWallets),
+                  "(5a) the hidden mask is %08X, want 00090000: neither 0000C000 song inside it since #1587 stage C, "
+                  "#1702 C2's two bits still inside",
                   (unsigned)RSBS_XITEM2_HIDDEN);
         for (int song = 0; song < 2; song++) {
             const SsrSong& s = kSsrSongs[song];
-            SSR_CHECK(!Combo_ComboItemRule2Offered(s.bit), "(5) %s is offered before #1587 S7", s.rule);
+            SSR_CHECK(Combo_ComboItemRule2Offered(s.bit), "(5a) %s is not offered on the production mask", s.rule);
             const uint32_t refused = Combo_ComboItemRules2Refused(s.bit, names, sizeof(names));
-            SSR_CHECK(refused == s.bit && strcmp(names, s.rule) == 0,
-                      "(5) Generate's question refused %08X ('%s') for %s, want its bit, by OoTMM's name",
-                      (unsigned)refused, names, s.rule);
+            SSR_CHECK(refused == 0u && names[0] == '\0',
+                      "(5a) Generate's question refused %08X ('%s') for %s on the production mask", (unsigned)refused,
+                      names, s.rule);
         }
-        SSR_CHECK(Combo_ComboItemRules2Refused(kSsrBoth, names, sizeof(names)) == kSsrBoth &&
-                      strcmp(names, "sharedSongSun, sharedSongSarias") == 0,
-                  "(5) both rules were refused as '%s'", names);
+        SSR_CHECK(Combo_ComboItemRules2Refused(kSsrBoth, names, sizeof(names)) == 0u && names[0] == '\0',
+                  "(5a) both rules were refused as '%s'", names);
         // The creation's own question over the session's resolution (Generate asks
         // exactly this before it freezes: combo-item-rules-second-word's source leg).
         if (ids[0] != COMBO_SETTING_COUNT) {
-            SSR_CHECK(Combo_ComboSettingSet(ids[0], 1) == 1, "(5) the writer refused the Sun key");
+            SSR_CHECK(Combo_ComboSettingSet(ids[0], 1) == 1, "(5a) the writer refused the Sun key");
             const uint32_t refused = Combo_ComboItemRules2Refused(Combo_ResolveComboItemRules2(), names, sizeof(names));
-            printf("[TEST] (5) Generate with Shared Sun's Song set: resolved %08X, refused %08X (%s)\n",
+            printf("[TEST] (5a) Generate with Shared Sun's Song set: resolved %08X, refused %08X (%s)\n",
                    (unsigned)Combo_ResolveComboItemRules2(), (unsigned)refused, names);
-            SSR_CHECK(Combo_ResolveComboItemRules2() == kSsrSongs[0].bit && refused == kSsrSongs[0].bit,
-                      "GENERATE MUST REFUSE THE HIDDEN SHARED SUN'S SONG: resolved %08X, refused %08X ('%s')",
+            SSR_CHECK(Combo_ResolveComboItemRules2() == kSsrSongs[0].bit && refused == 0u,
+                      "GENERATE MUST TAKE THE SHARED SUN'S SONG: resolved %08X, refused %08X ('%s')",
                       (unsigned)Combo_ResolveComboItemRules2(), (unsigned)refused, names);
             SsrClearKeys();
         }
-        // #1587 stage A: on the production mask neither rule forces MM's own row,
-        // whatever the word holds (#1587 question 4); revealed, each forces only its
-        // own (MMSharedSongRowCoupled drives the resolver itself). S7 flips the first.
-        for (int song = 0; song < 2; song++) {
-            SSR_CHECK(!Combo_SharedSongForcesMMRowIn(kSsrBoth, kSsrSongs[song].bit),
-                      "(5) hidden, %s forces MM's own row (#1587 stage A)", kSsrSongs[song].rule);
-        }
-        // The MM reveal level reads the production mask: still hidden.
-        Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_MM_SONGS);
-        SSR_CHECK(!Combo_ComboItemRule2Offered(kSsrSongs[0].bit) && !Combo_ComboItemRule2Offered(kSsrSongs[1].bit) &&
-                      Combo_ComboItemRules2Refused(kSsrBoth, NULL, 0) == kSsrBoth,
-                  "(5) RSBS_XITEM2_REVEAL_MM_SONGS no longer reads the production mask");
-        // The full reveal offers both and refuses neither.
-        Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_ALL);
-        SSR_CHECK(Combo_ComboItemRule2Offered(kSsrSongs[0].bit) && Combo_ComboItemRule2Offered(kSsrSongs[1].bit) &&
-                      Combo_ComboItemRules2Refused(kSsrBoth, names, sizeof(names)) == 0u,
-                  "(5) revealed, the two rules are not offered, or are refused ('%s')", names);
+        // #1587 stage A: each rule forces only its own MM row (MMSharedSongRowCoupled
+        // drives the resolver itself), and its frozen word skips only its own MM copy.
         for (int song = 0; song < 2; song++) {
             const uint32_t own = kSsrSongs[song].bit;
             const uint32_t other = kSsrSongs[1 - song].bit;
-            SSR_CHECK(Combo_SharedSongForcesMMRowIn(own, own) && !Combo_SharedSongForcesMMRowIn(other, own) &&
+            SSR_CHECK(Combo_SharedSongForcesMMRowIn(kSsrBoth, own) && Combo_SharedSongForcesMMRowIn(own, own) &&
+                          !Combo_SharedSongForcesMMRowIn(other, own) &&
                           !Combo_SharedSongForcesMMRowIn((uint32_t)RSBS_XITEM2_ALL_V1, RSBS_XITEM2_SHARED_SONG_PRELUDE),
-                      "(5) revealed, %s's word does not force exactly its own MM row (#1587 stage A)",
+                      "(5a) %s's word does not force exactly its own MM row on the production mask (#1587 stage A)",
                       kSsrSongs[song].rule);
             SSR_CHECK(Combo_SharedSongMMCopySkippedIn(own, own) && !Combo_SharedSongMMCopySkippedIn(other, own),
-                      "(5) %s's frozen word does not skip exactly its own MM copy (#1587 stage A)",
+                      "(5a) %s's frozen word does not skip exactly its own MM copy (#1587 stage A)",
                       kSsrSongs[song].rule);
         }
-        Combo_ComboItemRules2RevealForTest(0);
+
+        // (5b) The other hidden bits stay hidden, on the production mask and on the
+        // MM reveal level (which reads the production mask): the Shared Child's
+        // Wallet is neither offered nor taken, the derived marker is never offered
+        // and refused by name, and no unallocated bit is offered.
+        for (int level : { RSBS_XITEM2_REVEAL_NONE, RSBS_XITEM2_REVEAL_MM_SONGS }) {
+            Combo_ComboItemRules2RevealForTest(level);
+            SSR_CHECK(Combo_ComboItemRule2Offered(kSsrSongs[0].bit) && Combo_ComboItemRule2Offered(kSsrSongs[1].bit),
+                      "(5b) level %d: the two songs are not offered", level);
+            SSR_CHECK(!Combo_ComboItemRule2Offered(kSsrChildWallet) &&
+                          !Combo_ComboItemRule2Offered(kSsrOwnChildWallets),
+                      "(5b) level %d: #1702's Shared Child's Wallet (%d) or own-child-wallets marker (%d) is offered",
+                      level, Combo_ComboItemRule2Offered(kSsrChildWallet) ? 1 : 0,
+                      Combo_ComboItemRule2Offered(kSsrOwnChildWallets) ? 1 : 0);
+            uint32_t refused = Combo_ComboItemRules2Refused(kSsrBoth | kSsrChildWallet, names, sizeof(names));
+            SSR_CHECK(refused == kSsrChildWallet && strcmp(names, "sharedChildWallet") == 0,
+                      "(5b) level %d: songs + child wallet refused %08X ('%s'), want 00010000 'sharedChildWallet'",
+                      level, (unsigned)refused, names);
+            refused = Combo_ComboItemRules2Refused(kSsrOwnChildWallets, names, sizeof(names));
+            SSR_CHECK(refused == kSsrOwnChildWallets && strcmp(names, "ownChildWallets") == 0,
+                      "(5b) level %d: the own-child-wallets marker refused %08X ('%s'), want 00080000 "
+                      "'ownChildWallets'",
+                      level, (unsigned)refused, names);
+            int unallocatedOffered = 0;
+            for (uint32_t b = 0; b < 32u; ++b) {
+                const uint32_t bit = 1u << b;
+                if ((bit & (uint32_t)RSBS_XITEM2_ALL_V1) == 0u && Combo_ComboItemRule2Offered(bit)) {
+                    unallocatedOffered++;
+                }
+            }
+            SSR_CHECK(unallocatedOffered == 0, "(5b) level %d: %d unallocated bit(s) offered", level,
+                      unallocatedOffered);
+        }
+
+        // (5c) The mask before #1587 stage C (TEST ONLY): the old answers, kept so the
+        // Offered gates (the Shared Items rows' isHidden, Combo_SharedSongForcesMMRowIn)
+        // stay covered.
+        Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN);
+        for (int song = 0; song < 2; song++) {
+            const SsrSong& s = kSsrSongs[song];
+            SSR_CHECK(!Combo_ComboItemRule2Offered(s.bit), "(5c) %s is offered at the pre-stage-C level", s.rule);
+            const uint32_t refused = Combo_ComboItemRules2Refused(s.bit, names, sizeof(names));
+            SSR_CHECK(refused == s.bit && strcmp(names, s.rule) == 0,
+                      "(5c) Generate's question refused %08X ('%s') for %s at the pre-stage-C level, want its bit, by "
+                      "OoTMM's name",
+                      (unsigned)refused, names, s.rule);
+            SSR_CHECK(!Combo_SharedSongForcesMMRowIn(kSsrBoth, s.bit),
+                      "(5c) hidden, %s forces MM's own row (#1587 question 4)", s.rule);
+        }
+        SSR_CHECK(Combo_ComboItemRules2Refused(kSsrBoth, names, sizeof(names)) == kSsrBoth &&
+                      strcmp(names, "sharedSongSun, sharedSongSarias") == 0,
+                  "(5c) both rules were refused as '%s' at the pre-stage-C level", names);
+        SSR_CHECK(!Combo_ComboItemRule2Offered(kSsrChildWallet) &&
+                      Combo_ComboItemRules2Refused(kSsrChildWallet | kSsrOwnChildWallets, NULL, 0) ==
+                          (kSsrChildWallet | kSsrOwnChildWallets),
+                  "(5c) the pre-stage-C level does not hide #1702's two bits too");
+
+        // (5d) The full reveal offers both songs and the Shared Child's Wallet; the
+        // derived marker never.
+        Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_ALL);
+        SSR_CHECK(Combo_ComboItemRule2Offered(kSsrSongs[0].bit) && Combo_ComboItemRule2Offered(kSsrSongs[1].bit) &&
+                      Combo_ComboItemRule2Offered(kSsrChildWallet) &&
+                      !Combo_ComboItemRule2Offered(kSsrOwnChildWallets) &&
+                      Combo_ComboItemRules2Refused(kSsrBoth | kSsrChildWallet, names, sizeof(names)) == 0u,
+                  "(5d) revealed, the two rules or the child wallet are not offered, or are refused ('%s')", names);
+        Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_NONE);
     }
 
     // ---- (6) The restore through the API ------------------------------------------
     // Catches: a key the restore cannot write (a missing kRestorable row or
-    // FrozenValue case), a hidden file restorable on the production mask, and a
-    // load that keeps a session's stray key.
+    // FrozenValue case), a file with both rules that the production mask still
+    // refuses (#1587 stage C), a hidden file restorable at the pre-stage-C level,
+    // and a load that keeps a session's stray key.
     {
         SsrClearKeys();
         SsrFreezeWorld(kSsrBoth);
-        const uint32_t bits = Combo_ComboSettingsDivergence();
         const uint32_t frozen2 = Combo_ComboItemRules2Word(&gComboCtx.comboItemRules2);
-        SSR_CHECK(bits == RSBS_COMBO_DIVERGE_CROSS_ITEM_FLAGS &&
-                      Combo_ComboSettingsUnrestorableBitsEx2(&gComboCtx.comboItemRules, frozen2, bits) ==
+
+        // The mask before #1587 stage C (TEST ONLY): refused, as every build before it.
+        Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN);
+        const uint32_t hiddenBits = Combo_ComboSettingsDivergence();
+        SSR_CHECK(hiddenBits == RSBS_COMBO_DIVERGE_CROSS_ITEM_FLAGS &&
+                      Combo_ComboSettingsUnrestorableBitsEx2(&gComboCtx.comboItemRules, frozen2, hiddenBits) ==
                           RSBS_COMBO_DIVERGE_CROSS_ITEM_FLAGS &&
                       Combo_ComboSettingsCanRestoreLiveEx2(&gComboCtx.comboSettings, &gComboCtx.comboItemRules, frozen2,
-                                                           &gComboCtx.comboTriforce, bits) == 0,
-                  "(6) on the production mask a file with both hidden rules diverges %08X and is not refused",
-                  (unsigned)bits);
+                                                           &gComboCtx.comboTriforce, hiddenBits) == 0,
+                  "(6) at the pre-stage-C level a file with both hidden rules diverges %08X and is not refused",
+                  (unsigned)hiddenBits);
 
-        Combo_ComboItemRules2RevealForTest(1);
-        SSR_CHECK(Combo_ComboSettingsCanRestoreLiveEx2(&gComboCtx.comboSettings, &gComboCtx.comboItemRules, frozen2,
-                                                       &gComboCtx.comboTriforce, bits) == 1,
-                  "(6) revealed, a file with both rules on is not restorable");
+        // The production mask: restorable, both keys written back.
+        Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_NONE);
+        const uint32_t bits = Combo_ComboSettingsDivergence();
+        SSR_CHECK(bits == RSBS_COMBO_DIVERGE_CROSS_ITEM_FLAGS &&
+                      Combo_ComboSettingsUnrestorableBitsEx2(&gComboCtx.comboItemRules, frozen2, bits) == 0u &&
+                      Combo_ComboSettingsCanRestoreLiveEx2(&gComboCtx.comboSettings, &gComboCtx.comboItemRules, frozen2,
+                                                           &gComboCtx.comboTriforce, bits) == 1,
+                  "(6) on the production mask a file with both rules on (diverging %08X) is not restorable",
+                  (unsigned)bits);
         char names[192];
         ComboSettingsKeyUndo undo;
         const int ok = Combo_ComboSettingsRestoreLiveEx2(&gComboCtx.comboSettings, &gComboCtx.comboItemRules, frozen2,
                                                          &gComboCtx.comboTriforce, bits, names, sizeof(names), &undo);
-        printf("[TEST] (6) revealed restore: %d (%s)\n", ok, names);
+        printf("[TEST] (6) production-mask restore: %d (%s)\n", ok, names);
         SSR_CHECK(ok == 1 && strcmp(names, "Shared Sun's Song, Shared Saria's Song") == 0,
                   "(6) the restore wrote '%s' (%d), not the two rows", names, ok);
         if (ids[0] != COMBO_SETTING_COUNT && ids[1] != COMBO_SETTING_COUNT) {
@@ -491,8 +568,9 @@ TestResult SharedSunSariaRule_Run(void) {
         }
         Combo_ComboItemRules2RevealForTest(0);
 
-        // A session's stray Sun key against a rules-off file, on the production
-        // mask: put back to the file's "off" (frozen wins at load, #781).
+        // A session's stray Sun key against a rules-off file (every file created
+        // before #1587 stage C), on the production mask: put back to the file's
+        // "off" (frozen wins at load, #781).
         if (ids[0] != COMBO_SETTING_COUNT) {
             ComboContext_Init();
             SSR_CHECK(Combo_ComboSettingSet(ids[0], 1) == 1, "(6) the writer refused the stray Sun key");
@@ -514,9 +592,10 @@ TestResult SharedSunSariaRule_Run(void) {
     }
 
     // ---- (7) The restore through a real .redsave ------------------------------------
-    // Catches: a hidden file that loads on the production mask (or is quarantined
-    // or touched by the refusal), and a revealed load that refuses or drops the
-    // rules, or the second family word's bits 14-15 (S2's harvest relies on them).
+    // Catches: a file with both rules that the production mask still refuses (#1587
+    // stage C) or loads without its rules, or the second family word's bits 14-15
+    // (S2's harvest relies on them); and, at the pre-stage-C level, a hidden file
+    // that loads (or is quarantined or touched by the refusal).
     {
         rsbs::SaveManager& mgr = rsbs::SaveManager::Instance();
         const std::string priorSaveDir = std::filesystem::path(mgr.SlotPath(0)).parent_path().string();
@@ -533,7 +612,9 @@ TestResult SharedSunSariaRule_Run(void) {
         SSR_CHECK(mgr.Save(0), "(7) Save(0) failed for the Sun's and Saria's file");
         const std::vector<uint8_t> before = SsrReadBytes(mgr.SlotPath(0));
 
-        // The production mask: refused as another build's, intact, not quarantined.
+        // The mask before #1587 stage C (TEST ONLY): refused as another build's,
+        // intact, not quarantined.
+        Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN);
         RsbsSave_ResetSlotSessionState();
         ComboContext_Init();
         const bool hiddenLoaded = mgr.Load(0);
@@ -544,32 +625,32 @@ TestResult SharedSunSariaRule_Run(void) {
                (!before.empty() && before == after) ? 1 : 0);
         SSR_CHECK(!hiddenLoaded && RsbsSave_HasQuarantine(0) == 0 && RsbsSave_HasSave(0) == 1 && !before.empty() &&
                       before == after,
-                  "(7) A FILE WITH THE HIDDEN RULES LOADED on the production mask, or the refusal quarantined or "
+                  "(7) A FILE WITH THE HIDDEN RULES LOADED at the pre-stage-C level, or the refusal quarantined or "
                   "touched it");
         SsrClearKeys();
         ComboContext_Init();
 
-        // Revealed, keys unset: it loads, frozen wins and both keys come back.
-        Combo_ComboItemRules2RevealForTest(1);
+        // The production mask, keys unset: it loads, frozen wins and both keys come back.
+        Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_NONE);
         RsbsSave_ResetSlotSessionState();
         ComboContext_Init();
-        const bool revealedLoaded = mgr.Load(0);
-        printf("[TEST] (7) revealed, keys unset: loaded %d, word %08X, owned2 %08X (expected 1, 0000C000, 0000C000)\n",
-               revealedLoaded ? 1 : 0, (unsigned)Combo_ComboItemRules2Word(&gComboCtx.comboItemRules2),
+        const bool prodLoaded = mgr.Load(0);
+        printf("[TEST] (7) production mask, keys unset: loaded %d, word %08X, owned2 %08X (expected 1, 0000C000, "
+               "0000C000)\n",
+               prodLoaded ? 1 : 0, (unsigned)Combo_ComboItemRules2Word(&gComboCtx.comboItemRules2),
                (unsigned)gComboCtx.sharedFamilyOwned2);
-        SSR_CHECK(revealedLoaded && Combo_ComboItemRules2Word(&gComboCtx.comboItemRules2) == kSsrBoth &&
+        SSR_CHECK(prodLoaded && Combo_ComboItemRules2Word(&gComboCtx.comboItemRules2) == kSsrBoth &&
                       Combo_ComboSettingsHashGeneratorVersionEx2(
                           &gComboCtx.comboSettings, &gComboCtx.comboItemRules, kSsrBoth,
                           gComboCtx.sharedRandoSettingsHash, gComboCtx.mmProfileDigest,
                           gComboCtx.comboSettingsHash) == (int)RSBS_GENERATOR_VERSION,
-                  "(7) revealed, the file did not load with its word and its fingerprint (loaded %d)",
-                  revealedLoaded ? 1 : 0);
+                  "(7) on the production mask the file did not load with its word and its fingerprint (loaded %d)",
+                  prodLoaded ? 1 : 0);
         if (ids[0] != COMBO_SETTING_COUNT && ids[1] != COMBO_SETTING_COUNT) {
-            SSR_CHECK(revealedLoaded && Combo_ComboSettingResolved(ids[0]) == 1 &&
-                          Combo_ComboSettingResolved(ids[1]) == 1,
+            SSR_CHECK(prodLoaded && Combo_ComboSettingResolved(ids[0]) == 1 && Combo_ComboSettingResolved(ids[1]) == 1,
                       "(7) the load did not restore the file's Sun's and Saria's keys");
         }
-        SSR_CHECK(revealedLoaded && gComboCtx.sharedFamilyOwned2 == kSsrBoth,
+        SSR_CHECK(prodLoaded && gComboCtx.sharedFamilyOwned2 == kSsrBoth,
                   "(7) THE SECOND FAMILY WORD did not carry bits 14-15 through Save/Load: owned2 %08X, want 0000C000",
                   (unsigned)gComboCtx.sharedFamilyOwned2);
         Combo_ComboItemRules2RevealForTest(0);
@@ -981,8 +1062,8 @@ TestResult SharedSunSariaMerge_Run(void) {
 // shared-sun-saria-one-copy-* (#1587 stage A; CTest SharedSunSariaOneCopySongLocations,
 // SharedSunSariaOneCopyDungeonRewards and SharedSunSariaOneCopyAnywhere, rando label,
 // one real paired generation each, the -anywhere row a second one under Item Pool
-// Plentiful). END-TO-END: with both rules on through their keys (revealed for the
-// test: Generate refuses a hidden bit, playthrough.cpp), the paired world holds ONE
+// Plentiful). END-TO-END: with both rules on through their keys (offered by the
+// production mask since #1587 stage C, no reveal), the paired world holds ONE
 // copy of each song over both worlds, placed by the bag as the shared pair and never
 // as an orphan half, MM's half holds its own two rows at 1 (ResolveProfileValues step
 // 2d), and the goal is proven. These rows are NOT the red gate for MM's GeneratePools
@@ -1063,7 +1144,8 @@ void SsocOneWorld(int shuffleSongs, bool plentiful) {
     if (plentiful) {
         CVarSetInteger(kSsocItemPoolKey, kSsocItemPoolPlentiful);
     }
-    Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_ALL);
+    // Both rules are offered by the production mask since #1587 stage C: no reveal
+    // (SsocClearKeys above put the level back to RSBS_XITEM2_REVEAL_NONE).
     const int gen = Rando_HeadlessSeedTest("RSBS1587ONECOPY");
     SSR_CHECK(gen == 0, "the paired OoT generation failed under Shuffle Songs %s, Item Pool %s", name, pool);
     SSR_CHECK((Combo_ComboCrossItemFlags2() & kSsrBoth) == kSsrBoth, "the creation froze %08X, not both shared rules",

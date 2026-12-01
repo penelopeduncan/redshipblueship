@@ -2519,6 +2519,39 @@ reserved bit), `SharedFamilyMerge` (5a-5e re-keyed on the rule), `SharedWallet`
 `ComboItemRulesSecondWord` (re-pinned masks), `ComboSettingsRows` (leg 9 sets
 the key the Reset clears) and `RulesOffGoldensUnchanged` (leg 4).
 
+### 2026-12-01 -- The Shared Sun's Song and Shared Saria's Song offered (#1587 stage C)
+
+Stages A and B played the two rules end to end behind the test reveal, and
+`IntMMSharedSunSaria` proved them; stage C offers them. No layout, bit, key or
+default changes.
+
+- **The mask.** `RSBS_XITEM2_HIDDEN` 0x9C000 -> **0x90000**: only
+  `RSBS_XITEM2_SHARED_SONG_SUN` (0x4000) and `RSBS_XITEM2_SHARED_SONG_SARIAS`
+  (0x8000) leave it. #1702's `RSBS_XITEM2_SHARED_CHILD_WALLET` (0x10000) and
+  `RSBS_XITEM2_OWN_CHILD_WALLETS` (0x80000) stay hidden. A new static assert,
+  `(RSBS_XITEM2_HIDDEN & RSBS_XITEM2_SHARED_SONGS) == 0`, keeps every shared
+  song out of the mask. `RSBS_XITEM2_ALL_V1`, `RSBS_XITEM2_FAMILY_MASK` and
+  `RSBS_XITEM2_DEFAULTS` are unchanged.
+- **A TEST ONLY reveal level.** `RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN` (3) reads
+  the mask before this stage (production | 0xC000), so rows keep covering the
+  two Offered gates the songs now pass in production (the Shared Items rows'
+  `isHidden` and `Combo_SharedSongForcesMMRowIn`). Production never calls it.
+- **The rows.** "Shared Sun's Song" and "Shared Saria's Song" under Randomizer >
+  Cross-Game > Shared Items, after Shared Song of Time (ruling 2.7; OoTMM lists
+  Sun before Saria), each hidden while its rule is not offered and read back
+  through the second-word accessor once the world is decided.
+- **The fingerprint is unchanged** for every world with both rules off: both keys
+  ship off, so the resolved second word is 0 and is not folded. A file created
+  before this build never holds either bit (Generate, a seed package's validation
+  and a `.redsave` load refused them), so it loads as it did. No golden, settings
+  hash, generator version or save version moves.
+
+Locked by `SharedSunSariaRule` (legs 5a-5d, 6 and 7 on the production mask, with
+#1702's bits still refused), `ComboSettingsFormat` (`HIDDEN == 0x90000`),
+`ComboSettingsRows` (legs 1e, 1f and 1h), `MMSharedSongRowCoupled` ((c'), (h)),
+`ComboMMOptionsPage`, `ComboItemView` and `MMWarpDriveSeam` (W8: the integration
+arming no longer reveals).
+
 ### 2026-11-04 -- Ocarina of Time's Gerudo, Skull and Spooky Masks in Majora's Mask and their shared variants (#980)
 
 Epic #975 P5, OoTMM's `gerudoMaskMm`, `skullMaskMm`, `spookyMaskMm` and

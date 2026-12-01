@@ -499,6 +499,23 @@ uint8_t SharedTierKindOf(uint32_t upg) {
     }
 }
 
+/** The second-word shared family OoT's own song row @p quest belongs to, or 0: the Sun's Song and Saria's Song
+ *  (#1587 stage C) and Minuet .. Prelude (#1169 XW14). Second word only: first-word 0x4000 and 0x8000 are other
+ *  families. */
+uint32_t OoTItemSharedSong2Bit(uint32_t quest) {
+    switch (quest) {
+        case QUEST_SONG_SUN:
+            return (uint32_t)RSBS_XITEM2_SHARED_SONG_SUN;
+        case QUEST_SONG_SARIA:
+            return (uint32_t)RSBS_XITEM2_SHARED_SONG_SARIAS;
+        default:
+            break;
+    }
+    return (quest >= (uint32_t)QUEST_SONG_MINUET && quest <= (uint32_t)QUEST_SONG_PRELUDE)
+               ? (uint32_t)RSBS_XITEM2_SHARED_SONG_MINUET << (quest - (uint32_t)QUEST_SONG_MINUET)
+               : 0u;
+}
+
 bool Derive(const SaveContext* src, const RowDef& def, ComboItemRow* out) {
     out->group = def.group;
     out->slotKey = def.slotKey;
@@ -554,10 +571,8 @@ bool Derive(const SaveContext* src, const RowDef& def, ComboItemRow* out) {
             // #1169 XW14: under its shared rule OoT's own Minuet .. Prelude is held when the family is held now
             // (Combo_SharedFamilies2HeldNow), as the added song's row in Majora's Mask is, so a song found in Termina
             // shows held here before the next arrival gives OoT its copy. 0 with no shared rule frozen: unchanged.
-            if (def.kind == RK_QUEST && def.data >= (uint32_t)QUEST_SONG_MINUET &&
-                def.data <= (uint32_t)QUEST_SONG_PRELUDE &&
-                (Combo_SharedFamilies2HeldNow() &
-                 ((uint32_t)RSBS_XITEM2_SHARED_SONG_MINUET << (def.data - (uint32_t)QUEST_SONG_MINUET))) != 0u) {
+            // #1587 stage C: the Sun's Song and Saria's Song likewise, under theirs.
+            if (def.kind == RK_QUEST && (Combo_SharedFamilies2HeldNow() & OoTItemSharedSong2Bit(def.data)) != 0u) {
                 out->have = true;
             }
             if (def.kind == RK_TOKENS) {

@@ -986,7 +986,7 @@ extern "C" {
 // worlds (shared-warp-songs-one-copy-*, shared-warp-songs-edges, rando).
 #include "tests/test_shared_warp_songs.c"
 // #1587 S1: the Shared Sun's Song and Shared Saria's Song rules, two more bits of
-// the second rules word, hidden until #1587 S7 (shared-sun-saria-rule).
+// the second rules word, offered since #1587 stage C (shared-sun-saria-rule).
 #include "tests/test_shared_sun_saria.c"
 // #968: Shared Fire, Ice and Light Arrows, the same three rows for the three
 // arrow families #976 reserved (shared-arrows-rule, -merge, -bag).

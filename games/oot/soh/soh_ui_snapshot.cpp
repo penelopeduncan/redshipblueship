@@ -2816,10 +2816,14 @@ void Session::BuildPageList() {
                 // bottles: #970's Shared Bottles checkbox and its tooltip.
                 // swim: #1369's Shared Swim checkbox and its tooltip, by its row
                 // name in the first state, as the lens.
-                p.hovers = { "direction",       "goal",    "kokiri-sword", "shields",    "lens",
-                             "ocarina-buttons", "bottles", "swim",         "frozen-goal" };
+                // shared-sun, shared-saria: #1587 stage C's Shared Sun's Song and
+                // Shared Saria's Song checkboxes and their tooltips, by row name.
+                p.hovers = { "direction", "goal", "kokiri-sword", "shields",      "lens",       "ocarina-buttons",
+                             "bottles",   "swim", "shared-sun",   "shared-saria", "frozen-goal" };
                 p.hoverRows["lens"] = std::string(Combo_ComboSettingSharedMarker()) + " Shared Lens of Truth";
                 p.hoverRows["swim"] = std::string(Combo_ComboSettingSharedMarker()) + " Shared Swim";
+                p.hoverRows["shared-sun"] = std::string(Combo_ComboSettingSharedMarker()) + " Shared Sun's Song";
+                p.hoverRows["shared-saria"] = std::string(Combo_ComboSettingSharedMarker()) + " Shared Saria's Song";
                 // The status line's four sentences (ComboRuleStatusPreFunc in
                 // SohMenuCombo.cpp). Copied, deliberately: a rewording there
                 // turns this row red and the lane updates the words here.

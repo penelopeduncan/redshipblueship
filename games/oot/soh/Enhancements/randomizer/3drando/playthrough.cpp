@@ -1182,7 +1182,8 @@ int Playthrough_Init(uint32_t seed, std::set<RandomizerCheck> excludedLocations,
         // #1169 XW2: the second rules word freezes in the same act. The gate above
         // refused any word it names, so this holds no bit of RSBS_XITEM2_HIDDEN: it
         // is 0, and the freeze and its fingerprint exactly the Ex form's, unless a
-        // Cross-Game Songs row is on (XW12).
+        // Cross-Game Songs row (XW12) or a Shared Sun's / Saria's Song row (#1587
+        // stage C) is on.
         Combo_FreezeComboSettingsEx2(&comboSettings, &comboItemRules, rsbsItemRules2);
         // #1369: publish MM's give capabilities again, now that the record they
         // read the pair's one shuffle from is this world's (the publish above may

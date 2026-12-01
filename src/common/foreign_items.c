@@ -607,21 +607,27 @@ uint8_t Combo_ComboFlagsUnallocated(uint8_t comboFlags) {
 
 // TEST ONLY (Combo_ComboItemRules2RevealForTest): RSBS_XITEM2_REVEAL_ALL empties
 // the hidden mask and RSBS_XITEM2_REVEAL_MM_SONGS takes the six MM extensions out
-// of it. Since #1587 S1 the mask holds only the Shared Sun's Song and Shared
-// Saria's Song, no MM extension, so RSBS_XITEM2_REVEAL_MM_SONGS reads the
-// production mask and only RSBS_XITEM2_REVEAL_ALL offers those two. Never set in
+// of it. The mask holds no MM extension (since #1587 stage C only #1702 C2's two
+// bits), so RSBS_XITEM2_REVEAL_MM_SONGS reads the production mask.
+// RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN reads the mask before #1587 stage C (the
+// Shared Sun's Song and Shared Saria's Song hidden again). Never set in
 // production.
 static int sComboItemRules2RevealLevel = RSBS_XITEM2_REVEAL_NONE;
 
 void Combo_ComboItemRules2RevealForTest(int on) {
-    sComboItemRules2RevealLevel = on == RSBS_XITEM2_REVEAL_MM_SONGS ? RSBS_XITEM2_REVEAL_MM_SONGS
-                                  : on != 0                         ? RSBS_XITEM2_REVEAL_ALL
-                                                                    : RSBS_XITEM2_REVEAL_NONE;
+    sComboItemRules2RevealLevel = on == RSBS_XITEM2_REVEAL_MM_SONGS           ? RSBS_XITEM2_REVEAL_MM_SONGS
+                                  : on == RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN ? RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN
+                                  : on != 0                                   ? RSBS_XITEM2_REVEAL_ALL
+                                                                              : RSBS_XITEM2_REVEAL_NONE;
 }
 
 static uint32_t Combo_ComboItemRules2HiddenMask(void) {
     if (sComboItemRules2RevealLevel == RSBS_XITEM2_REVEAL_ALL) {
         return 0u;
+    }
+    if (sComboItemRules2RevealLevel == RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN) {
+        return (uint32_t)RSBS_XITEM2_HIDDEN | (uint32_t)RSBS_XITEM2_SHARED_SONG_SUN |
+               (uint32_t)RSBS_XITEM2_SHARED_SONG_SARIAS;
     }
     if (sComboItemRules2RevealLevel == RSBS_XITEM2_REVEAL_MM_SONGS) {
         return (uint32_t)RSBS_XITEM2_HIDDEN & ~(uint32_t)RSBS_XITEM2_MM_WARP_SONG_EXTENSIONS;

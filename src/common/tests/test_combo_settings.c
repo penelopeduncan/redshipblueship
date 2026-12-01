@@ -236,10 +236,10 @@ TestResult Test_ComboSettingsFormat(void) {
     // second-word family (their transport is the possession slot).
     CS_ASSERT(RSBS_XITEM2_SHARED_CHILD_WALLET == 0x00010000u && RSBS_XITEM2_OWN_CHILD_WALLETS == 0x00080000u &&
                   RSBS_XITEM2_DERIVED == 0x00080000u && RSBS_XITEM2_ALL_V1 == 0x0009FFFFu &&
-                  RSBS_XITEM2_HIDDEN == 0x0009C000u &&
+                  RSBS_XITEM2_HIDDEN == 0x00090000u &&
                   ((RSBS_XITEM2_SHARED_CHILD_WALLET | RSBS_XITEM2_OWN_CHILD_WALLETS) & RSBS_XITEM2_FAMILY_MASK) == 0u,
               "the #1702 second-word bits moved: rule 00010000, derived 00080000, ALL_V1 0009FFFF, HIDDEN "
-              "0009C000, neither a family");
+              "00090000 (#1702's two bits only since #1587 stage C), neither a family");
     CS_ASSERT(RSBS_COMBO_SETTINGS_FORMAT_VERSION == 1u,
               "the record format version moved. Spending a spare does NOT earn a bump — #668 spent byte 10 with "
               "a bitset whose CLEAR state is the pre-#668 behaviour, so 'absent' and 'zero' are the same world. "

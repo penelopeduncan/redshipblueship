@@ -207,7 +207,7 @@ typedef enum {
     COMBO_SETTING_SHARED_MASK_SKULL,  // gCombo.Rando.SharedMaskSkull -> RSBS_XITEM_SHARED_SKULL
     COMBO_SETTING_SHARED_MASK_SPOOKY, // gCombo.Rando.SharedMaskSpooky -> RSBS_XITEM_SHARED_SPOOKY
     // #1587 S1: OoTMM's sharedSongSun and sharedSongSarias, bits of the SECOND rules
-    // word (no requirement; hidden until #1587 S7: no row, and Generate refuses).
+    // word (no requirement; offered since #1587 stage C, rows under Shared Items).
     // Appended after #980's ids so no id moves.
     COMBO_SETTING_SHARED_SONG_SUN,    // gCombo.Rando.SharedSongSun -> RSBS_XITEM2_SHARED_SONG_SUN
     COMBO_SETTING_SHARED_SONG_SARIAS, // gCombo.Rando.SharedSongSarias -> RSBS_XITEM2_SHARED_SONG_SARIAS
@@ -241,7 +241,8 @@ uint32_t Combo_ComboItemRuleKeyedBits(void);
  * rules, and #1587's Shared Sun's Song and Shared Saria's Song: sixteen). The
  * extensions have rows, drawn while offered (the Song of Soaring (OoT) since
  * XW12, the six MM ones since XW13); the shared warp songs' rows are drawn since
- * XW14; the Sun's and Saria's rules have no row until #1587 S7.
+ * XW14; the Sun's and Saria's rules' rows sit under Shared Items since #1587
+ * stage C.
  */
 uint32_t Combo_ComboItemRules2Authored(void);
 uint32_t Combo_ComboItemRule2KeyedBits(void);

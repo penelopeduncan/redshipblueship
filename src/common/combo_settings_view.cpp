@@ -100,7 +100,7 @@ const ComboSettingDesc kComboSettingDescs[COMBO_SETTING_COUNT] = {
     { RSBS_CVAR_COMBO_RANDO_SHARED_MASK_SKULL, "Shared Skull Mask" },
     { RSBS_CVAR_COMBO_RANDO_SHARED_MASK_SPOOKY, "Shared Spooky Mask" },
     // #1587 S1: OoTMM's sharedSongSun and sharedSongSarias, under OoTMM's own names
-    // (data.ts:3081, :3281). No row draws them until #1587 S7 (RSBS_XITEM2_HIDDEN);
+    // (data.ts:3081, :3281). Their rows sit under Shared Items since #1587 stage C;
     // a load that restores one names it in its toast.
     { RSBS_CVAR_COMBO_RANDO_SHARED_SONG_SUN, "Shared Sun's Song" },
     { RSBS_CVAR_COMBO_RANDO_SHARED_SONG_SARIAS, "Shared Saria's Song" },
