@@ -166,6 +166,7 @@ const RandoOptionId kAppendedOptions[] = {
     RO_HOOKSHOT_ANYWHERE,
     RO_HINTS_SONG_OF_SOARING,
     RO_HINTS_BANK_SIGN,
+    RO_HINTS_TRANSFORMATIONS,
 };
 
 /** The five options and MM's host pool (with its cached groups) as the row found

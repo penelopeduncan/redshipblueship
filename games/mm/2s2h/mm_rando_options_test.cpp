@@ -619,6 +619,7 @@ extern "C" int MM_RandoOptions_RunHeadless(void) {
             { RO_HINTS_BANK_SIGN, "Hints" },
             { RO_HINTS_BOSS_REMAINS, "Hints" },
             { RO_HINTS_OATH_TO_ORDER, "Hints" },
+            { RO_HINTS_TRANSFORMATIONS, "Hints" },
             { RO_STARTING_HEALTH, "Starting Items" },
             { RO_STARTING_CONSUMABLES, "Starting Items" },
             { RO_STARTING_RUPEES, "Starting Items" },
