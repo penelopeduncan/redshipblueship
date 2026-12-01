@@ -1762,11 +1762,16 @@ int Combo_ComboSettingsHashGeneratorVersionEx2(const ComboSettingsRecord* rec, c
  *     rule shares can move; and with Plentiful on in either game, a Shared rule
  *     whose family takes OoTMM's extra copy (Combo_SharedFamilyTakesPlentifulSpare)
  *     keeps one Plentiful spare as a second shared row instead of trimming it
- *     (#1653, PR #1841), so every such world can move. DEFAULT worlds do not
- *     move: the one default starting item (Ganon's Boss Key) is in no shared
- *     family, both Plentiful options are off, and every Shared rule is off
- *     except Shared Swim, which freezes only where swim is shuffled and takes no
- *     Plentiful spare; no golden turns one on.
+ *     (#1653, PR #1841), so every such world can move; and in a paired file
+ *     Majora's Mask's own Sun's Song or Saria's Song option, which the paired
+ *     profile used to reset, now adds Majora's Mask's own copy of that song
+ *     while its Shared rule is off (#1587 stage D, PR #1858), so a paired
+ *     world created with one of those two options on can move. DEFAULT worlds
+ *     do not move: the one default starting item (Ganon's Boss Key) is in no
+ *     shared family, both Plentiful options are off, both of those song
+ *     options are off, and every Shared rule is off except Shared Swim, which
+ *     freezes only where swim is shuffled and takes no Plentiful spare; no
+ *     golden turns one on.
  */
 #define RSBS_GENERATOR_VERSION 8u
 
