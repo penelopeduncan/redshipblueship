@@ -1328,3 +1328,219 @@ TestResult SharedSunSariaOneCopy_Run(int shuffleSongs) {
            sSsrFailures == 0 ? "PASS" : "FAIL");
     return sSsrFailures == 0 ? TEST_PASS : TEST_FAIL;
 }
+
+// ============================================================================
+// unshared-mm-song-* (#1587 stage D; CTest UnsharedMMSongSongLocations and
+// UnsharedMMSongOff, rando label). MAJORA'S MASK'S OWN, UNSHARED COPY: with both
+// Shared rules off and MM's own row on (gRando.Options.RO_SHUFFLE_SONG_SUN / _SARIA,
+// LIVE in a paired world since stage D), MM pools exactly one copy of its own song
+// beside Ocarina of Time's (OoTMM songSunMm / songSariasMm, transform.ts).
+//
+//  -song-locations, two paired generations, MM's Sun's Song row on: (b) under the
+//   shared song pool MM's one Sun's Song pool row carries the song group
+//   (RSBS_COMBO_GROUP_SONG_LOCATIONS, MM_ComboLogic_IsPairSongItem) and the bag places
+//   it, unpaired, on a song check of either game; OoT's own Sun's Song is placed too;
+//   the goal is proven. RED for `case RI_SONG_SUN:` (the mask assertion is exact, so
+//   this is no placement accident). (c) the same with MM's own Plentiful Items on:
+//   still ONE MM row (OoTMM adds no song copy outside `anywhere`). RED for the same
+//   line through GeneratePools' union skip. The capacity refusal with both rows on
+//   (24 songs for 23) is SongPoolOverCapacity's leg (j).
+//  -off, one paired generation under OoT's Shuffle Songs Off, both MM rows on: each
+//   MM copy is pooled once with no group (MM has no check of its own for either song,
+//   so it roams), placed once by the bag and never paired, no fixed credit names it,
+//   and every OoT song stays on its vanilla check. RED for either row's liveness line
+//   (OptionsUiSingleExe.cpp): step 1a would reset the row and pool nothing.
+// ============================================================================
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+// ComboLogicEngineSingleExe.cpp (#1502): MM's pool rows and masks of the last fill.
+int MM_ComboLogic_TestLastPoolConfinement(uint16_t* outItems, uint32_t* outMasks, int cap);
+int MM_Rando_Foreign_TestSongCheckIndex(uint16_t randoCheckId);
+#ifdef __cplusplus
+}
+#endif
+
+namespace {
+const char* const kUmsMMSongKeys[2] = { "gRando.Options.RO_SHUFFLE_SONG_SUN", "gRando.Options.RO_SHUFFLE_SONG_SARIA" };
+const char* const kUmsMMPlentifulKey = "gRando.Options.RO_PLENTIFUL_ITEMS";
+
+void UmsClearKeys() {
+    for (int song = 0; song < 2; song++) {
+        CVarClear(SsrKey(song).c_str());
+        CVarClear(kUmsMMSongKeys[song]);
+    }
+    CVarClear(kUmsMMPlentifulKey);
+    CVarClear(kSwsShuffleSongsKey);
+    Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_NONE);
+}
+
+struct UmsRestore {
+    ~UmsRestore() {
+        UmsClearKeys();
+        Combo_SingleBag_Forget();
+        ComboContext_Init();
+    }
+};
+
+/** One MM song's rows in the last fill and the bag's placements. */
+struct UmsMMSongRows {
+    int poolRows;    // MM pool rows of the song
+    int wideRows;    // of those, carrying exactly the song group
+    int ungrouped;   // of those, carrying no group
+    int placed;      // bag placements of MM's own copy, either host
+    int paired;      // of those, carrying a shared pair
+    int onSongCheck; // of those, on a song check of either game
+    int ootPlaced;   // bag placements of OoT's own copy of the song, either host
+};
+
+UmsMMSongRows UmsCountRows(uint16_t ootId, uint16_t mmId) {
+    UmsMMSongRows r = { 0, 0, 0, 0, 0, 0, 0 };
+    const int total = MM_ComboLogic_TestLastPoolConfinement(nullptr, nullptr, 0);
+    std::vector<uint16_t> items((size_t)(total > 0 ? total : 1));
+    std::vector<uint32_t> masks((size_t)(total > 0 ? total : 1));
+    const int got = MM_ComboLogic_TestLastPoolConfinement(items.data(), masks.data(), (int)items.size());
+    for (int i = 0; i < got && i < (int)items.size(); i++) {
+        if (items[(size_t)i] != mmId) {
+            continue;
+        }
+        r.poolRows++;
+        r.wideRows += masks[(size_t)i] == RSBS_COMBO_GROUP_SONG_LOCATIONS ? 1 : 0;
+        r.ungrouped += masks[(size_t)i] == 0u ? 1 : 0;
+    }
+    for (GameId host : { GAME_OOT, GAME_MM }) {
+        for (int i = 0; i < Combo_Logic_PlacementCount(host); i++) {
+            ComboLogicPlacement p;
+            if (!Combo_Logic_PlacementAt(host, i, &p)) {
+                continue;
+            }
+            if (p.item.originGame == (uint8_t)GAME_OOT && p.item.id == ootId) {
+                r.ootPlaced++;
+                continue;
+            }
+            if (p.item.originGame != (uint8_t)GAME_MM || p.item.id != mmId) {
+                continue;
+            }
+            r.placed++;
+            r.paired += p.pair.originGame != (uint8_t)GAME_NONE ? 1 : 0;
+            const int songIndex = host == GAME_OOT ? OoT_ComboLogic_TestSongCheckIndex(p.hostCheck)
+                                                   : MM_Rando_Foreign_TestSongCheckIndex(p.hostCheck);
+            r.onSongCheck += songIndex >= 0 ? 1 : 0;
+        }
+    }
+    return r;
+}
+
+/** One paired creation with both Shared rules off, MM's own rows per @p mmRows (bit 0
+ *  Sun's Song, bit 1 Saria's Song), OoT's Shuffle Songs @p shuffleSongs and, when
+ *  @p mmPlentiful, MM's own Plentiful Items; asserts MM's own copies and finishes the
+ *  pair. */
+void UmsOneWorld(int shuffleSongs, int mmRows, bool mmPlentiful) {
+    const char* name = kSsocShuffleNames[shuffleSongs];
+    const char* pool = mmPlentiful ? "MM Plentiful" : "MM Balanced";
+    Combo_SingleBag_Forget(); // the previous creation's world is never rolled back over this one
+    ComboContext_Init();
+    UmsClearKeys();
+    for (int song = 0; song < 2; song++) {
+        if ((mmRows & (1 << song)) != 0) {
+            CVarSetInteger(kUmsMMSongKeys[song], 1);
+        }
+    }
+    CVarSetInteger(kSwsShuffleSongsKey, shuffleSongs);
+    if (mmPlentiful) {
+        CVarSetInteger(kUmsMMPlentifulKey, 1);
+    }
+    const int gen = Rando_HeadlessSeedTest("RSBS1587UNSHAREDMM");
+    SSR_CHECK(gen == 0, "the paired OoT generation failed (Shuffle Songs %s, %s)", name, pool);
+    SSR_CHECK((Combo_ComboCrossItemFlags2() & kSsrBoth) == 0u, "the creation froze %08X: a shared rule is on",
+              (unsigned)Combo_ComboCrossItemFlags2());
+    const int mmHalf = gen == 0 ? MM_Rando_HeadlessPairedHalf() : -1;
+    SSR_CHECK(mmHalf == 0, "MM's creation-time half did not produce a rando world (%s, %s)", name, pool);
+    if (gen != 0 || mmHalf != 0) {
+        return;
+    }
+    for (int song = 0; song < 2; song++) {
+        const int want = (mmRows & (1 << song)) != 0 ? 1 : 0;
+        SSR_CHECK(MM_SharedSunSariaTest_Row(song) == want,
+                  "MM's half holds its own %s row at %d; want %d, the author's key (#1587 stage D)",
+                  kSsrSongNames[song], MM_SharedSunSariaTest_Row(song), want);
+    }
+    const ComboSingleBagReport bag = *Combo_SingleBag_LastReport();
+    printf("[TEST] unshared-mm-song (%s, %s): bag %d rows, %d shared pair(s), goal proven %d\n", name, pool,
+           bag.bagCount, bag.compose.sharedPairs, bag.fill.goalProven ? 1 : 0);
+    SSR_CHECK(bag.status == RSBS_COMBO_LOGIC_OK && bag.fill.goalProven, "the single-bag fill did not prove the GOAL");
+    const bool songLocations = shuffleSongs == (int)RSBS_OOT_SONGS_SONG_LOCATIONS;
+    for (int song = 0; song < 2; song++) {
+        if ((mmRows & (1 << song)) == 0) {
+            continue;
+        }
+        const uint16_t ootId = (uint16_t)OoT_SharedSunSariaTest_PoolId(song);
+        const uint16_t mmId = (uint16_t)MM_SharedSunSariaTest_PoolId(song);
+        const UmsMMSongRows r = UmsCountRows(ootId, mmId);
+        printf("[TEST]   %s (MM): %d pool row(s), %d with the song group, %d with none; placed %d (%d paired, %d on "
+               "a song check); OoT's own placed by the bag %d\n",
+               kSsrSongNames[song], r.poolRows, r.wideRows, r.ungrouped, r.placed, r.paired, r.onSongCheck,
+               r.ootPlaced);
+        SSR_CHECK(r.poolRows == 1, "MM pooled %d copies of its own %s (%s, %s); want ONE (no Plentiful copy)",
+                  r.poolRows, kSsrSongNames[song], name, pool);
+        SSR_CHECK(r.placed == 1 && r.paired == 0, "MM's own %s was placed %d time(s), %d paired; want once, unpaired",
+                  kSsrSongNames[song], r.placed, r.paired);
+        if (songLocations) {
+            SSR_CHECK(r.wideRows == 1 && r.onSongCheck == 1,
+                      "under the shared song pool MM's own %s has %d row(s) with the song group and sits on %d song "
+                      "check(s); want 1 and 1 (MM_ComboLogic_IsPairSongItem)",
+                      kSsrSongNames[song], r.wideRows, r.onSongCheck);
+            SSR_CHECK(r.ootPlaced >= 1, "OoT's own %s was not placed by the bag beside MM's copy", kSsrSongNames[song]);
+        } else {
+            SSR_CHECK(r.ungrouped == 1, "under Shuffle Songs %s MM's own %s carries a group; want none (it roams)",
+                      name, kSsrSongNames[song]);
+            // A sanity check, not a stage D mutation guard: fixed credits and
+            // Combo_SharedWarpSongFixedAtHome answer only for armed shared families, and this
+            // world froze both Shared rules off (checked above). The guards here are
+            // poolRows, placed/paired and ungrouped.
+            int naming = 0;
+            for (int c = 0; c < Combo_Logic_FixedCreditCount(); c++) {
+                ComboLogicFixedCredit at;
+                if (Combo_Logic_FixedCreditAt(c, &at) && at.farItem.originGame == (uint8_t)GAME_MM &&
+                    at.farItem.id == mmId) {
+                    naming++;
+                }
+            }
+            SSR_CHECK(naming == 0 && !Combo_SharedWarpSongFixedAtHome(GAME_MM, mmId, RSBS_SONG_SPOTS_OFF),
+                      "under Off %d fixed credit(s) name MM's own %s, or it reads fixed at home: an unshared copy "
+                      "has no default check",
+                      naming, kSsrSongNames[song]);
+        }
+    }
+    if (!songLocations) {
+        const int expectAtHome = OoT_SharedSongsTest_VanillaSongCount();
+        const int atHome = OoT_SharedSongsTest_OtherVanillaSongsAtHome(nullptr, 0);
+        SSR_CHECK(atHome == expectAtHome, "under Off %d of OoT's %d songs are at their vanilla checks", atHome,
+                  expectAtHome);
+    }
+    SSR_CHECK(OoT_Creation_FinishPairedHalf(0) >= 0, "OoT's side of the creation tail did not finish the pair");
+}
+} // namespace
+
+TestResult UnsharedMMSong_Run(int shuffleSongs) {
+    if (shuffleSongs != 0 && shuffleSongs != (int)RSBS_OOT_SONGS_SONG_LOCATIONS) {
+        printf("[TEST] unshared-mm-song: no row for Shuffle Songs %d\n", shuffleSongs);
+        return TEST_FAIL;
+    }
+    printf("[TEST] unshared-mm-song (Shuffle Songs %s): with both Shared rules off, MM's own Sun's Song and Saria's "
+           "Song rows add one unshared MM copy each, %s (#1587 stage D)\n",
+           kSsocShuffleNames[shuffleSongs],
+           shuffleSongs == 0 ? "roaming with no group under Off, never a fixed credit"
+                             : "confined to the song checks of both games by the shared song pool, no Plentiful copy");
+    sSsrFailures = 0;
+    UmsRestore restore;
+    if (shuffleSongs == 0) {
+        UmsOneWorld(0, 3, false);
+    } else {
+        UmsOneWorld(shuffleSongs, 1, false);
+        UmsOneWorld(shuffleSongs, 1, true);
+    }
+    printf("[TEST] unshared-mm-song (%s): %s\n", kSsocShuffleNames[shuffleSongs], sSsrFailures == 0 ? "PASS" : "FAIL");
+    return sSsrFailures == 0 ? TEST_PASS : TEST_FAIL;
+}

@@ -897,8 +897,9 @@ int MMItemSongsEnd(void) {
 // Zero to two rows right after the Oath to Order and before the added warp songs above, 2Ship's own order
 // (ItemTrackerSettings.cpp: the Oath, then the Sun's Song, then Saria's Song), each only in a randomizer file whose
 // FROZEN option for it (RO_SHUFFLE_SONG_SUN / _SARIA) is on: a file with both off, every paired world with its Shared
-// rule off included (Foreign.cpp step (1a) resolves both PARTIAL rows to their default), has exactly the rows and
-// indices it had before. The Shared Sun's Song / Saria's Song rule turns the option on (step (2d)). Held through the
+// rule off and its own row left off included (both rows are LIVE and off by default since #1587 stage D, which makes
+// the row reachable in a paired world without the rule: MM's own unshared copy), has exactly the rows and indices it
+// had before. The Shared Sun's Song / Saria's Song rule turns the option on (step (2d)). Held through the
 // song's quest bit, or, under its shared rule, through the family held now (Combo_SharedFamilies2HeldNow), as the Song
 // of Soaring row is in MMItemDerive; Ocarina of Time's own rows read the same answer, so both games show the song held
 // once either has it (OoTMM item_add.c gives both games' items). Each game keeps its own row (sharedFamily stays 0:

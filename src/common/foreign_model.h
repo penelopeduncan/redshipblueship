@@ -96,6 +96,15 @@ typedef enum {
     COMBO_MODEL_ANSWER_HOST_NATIVE = 2,
 } ComboModelAnswerKind;
 
+/** ComboModel.identity and ComboHostNativeRow.keyIdentity (#1587 stage D, ruling
+ *  2.4: a song found in the other game draws by item identity). Values are
+ *  stable, in common terms (ADR 0002): no game's raw id crosses. */
+typedef enum {
+    COMBO_MODEL_IDENTITY_NONE = 0,
+    /** Saria's Song: MM draws it exactly as the Sonata of Awakening. */
+    COMBO_MODEL_IDENTITY_SONG_SARIA = 1,
+} ComboModelIdentity;
+
 typedef struct {
     /** "__OTR__objects/<objectDir>/<name>" in the ORIGIN game's archives. Static
      *  storage: it outlives every frame that draws it. */
@@ -220,6 +229,11 @@ typedef struct {
      *  joint's `pos` (root translation), while keeping `parent` and non-root
      *  positions (#1165). NULL keeps the static `joints`. */
     const char* animation;
+    /** ComboModelIdentity (#1587 stage D): a common-terms name for an item whose
+     *  draw another item of the same game shares exactly, so a host can still
+     *  tell them apart (MM's Saria's Song and Sonata of Awakening are one note
+     *  under one env colour). 0 for every other model; never a game's raw id. */
+    uint8_t identity;
 } ComboModel;
 
 typedef struct {
@@ -275,10 +289,14 @@ typedef struct {
      *  that leaves them out) keys one whose XLU layer sets none. */
     uint8_t keyXluEnv;
     uint8_t envRgb[3];
+    /** The identity half of the key (#1587 stage D): the row matches only a model
+     *  whose `identity` is exactly this ComboModelIdentity. 0 (a row that leaves it
+     *  out) keys a model with no identity. */
+    uint8_t keyIdentity;
 } ComboHostNativeRow;
 
 /** The index of the row of `rows` whose key is exactly `foreign`'s part list,
- *  tint and XLU env colour, or -1 (no row, or a NULL / empty argument). */
+ *  tint, XLU env colour and identity, or -1 (no row, or a NULL / empty argument). */
 int Combo_HostNativeFind(const ComboHostNativeRow* rows, int count, const ComboModel* foreign);
 
 /** Register (or, with NULL, un-register) `game`'s source. A non-game is ignored. */

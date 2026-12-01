@@ -132,6 +132,11 @@ void OoT_ComboLogic_TestSongRowMasks(int expectUnion, int* outSongs, int* outWid
 int MM_ComboLogic_TestSetShuffleSongs(int value);
 void MM_ComboLogic_TestSongGroupCensus(int* outSongItems, int* outWideItems, int* outMixed, int* outWideSongChecks,
                                        int* outWideOtherChecks);
+// #1587 stage D: one MM pool row's mask, and MM's song ids by label
+// (ComboLogicEngineSingleExe.cpp, ForeignModelSingleExe.cpp; test_foreign_model.c
+// declares the second too).
+int MM_ComboLogic_PoolRowConfineMasks(const uint16_t* items, int count, uint32_t* outMasks);
+int MM_ComboModel_TestSongItem(int i, uint16_t* id, const char** label, const char** drawCase);
 }
 
 namespace {
@@ -601,6 +606,28 @@ void SctCheckPoolGroups() {
     }
     const uint32_t kWide = RSBS_COMBO_GROUP_SONG_LOCATIONS;
     const int rcMax = OoT_ComboLogic_TestCheckIdSpace();
+    // #1587 stage D: MM's own Sun's Song and Saria's Song, found by label (this TU
+    // sees no RI_*). The census below counts song items and wide items through one
+    // predicate, so it cannot see a pair-song case go missing; these two are asked
+    // one by one.
+    const char* const kSctOwnSongLabels[2] = { "RI_SONG_SUN", "RI_SONG_SARIA" };
+    uint16_t sctOwnSongIds[2] = { 0, 0 };
+    bool sctOwnSongFound[2] = { false, false };
+    {
+        uint16_t id = 0;
+        const char* label = NULL;
+        const char* drawCase = NULL;
+        for (int i = 0; MM_ComboModel_TestSongItem(i, &id, &label, &drawCase) == 1; i++) {
+            for (int k = 0; k < 2; k++) {
+                if (strcmp(label, kSctOwnSongLabels[k]) == 0) {
+                    sctOwnSongIds[k] = id;
+                    sctOwnSongFound[k] = true;
+                }
+            }
+        }
+    }
+    SCT_CHECK(sctOwnSongFound[0] && sctOwnSongFound[1], "(j) MM's song list does not name RI_SONG_SUN and "
+                                                        "RI_SONG_SARIA\n");
     for (int songs = 0; songs < 4; songs++) {
         Combo_SongHostsForceForTest(-1);
         SctSetPairing(true, true);
@@ -643,6 +670,16 @@ void SctCheckPoolGroups() {
                       mmWideSong == (on ? RSBS_SONG_CHECK_MM_COUNT : 0),
                   "(j) songs %d: MM: %d song items, %d wide, %d mixed; %d song checks wide, %d other checks wide\n",
                   songs, mmSongItems, mmWideItems, mmMixed, mmWideSong, mmWideOther);
+        // #1587 stage D: MM's own (unshared) Sun's Song and Saria's Song are pair songs:
+        // the song group under the union, no group otherwise. RED for either `case`
+        // line of MM_ComboLogic_IsPairSongItem.
+        for (int k = 0; k < 2; k++) {
+            uint32_t mask = 0xFFFFFFFFu;
+            (void)MM_ComboLogic_PoolRowConfineMasks(&sctOwnSongIds[k], 1, &mask);
+            SCT_CHECK(sctOwnSongFound[k] && mask == (on ? kWide : 0u),
+                      "(j) songs %d: MM's own %s pool row gets mask 0x%08X, want 0x%08X (#1587 stage D)\n", songs,
+                      kSctOwnSongLabels[k], (unsigned)mask, (unsigned)(on ? kWide : 0u));
+        }
         // The override 0 disarms the union at Song Locations.
         if (on) {
             Combo_SongHostsForceForTest(0);

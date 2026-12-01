@@ -3200,9 +3200,11 @@ if(BUILD_TESTING)
     # refused, 23 created, and leg (b)'s Direction Off world created once its Song
     # of Soaring is shared), ten paired generations, so the TIMEOUT is scaled from
     # 1800 by 10/7; the real cost is only known by running.
+    # #1587 stage D adds leg (j), Majora's Mask's own Sun's Song and Saria's Song (24 for
+    # 23, refused): eleven paired generations, the TIMEOUT scaled from 2600 by 11/10.
     redship_add_test(NAME SongPoolOverCapacity COMMAND redship --test song-pool-over-capacity
         LABEL rando
-        TIMEOUT 2600
+        TIMEOUT 2860
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     # #1231: a DEBUG SEED with pinned placements (the #1070 Woodfall repro: the
     # Sonata and the Deku Mask in Mido's House) generates, proves the GOAL and
@@ -4030,6 +4032,20 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
         TIMEOUT 600
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     redship_add_test(NAME SharedSunSariaOneCopyAnywhere COMMAND redship --test shared-sun-saria-one-copy-anywhere
+        LABEL rando
+        TIMEOUT 900
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1587 stage D: Majora's Mask's own, unshared Sun's Song and Saria's Song (both
+    # Shared rules off, MM's own rows on). -off: one paired generation under Shuffle Songs
+    # Off, each MM copy pooled once with no group and placed once, no fixed credit, OoT's
+    # songs at home. -song-locations: two paired generations (MM Balanced, then MM
+    # Plentiful), MM's Sun's Song one pool row with the song group on a song check of
+    # either game. The capacity refusal is SongPoolOverCapacity's leg (j).
+    redship_add_test(NAME UnsharedMMSongOff COMMAND redship --test unshared-mm-song-off
+        LABEL rando
+        TIMEOUT 600
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    redship_add_test(NAME UnsharedMMSongSongLocations COMMAND redship --test unshared-mm-song-song-locations
         LABEL rando
         TIMEOUT 900
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
