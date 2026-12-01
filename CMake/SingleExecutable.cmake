@@ -2211,6 +2211,12 @@ if(BUILD_TESTING)
     # a x2 copy saturates at 255. Display-free and ROM-free.
     redship_add_test(NAME OoTBowBodyCosmetic COMMAND redship --test oot-bow-body-cosmetic)
 
+    # SoH 6e4c010ff (#1846): custom equipment fallback, sword lookup from
+    # CUR_EQUIP_VALUE, child-aware leftHandClosed for BGS/Giant's Knife,
+    # IsDummyPlayer guard, and removal of HasDummyPlayers and the
+    # EquipmentAlwaysVisible hand-swap block. Display-free and ROM-free.
+    redship_add_test(NAME OoTCustomEquipmentFallback COMMAND redship --test oot-custom-equipment-fallback)
+
     # SoH 847e3cd32 (#1747, the z_map_exp.c hunk only): in a randomizer file
     # Lake Hylia's minimap keyed the lowered-water map on the Water Temple blue
     # warp, so it showed raised water after the floor switch lowered it. The row
