@@ -28,13 +28,16 @@ Everything below passed the automated gates. None of it has been checked by a pe
 
 ### Merged after v0.5.3-alpha, not released yet
 
+- Majora's Mask's own Sun's Song and Saria's Song in a paired world (issue #1587). Two test rows create such worlds and
+  check the pool and the placement; nobody has ticked the rows in a running game or played such a file. Saria's Song
+  (MM)'s hint looks at Majora's Mask's checks only. With Shuffle Songs set to Off, Dungeon Rewards or Anywhere and
+  Majora's Mask's Plentiful Items on, the copy gets a second copy, as in 2Ship.
 - Shared Sun's Song and Shared Saria's Song (issue #1587). An automated run plays both songs in Majora's Mask in a
   running game with the rules on, but nobody has played a file with them. Not built yet: in Majora's Mask, Saria's Song
   has no "You played Saria's Song" text of its own, and it plays the Saria's Song tune as its fanfare where OoTMM plays
-  Ocarina of Time's song fanfare and then Saria's Song as background music; and Majora's Mask cannot have a Sun's Song
-  or Saria's Song of its own while the rule is off (its two rows on the MM Randomizer page stay locked). Majora's Mask's
-  item tracker shows the two new song rows in its default layout only: its layout editor cannot place them yet, so a
-  custom layout (the Solver preset included) does not show them. The warp songs from Ocarina of Time have the same gap.
+  Ocarina of Time's song fanfare and then Saria's Song as background music. Majora's Mask's item tracker shows the two
+  new song rows in its default layout only: its layout editor cannot place them yet, so a custom layout (the Solver
+  preset included) does not show them. The warp songs from Ocarina of Time have the same gap.
 - Plentiful and a second shared copy (issue #1653). With Plentiful on in either game, a second copy of a shared ocarina
   button, magic arrow, Lens of Truth, Goron Mask, Zora Mask, Bunny Hood, Keaton Mask, Mask of Truth, Blast Mask or Stone
   Mask, or of a shared song under Shuffle Songs set to Anywhere, is placed, as OoTMM does. The second copy is the
@@ -117,17 +120,18 @@ Everything below passed the automated gates. None of it has been checked by a pe
   should not be mirrored. Before the fix it stayed mirrored.
 - Majora's Mask: Song of Soaring Hint and Bank Reward Hint have not been read in the game (issue #1754). A test checks
   that both text hooks replace the text and mark the hint read, and checks the wording through the code the hooks use,
-  for items placed in Majora's Mask only. To try it: tick both on Randomizer > MM Randomizer, under Hints, and create a
+  for items placed in Majora's Mask, and for a shared Song of Soaring placed in Ocarina of Time. To try it: tick both on
+  Randomizer > MM Randomizer, under Hints, and create a
   randomizer file. Read the engraved stone in Southern Swamp where the Song of Soaring is normally learned: it should
   say "A note is carved into the stone..." and then name the area that holds the Song of Soaring. Read the sign next to
   the bank in West Clock Town: it should promise the bank's last reward for a deposit of 5000 Rupees (1000 with Lower
   Bank Reward Thresholds on). Both should then show their text in the Hint Tracker.
-- Majora's Mask: the Song of Soaring Hint can say "nowhere" (issue #1839). With Shared Song of Soaring on (it needs Song
-  of Soaring (OoT)), songs shuffled and Song of Soaring Hint on, the one shared song can land on an Ocarina of Time
-  check. The stone in Southern Swamp is then expected to read "What you seek lies nowhere." and the Hint Tracker's
-  "Engraving (Song of Soaring)" row names no place. The song itself is placed and works normally. This comes from
-  reading the code; nobody has seen it in a run. The stone is right when the shared song is on a Majora's Mask check,
-  when songs are not shuffled, and with Shared Song of Soaring off.
+- Hints that name a shared item's place in the other game (issue #1839). Tests check the engraving's text and both
+  games' lookups on test records, and what generated worlds record, but no test builds Ganondorf's or Sheik's text with
+  the copy in Majora's Mask; nobody has read the Southern Swamp engraving, or Ganondorf's and Sheik's Light Arrows
+  hints, in a running game with the shared copy in the other game. With Plentiful a shared item can have two copies;
+  the hint names the copy in its own game if there is one, and otherwise one of the copies in the other game. If the
+  check that holds the copy has no area, the hint keeps the old answer.
 
 ### New in v0.5.2-alpha
 
@@ -2088,8 +2092,8 @@ Settings entries backed by unimplemented functionality are grayed out or labeled
 where they were caught. Randomizer → MM Randomizer shows no per-row liveness label; its disabled
 rows are the retired "Majora Access: Remains" and "Final Hours Start Time", and five that read "Not Yet Supported
 in Paired Worlds" (Skeleton Key, Shuffled Gold Skulltulas, Stray Fairies in Pool, Song of Double Time and Inverted
-Song of Time; Sun's Song and Saria's Song are live since #1587 stage D). Ocarina of Time's Shuffle Silver Rupees, Shuffle Chest Minigame and its Chest
-Minigame Keyring are no longer greyed out (#1530). This pass was not exhaustive —
+Song of Time; Sun's Song and Saria's Song are live since #1587 stage D). Ocarina of Time's Shuffle Silver Rupees,
+Shuffle Chest Minigame and its Chest Minigame Keyring are no longer greyed out (#1530). This pass was not exhaustive —
 an enabled-looking toggle that does nothing is a plausible bug, and worth reporting.
 
 ### The "Fipps" overlay font choice is gone

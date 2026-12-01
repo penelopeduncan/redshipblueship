@@ -12,13 +12,14 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
 ### Read this first
 
 - **Seeds come from generator 8.** A seed package exported by `v0.5.3-alpha` is refused ("Seed package from another
-  generator"), so generate the seed again. Five changes move worlds, each only with a setting that is not the default:
+  generator"), so generate the seed again. Six changes move worlds, each only with a setting that is not the default:
   the carpet salesman's rule below (Shuffle Jabber Nuts on); Majora's Mask's Song of Soaring Hint or Bank Reward Hint
   in a paired file; an excluded Master Quest check with MQ Dungeon Setting on Selection Only; Plentiful item pools
-  together with one of the Shared rules listed under Cross-game randomizer below; and Ocarina of Time starting with an
-  item that one of its Shared rules shares. With the default settings the pinned test seeds place every item and word
-  every hint as they did in `v0.5.3-alpha`. The save format is still 6, but see the next point before you save an older
-  file in this version.
+  together with one of the Shared rules listed under Cross-game randomizer below; Ocarina of Time starting with an
+  item that one of its Shared rules shares; and Majora's Mask's own Sun's Song or Saria's Song row ticked in a paired
+  file while that song's Shared rule is off. With the default settings the pinned test seeds place every item and
+  word every hint as they did in `v0.5.3-alpha`. The save format is still 6, but see the next point before you save
+  an older file in this version.
 - **Once this version writes a file, `v0.5.3-alpha` refuses it** (issue #1702). The save format is still 6, and files
   from `v0.5.1-alpha`, `v0.5.2-alpha` and `v0.5.3-alpha` open in this version as before. But the first time this version
   writes the file, it marks the file as written by a newer build. That is any save in either game (an autosave, an owl
@@ -111,10 +112,41 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
     instead of Majora's Mask's Majora's Lair fanfare, as 2Ship does with its own Saria's Song option; it has no "You
     played Saria's Song" text of its own yet, as OoTMM has. Majora's Mask's logic never needs either song.
   - Both item trackers show the song as held once either game has it. Majora's Mask's item tracker gains a Sun's Song
-    and a Saria's Song row after the Oath to Order when that song's Shared rule is on, in its default layout only (see
-    Known issues).
+    and a Saria's Song row after the Oath to Order when that song's Shared rule, or Majora's Mask's own row for it
+    (next point), is on, in its default layout only (see Known issues).
   - A file created before this version loads unchanged, and a world generated with both rows off is the same world as
     before.
+- **Majora's Mask's own Sun's Song and Saria's Song in a paired world** (issue #1587). On Randomizer > MM Randomizer,
+  under Additional Items, the "Sun's Song" and "Saria's Song" rows can now be ticked in a paired world; they read "Not
+  Yet Supported in Paired Worlds" before. Both are off by default.
+  - Each adds Majora's Mask's own copy of the song, as OoTMM does, and Ocarina of Time keeps its own copy.
+  - With Shuffle Songs set to Song Locations (Ocarina of Time's setting; Majora's Mask's Shuffle Songs row follows it in
+    a paired world) the copy sits on a song check: one of either game when the Crossing Direction is MM Items to OoT or
+    Both Directions, otherwise one of Majora's Mask's own. It gets no Plentiful copy and is never a path hint. Generate
+    refuses when the songs outnumber the song checks they can use; each row's tooltip says how to make room. With the
+    default settings one of the two rows fits but not both, and one row no longer fits once another song is added. When
+    the Crossing Direction keeps Majora's Mask's items at home (Off or OoT Items to MM), the refusal asks for a song to
+    be shared, a Majora's Mask song to be started with, or the Crossing Direction to be changed: starting with an
+    Ocarina of Time song does not help there.
+  - With Shuffle Songs set to Off, Dungeon Rewards or Anywhere the copy is placed like any other Majora's Mask item, as
+    far as the Crossing Direction lets it go, because Majora's Mask has no song check of its own for either song. There
+    it can be named by a path hint, and with Majora's Mask's Plentiful Items on it gets a second copy.
+  - Saria's Song (MM) keeps 2Ship's one-time hint: once the song names a place, Majora's Mask's copy is used up.
+    Ocarina of Time's own Saria's Song is not. Found in Ocarina of Time, Saria's Song (MM) shows Ocarina of Time's
+    green Saria's Song note.
+  - With Shared Sun's Song or Shared Saria's Song on, the row stays ticked and greyed, as before.
+  - A file made by an older version keeps the rules it was created with.
+- **Hints name a shared item's place in the other game** (issue #1839). With a Shared rule on, a hint about that item
+  now names the area of the check that holds it, even when that check is in the other game. Only these hints do so:
+  Majora's Mask's Song of Soaring engraving, and Ocarina of Time's Ganondorf and Sheik hints for the Light Arrows under
+  Shared Light Arrows. The engraving needs Song of Soaring Hint (Randomizer > MM Randomizer, under Hints) and Shared
+  Song of Soaring, which needs Song of Soaring (OoT); the Light Arrows hints need Ganondorf Hint or Sheik Light Arrow
+  Hint and Shared Light Arrows. Before, the engraving said "What you seek lies nowhere." and Ganondorf's and Sheik's
+  hints named "an Isolated Place". The Hint Tracker's row shows the same place. A file created before this version
+  keeps the old answers. The saved file gains a small table for this, so a build of `main` from before this change
+  refuses a file or seed package this version writes. It refuses the file as "File made by another build" and the seed
+  package as "Seed package from a newer build"; a build older than generator 8, `v0.5.3-alpha` included, says "Seed
+  package from another generator".
 - **Plentiful places one extra copy of a shared item, as OoTMM does** (issue #1653). Since `v0.5.1-alpha`, with
   Plentiful item pools and a Shared Items rule on, each shared item was placed once. It now gets one extra copy, as
   OoTMM places it, for these items: the ocarina buttons, the Fire, Ice and Light Arrows and the Lens of Truth; the
@@ -175,13 +207,9 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
     area that holds the Song of Soaring, with the word that fits the area (in, on, around, inside or at). The stone says
     this every time you read it, also after you have found the song. If Majora's Mask's song was placed in Ocarina of
     Time, the stone names that Ocarina of Time area. With Song of Soaring (OoT) on there are two songs, and the stone
-    only points to Majora's Mask's own. With the hint off the stone keeps its usual text. Either way, reading the stone
-    still makes its own check collectable, as before.
-  - **The stone can say "nowhere"** (issue #1839). With Shared Song of Soaring on and songs shuffled, the one shared
-    song can land on an Ocarina of Time check. The stone is then expected to read "What you seek lies nowhere." and the
-    Hint Tracker's row for it names no place. The song itself is placed and works normally. This comes from reading the
-    code; nobody has seen it in a run. The stone is right when the shared song is on a Majora's Mask check and when
-    songs are not shuffled.
+    only points to Majora's Mask's own, unless Shared Song of Soaring is on: then the two games share one song, and
+    the stone names the area that holds it in either game (issue #1839). With the hint off the stone keeps its usual
+    text. Either way, reading the stone still makes its own check collectable, as before.
   - **Bank Reward Hint.** With it on, the sign next to the bank in West Clock Town reads "Special Promotion! Deposit
     5000 Rupees in your account and receive", then the item on the bank's last reward (a Piece of Heart in the original
     game), and is signed "-Clock Town Bank". The amount reads 1000 while Lower Bank Reward Thresholds is on; it follows
@@ -197,9 +225,10 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
     gave before.
   - **Tested how.** A test runs both text hooks over a made-up message table and checks that each one replaces the text
     and marks the hint read. The texts themselves (the stone's opening and area, the bank's 5000 or 1000) are checked
-    through the code the hooks use, for items placed in Majora's Mask only. Nobody has read the stone or the sign in the
-    game, so the look of the two text boxes is unchecked, and no test covers a song or a bank item placed in Ocarina of
-    Time.
+    through the code the hooks use, for items placed in Majora's Mask, and the stone's text also for a shared Song of
+    Soaring placed in Ocarina of Time (on test records). Nobody has read the stone or the sign in the game, so the look
+    of the two text boxes is unchecked, and no test covers Majora's Mask's own Song of Soaring or a bank item placed in
+    Ocarina of Time.
 
 ### Options and quality of life
 
@@ -344,6 +373,13 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   collects in rooms both ages can reach named the adult's reverse-entry rule without ever evaluating it, so that term
   was always true. It is removed, and new logic tests pin the small-key counts around it: the Master Quest like-like pot
   and north climb chest stay in logic with 6 small keys. No world and no check's logic changes.
+- **Groundwork: a started shared item is recorded as Link's Pocket** (issue #1860). The saved table behind the hints
+  that name a shared item's place now records a shared item that Ocarina of Time starts with as being in Link's Pocket
+  when no copy of it is placed in either game, as OoTMM answers. With Majora's Mask's Plentiful Items its spare copy is
+  placed, and the table records where that copy is instead. No hint in this version reads a Link's Pocket entry: the
+  only Majora's Mask hint that asks about a shared item is the Song of Soaring engraving, and Ocarina of Time has no
+  option to start with that song. So no text changes yet. A test now creates a whole world in which Ocarina of Time
+  starts with a shared item while Majora's Mask uses Plentiful Items.
 - **Groundwork for a shared Bombchu Bag and Child's Wallet** (issue #1702). Part of the code that will let one Bombchu
   Bag, or one Child's Wallet, count in both games is in this build, switched off. No menu row offers these rules, and
   no world can be created with them; the Bombchu Bag rule has no setting at all. If you set the hidden key
