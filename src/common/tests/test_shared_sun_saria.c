@@ -459,7 +459,8 @@ TestResult SharedSunSariaRule_Run(void) {
             Combo_ComboItemRules2RevealForTest(level);
             SSR_CHECK(Combo_ComboItemRule2Offered(kSsrSongs[0].bit) && Combo_ComboItemRule2Offered(kSsrSongs[1].bit),
                       "(5b) level %d: the two songs are not offered", level);
-            SSR_CHECK(!Combo_ComboItemRule2Offered(kSsrChildWallet) && !Combo_ComboItemRule2Offered(kSsrOwnChildWallets),
+            SSR_CHECK(!Combo_ComboItemRule2Offered(kSsrChildWallet) &&
+                          !Combo_ComboItemRule2Offered(kSsrOwnChildWallets),
                       "(5b) level %d: #1702's Shared Child's Wallet (%d) or own-child-wallets marker (%d) is offered",
                       level, Combo_ComboItemRule2Offered(kSsrChildWallet) ? 1 : 0,
                       Combo_ComboItemRule2Offered(kSsrOwnChildWallets) ? 1 : 0);
@@ -510,7 +511,8 @@ TestResult SharedSunSariaRule_Run(void) {
         // derived marker never.
         Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_ALL);
         SSR_CHECK(Combo_ComboItemRule2Offered(kSsrSongs[0].bit) && Combo_ComboItemRule2Offered(kSsrSongs[1].bit) &&
-                      Combo_ComboItemRule2Offered(kSsrChildWallet) && !Combo_ComboItemRule2Offered(kSsrOwnChildWallets) &&
+                      Combo_ComboItemRule2Offered(kSsrChildWallet) &&
+                      !Combo_ComboItemRule2Offered(kSsrOwnChildWallets) &&
                       Combo_ComboItemRules2Refused(kSsrBoth | kSsrChildWallet, names, sizeof(names)) == 0u,
                   "(5d) revealed, the two rules or the child wallet are not offered, or are refused ('%s')", names);
         Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_NONE);
@@ -633,7 +635,8 @@ TestResult SharedSunSariaRule_Run(void) {
         RsbsSave_ResetSlotSessionState();
         ComboContext_Init();
         const bool prodLoaded = mgr.Load(0);
-        printf("[TEST] (7) production mask, keys unset: loaded %d, word %08X, owned2 %08X (expected 1, 0000C000, 0000C000)\n",
+        printf("[TEST] (7) production mask, keys unset: loaded %d, word %08X, owned2 %08X (expected 1, 0000C000, "
+               "0000C000)\n",
                prodLoaded ? 1 : 0, (unsigned)Combo_ComboItemRules2Word(&gComboCtx.comboItemRules2),
                (unsigned)gComboCtx.sharedFamilyOwned2);
         SSR_CHECK(prodLoaded && Combo_ComboItemRules2Word(&gComboCtx.comboItemRules2) == kSsrBoth &&
@@ -644,8 +647,7 @@ TestResult SharedSunSariaRule_Run(void) {
                   "(7) on the production mask the file did not load with its word and its fingerprint (loaded %d)",
                   prodLoaded ? 1 : 0);
         if (ids[0] != COMBO_SETTING_COUNT && ids[1] != COMBO_SETTING_COUNT) {
-            SSR_CHECK(prodLoaded && Combo_ComboSettingResolved(ids[0]) == 1 &&
-                          Combo_ComboSettingResolved(ids[1]) == 1,
+            SSR_CHECK(prodLoaded && Combo_ComboSettingResolved(ids[0]) == 1 && Combo_ComboSettingResolved(ids[1]) == 1,
                       "(7) the load did not restore the file's Sun's and Saria's keys");
         }
         SSR_CHECK(prodLoaded && gComboCtx.sharedFamilyOwned2 == kSsrBoth,

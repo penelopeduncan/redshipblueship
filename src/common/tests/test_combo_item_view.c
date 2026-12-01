@@ -2912,6 +2912,140 @@ static int CivSharedWarpSongRowLegs(const ComboItemOps* ops, const ComboItemOps*
     return result;
 }
 
+/** #1587 stage C: Majora's Mask's own Sun's Song and Saria's Song rows, and both
+ *  games' rows of the two songs under their shared rules. `oot` holds neither
+ *  song. The probes are put back on every path.
+ *
+ *   (a) A randomizer file with both MM options off: no "song_sun" / "song_saria"
+ *       row, the count unchanged. Catches a row shown ungated (every paired world
+ *       with the rule off would move its indices).
+ *   (b) RO_SHUFFLE_SONG_SUN alone (options bit 7): "Sun's Song" right after the
+ *       Oath to Order, group Songs, not held; both (bits 7 and 8): Sun's, then
+ *       Saria's, then an added warp song, then the Quest group. Catches a missing
+ *       table row, a count that ignores the options, and the wrong order.
+ *   (c) Under the frozen shared rules, the family word holding one song: that
+ *       song's rows read held in BOTH games (MM's without its quest bit), the other
+ *       song's do not; with the rules frozen off the same word holds nothing.
+ *       Every have is compared EXACTLY (1 or 0), so an absent row (-1) fails.
+ *       Catches either game's row ignoring the family, a wrong bit mapped (Sun's
+ *       to Saria's), and a row reading the word with the rule off. */
+static int CivSharedSunSariaRowLegs(const ComboItemOps* ops, const ComboItemOps* mmOps, const uint8_t* oot) {
+    std::vector<uint8_t> mmNone((size_t)MM_SAVE_CONTEXT_SIZE, 0);
+    std::vector<uint8_t> mmSun((size_t)MM_SAVE_CONTEXT_SIZE, 0);
+    std::vector<uint8_t> mmBoth((size_t)MM_SAVE_CONTEXT_SIZE, 0);
+    CIV_ASSERT(MM_ItemAdapter_TestAuthorTrackerWorld(mmNone.data(), mmNone.size(), 1, 0u) == 1);
+    CIV_ASSERT(MM_ItemAdapter_TestAuthorTrackerWorld(mmSun.data(), mmSun.size(), 1, 0x80u) == 1);
+    CIV_ASSERT(MM_ItemAdapter_TestAuthorTrackerWorld(mmBoth.data(), mmBoth.size(), 1, 0x180u) == 1);
+    const ComboSharedLiveProbeFn ootProbe = Combo_SharedLiveProbeFor(GAME_OOT);
+    const ComboSharedLiveProbeFn mmProbe = Combo_SharedLiveProbeFor(GAME_MM);
+    Combo_RegisterSharedLiveProbe(GAME_OOT, NULL);
+    Combo_RegisterSharedLiveProbe(GAME_MM, NULL);
+    int result = TEST_PASS;
+    do {
+        // (a) both MM options off, every rule off.
+        ComboContext_Init();
+        Combo_MMWarpSongsSetOwned(0u);
+        const std::vector<ComboItemRow> mmOff = CivRowsOf(mmOps, mmNone.data());
+        const int oath = CivIndexOfKey(mmOff, "song_oath");
+        if (oath < 0 || CivHaveOfKey(mmOff, "song_sun") != -1 || CivHaveOfKey(mmOff, "song_saria") != -1 ||
+            (int)mmOff.size() != mmOps->countFor(mmNone.data()) ||
+            !CivSlotKeyIs(mmOff[(size_t)oath + 1], "remains_odolwa")) {
+            printf("[TEST] FAIL: #1587 C (a) with both MM options off: oath %d, Sun %d, Saria %d (want -1, -1), %zu "
+                   "rows of %d\n",
+                   oath, CivHaveOfKey(mmOff, "song_sun"), CivHaveOfKey(mmOff, "song_saria"), mmOff.size(),
+                   mmOps->countFor(mmNone.data()));
+            result = TEST_FAIL;
+            break;
+        }
+
+        // (b) the Sun's option alone, then both, then an added warp song after them.
+        const std::vector<ComboItemRow> mmOne = CivRowsOf(mmOps, mmSun.data());
+        const ComboItemRow* sun = mmOne.size() == mmOff.size() + 1 ? &mmOne[(size_t)oath + 1] : NULL;
+        if (sun == NULL || !CivSlotKeyIs(*sun, "song_sun") || strcmp(sun->group, "Songs") != 0 ||
+            strcmp(sun->name, "Sun's Song") != 0 || CivHaveOfKey(mmOne, "song_sun") != 0 ||
+            CivHaveOfKey(mmOne, "song_saria") != -1 || sun->sharedFamily != 0u || sun->iconKey == NULL ||
+            !CivSlotKeyIs(mmOne[(size_t)oath + 2], "remains_odolwa")) {
+            printf("[TEST] FAIL: #1587 C (b) with RO_SHUFFLE_SONG_SUN on: %zu rows (want %zu), row after the Oath "
+                   "\"%s\" (want an unheld \"Sun's Song\" in Songs, then remains_odolwa)\n",
+                   mmOne.size(), mmOff.size() + 1, sun != NULL ? sun->name : "(none)");
+            result = TEST_FAIL;
+            break;
+        }
+        const std::vector<ComboItemRow> mmTwo = CivRowsOf(mmOps, mmBoth.data());
+        if (mmTwo.size() != mmOff.size() + 2 || (int)mmTwo.size() != mmOps->countFor(mmBoth.data()) ||
+            !CivSlotKeyIs(mmTwo[(size_t)oath + 1], "song_sun") ||
+            !CivSlotKeyIs(mmTwo[(size_t)oath + 2], "song_saria") ||
+            strcmp(mmTwo[(size_t)oath + 2].name, "Saria's Song") != 0 || CivHaveOfKey(mmTwo, "song_saria") != 0 ||
+            !CivSlotKeyIs(mmTwo[(size_t)oath + 3], "remains_odolwa")) {
+            printf("[TEST] FAIL: #1587 C (b) with both MM options on: %zu rows (want %zu), not Sun's then Saria's "
+                   "after the Oath\n",
+                   mmTwo.size(), mmOff.size() + 2);
+            result = TEST_FAIL;
+            break;
+        }
+        CivFreezeRules2(RSBS_XITEM2_SONG_MINUET_MM);
+        Combo_MMWarpSongsSetOwned(0u);
+        const std::vector<ComboItemRow> mmWarp = CivRowsOf(mmOps, mmBoth.data());
+        if (mmWarp.size() != mmOff.size() + 3 || !CivSlotKeyIs(mmWarp[(size_t)oath + 1], "song_sun") ||
+            !CivSlotKeyIs(mmWarp[(size_t)oath + 2], "song_saria") ||
+            !CivSlotKeyIs(mmWarp[(size_t)oath + 3], "song_minuet_mm") ||
+            !CivSlotKeyIs(mmWarp[(size_t)oath + 4], "remains_odolwa")) {
+            printf("[TEST] FAIL: #1587 C (b) with both MM options and the Minuet (MM) rule on: %zu rows (want %zu), "
+                   "not Sun's, Saria's, then the added Minuet after the Oath\n",
+                   mmWarp.size(), mmOff.size() + 3);
+            result = TEST_FAIL;
+            break;
+        }
+
+        // (c) the shared rules frozen, the family word holding one song.
+        static const struct {
+            uint32_t owned;
+            int sun;
+            int saria;
+        } kHeld[2] = { { RSBS_XITEM2_SHARED_SONG_SUN, 1, 0 }, { RSBS_XITEM2_SHARED_SONG_SARIAS, 0, 1 } };
+        for (const auto& h : kHeld) {
+            CivFreezeRules2(RSBS_XITEM2_SHARED_SONG_SUN | RSBS_XITEM2_SHARED_SONG_SARIAS);
+            gComboCtx.sharedFamilyOwned2 = h.owned;
+            const std::vector<ComboItemRow> ootRows = CivRowsOf(ops, oot);
+            const std::vector<ComboItemRow> mmRows = CivRowsOf(mmOps, mmBoth.data());
+            const int ootSun = CivHaveOfKey(ootRows, "song_sun");
+            const int ootSaria = CivHaveOfKey(ootRows, "song_saria");
+            const int mmSunHave = CivHaveOfKey(mmRows, "song_sun");
+            const int mmSariaHave = CivHaveOfKey(mmRows, "song_saria");
+            if (ootSun != h.sun || ootSaria != h.saria || mmSunHave != h.sun || mmSariaHave != h.saria) {
+                printf("[TEST] FAIL: #1587 C (c) shared rules on, family word %08X: OoT Sun %d Saria %d, MM Sun %d "
+                       "Saria %d (want %d %d in both games)\n",
+                       (unsigned)h.owned, ootSun, ootSaria, mmSunHave, mmSariaHave, h.sun, h.saria);
+                result = TEST_FAIL;
+                break;
+            }
+        }
+        if (result != TEST_PASS) {
+            break;
+        }
+        CivFreezeRules2(0u);
+        gComboCtx.sharedFamilyOwned2 = RSBS_XITEM2_SHARED_SONG_SUN;
+        const std::vector<ComboItemRow> ootOffRule = CivRowsOf(ops, oot);
+        const std::vector<ComboItemRow> mmOffRule = CivRowsOf(mmOps, mmBoth.data());
+        if (CivHaveOfKey(ootOffRule, "song_sun") != 0 || CivHaveOfKey(ootOffRule, "song_saria") != 0 ||
+            CivHaveOfKey(mmOffRule, "song_sun") != 0 || CivHaveOfKey(mmOffRule, "song_saria") != 0) {
+            printf("[TEST] FAIL: #1587 C (c) rules off with the family word on: OoT Sun %d Saria %d, MM Sun %d Saria "
+                   "%d (want 0 for all four)\n",
+                   CivHaveOfKey(ootOffRule, "song_sun"), CivHaveOfKey(ootOffRule, "song_saria"),
+                   CivHaveOfKey(mmOffRule, "song_sun"), CivHaveOfKey(mmOffRule, "song_saria"));
+            result = TEST_FAIL;
+            break;
+        }
+        printf("[TEST] combo-item-view: #1587 C MM's own Sun's and Saria's Song rows show after the Oath only where "
+               "their options are on, and under the shared rules both games' rows of the song read the family\n");
+    } while (false);
+    gComboCtx.sharedFamilyOwned2 = 0u;
+    ComboContext_Init();
+    Combo_RegisterSharedLiveProbe(GAME_OOT, ootProbe);
+    Combo_RegisterSharedLiveProbe(GAME_MM, mmProbe);
+    return result;
+}
+
 static int CivAddedWarpSongLegs(const ComboItemOps* ops, const ComboItemOps* mmOps) {
     static const char* const kMMKeys[6] = { "song_minuet_mm",  "song_bolero_mm",   "song_serenade_mm",
                                             "song_requiem_mm", "song_nocturne_mm", "song_prelude_mm" };
@@ -3027,6 +3161,11 @@ static int CivAddedWarpSongLegs(const ComboItemOps* ops, const ComboItemOps* mmO
     // (OoT's Bolero must stay not held), and a row that reads the word with the
     // shared rule off.
     if (CivSharedWarpSongRowLegs(ops, mmOps, oot.data(), mm.data()) != TEST_PASS) {
+        return TEST_FAIL;
+    }
+    // (g) #1587 stage C: MM's own Sun's and Saria's Song rows, and both games'
+    // rows of the two songs under their shared rules (CivSharedSunSariaRowLegs).
+    if (CivSharedSunSariaRowLegs(ops, mmOps, oot.data()) != TEST_PASS) {
         return TEST_FAIL;
     }
 

@@ -615,10 +615,10 @@ uint8_t Combo_ComboFlagsUnallocated(uint8_t comboFlags) {
 static int sComboItemRules2RevealLevel = RSBS_XITEM2_REVEAL_NONE;
 
 void Combo_ComboItemRules2RevealForTest(int on) {
-    sComboItemRules2RevealLevel = on == RSBS_XITEM2_REVEAL_MM_SONGS            ? RSBS_XITEM2_REVEAL_MM_SONGS
+    sComboItemRules2RevealLevel = on == RSBS_XITEM2_REVEAL_MM_SONGS           ? RSBS_XITEM2_REVEAL_MM_SONGS
                                   : on == RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN ? RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN
-                                  : on != 0                                  ? RSBS_XITEM2_REVEAL_ALL
-                                                                             : RSBS_XITEM2_REVEAL_NONE;
+                                  : on != 0                                   ? RSBS_XITEM2_REVEAL_ALL
+                                                                              : RSBS_XITEM2_REVEAL_NONE;
 }
 
 static uint32_t Combo_ComboItemRules2HiddenMask(void) {
@@ -626,7 +626,8 @@ static uint32_t Combo_ComboItemRules2HiddenMask(void) {
         return 0u;
     }
     if (sComboItemRules2RevealLevel == RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN) {
-        return (uint32_t)RSBS_XITEM2_HIDDEN | (uint32_t)RSBS_XITEM2_SHARED_SONG_SUN | (uint32_t)RSBS_XITEM2_SHARED_SONG_SARIAS;
+        return (uint32_t)RSBS_XITEM2_HIDDEN | (uint32_t)RSBS_XITEM2_SHARED_SONG_SUN |
+               (uint32_t)RSBS_XITEM2_SHARED_SONG_SARIAS;
     }
     if (sComboItemRules2RevealLevel == RSBS_XITEM2_REVEAL_MM_SONGS) {
         return (uint32_t)RSBS_XITEM2_HIDDEN & ~(uint32_t)RSBS_XITEM2_MM_WARP_SONG_EXTENSIONS;

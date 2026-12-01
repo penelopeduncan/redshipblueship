@@ -3136,7 +3136,7 @@ TestResult Test_CVarClassification(void) {
             // bits of the second rules word (identity whether or not a bit is still
             // inside RSBS_XITEM2_HIDDEN), #980's Gerudo, Skull and Spooky Masks (MM) and their
             // shared variants, six more, and #1587's Shared Sun's Song and Shared Saria's
-            // Song, two more second-word bits (hidden until #1587 S7), and #1702's Shared Child's Wallet,
+            // Song, two more second-word bits (offered since #1587 stage C), and #1702's Shared Child's Wallet,
             // one more (hidden until #1702 C5). #668's shared ocarina was a third until #879 retired it.
             std::size_t identityKeys = 0;
             for (std::size_t k = 0; k < RSBS::kComboKeyCount; k++) {

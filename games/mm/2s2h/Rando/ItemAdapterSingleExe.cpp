@@ -801,7 +801,7 @@ bool MMItemDeriveGated(const SaveContext* src, int index, ComboItemRow* out) {
 
 // ---- #1169 XW11: Ocarina of Time's warp songs added to Majora's Mask ----------------
 //
-// Zero to six rows after the Oath to Order and MM's own Sun's and Saria's Song rows (#1587 stage C), in OoTMM's order (WarpSongsMM.cpp kWarpSongs), each only in a
+// Zero to six rows right after the Oath to Order, in OoTMM's order (WarpSongsMM.cpp kWarpSongs), each only in a
 // randomizer file whose frozen second rules word has its extension on (Combo_AddedSongRow): a file with every rule
 // off has exactly the rows and indices it had before. Each is MM's own item (its name and MM's note, Items.cpp and
 // MM_WarpSongMM_IconPath), tinted in the colour both trackers give the OoT song (SoH's songMapping, ImGuiUtils.cpp)
@@ -811,6 +811,7 @@ bool MMItemDeriveGated(const SaveContext* src, int index, ComboItemRow* out) {
 // game's own live copy under that game's own live-file probe). Each game keeps its own row (sharedFamily stays 0: the
 // Shared group is first-word only), and Ocarina of Time's own Minuet .. Prelude rows read the same answer, so under the
 // shared rule both games show the song held, as OoTMM does. MM's own Song of Soaring does the same in MMItemDerive.
+// #1587 stage C: MM's own Sun's and Saria's Song rows (below) sit between the Oath to Order and these.
 struct MMItemAddedSongDef {
     uint32_t rule;
     RandoItemId rando;
