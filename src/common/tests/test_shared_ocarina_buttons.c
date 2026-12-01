@@ -26,10 +26,9 @@
  *   and for one family of each other kind (a shield, a magic arrow, Lens of
  *   Truth, masks of each registration, swim, a first-word song and a second-word
  *   song; the shields, swim and the Gerudo Mask keep no spare); and a crossed
- *   item of an
- *   armed family is named with no game tag (Combo_ForeignItemTag), in the helper
- *   and in each game's own pickup text (OoT's get-item cutscene, MM's pickup
- *   sentence).
+ *   item of an armed family is named with no game tag (Combo_ForeignItemTag), in
+ *   the helper and in each game's own pickup text (OoT's get-item cutscene, MM's
+ *   pickup sentence).
  *
  *   SharedOcarinaButtonsArrival ("shared-ocarina-buttons-arrival") - THE
  *   ARRIVAL. Through both games' REAL harvest and apply shims (driven as
