@@ -2051,9 +2051,9 @@ that about 10 entries fit at 832x600 and about 14 at 1280x800, so at 1280x800 th
 
 Settings entries backed by unimplemented functionality are grayed out or labeled
 where they were caught. Randomizer → MM Randomizer shows no per-row liveness label; its disabled
-rows are the retired "Majora Access: Remains" and "Final Hours Start Time", and seven that read "Not Yet Supported
-in Paired Worlds" (Skeleton Key, Shuffled Gold Skulltulas, Stray Fairies in Pool, Song of Double Time, Inverted Song
-of Time, Sun's Song and Saria's Song). Ocarina of Time's Shuffle Silver Rupees, Shuffle Chest Minigame and its Chest
+rows are the retired "Majora Access: Remains" and "Final Hours Start Time", and five that read "Not Yet Supported
+in Paired Worlds" (Skeleton Key, Shuffled Gold Skulltulas, Stray Fairies in Pool, Song of Double Time and Inverted
+Song of Time; Sun's Song and Saria's Song are live since #1587 stage D). Ocarina of Time's Shuffle Silver Rupees, Shuffle Chest Minigame and its Chest
 Minigame Keyring are no longer greyed out (#1530). This pass was not exhaustive —
 an enabled-looking toggle that does nothing is a plausible bug, and worth reporting.
 
