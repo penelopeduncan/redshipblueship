@@ -33,7 +33,10 @@
  *   once over both games as a shared pair, MM's own world holds no second copy,
  *   and the GOAL is still proven. A second generation (#1552) starts OoT with the
  *   shared Epona's Song: MM's engine is credited from the start, MM's copy is
- *   trimmed to filler, and neither game's world holds the song.
+ *   trimmed to filler, neither game's world holds the song, and the shared-pair
+ *   host record holds it as STARTED (#1860, Link's Pocket). A third (#1860, #1653)
+ *   adds MM's Plentiful Items: the one kept spare is placed, with no REQUIRED
+ *   partner, and the record names that copy, never Link's Pocket.
  *
  *   shared-songs-one-copy-off / -song-locations / -dungeon-rewards / -anywhere
  *   (CTest SharedSongsOneCopy*, rando tier, #1085; Off revised by #1561) --
@@ -66,6 +69,7 @@
  * like its neighbours; every symbol under test is C-linkage.
  */
 
+#include "../combo_area.h" // COMBO_AREA_POCKET, Combo_Area_OfCheck (#1860, shared-songs-bag (S) / (SP))
 #include "../combo_logic.h"
 #include "../combo_settings_view.h"
 #include "../combo_single_bag.h"
@@ -681,6 +685,9 @@ const char* const kSsSongShuffleKey = "gRandoSettings.ShuffleSongs";
 const int kSsSongShuffleAnywhere = 3;
 /** #1552: OoT's "Start with Epona's Song" (RSK_STARTING_EPONAS_SONG). */
 const char* const kSsStartEponaKey = "gRandoSettings.StartingEponasSong";
+/** #1860 leg (SP): Majora's Mask's Plentiful Items (RO_PLENTIFUL_ITEMS), the key
+ *  test_combo_logic_measure.c turns on. */
+const char* const kSsMmPlentifulKey = "gRando.Options.RO_PLENTIFUL_ITEMS";
 } // namespace
 
 TestResult SharedSongsBag_Run(void) {
@@ -704,6 +711,7 @@ TestResult SharedSongsBag_Run(void) {
             CVarClear(SsKey(0).c_str());
             CVarClear(SsKey(1).c_str());
             CVarClear(kSsStartEponaKey);
+            CVarClear(kSsMmPlentifulKey); // #1860 leg (SP)
         }
     } restore{ priorShuffle };
 
@@ -863,7 +871,132 @@ TestResult SharedSongsBag_Run(void) {
                      copies, mmChecks);
             SS_CHECK(bagS.status == RSBS_COMBO_LOGIC_OK && bagS.fill.goalProven,
                      "(S) the single-bag fill did not prove the GOAL with the started shared Epona's Song");
-            (void)OoT_Creation_FinishPairedHalf(0);
+            // #1860: no copy is placed, so the creation records the family as
+            // STARTED (OoTMM's findItem: Link's Pocket), MM's half the far half.
+            const int crossingsS = OoT_Creation_FinishPairedHalf(0);
+            const ComboSharedHostRow startedRow = gComboCtx.comboSharedHosts.rows[0];
+            printf("[TEST] (S) shared-pair host record: finish %d, row 0 {%u, %u, %u, area %u}, row 1 game %u "
+                   "(expected >=0, {0, %u, %u, area %u}, 0)\n",
+                   crossingsS, (unsigned)startedRow.hostCheck, (unsigned)startedRow.farId, (unsigned)startedRow.farGame,
+                   (unsigned)startedRow.area, (unsigned)gComboCtx.comboSharedHosts.rows[1].farGame, (unsigned)mmId,
+                   (unsigned)GAME_MM, (unsigned)COMBO_AREA_POCKET);
+            SS_CHECK(crossingsS >= 0 && startedRow.hostCheck == 0u && startedRow.farId == mmId &&
+                         startedRow.farGame == (uint8_t)GAME_MM && startedRow.area == (uint8_t)COMBO_AREA_POCKET &&
+                         gComboCtx.comboSharedHosts.rows[1].farGame == (uint8_t)GAME_NONE,
+                     "(S) the creation did not record the started shared Epona's Song as exactly one STARTED row "
+                     "{0, MM's half, MM, Link's Pocket}: MM's hints would say nowhere");
+        }
+        Combo_SingleBag_Forget();
+    }
+
+    // ---- (SP) #1860 / #1653: the same start, with Majora's Mask's Plentiful on ----
+    // OoTMM's plentifulPool runs before its solver removes the started item
+    // (transform.ts), so ONE shared copy of a started family stays in the world:
+    // the composer keeps MM's Plentiful spare as the family's only shared row
+    // (SHARED_PAIR | SURPLUS) and the fill places it after the proof, with no
+    // REQUIRED partner. MM's logic is still credited from the start. The record
+    // names the placed copy, never Link's Pocket. If a seed ever drops the spare,
+    // change the seed string; do not loosen an assertion.
+    {
+        ComboContext_Init();
+        CVarSetInteger(kSsMmPlentifulKey, 1);
+        const int genP = Rando_HeadlessSeedTest("RSBSSHAREDSONGS1PLENTY");
+        const int mmP = (genP == 0) ? MM_Rando_HeadlessPairedHalf() : -1;
+        SS_CHECK(genP == 0 && mmP == 0,
+                 "(SP) the started shared Epona's Song world with MM's Plentiful did not generate (%d, %d)", genP, mmP);
+        if (genP == 0 && mmP == 0) {
+            uint16_t ootId = 0;
+            uint16_t mmId = 0;
+            (void)Combo_SharedFamilyMemberId(GAME_OOT, kSsSongs[0].bit, &ootId);
+            (void)Combo_SharedFamilyMemberId(GAME_MM, kSsSongs[0].bit, &mmId);
+            const ComboSingleBagReport bagP = *Combo_SingleBag_LastReport();
+            SharedItem credit;
+            memset(&credit, 0, sizeof(credit));
+            const bool haveCredit = Combo_Logic_StartCreditAt(0, &credit);
+            int copies = 0;
+            int ownPaired = 0;
+            GameId spareHost = GAME_NONE;
+            ComboLogicPlacement spare;
+            memset(&spare, 0, sizeof(spare));
+            for (GameId host : { GAME_OOT, GAME_MM }) {
+                ComboLogicPlacement p;
+                for (int i = 0; i < Combo_Logic_PlacementCount(host); i++) {
+                    if (!Combo_Logic_PlacementAt(host, i, &p)) {
+                        continue;
+                    }
+                    const bool isOoT = p.item.originGame == (uint8_t)GAME_OOT && p.item.id == ootId;
+                    const bool isMM = p.item.originGame == (uint8_t)GAME_MM && p.item.id == mmId;
+                    if (!isOoT && !isMM) {
+                        continue;
+                    }
+                    copies++;
+                    spareHost = host;
+                    spare = p;
+                    const bool ownHalf = (host == GAME_OOT) ? isOoT : isMM;
+                    const uint8_t farGame = isOoT ? (uint8_t)GAME_MM : (uint8_t)GAME_OOT;
+                    const uint16_t farId = isOoT ? mmId : ootId;
+                    if (ownHalf && p.pair.originGame == farGame && p.pair.id == farId) {
+                        ownPaired++;
+                    }
+                }
+            }
+            const char* spareName = (copies == 1) ? Combo_DescribeItemName(spare.item) : NULL;
+            const int shuffledP = MM_ComboLogic_TestShuffledItems(nullptr, nullptr, 0);
+            std::vector<uint16_t> itemsP((size_t)(shuffledP > 0 ? shuffledP : 1));
+            const int gotP = MM_ComboLogic_TestShuffledItems(itemsP.data(), nullptr, (int)itemsP.size());
+            int mmChecks = 0;
+            for (int i = 0; i < gotP && i < (int)itemsP.size(); i++) {
+                mmChecks += (itemsP[(size_t)i] == mmId) ? 1 : 0;
+            }
+            const int expectMM = (spareHost == GAME_MM) ? 1 : 0;
+            printf("[TEST] (SP) started Epona's Song with MM Plentiful: start credits %d {%u, %u}, started-trimmed %d, "
+                   "pairs %d, spares %d, placed copies %d (own half with pair %d) on %s check %u named '%s', MM checks "
+                   "holding it %d (expected %d), surplus placed %d dropped %d, goal proven %d (expected 1 {%u, %u}, "
+                   "1, 0, 1, 1 (1))\n",
+                   Combo_Logic_StartCreditCount(), (unsigned)credit.originGame, (unsigned)credit.id,
+                   bagP.compose.startedTrimmed, bagP.compose.sharedPairs, bagP.compose.sharedSpares, copies, ownPaired,
+                   Game_ToString(spareHost), (unsigned)spare.hostCheck, spareName != NULL ? spareName : "(none)",
+                   mmChecks, expectMM, bagP.fill.surplusPlaced, bagP.fill.surplusDropped, bagP.fill.goalProven ? 1 : 0,
+                   (unsigned)GAME_MM, (unsigned)mmId);
+            SS_CHECK(bagP.status == RSBS_COMBO_LOGIC_OK && bagP.fill.goalProven,
+                     "(SP) the single-bag fill did not prove the GOAL with the started shared Epona's Song and MM's "
+                     "Plentiful");
+            SS_CHECK(Combo_Logic_StartCreditCount() == 1 && haveCredit && credit.originGame == (uint8_t)GAME_MM &&
+                         credit.id == mmId,
+                     "(SP) MM's engine was not credited with exactly MM's Epona's Song from the start");
+            SS_CHECK(bagP.compose.startedTrimmed == 1 && bagP.compose.sharedPairs == 0 &&
+                         bagP.compose.sharedSpares == 1,
+                     "(SP) the composer trimmed %d started row(s), made %d pair(s) and kept %d spare(s): expected "
+                     "MM's REQUIRED copy trimmed and ONE Plentiful spare kept as the family's shared row (#1653)",
+                     bagP.compose.startedTrimmed, bagP.compose.sharedPairs, bagP.compose.sharedSpares);
+            SS_CHECK(copies == 1 && ownPaired == 1 && spareName != NULL && strcmp(spareName, "Epona's Song") == 0,
+                     "(SP) the world holds %d placement(s) of Epona's Song (%d as the host's own half with the far "
+                     "half as pair, named '%s'): expected exactly the one kept spare, untagged",
+                     copies, ownPaired, spareName != NULL ? spareName : "(none)");
+            SS_CHECK(shuffledP > 0 && mmChecks == expectMM,
+                     "(SP) MM's world holds %d Epona's Song check(s), expected %d: a trimmed MM copy is still the song",
+                     mmChecks, expectMM);
+            // The record names the placed copy, so MM's hint names its place.
+            const int crossingsP = OoT_Creation_FinishPairedHalf(0);
+            const ComboSharedHostRecord& recP = gComboCtx.comboSharedHosts;
+            int startedRows = 0;
+            for (int r = 0; r < (int)RSBS_SHARED_HOST_CAP && recP.rows[r].farGame != (uint8_t)GAME_NONE; r++) {
+                startedRows += (recP.rows[r].hostCheck == 0u) ? 1 : 0;
+            }
+            const uint8_t spareArea =
+                (copies == 1) ? Combo_Area_OfCheck((uint8_t)spareHost, spare.hostCheck).area : (uint8_t)COMBO_AREA_NONE;
+            printf("[TEST] (SP) shared-pair host record: finish %d, row 0 {%u, %u, %u, area %u}, row 1 game %u, "
+                   "STARTED rows %d (expected >=0, {%u, %u, %u, area %u}, 0, 0)\n",
+                   crossingsP, (unsigned)recP.rows[0].hostCheck, (unsigned)recP.rows[0].farId,
+                   (unsigned)recP.rows[0].farGame, (unsigned)recP.rows[0].area, (unsigned)recP.rows[1].farGame,
+                   startedRows, (unsigned)spare.hostCheck, (unsigned)spare.pair.id, (unsigned)spare.pair.originGame,
+                   (unsigned)spareArea);
+            SS_CHECK(crossingsP >= 0 && copies == 1 && recP.rows[0].hostCheck == spare.hostCheck &&
+                         recP.rows[0].farId == spare.pair.id && recP.rows[0].farGame == spare.pair.originGame &&
+                         recP.rows[0].area == spareArea && recP.rows[1].farGame == (uint8_t)GAME_NONE &&
+                         startedRows == 0,
+                     "(SP) the record does not hold exactly the placed spare's own row: a family with a placed copy "
+                     "must never read Link's Pocket");
         }
         Combo_SingleBag_Forget();
     }

@@ -339,8 +339,17 @@ typedef struct {
  * family (the same far half, or the far game's own half of it) is skipped. The
  * row's area is Combo_Area_OfCheck(host, hostCheck) at that moment (stored even
  * when it is COMBO_AREA_NONE; the reader skips such a row, so its hint keeps the
- * old "nowhere"). Reads nothing but the tables and the area adapters, draws
- * nothing and writes nothing but `*out`.
+ * old "nowhere"). Then (#1860), for each start credit (Combo_Logic_StartCreditAt,
+ * #1552) whose MM half no placement in either table holds, as its own item or as
+ * its `pair`, one STARTED row {0, mmId, GAME_MM, COMBO_AREA_POCKET}; a placed copy
+ * (#1841's Plentiful spare) suppresses it, and so does a copy MM keeps natively on
+ * its default check under Shuffle Songs Off (a fixed shared credit with an MM host
+ * for the family, Combo_Logic_FixedCreditAt, #1561), which is in no table and which
+ * MM's own-check lookup names before the record. Each family gets at most one row
+ * (a hosted row implies a copy, and a copy suppresses the STARTED row), so the
+ * RSBS_SHARED_HOST_CAP refusal stays unreachable for a composed world. Reads
+ * nothing but the tables, the start and fixed credits, the frozen Shared rules and
+ * the area adapters, draws nothing and writes nothing but `*out`.
  *
  * @return the number of rows written (>= 0), or RSBS_SHARED_HOST_ERR_CAPACITY
  *         with `*out` zeroed (refused, never truncated). `out == NULL` writes

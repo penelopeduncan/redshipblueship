@@ -43,8 +43,9 @@ Everything below passed the automated gates. None of it has been checked by a pe
   starts with gets no second copy. Checked without a running game only: nobody has picked up the second copy. It should
   be named without a game tag, and give nothing new when you already hold the item: a Blue Rupee in Ocarina of Time
   (Ocarina of Time's own Goron Mask, Zora Mask, Bunny Hood, Keaton Mask and Mask of Truth are given again instead), and
-  a random junk item, such as rupees or ammo, in Majora's Mask. No test creates a whole world in which Ocarina of Time
-  starts with a shared item while Majora's Mask uses Plentiful; that case is checked on the pool only.
+  a random junk item, such as rupees or ammo, in Majora's Mask. Only one whole world in which Ocarina of Time starts
+  with a shared item while Majora's Mask uses Plentiful is created by a test (SharedSongsBag: Epona's Song under Shuffle
+  Songs set to Anywhere, issue #1860); the other families are checked on the pool only.
 - Starting with a shared item (issue #1552). Majora's Mask's logic counts a song, mask, magic arrow, shield or the Lens
   of Truth that Ocarina of Time starts with, when its Shared rule is on. Checked without a running game only. Only
   Shuffle Songs set to Anywhere has been generated with a started shared song; a started shield, mask, arrow or Lens is

@@ -334,6 +334,55 @@ static bool CrossingSharedHostFamilyListed(const ComboSharedHostRecord* rec, int
     return false;
 }
 
+/** #1860: does either coordinator table hold a copy of Majora's Mask's half
+ *  @p mmId, as a placement's own item (an MM host's copy, paired or not, or an
+ *  MM item crossed onto an OoT check) or as its `pair` (an OoT host's copy of the
+ *  family)? Deliberately NOT the capture's pair filter: any copy means the family
+ *  is not STARTED-only, and its own row or MM's own lookup names it. */
+static bool CrossingSharedHostMMHalfPlaced(uint16_t mmId) {
+    for (int side = 0; side < 2; ++side) {
+        const uint8_t host = CrossingHostGame(side);
+        const int placed = Combo_Logic_PlacementCount((GameId)host);
+        for (int i = 0; i < placed; ++i) {
+            ComboLogicPlacement p;
+            if (!Combo_Logic_PlacementAt((GameId)host, i, &p)) {
+                continue;
+            }
+            if ((p.item.originGame == (uint8_t)GAME_MM && p.item.id == mmId) ||
+                (p.pair.originGame == (uint8_t)GAME_MM && p.pair.id == mmId)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+/** #1860: does a fixed shared credit (Combo_Logic_SetFixedCredits, #1561) say an MM
+ *  check keeps the family of Majora's Mask's half @p mmId natively? Under Shuffle
+ *  Songs Off an armed shared song stays on MM's default check
+ *  (MM_ComboLogic_FixedSharedSongHost), a copy in neither table, and the credit
+ *  names that check with OoT's half as `farItem`. That copy is the family's host:
+ *  MM's own-check lookup names it before the record, so no STARTED row is written. */
+static bool CrossingSharedHostMMHalfFixedAtHome(uint16_t mmId) {
+    const uint32_t bit1 = Combo_SharedFamilyArmedBitOf(GAME_MM, mmId);
+    const uint32_t bit2 = Combo_SharedFamily2ArmedBitOf(GAME_MM, mmId);
+    if (bit1 == 0u && bit2 == 0u) {
+        return false;
+    }
+    for (int c = 0; c < Combo_Logic_FixedCreditCount(); ++c) {
+        ComboLogicFixedCredit fc;
+        if (!Combo_Logic_FixedCreditAt(c, &fc) || fc.hostGame != (uint8_t)GAME_MM ||
+            fc.farItem.originGame != (uint8_t)GAME_OOT) {
+            continue;
+        }
+        if ((bit1 != 0u && Combo_SharedFamilyArmedBitOf(GAME_OOT, fc.farItem.id) == bit1) ||
+            (bit2 != 0u && Combo_SharedFamily2ArmedBitOf(GAME_OOT, fc.farItem.id) == bit2)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 int Combo_SharedHosts_Capture(ComboSharedHostRecord* out) {
     if (out == NULL) {
         return 0;
@@ -377,7 +426,45 @@ int Combo_SharedHosts_Capture(ComboSharedHostRecord* out) {
             }
         }
     }
-    fprintf(stderr, "[SharedHosts] captured %d shared-pair host row(s)\n", count);
+    const int hosted = count;
+    // #1860: a STARTED row for each start credit (#1552: the MM half of a family
+    // OoT starts with) of which no copy is placed, OoTMM's findItem "Link's
+    // Pocket" answer. A placed copy (#1841's Plentiful spare) keeps its own row,
+    // and a song MM keeps on its default check under Off (#1561) is its own host.
+    for (int c = 0; c < Combo_Logic_StartCreditCount(); ++c) {
+        SharedItem credit;
+        if (!Combo_Logic_StartCreditAt(c, &credit) || credit.originGame != (uint8_t)GAME_MM) {
+            continue;
+        }
+        if (CrossingSharedHostMMHalfPlaced(credit.id)) {
+            continue; // #1841: the placed spare's own row stands
+        }
+        if (CrossingSharedHostMMHalfFixedAtHome(credit.id)) {
+            continue; // #1561: MM's default check keeps the song under Off
+        }
+        bool listed = false;
+        for (int r = hosted; r < count; ++r) {
+            listed = listed || out->rows[r].farId == credit.id;
+        }
+        if (listed) {
+            continue; // one row per family
+        }
+        if (count >= (int)RSBS_SHARED_HOST_CAP) {
+            memset(out, 0, sizeof(*out));
+            fprintf(stderr,
+                    "[SharedHosts] capture REFUSED: more than %d shared families placed or started; record left "
+                    "empty\n",
+                    (int)RSBS_SHARED_HOST_CAP);
+            return RSBS_SHARED_HOST_ERR_CAPACITY;
+        }
+        ComboSharedHostRow* row = &out->rows[count++];
+        row->hostCheck = 0u;
+        row->farId = credit.id;
+        row->farGame = (uint8_t)GAME_MM;
+        row->area = (uint8_t)COMBO_AREA_POCKET; // #1860: a STARTED row (context.h)
+    }
+    fprintf(stderr, "[SharedHosts] captured %d shared-pair host row(s): %d hosted, %d started\n", count, hosted,
+            count - hosted);
     return count;
 }
 

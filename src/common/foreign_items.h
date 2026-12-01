@@ -1754,6 +1754,24 @@ int Combo_ComboSettingsHashGeneratorVersionEx2(const ComboSettingsRecord* rec, c
  *     before, and now adds Majora's Mask's own copy); default worlds and
  *     worlds with both rows off do not. Seed packages written by
  *     generator 7 are refused, as designed.
+ *     Also on 8 (the same unreleased window): a shared family Ocarina of Time
+ *     starts with (#1552, PR #1855) is held by Majora's Mask's logic from the
+ *     start (Combo_Logic_SetStartCredits) and Majora's Mask's pooled copy of it,
+ *     when it has one (a first-word family; a second-word song's MM copy is not
+ *     pooled), is trimmed to filler, so a world that starts with an item a Shared
+ *     rule shares can move; and with Plentiful on in either game, a Shared rule
+ *     whose family takes OoTMM's extra copy (Combo_SharedFamilyTakesPlentifulSpare)
+ *     keeps one Plentiful spare as a second shared row instead of trimming it
+ *     (#1653, PR #1841), so every such world can move; and in a paired file
+ *     Majora's Mask's own Sun's Song or Saria's Song option, which the paired
+ *     profile used to reset, now adds Majora's Mask's own copy of that song
+ *     while its Shared rule is off (#1587 stage D, PR #1858), so a paired
+ *     world created with one of those two options on can move. DEFAULT worlds
+ *     do not move: the one default starting item (Ganon's Boss Key) is in no
+ *     shared family, both Plentiful options are off, both of those song
+ *     options are off, and every Shared rule is off except Shared Swim, which
+ *     freezes only where swim is shuffled and takes no Plentiful spare; no
+ *     golden turns one on.
  */
 #define RSBS_GENERATOR_VERSION 8u
 

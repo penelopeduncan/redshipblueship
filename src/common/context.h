@@ -1021,16 +1021,22 @@ RSBS_CTX_STATIC_ASSERT(offsetof(ComboOoTWarpRecord, flags) == 1 && offsetof(Comb
  * (Ocarina of Time's areas exist only on its Rando::Context heap, which a session
  * that boots Majora's Mask first from a .redsave never builds). A row with
  * `hostCheck` 0 and `area` COMBO_AREA_POCKET is a STARTED family (no copy placed,
- * the file starts with it); no writer authors one yet (#1552 / PR #1855), and the
- * reader already answers it as OoTMM's findItem does (Link's Pocket).
+ * the file starts with it): Combo_SharedHosts_Capture writes one for each start
+ * credit (Combo_Logic_StartCreditAt, #1552 / PR #1855) whose Majora's Mask half
+ * has no copy in either coordinator table and no fixed home on an MM check (a
+ * shared song Shuffle Songs Off keeps on MM's default check, #1561) (#1860), and
+ * the reader answers it as OoTMM's findItem does (Link's Pocket). A file created
+ * before #1860 has no such row and keeps the old "nowhere".
  *
  * A CREATION record (ComboCreationRecords, foreign_items.h): written once by
  * OoT_Creation_FinishPairedHalf, rolled back, retracted, KEPT and copied by the
  * seed package's world record with the others; never written by an arrival or a
- * load. Not folded into comboSettingsHash or any digest: it is a function of the
- * placements, which the coordinator digest already pins. Kept apart from the
- * crossing store on purpose: the crossing rows drive the give path, and a shared
- * pair is never given across.
+ * load. Not folded into comboSettingsHash or any digest. It is a function of data
+ * frozen at creation: the placements, and the start credits (the frozen Shared
+ * rules and Ocarina of Time's starting items for that generation). It changes no
+ * placement and is carried whole by the seed package's world record, so no digest
+ * needs it. Kept apart from the crossing store on purpose: the crossing rows
+ * drive the give path, and a shared pair is never given across.
  *
  * ZERO MEANS EMPTY: the rows end at the first one whose farGame is GAME_NONE, so
  * a record from before layout revision 7 (save.h) zero-extends to no row, which

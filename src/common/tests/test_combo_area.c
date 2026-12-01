@@ -577,6 +577,72 @@ void H3cSharedPairLegs(const SharedItem& goronMask, const SharedItem& zoraMask, 
              "a crossing row of the Light Arrows did not win over the shared-pair host record", "");
     Combo_Crossings_Clear();
     H3cCheck(Combo_Crossings_Replace(hosted, 3, NULL, 0) == 3, "the leg's crossing store did not go back", "");
+
+    // #1860: a STARTED family, through the REAL capture (no hand-made row). OoT
+    // starts with the shared Goron Mask (starting_inventory.cpp's Goron Mask
+    // option, #1552's start credit names MM's half) and no copy is placed, so the
+    // creation records it as STARTED and MM's hint says Link's Pocket (OoTMM's
+    // findItem). The Zora Mask has no credit and keeps "nowhere".
+    memset(&gComboCtx.comboSharedHosts, 0, sizeof(gComboCtx.comboSharedHosts));
+    const bool emptied = Combo_Logic_HydrateTables(NULL, 0, NULL, 0); // nothing placed, no engine call
+    const int creditSet = Combo_Logic_SetStartCredits(&goronMask, 1);
+    const int startedRows = Combo_SharedHosts_Capture(&gComboCtx.comboSharedHosts);
+    H3cCheck(emptied && creditSet == 1 && startedRows == 1,
+             "the capture did not write exactly one row for the one start credit", "");
+    const ComboArea pocket = { (uint8_t)GAME_MM, (uint8_t)COMBO_AREA_POCKET };
+    const char* pocketPrepos = Combo_Area_Prepos(pocket);
+    const std::string wantPocket = std::string("Last seen ") + (pocketPrepos != nullptr ? pocketPrepos : "") +
+                                   (pocketPrepos != nullptr ? " %y" : "%y") + Combo_Area_Name(pocket) + "%w.";
+    len = MM_HintArea_TestItemLocationText(goronMask.id, kTmpl, "{{location}}", text, (int)sizeof(text));
+    printf("[TEST]   the shared Goron Mask OoT starts with reads \"%s\" (expected \"%s\")\n", len > 0 ? text : "",
+           wantPocket.c_str());
+    // Catches the capture writing no STARTED row, or one the reader skips (an
+    // area other than Link's Pocket): the hint would keep "nowhere".
+    H3cCheck(len > 0 && strstr(text, wantPocket.c_str()) != nullptr && strstr(text, "Link's Pocket") != nullptr &&
+                 H3cSaysNoPlace(text),
+             "a started shared Goron Mask is not named \"inside Link's Pocket\"", len > 0 ? text : "");
+    len = MM_HintArea_TestItemLocationText(zoraMask.id, kTmpl, "{{location}}", text, (int)sizeof(text));
+    // Catches a STARTED row for a family the file does not start with.
+    H3cCheck(len > 0 && strstr(text, "nowhere") != nullptr && strstr(text, "Link's Pocket") == nullptr,
+             "the shared Zora Mask, which the file does not start with, no longer reads \"nowhere\"",
+             len > 0 ? text : "");
+
+    // #1860 review: a copy MM keeps natively under Shuffle Songs Off (a fixed shared
+    // credit with an MM host, #1561) is the family's host, so the start credit gets
+    // no STARTED row; a fixed credit of ANOTHER family leaves the row. The Goron
+    // Mask stands in for a shared song: the capture reads only the credits and the
+    // frozen rules, never the item's kind.
+    uint16_t ootGoron = 0;
+    uint16_t ootZora = 0;
+    const bool membersKnown = Combo_SharedFamilyMemberId(GAME_OOT, RSBS_XITEM_SHARED_GORON, &ootGoron) &&
+                              Combo_SharedFamilyMemberId(GAME_OOT, RSBS_XITEM_SHARED_ZORA, &ootZora);
+    H3cCheck(membersKnown && Combo_SharedFamilyArmedBitOf(GAME_OOT, ootGoron) == RSBS_XITEM_SHARED_GORON &&
+                 Combo_SharedFamilyArmedBitOf(GAME_OOT, ootZora) == RSBS_XITEM_SHARED_ZORA,
+             "precondition: OoT's Goron and Zora Mask members are not registered and armed", "");
+    ComboLogicFixedCredit fixedHome;
+    memset(&fixedHome, 0, sizeof(fixedHome));
+    fixedHome.hostGame = (uint8_t)GAME_MM;
+    fixedHome.hostCheck = 1;
+    fixedHome.farItem.originGame = (uint8_t)GAME_OOT;
+    fixedHome.farItem.id = ootZora;
+    ComboSharedHostRecord fixedRec;
+    const int fixedOtherSet = Combo_Logic_SetFixedCredits(&fixedHome, 1);
+    const int rowsOtherFixed = Combo_SharedHosts_Capture(&fixedRec);
+    fixedHome.farItem.id = ootGoron;
+    const int fixedOwnSet = Combo_Logic_SetFixedCredits(&fixedHome, 1);
+    const int rowsOwnFixed = Combo_SharedHosts_Capture(&fixedRec);
+    (void)Combo_Logic_SetFixedCredits(NULL, 0);
+    printf("[TEST]   started Goron Mask: %d row(s) beside the Zora Mask's fixed MM home, %d beside its own "
+           "(expected 1, 0)\n",
+           rowsOtherFixed, rowsOwnFixed);
+    // Catches a fixed credit matched without its family (the first count drops).
+    H3cCheck(fixedOtherSet == 1 && rowsOtherFixed == 1,
+             "another family's fixed MM home suppressed the started Goron Mask's row", "");
+    // Catches the fixed-home guard's removal: a Link's Pocket row for a family
+    // whose copy MM's own default check keeps.
+    H3cCheck(fixedOwnSet == 1 && rowsOwnFixed == 0 && fixedRec.rows[0].farGame == (uint8_t)GAME_NONE,
+             "the started Goron Mask got a STARTED row although a fixed credit keeps it on an MM check", "");
+    (void)Combo_Logic_SetStartCredits(NULL, 0);
     memset(&gComboCtx.comboSharedHosts, 0, sizeof(gComboCtx.comboSharedHosts));
 }
 
