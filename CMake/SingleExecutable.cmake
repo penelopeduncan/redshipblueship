@@ -4186,6 +4186,14 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
         LABEL rando
         TIMEOUT 300
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1844 (slice of #1746): OoT grass and Market Guard House GS short names,
+    # spoiler names, locationNameToEnum lookup, and ParseExcludedLocationsJson
+    # after porting SoH 7899b6a04. Same bring-up as OoTTrickText1746: rando tier.
+    # games/oot/soh/oot_grass_names_1746_test.cpp.
+    redship_add_test(NAME OoTGrassNames1746 COMMAND redship --test oot-grass-names-1746
+        LABEL rando
+        TIMEOUT 300
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     # #1556: MM's CustomMessage::AddLineBreaks (backported with #1403): where its
     # newlines and box breaks land, the count restarting at an explicit box break,
     # and no width for an overflowing space. Plain strings and MM's static font
