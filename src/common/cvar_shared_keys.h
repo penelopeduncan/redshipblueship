@@ -648,6 +648,9 @@ struct DistinctPair {
 // 2Ship upstream PR 1619: Do Not Reset Chateau Status, a Cycle row in 2Ship (after Do Not Reset Time Speed), hosted
 // in the same Quality of Life > Time of Day "Majora's Mask" block. No SoH twin (OoT has no Chateau Romani).
 #define RSBS_CVAR_MM_CYCLE_DO_NOT_RESET_CHATEAU "gEnhancements.Cycle.DoNotResetChateau"
+// 2Ship upstream PR 1692: Do Not Reset Scarecrow's Song, a Cycle row in 2Ship (after Do Not Reset Chateau Status),
+// hosted in the same Quality of Life > Time of Day "Majora's Mask" block. No SoH twin (OoT keeps Scarecrow's Song).
+#define RSBS_CVAR_MM_CYCLE_DO_NOT_RESET_SCARECROW_SONG "gEnhancements.Cycle.DoNotResetScarecrowSong"
 #define RSBS_CVAR_MM_CYCLE_KEEP_EXPRESS_MAIL "gEnhancements.Cycle.KeepExpressMail"
 // 2Ship #1972: Mayor Argues Until Moonfall, a Cycle row in 2Ship (after Keep Express Mail), hosted in the same Quality
 // of Life > Time of Day "Majora's Mask" block. No SoH twin (Ocarina of Time has no mayoral meeting).
@@ -1193,6 +1196,7 @@ inline constexpr std::size_t kTranslatedKeyCount = sizeof(kTranslatedKeys) / siz
     X(RSBS_CVAR_MM_CYCLE_DO_NOT_RESET_RAZOR_SWORD)                   \
     X(RSBS_CVAR_MM_CYCLE_DO_NOT_RESET_TIME_SPEED)                    \
     X(RSBS_CVAR_MM_CYCLE_DO_NOT_RESET_CHATEAU)                       \
+    X(RSBS_CVAR_MM_CYCLE_DO_NOT_RESET_SCARECROW_SONG)                \
     X(RSBS_CVAR_MM_CYCLE_KEEP_EXPRESS_MAIL)                          \
     X(RSBS_CVAR_MM_CYCLE_MAYOR_ARGUES_UNTIL_MOONFALL)                \
     X(RSBS_CVAR_MM_CYCLE_STOP_OCEANSIDE_SPIDER_HOUSE_SQUATTER)       \
