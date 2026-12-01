@@ -236,8 +236,7 @@ int TmhRunResolverLegs(const ComboContext* savedCombo) {
     TMH_ASSERT(dekuRes.type == (uint8_t)COMBO_HINT_TYPE_FIXED, 32, "Deku Mask hint type is not FIXED");
     TMH_ASSERT(dekuRes.targetCount == 1 && dekuRes.targets[0].checkGame == (uint8_t)GAME_MM &&
                    dekuRes.targets[0].check == (uint16_t)kDekuCheck &&
-                   dekuRes.targets[0].itemGame == (uint8_t)GAME_MM &&
-                   dekuRes.targets[0].item == (uint16_t)RI_MASK_DEKU,
+                   dekuRes.targets[0].itemGame == (uint8_t)GAME_MM && dekuRes.targets[0].item == (uint16_t)RI_MASK_DEKU,
                33, "Deku Mask hint target does not match placed MM check");
     TMH_ASSERT(dekuRes.targets[0].area.game == dekuArea.game && dekuRes.targets[0].area.area == dekuArea.area &&
                    dekuRes.areaCount == 1 && dekuRes.areas[0].game == dekuArea.game &&
@@ -313,8 +312,7 @@ int TmhRunResolverLegs(const ComboContext* savedCombo) {
     TMH_ASSERT(Rando::HintSources::Resolve(save.get(), RSBS_MM_HINT_SRC_TRANSFORM_ZORA, &zoraShared), 53,
                "(5b) Zora Mask hint did not resolve with shared copy hosted in OoT");
     TMH_ASSERT(zoraShared.targetCount == 1 && zoraShared.targets[0].checkGame == (uint8_t)GAME_OOT &&
-                   zoraShared.targets[0].check == kTmhOoTHost &&
-                   zoraShared.targets[0].area.game == (uint8_t)GAME_OOT &&
+                   zoraShared.targets[0].check == kTmhOoTHost && zoraShared.targets[0].area.game == (uint8_t)GAME_OOT &&
                    zoraShared.targets[0].area.area == (uint8_t)COMBO_AREA_OOT_KAKARIKO_VILLAGE,
                54, "(5b) Zora Mask target/area did not match {OoT, kTmhOoTHost, Kakariko Village}");
     TMH_ASSERT(std::strstr(zoraShared.text, "%yKakariko Village%w.") != nullptr &&
