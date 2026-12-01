@@ -115,6 +115,18 @@ void Combo_SingleBag_TestSetPostFillProbe(ComboSingleBagPostFillProbe probe, voi
     sPostFillProbeCtx = ctx;
 }
 
+// TEST ONLY (#1552): see Combo_SingleBag_TestSetOoTStartProbe. NULL = production.
+static ComboSingleBagOoTStartProbe sOoTStartProbe = NULL;
+
+void Combo_SingleBag_TestSetOoTStartProbe(ComboSingleBagOoTStartProbe probe) {
+    sOoTStartProbe = probe;
+}
+
+/** Does OoT's starting inventory for this generation hold @p ootId? */
+static int SingleBagOoTStarts(uint16_t ootId) {
+    return (sOoTStartProbe != NULL) ? sOoTStartProbe(ootId) : OoT_ComboLogic_StartingInventoryHas(ootId);
+}
+
 // ============================================================================
 // The observer: progress, frames, and the per-attempt stop
 // ============================================================================
@@ -443,6 +455,82 @@ static int SingleBagSetFixedSharedSongCredits(void) {
                                                                               : RSBS_COMBO_LOGIC_OK;
 }
 
+/**
+ * #1552, THE STARTED SHARED FAMILIES: every family slot of either word the FROZEN
+ * record arms whose two members are registered and whose OoT member is in OoT's
+ * starting inventory for this generation (SingleBagOoTStarts), as MM's member
+ * {GAME_MM, mmId}, the first word's slots then the second's. Each slot at most once.
+ * Writes at most @p cap credits when @p out is not NULL; returns how many this world
+ * BUILDS, whatever @p cap. The OoT-started direction only: an MM start never holds an
+ * armed family's MM member at a creation (Foreign.cpp's paired start drops the Song
+ * of Time under its rule; swim and the ocarina buttons are coupled shuffles), and
+ * crediting OoT's engine from an MM start would be unsound (combo_logic.h, 1b).
+ */
+static int SingleBagBuildStartedCredits(SharedItem* out, int cap) {
+    int n = 0;
+    for (int word = 0; word < 2; ++word) {
+        uint32_t startArmed = Combo_SharedFamiliesArmed();
+        if (word == 1) {
+            startArmed = Combo_SharedFamilies2Armed();
+        }
+        for (uint32_t b = 0; startArmed != 0u && b < RSBS_XITEM_BIT_COUNT; ++b) {
+            const uint32_t bit = 1u << b;
+            if ((startArmed & bit) == 0u) {
+                continue;
+            }
+            uint16_t ootId = 0;
+            uint16_t mmId = 0;
+            const bool registered = word == 0 ? (Combo_SharedFamilyMemberId(GAME_OOT, bit, &ootId) &&
+                                                 Combo_SharedFamilyMemberId(GAME_MM, bit, &mmId))
+                                              : (Combo_SharedFamily2MemberId(GAME_OOT, bit, &ootId) &&
+                                                 Combo_SharedFamily2MemberId(GAME_MM, bit, &mmId));
+            if (!registered) {
+                continue;
+            }
+            if (SingleBagOoTStarts(ootId) == 0) {
+                continue;
+            }
+            if (out != NULL && n < cap) {
+                memset(&out[n], 0, sizeof(out[n]));
+                out[n].originGame = (uint8_t)GAME_MM;
+                out[n].id = mmId;
+            }
+            n++;
+        }
+    }
+    return n;
+}
+
+int Combo_SingleBag_StartedSharedCredits(SharedItem* out, int cap) {
+    const int buildable = SingleBagBuildStartedCredits(NULL, 0);
+    if (out == NULL || cap <= 0) {
+        return buildable;
+    }
+    if (buildable > cap) {
+        fprintf(stderr, "[SingleBag] started shared families: %d buildable, buffer holds %d; refusing\n", buildable,
+                cap);
+        return -1;
+    }
+    return SingleBagBuildStartedCredits(out, cap);
+}
+
+/** #1552: install this world's started shared families as start credits
+ *  (Combo_Logic_SetStartCredits), so MM's engine holds each from the start. */
+static int SingleBagSetStartedSharedCredits(void) {
+    SharedItem buf[RSBS_XFAMILY_SLOT_COUNT];
+    const int count = Combo_SingleBag_StartedSharedCredits(buf, (int)RSBS_XFAMILY_SLOT_COUNT);
+    if (count < 0) {
+        return RSBS_COMBO_LOGIC_ERR_CAPACITY;
+    }
+    for (int i = 0; i < count; ++i) {
+        fprintf(stderr,
+                "[SingleBag] shared family (MM item %u) started in OoT; MM's logic is credited from the start\n",
+                (unsigned)buf[i].id);
+    }
+    return Combo_Logic_SetStartCredits(count > 0 ? buf : NULL, count) < 0 ? RSBS_COMBO_LOGIC_ERR_BAD_REQUEST
+                                                                          : RSBS_COMBO_LOGIC_OK;
+}
+
 int Combo_SingleBag_Run(const uint16_t* mmItems, const uint16_t* mmFlags, const uint32_t* mmConfine, int mmCount,
                         int ladderAttempt, uint32_t roundBudget, uint8_t* outMmInBag, ComboSingleBagReport* out) {
     const uint32_t t0 = Combo_GenBudget_NowMs();
@@ -462,6 +550,7 @@ int Combo_SingleBag_Run(const uint16_t* mmItems, const uint16_t* mmFlags, const 
     // #1169 XW15: a fixed shared credit is a fact of the world this attempt fills,
     // so none survives from an earlier one.
     (void)Combo_Logic_SetFixedCredits(NULL, 0);
+    (void)Combo_Logic_SetStartCredits(NULL, 0); // #1552: likewise the started families
 
     if (mmCount < 0 || (mmCount > 0 && (mmItems == NULL || mmFlags == NULL))) {
         status = RSBS_COMBO_LOGIC_ERR_BAD_REQUEST;
@@ -550,6 +639,13 @@ int Combo_SingleBag_Run(const uint16_t* mmItems, const uint16_t* mmFlags, const 
         }
         creq.sharedPairCount = pairCount;
         creq.sharedPairs = (creq.sharedPairCount > 0) ? sPairs : NULL;
+        // #1552: which of those families OoT starts with (all zero in every world
+        // without a started shared family, so the compose is unchanged there).
+        static uint8_t sPairStarted[RSBS_XFAMILY_SLOT_COUNT];
+        for (int f = 0; f < pairCount; ++f) {
+            sPairStarted[f] = SingleBagOoTStarts(sPairs[f].ootId) != 0 ? 1u : 0u;
+        }
+        creq.sharedPairStarted = (pairCount > 0) ? sPairStarted : NULL;
         // #1169 XW15 / #1561 / #1587: the shared songs that stay on their own check
         // under Off (the warp songs, the Sun's Song, Saria's Song and the three
         // first-word songs) make no bag row (neither pool holds a copy); the
@@ -559,6 +655,14 @@ int Combo_SingleBag_Run(const uint16_t* mmItems, const uint16_t* mmFlags, const 
         status = SingleBagSetFixedSharedSongCredits();
         if (status != RSBS_COMBO_LOGIC_OK) {
             fprintf(stderr, "[SingleBag] the bag could not be composed: %s (fixed shared songs)\n",
+                    Combo_Logic_StatusName(status));
+            goto finish;
+        }
+        // #1552: a shared family OoT starts with credits MM's engine from the start
+        // (Combo_Logic_SetStartCredits); kept like the fixed credits above.
+        status = SingleBagSetStartedSharedCredits();
+        if (status != RSBS_COMBO_LOGIC_OK) {
+            fprintf(stderr, "[SingleBag] the bag could not be composed: %s (started shared families)\n",
                     Combo_Logic_StatusName(status));
             goto finish;
         }
@@ -907,6 +1011,7 @@ void Combo_SingleBag_Forget(void) {
     (void)Combo_Logic_HydrateTables(NULL, 0, NULL, 0);
     // #1169 XW15: the fixed shared credits are the forgotten world's, too.
     (void)Combo_Logic_SetFixedCredits(NULL, 0);
+    (void)Combo_Logic_SetStartCredits(NULL, 0); // #1552: and the started families'
     OoT_ComboLogic_ForgetPlacements();
     MM_ComboLogic_ForgetPlacements();
 }

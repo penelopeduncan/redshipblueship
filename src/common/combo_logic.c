@@ -172,6 +172,11 @@ static uint8_t sForbidden[RSBS_FOREIGN_POOL_ORIGIN_COUNT][COMBO_LOGIC_OCCUPANCY_
 static ComboLogicFixedCredit sFixedCredits[RSBS_COMBO_LOGIC_FIXED_CREDIT_CAP];
 static int sFixedCreditCount;
 static uint8_t sFixedDelivered[(RSBS_COMBO_LOGIC_FIXED_CREDIT_CAP + 7) / 8];
+/** THE STARTED SHARED FAMILIES' far halves (#1552, Combo_Logic_SetStartCredits): an
+ *  input of the world, so Combo_Logic_ResetPlacements leaves them. Seeded once per
+ *  round; no delivered bit, since nothing but the seeding hands them over. */
+static SharedItem sStartCredits[RSBS_COMBO_LOGIC_START_CREDIT_CAP];
+static int sStartCreditCount;
 /** The SURPLUS rows the last fill attempt dropped, as bag indices, in the order
  *  they were dropped (bag order — THE BAG MODEL, shape 3). Reset with the tables,
  *  because a drop is a fact about the attempt that built them. */
@@ -829,6 +834,36 @@ bool Combo_Logic_FixedCreditDeliveredAt(int index) {
     return ComboLogicBitGet(sFixedDelivered, index);
 }
 
+int Combo_Logic_SetStartCredits(const SharedItem* farItems, int count) {
+    if (count < 0 || count > RSBS_COMBO_LOGIC_START_CREDIT_CAP || (count > 0 && farItems == NULL)) {
+        return -1;
+    }
+    for (int i = 0; i < count; ++i) {
+        // #1552: the OoT-started direction only. An MM-started family reaches OoT only
+        // after an MM arrival, so a credit to OoT's engine at seeding would be unsound.
+        if (farItems[i].originGame != (uint8_t)GAME_MM) {
+            return -1;
+        }
+    }
+    for (int i = 0; i < count; ++i) {
+        sStartCredits[i] = farItems[i];
+    }
+    sStartCreditCount = count;
+    return sStartCreditCount;
+}
+
+int Combo_Logic_StartCreditCount(void) {
+    return sStartCreditCount;
+}
+
+bool Combo_Logic_StartCreditAt(int index, SharedItem* out) {
+    if (out == NULL || index < 0 || index >= sStartCreditCount) {
+        return false;
+    }
+    *out = sStartCredits[index];
+    return true;
+}
+
 // TEST PROBE (Combo_Logic_TestLastTravelFacts): the facts the gates last judged.
 static uint32_t sComboLogicProbeFactsOoT = 0u;
 static uint32_t sComboLogicProbeFactsMM = 0u;
@@ -1124,6 +1159,16 @@ static int ComboLogicRoundRun(const ComboLogicBagItem* assumed, int assumedCount
                 const ComboLogicEngine* farOwner = sEngines[far];
                 farOwner->assumeOwnItem(farOwner->self, assumed[i].pairId);
             }
+        }
+    }
+    // --- seed the started shared families' far halves (#1552, source 1b) ----
+    // Once per credit per round, before the first expand, so the round stays
+    // monotone. Every credit is MM-origin (Combo_Logic_SetStartCredits refuses the
+    // rest), and every MM-side fact it opens waits behind OoT's crossing gate.
+    if (status == RSBS_COMBO_LOGIC_OK) {
+        const ComboLogicEngine* startOwner = sEngines[(uint8_t)GAME_MM];
+        for (int c = 0; c < sStartCreditCount; ++c) {
+            startOwner->assumeOwnItem(startOwner->self, sStartCredits[c].id);
         }
     }
 
@@ -3671,15 +3716,28 @@ int Combo_Logic_ComposeBag(const ComboLogicComposeRequest* req, ComboLogicBagIte
             keep = rowMM;
             drop = rowOoT;
         }
-        pairOf[keep] =
-            (req->rows[keep].item.originGame == (uint8_t)GAME_OOT) ? (int32_t)fam->mmId : (int32_t)fam->ootId;
+        // #1552: OoT STARTS with this family (its copy left OoT's pool), so MM's
+        // engine is credited from the start (Combo_Logic_SetStartCredits) and MM's
+        // copy would be a dead shared row: it goes to MM's own pass as filler.
+        if (rowOoT < 0 && req->sharedPairStarted != NULL && req->sharedPairStarted[f] != 0u) {
+            drop = rowMM;
+            keep = -1;
+        }
+        if (keep >= 0) {
+            pairOf[keep] =
+                (req->rows[keep].item.originGame == (uint8_t)GAME_OOT) ? (int32_t)fam->mmId : (int32_t)fam->ootId;
+        }
         if (drop >= 0) {
             const uint8_t dropOrigin = req->rows[drop].item.originGame;
             disp[drop] = (uint8_t)RSBS_COMBO_COMPOSE_TRIMMED;
             res.perGame[dropOrigin].rows[RSBS_COMBO_COMPOSE_REQUIRED]--;
             res.perGame[dropOrigin].rows[RSBS_COMBO_COMPOSE_TRIMMED]++;
         }
-        res.sharedPairs++;
+        if (keep >= 0) {
+            res.sharedPairs++;
+        } else {
+            res.startedTrimmed++;
+        }
         // #1653: NO PLENTIFUL SPARE OF A SHARED ROW. The family is one bit, so a
         // SURPLUS row of its two ids (a Plentiful spare of either game) is a dead
         // pickup that would cross as the other game's tagged item: TRIMMED, filler

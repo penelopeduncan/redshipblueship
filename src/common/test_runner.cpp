@@ -985,6 +985,8 @@ extern "C" {
 // (warp-song-held), the real shims (shared-warp-songs-merge), and the one-copy
 // worlds (shared-warp-songs-one-copy-*, shared-warp-songs-edges, rando).
 #include "tests/test_shared_warp_songs.c"
+// #1552: the started shared families' builder, both rule words (shared-start-credit).
+#include "tests/test_shared_start_credit.c"
 // #1587 S1: the Shared Sun's Song and Shared Saria's Song rules, two more bits of
 // the second rules word, offered since #1587 stage C (shared-sun-saria-rule).
 #include "tests/test_shared_sun_saria.c"
@@ -11306,6 +11308,10 @@ const TestDescriptor gTests[] = {
       "bits only, it is armed from the frozen word, harvested by OR and carried by the live shims, and the bag's "
       "pairs follow the first word's without truncation (#1169 XW10)",
       Test_SharedWarpFamilyStorage },
+    { "shared-start-credit",
+      "A shared family OoT starts with becomes one start credit of MM's member, in both rule words, only under its "
+      "frozen rule, and the builder installs nothing (#1552)",
+      Test_SharedStartCredit },
     { "warp-song-held",
       "Whether Link holds a warp song in a game is OoTMM's has_song_X over every song, game, extension, shared rule "
       "and holding (#1169 XW10)",
@@ -12278,6 +12284,10 @@ const TestDescriptor gTests[] = {
       "A shared item fixed on its own game's check credits the other engine once per round when that check is "
       "reached, through the crossing gate, never from a forbidden host, and the credits outlive a reset (#1169 XW15)",
       Test_ComboLogicFixedCredit },
+    { "combo-logic-start-credit",
+      "A shared family OoT starts with credits MM's engine once per round at seeding, opens nothing while OoT's "
+      "crossing is closed, survives a reset, and an OoT-origin credit is refused (#1552)",
+      Test_ComboLogicStartCredit },
     { "combo-logic-host-groups",
       "A confined bag row lands only on its own game's hosts in its group, is drawn first, drops alone as surplus, "
       "and a group with more rows than hosts is refused before any attempt (ABI 9, #1502)",

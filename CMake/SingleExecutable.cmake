@@ -964,6 +964,10 @@ if(BUILD_TESTING)
     # first-word rule off, the matchers widened and a far copy credited at pickup.
     # ROM-free, the rules frozen directly (no Generate, so nothing to reveal).
     redship_add_test(NAME SharedWarpFamilyStorage COMMAND redship --test shared-warp-family-storage)
+    # #1552: a shared family OoT STARTS with becomes one start credit of MM's member
+    # (Combo_SingleBag_StartedSharedCredits), in both rule words, only under its
+    # frozen rule. ROM-free, no generation, nothing installed.
+    redship_add_test(NAME SharedStartCredit COMMAND redship --test shared-start-credit)
     redship_add_test(NAME WarpSongHeld COMMAND redship --test warp-song-held)
     redship_add_test(NAME SharedWarpSongsMerge COMMAND redship --test shared-warp-songs-merge)
     # #1587 S2: the Shared Sun's Song and Shared Saria's Song members (OoTMM
@@ -3450,6 +3454,11 @@ if(BUILD_TESTING)
     # once per round when reached, through the gate, never from a forbidden host.
     # Same stub fixture, same `redship` tier; it generates nothing.
     redship_add_test(NAME ComboLogicFixedCredit COMMAND redship --test combo-logic-fixed-credit)
+    # THE STARTED SHARED FAMILY (#1552): a shared family OoT starts with credits
+    # MM's engine once per round at seeding, behind OoT's crossing gate; an
+    # OoT-origin credit is refused. Same stub fixture, same `redship` tier; it
+    # generates nothing.
+    redship_add_test(NAME ComboLogicStartCredit COMMAND redship --test combo-logic-start-credit)
     # THE HOST GROUPS (ABI 9, #1502): a confined row (MM's Own Dungeon and Song
     # Locations) lands only on its own game's hosts in its group, is drawn first,
     # drops alone as surplus, and a group with more rows than hosts is refused
@@ -3934,9 +3943,11 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # #1066: each shared song's ONE bag row over a real paired generation (OoT's
     # songs shuffled anywhere, so both halves are bag rows): one copy per song,
     # both solvers credit it, MM's world holds no second copy, the GOAL proven.
+    # #1552: a second paired generation in which OoT starts with the shared
+    # Epona's Song: MM's engine is credited from the start and no copy is placed.
     redship_add_test(NAME SharedSongsBag COMMAND redship --test shared-songs-bag
         LABEL rando
-        TIMEOUT 600
+        TIMEOUT 900
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     # #1085: ONE copy of each shared song (Epona's, Storms, Time) in the paired
     # world whatever OoT's Shuffle Songs says, one real paired generation per value.
