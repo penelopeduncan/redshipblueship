@@ -537,6 +537,11 @@ static int HostNativeRowMatches(const ComboHostNativeRow* row, const ComboModel*
         (row->keyXluEnv != 0 && memcmp(row->envRgb, foreign->xluColor.env, sizeof(row->envRgb)) != 0)) {
         return 0;
     }
+    // The identity half (#1587 stage D): MM's Saria's Song and Sonata of Awakening
+    // share their parts and env colour, so only the identity tells them apart.
+    if (row->keyIdentity != foreign->identity) {
+        return 0;
+    }
     for (int i = 0; i < keyParts; i++) {
         const char* dl = foreign->parts[i].dl;
         if (dl == NULL || strncmp(dl, kPartPrefix, sizeof(kPartPrefix) - 1) != 0 ||

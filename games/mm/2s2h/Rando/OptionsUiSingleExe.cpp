@@ -683,16 +683,37 @@ const OptionUi kOptionUi[] = {
       "Inverted Song of Time",
       "The Inverted Song of Time becomes an item; it cannot be played until it is found.",
       0, 0, nullptr, 0, COMBO_MM_LIVENESS_PARTIAL, kReasonPairedPlacement },
+    // #1587 stage D (OoTMM songSunMm / songSariasMm, data.ts:2520 and :2540): LIVE
+    // in a paired world, off by default. Unshared, each row adds Majora's Mask's own
+    // copy (GeneratePools.cpp) beside Ocarina of Time's; with its Shared rule on, the
+    // row is forced on and greyed with the rule's reason (step 2d of Foreign.cpp's
+    // ResolveProfileValues, combo_mm_options_page.c), as stage A left it.
+    // THE THREE-PART EVIDENCE (ADR 0004 section 5):
+    //   playable  - the Sun's Song through Rando/ActorBehavior/Player.cpp's song
+    //               gate, its played text from #1587 stage T (z_message.c); Saria's
+    //               Song through 2Ship's SariasSongHint.cpp, registered from
+    //               MiscBehavior::OnFileLoad (its one-time hint kept, ruling 2.2; no
+    //               played text or music: stage S waits on the operator);
+    //   crossing  - found in Ocarina of Time, each draws Ocarina of Time's own note
+    //               (ForeignModelSingleExe.cpp kSongNotes; Saria's Song by identity,
+    //               COMBO_MODEL_IDENTITY_SONG_SARIA, ruling 2.4) and is named with
+    //               "(MM)" (Combo_ForeignItemTag);
+    //   placement - under the shared song pool both are pair songs
+    //               (MM_ComboLogic_IsPairSongItem): a song check of either game, no
+    //               Plentiful copy, no path hint, and the capacity refusal counts them.
     { RO_SHUFFLE_SONG_SUN, COMBO_MM_GROUP_ADDITIONAL_ITEMS, COMBO_MM_WIDGET_CHECKBOX,
       "Sun's Song",
-      "Adds the Sun's Song to the item pool; it cannot be played until it is found.",
-      0, 0, nullptr, 0, COMBO_MM_LIVENESS_PARTIAL, kReasonPairedPlacement },
+      "Adds Majora's Mask's own Sun's Song to the item pool; it cannot be played until it is found. On Shuffle Songs: "
+      "Song Locations, Generate refuses when the songs outnumber the song checks they can use: share a song, start "
+      "with a song, or set Shuffle Songs to Anywhere.",
+      0, 0, nullptr, 0, COMBO_MM_LIVENESS_LIVE, "" }, // #1587 stage D: Sun's Song
     { RO_SHUFFLE_SONG_SARIA, COMBO_MM_GROUP_ADDITIONAL_ITEMS, COMBO_MM_WIDGET_CHECKBOX,
       "Saria's Song",
       "Adds Saria's Song to the item pool, playing it will give you a hint to a progressive item that is reachable "
       "in logic, weighted towards things like bow, bomb, and transformation masks. The song is one time use, you will "
-      "lose it after using it.",
-      0, 0, nullptr, 0, COMBO_MM_LIVENESS_PARTIAL, kReasonPairedPlacement },
+      "lose it after using it. On Shuffle Songs: Song Locations, Generate refuses when the songs outnumber the song "
+      "checks they can use: share a song, start with a song, or set Shuffle Songs to Anywhere.",
+      0, 0, nullptr, 0, COMBO_MM_LIVENESS_LIVE, "" }, // #1587 stage D: Saria's Song
     { RO_SHUFFLE_SWIM, COMBO_MM_GROUP_ADDITIONAL_ITEMS, COMBO_MM_WIDGET_CHECKBOX,
       "Shuffle Swim", "Swimming becomes an item; deep water respawns Link until it is found.",
       0, 0, nullptr, 0, COMBO_MM_LIVENESS_LIVE, "" },

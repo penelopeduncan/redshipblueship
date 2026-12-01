@@ -805,6 +805,8 @@ const ComboHostNativeRow kHostNativeRows[] = {
     // MM's songs (#1167): one note list under twelve XLU env colours (DrawSong),
     // so these rows key the env colour. A song OoT has draws OoT's own row in
     // OoT's colour (#830's rule); the others OoT's note in DrawSong's colour.
+    // MM's Saria's Song (#1587 stage D) has Sonata's env colour, so its row also keys
+    // the model's identity and comes after Sonata's: the identity alone decides.
     { { "object_gi_melody/gGiSongNoteDL" }, GID_SONG_SUN, nullptr, 0, {}, 1, { 237, 231, 62 } },
     { { "object_gi_melody/gGiSongNoteDL" }, GID_SONG_TIME, nullptr, 0, {}, 1, { 98, 177, 211 } },
     { { "object_gi_melody/gGiSongNoteDL" }, GID_SONG_STORM, nullptr, 0, {}, 1, { 146, 146, 146 } },
@@ -812,6 +814,8 @@ const ComboHostNativeRow kHostNativeRows[] = {
     { { "object_gi_melody/gGiSongNoteDL" }, kNoteHealing, nullptr, 0, {}, 1, { 255, 150, 230 } },
     { { "object_gi_melody/gGiSongNoteDL" }, kNoteSoaring, nullptr, 0, {}, 1, { 200, 160, 255 } },
     { { "object_gi_melody/gGiSongNoteDL" }, kNoteSonata, nullptr, 0, {}, 1, { 98, 255, 98 } },
+    { { "object_gi_melody/gGiSongNoteDL" }, GID_SONG_SARIA, nullptr, 0, {}, 1, { 98, 255, 98 },
+      COMBO_MODEL_IDENTITY_SONG_SARIA },
     { { "object_gi_melody/gGiSongNoteDL" }, kNoteElegy, nullptr, 0, {}, 1, { 255, 98, 0 } },
     { { "object_gi_melody/gGiSongNoteDL" }, kNoteGoronLullabyIntro, nullptr, 0, {}, 1, { 255, 100, 100 } },
     { { "object_gi_melody/gGiSongNoteDL" }, kNoteGoronLullaby, nullptr, 0, {}, 1, { 255, 20, 20 } },
