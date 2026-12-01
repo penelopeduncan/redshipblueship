@@ -168,7 +168,7 @@ int ErcRunTests() {
                "VB_SPAWN_ACTOR_ENTRY should stay true when enemy randomizer is off");
     ERC_ASSERT(ret == nullptr, "VB_SPAWN_ACTOR_ENTRY should leave ret nullptr when enemy randomizer is off");
 
-    static const GI_VanillaBehavior kOtherNewVBs[] = {
+    static const GIVanillaBehavior kOtherNewVBs[] = {
         VB_ADULT_ZELDA_SPAWN_STALFOS_IN_COLLAPSE,
         VB_BLKOBJ_SPAWN_DARK_LINK,
         VB_HAKA_TUBO_SPAWN_KEESE,
@@ -179,7 +179,7 @@ int ErcRunTests() {
         VB_HAKA_HUTA_SPAWN_KEESE,
         VB_HAKA_HUTA_SPAWN_REDEAD,
     };
-    for (const GI_VanillaBehavior vb : kOtherNewVBs) {
+    for (const GIVanillaBehavior vb : kOtherNewVBs) {
         ERC_ASSERT(GameInteractor_Should(vb, true, nullptr, nullptr),
                    "New enemy rando VB hook should return true when enemy randomizer is off");
     }
@@ -225,6 +225,9 @@ int ErcRunTests() {
 } // namespace
 
 extern "C" int OoT_EnemyRandoCleanup_RunHeadless(void) {
+    if (GameInteractor::Instance == nullptr) {
+        GameInteractor::Instance = new GameInteractor();
+    }
     ErcStateGuard guard;
     return ErcRunTests();
 }
