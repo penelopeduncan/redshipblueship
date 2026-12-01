@@ -357,6 +357,32 @@ static bool CrossingSharedHostMMHalfPlaced(uint16_t mmId) {
     return false;
 }
 
+/** #1860: does a fixed shared credit (Combo_Logic_SetFixedCredits, #1561) say an MM
+ *  check keeps the family of Majora's Mask's half @p mmId natively? Under Shuffle
+ *  Songs Off an armed shared song stays on MM's default check
+ *  (MM_ComboLogic_FixedSharedSongHost), a copy in neither table, and the credit
+ *  names that check with OoT's half as `farItem`. That copy is the family's host:
+ *  MM's own-check lookup names it before the record, so no STARTED row is written. */
+static bool CrossingSharedHostMMHalfFixedAtHome(uint16_t mmId) {
+    const uint32_t bit1 = Combo_SharedFamilyArmedBitOf(GAME_MM, mmId);
+    const uint32_t bit2 = Combo_SharedFamily2ArmedBitOf(GAME_MM, mmId);
+    if (bit1 == 0u && bit2 == 0u) {
+        return false;
+    }
+    for (int c = 0; c < Combo_Logic_FixedCreditCount(); ++c) {
+        ComboLogicFixedCredit fc;
+        if (!Combo_Logic_FixedCreditAt(c, &fc) || fc.hostGame != (uint8_t)GAME_MM ||
+            fc.farItem.originGame != (uint8_t)GAME_OOT) {
+            continue;
+        }
+        if ((bit1 != 0u && Combo_SharedFamilyArmedBitOf(GAME_OOT, fc.farItem.id) == bit1) ||
+            (bit2 != 0u && Combo_SharedFamily2ArmedBitOf(GAME_OOT, fc.farItem.id) == bit2)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 int Combo_SharedHosts_Capture(ComboSharedHostRecord* out) {
     if (out == NULL) {
         return 0;
@@ -403,7 +429,8 @@ int Combo_SharedHosts_Capture(ComboSharedHostRecord* out) {
     const int hosted = count;
     // #1860: a STARTED row for each start credit (#1552: the MM half of a family
     // OoT starts with) of which no copy is placed, OoTMM's findItem "Link's
-    // Pocket" answer. A placed copy (#1841's Plentiful spare) keeps its own row.
+    // Pocket" answer. A placed copy (#1841's Plentiful spare) keeps its own row,
+    // and a song MM keeps on its default check under Off (#1561) is its own host.
     for (int c = 0; c < Combo_Logic_StartCreditCount(); ++c) {
         SharedItem credit;
         if (!Combo_Logic_StartCreditAt(c, &credit) || credit.originGame != (uint8_t)GAME_MM) {
@@ -411,6 +438,9 @@ int Combo_SharedHosts_Capture(ComboSharedHostRecord* out) {
         }
         if (CrossingSharedHostMMHalfPlaced(credit.id)) {
             continue; // #1841: the placed spare's own row stands
+        }
+        if (CrossingSharedHostMMHalfFixedAtHome(credit.id)) {
+            continue; // #1561: MM's default check keeps the song under Off
         }
         bool listed = false;
         for (int r = hosted; r < count; ++r) {

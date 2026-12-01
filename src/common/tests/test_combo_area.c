@@ -606,6 +606,42 @@ void H3cSharedPairLegs(const SharedItem& goronMask, const SharedItem& zoraMask, 
     H3cCheck(len > 0 && strstr(text, "nowhere") != nullptr && strstr(text, "Link's Pocket") == nullptr,
              "the shared Zora Mask, which the file does not start with, no longer reads \"nowhere\"",
              len > 0 ? text : "");
+
+    // #1860 review: a copy MM keeps natively under Shuffle Songs Off (a fixed shared
+    // credit with an MM host, #1561) is the family's host, so the start credit gets
+    // no STARTED row; a fixed credit of ANOTHER family leaves the row. The Goron
+    // Mask stands in for a shared song: the capture reads only the credits and the
+    // frozen rules, never the item's kind.
+    uint16_t ootGoron = 0;
+    uint16_t ootZora = 0;
+    const bool membersKnown = Combo_SharedFamilyMemberId(GAME_OOT, RSBS_XITEM_SHARED_GORON, &ootGoron) &&
+                              Combo_SharedFamilyMemberId(GAME_OOT, RSBS_XITEM_SHARED_ZORA, &ootZora);
+    H3cCheck(membersKnown && Combo_SharedFamilyArmedBitOf(GAME_OOT, ootGoron) == RSBS_XITEM_SHARED_GORON &&
+                 Combo_SharedFamilyArmedBitOf(GAME_OOT, ootZora) == RSBS_XITEM_SHARED_ZORA,
+             "precondition: OoT's Goron and Zora Mask members are not registered and armed", "");
+    ComboLogicFixedCredit fixedHome;
+    memset(&fixedHome, 0, sizeof(fixedHome));
+    fixedHome.hostGame = (uint8_t)GAME_MM;
+    fixedHome.hostCheck = 1;
+    fixedHome.farItem.originGame = (uint8_t)GAME_OOT;
+    fixedHome.farItem.id = ootZora;
+    ComboSharedHostRecord fixedRec;
+    const int fixedOtherSet = Combo_Logic_SetFixedCredits(&fixedHome, 1);
+    const int rowsOtherFixed = Combo_SharedHosts_Capture(&fixedRec);
+    fixedHome.farItem.id = ootGoron;
+    const int fixedOwnSet = Combo_Logic_SetFixedCredits(&fixedHome, 1);
+    const int rowsOwnFixed = Combo_SharedHosts_Capture(&fixedRec);
+    (void)Combo_Logic_SetFixedCredits(NULL, 0);
+    printf("[TEST]   started Goron Mask: %d row(s) beside the Zora Mask's fixed MM home, %d beside its own "
+           "(expected 1, 0)\n",
+           rowsOtherFixed, rowsOwnFixed);
+    // Catches a fixed credit matched without its family (the first count drops).
+    H3cCheck(fixedOtherSet == 1 && rowsOtherFixed == 1,
+             "another family's fixed MM home suppressed the started Goron Mask's row", "");
+    // Catches the fixed-home guard's removal: a Link's Pocket row for a family
+    // whose copy MM's own default check keeps.
+    H3cCheck(fixedOwnSet == 1 && rowsOwnFixed == 0 && fixedRec.rows[0].farGame == (uint8_t)GAME_NONE,
+             "the started Goron Mask got a STARTED row although a fixed credit keeps it on an MM check", "");
     (void)Combo_Logic_SetStartCredits(NULL, 0);
     memset(&gComboCtx.comboSharedHosts, 0, sizeof(gComboCtx.comboSharedHosts));
 }

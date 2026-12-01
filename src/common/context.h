@@ -1023,9 +1023,10 @@ RSBS_CTX_STATIC_ASSERT(offsetof(ComboOoTWarpRecord, flags) == 1 && offsetof(Comb
  * `hostCheck` 0 and `area` COMBO_AREA_POCKET is a STARTED family (no copy placed,
  * the file starts with it): Combo_SharedHosts_Capture writes one for each start
  * credit (Combo_Logic_StartCreditAt, #1552 / PR #1855) whose Majora's Mask half
- * has no copy in either coordinator table (#1860), and the reader answers it as
- * OoTMM's findItem does (Link's Pocket). A file created before #1860 has no such
- * row and keeps the old "nowhere".
+ * has no copy in either coordinator table and no fixed home on an MM check (a
+ * shared song Shuffle Songs Off keeps on MM's default check, #1561) (#1860), and
+ * the reader answers it as OoTMM's findItem does (Link's Pocket). A file created
+ * before #1860 has no such row and keeps the old "nowhere".
  *
  * A CREATION record (ComboCreationRecords, foreign_items.h): written once by
  * OoT_Creation_FinishPairedHalf, rolled back, retracted, KEPT and copied by the
