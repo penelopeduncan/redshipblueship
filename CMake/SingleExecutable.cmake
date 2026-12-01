@@ -2023,8 +2023,8 @@ if(BUILD_TESTING)
     # games/oot/soh/soh_presets_folder_test.cpp.
     redship_add_test(NAME PresetsSkipNonJson COMMAND redship --test presets-skip-non-json)
     # #1467 (item 2): SaveManager::WriteFileSafely is public and Presets_WriteFile /
-    # Plandomizer_WriteSpoilerFile write via <target>.tmp + rename instead of
-    # truncating in place. Fresh write, overwrite, stale temp and non-empty temp
+    # Plandomizer_WriteSpoilerFile / TimeSplits_WriteFile write via <target>.tmp + rename
+    # instead of truncating in place. Fresh write, overwrite, stale temp and non-empty temp
     # directory failure legs. Display-free and ROM-free.
     # games/oot/soh/soh_write_file_safely_test.cpp.
     redship_add_test(NAME WriteFileSafelyWriters COMMAND redship --test write-file-safely-writers)

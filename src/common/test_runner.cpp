@@ -7360,8 +7360,8 @@ static TestResult Test_PresetsSkipNonJson(void) {
 }
 
 // games/oot/soh/soh_write_file_safely_test.cpp (#1467 item 2):
-// SaveManager::WriteFileSafely, Presets_WriteFile and
-// Plandomizer_WriteSpoilerFile write atomically via <target>.tmp and leave the
+// SaveManager::WriteFileSafely, Presets_WriteFile, Plandomizer_WriteSpoilerFile
+// and TimeSplits_WriteFile write atomically via <target>.tmp and leave the
 // target intact when the temp path cannot be opened. No bring-up: the helpers
 // read no CVars or Ship::Context.
 extern "C" int Soh_WriteFileSafelyWriters_RunHeadless(void);
@@ -11993,7 +11993,7 @@ const TestDescriptor gTests[] = {
     { "presets-skip-non-json", "A non-JSON file in presets/ is skipped with one log line, not thrown (#1210)",
       Test_PresetsSkipNonJson },
     { "write-file-safely-writers",
-      "WriteFileSafely, Presets and Plandomizer write via temp+rename and keep target on failure (#1467)",
+      "WriteFileSafely, Presets, Plandomizer and Time Splits write via temp+rename, keep target on failure (#1467)",
       Test_WriteFileSafelyWriters },
     { "rando-presets-follow-defaults",
       "The shipped Standard and Beginner presets pin no option whose default the D wave moved to OoTMM's, and "
