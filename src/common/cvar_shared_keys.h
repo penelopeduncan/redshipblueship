@@ -657,6 +657,9 @@ struct DistinctPair {
 #define RSBS_CVAR_MM_CYCLE_MAYOR_ARGUES_UNTIL_MOONFALL "gEnhancements.Cycle.MayorArguesUntilMoonfall"
 #define RSBS_CVAR_MM_CYCLE_STOP_OCEANSIDE_SPIDER_HOUSE_SQUATTER "gEnhancements.Cycle.StopOceansideSpiderHouseSquatter"
 #define RSBS_CVAR_MM_CYCLE_OCEANSIDE_WALLET_ANY_DAY "gEnhancements.Cycle.OceansideWalletAnyDay"
+// 2Ship upstream PR 1690: Tingle Always in Clock Town, a Cycle row in 2Ship (after Oceanside Wallet Any Day), hosted
+// in the same Quality of Life > Time of Day "Majora's Mask" block. No SoH twin (OoT has no Tingle).
+#define RSBS_CVAR_MM_CYCLE_TINGLE_ALWAYS_IN_CLOCK_TOWN "gEnhancements.Cycle.TingleAlwaysInClockTown"
 // W6-PLAYER
 // W6-PLAYER (#1236): MM's Player, Equipment and PlayerActions rows, hosted on SoH's Enhancements pages
 // (SohGui/HostedMm/SohMenuHostedMmPlayer.cpp). Climb speed and Bombchu drops are held apart (kMustStayDistinct).
@@ -1201,6 +1204,7 @@ inline constexpr std::size_t kTranslatedKeyCount = sizeof(kTranslatedKeys) / siz
     X(RSBS_CVAR_MM_CYCLE_MAYOR_ARGUES_UNTIL_MOONFALL)                \
     X(RSBS_CVAR_MM_CYCLE_STOP_OCEANSIDE_SPIDER_HOUSE_SQUATTER)       \
     X(RSBS_CVAR_MM_CYCLE_OCEANSIDE_WALLET_ANY_DAY)                   \
+    X(RSBS_CVAR_MM_CYCLE_TINGLE_ALWAYS_IN_CLOCK_TOWN)                \
     /* W6-PLAYER */                                                  \
     X(RSBS_CVAR_MM_PLAYER_MANUAL_JUMP)                               \
     X(RSBS_CVAR_MM_PLAYER_DASH_AFTER_ROLL)                           \

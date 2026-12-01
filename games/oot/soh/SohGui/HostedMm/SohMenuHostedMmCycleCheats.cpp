@@ -124,6 +124,11 @@ void AddMmTimeCycleBlock(SohMenu& menu, WidgetPath& path) {
         .CVar(RSBS_CVAR_MM_CYCLE_OCEANSIDE_WALLET_ANY_DAY)
         .Options(CheckboxOptions().Tooltip("Allows the Oceanside Spider House wallet reward to be collected on any "
                                            "day. Always on in a randomizer file. Majora's Mask only."));
+    // 2Ship upstream PR 1690: after Oceanside Wallet Any Day, as in 2Ship's Cycle section.
+    AddHostedMmWidget(menu, path, kHostedMmBlockLabel, "Tingle Always in Clock Town", WIDGET_CVAR_CHECKBOX)
+        .CVar(RSBS_CVAR_MM_CYCLE_TINGLE_ALWAYS_IN_CLOCK_TOWN)
+        .Options(CheckboxOptions().Tooltip(
+            "Tingle will always appear in North Clock Town, not just during the day. Majora's Mask only."));
 }
 
 } // namespace SohGui
