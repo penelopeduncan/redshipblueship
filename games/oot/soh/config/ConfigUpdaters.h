@@ -136,4 +136,12 @@ bool ShouldAdoptLegacyValue(bool legacyPresent, bool canonicalPresent);
  * never apply. Clamped because a hand-edited config can hold anything.
  */
 int32_t VolumePercentFromFloatScale(float scale);
+
+void RegisterVersionUpdaters(Ship::Config* conf);
+
+void RunVersionUpdatesFrom(uint32_t fromVersion);
+
+uint32_t GetLatestConfigVersion();
+
+uint32_t GetConfigVersion(const nlohmann::json& json, uint32_t defaultVersion);
 } // namespace SOH
