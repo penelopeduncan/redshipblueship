@@ -12,10 +12,13 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
 ### Read this first
 
 - **Seeds come from generator 8.** A seed package exported by `v0.5.3-alpha` is refused ("Seed package from another
-  generator"), so generate the seed again. So far one change moves worlds, and only with Shuffle Jabber Nuts on: the
-  carpet salesman's rule below. With that option off, which is the default, the pinned test seeds place every item and
-  word every hint as they did in `v0.5.3-alpha`. The save format is still 6, but see the next point before you save an
-  older file in this version.
+  generator"), so generate the seed again. Five changes move worlds, each only with a setting that is not the default:
+  the carpet salesman's rule below (Shuffle Jabber Nuts on); Majora's Mask's Song of Soaring Hint or Bank Reward Hint
+  in a paired file; an excluded Master Quest check with MQ Dungeon Setting on Selection Only; Plentiful item pools
+  together with one of the Shared rules listed under Cross-game randomizer below; and Ocarina of Time starting with an
+  item that one of its Shared rules shares. With the default settings the pinned test seeds place every item and word
+  every hint as they did in `v0.5.3-alpha`. The save format is still 6, but see the next point before you save an older
+  file in this version.
 - **Once this version writes a file, `v0.5.3-alpha` refuses it** (issue #1702). The save format is still 6, and files
   from `v0.5.1-alpha`, `v0.5.2-alpha` and `v0.5.3-alpha` open in this version as before. But the first time this version
   writes the file, it marks the file as written by a newer build. That is any save in either game (an autosave, an owl
@@ -92,6 +95,53 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
 
 ### Cross-game randomizer
 
+- **Shared Sun's Song and Shared Saria's Song** (issue #1587). Two new checkboxes, "[Both Games] Shared Sun's Song" and
+  "[Both Games] Shared Saria's Song", under Randomizer > Cross-Game > Shared Items, after "[Both Games] Shared Song of
+  Time". Both are off by default.
+  - With one on, learning that song in either game teaches it in the other. Only one copy is placed, except with
+    Ocarina of Time's Item Pool on Plentiful and Shuffle Songs set to Anywhere, where a second copy is placed, as OoTMM
+    does, unless Ocarina of Time starts with that song.
+  - With Shuffle Songs off, the song stays at its Ocarina of Time check, and reaching that check teaches it in Majora's
+    Mask too.
+  - The rule turns on Majora's Mask's own Sun's Song or Saria's Song option. Until a file is created, the MM Randomizer
+    page shows that option ticked and greyed, with "Set by Shared Sun's Song (Cross-Game)" or "Set by Shared Saria's
+    Song (Cross-Game)"; once a file exists it reads "Already Decided", like every row there.
+  - In Majora's Mask the Sun's Song shows "You played the Sun's Song!" when played and, where the clock runs, speeds it
+    up. Saria's Song can be played, gives no hint and is never used up. With the rule on it plays the Saria's Song tune
+    instead of Majora's Mask's Majora's Lair fanfare, as 2Ship does with its own Saria's Song option; it has no "You
+    played Saria's Song" text of its own yet, as OoTMM has. Majora's Mask's logic never needs either song.
+  - Both item trackers show the song as held once either game has it. Majora's Mask's item tracker gains a Sun's Song
+    and a Saria's Song row after the Oath to Order when that song's Shared rule is on, in its default layout only (see
+    Known issues).
+  - A file created before this version loads unchanged, and a world generated with both rows off is the same world as
+    before.
+- **Plentiful places one extra copy of a shared item, as OoTMM does** (issue #1653). Since `v0.5.1-alpha`, with
+  Plentiful item pools and a Shared Items rule on, each shared item was placed once. It now gets one extra copy, as
+  OoTMM places it, for these items: the ocarina buttons, the Fire, Ice and Light Arrows and the Lens of Truth; the
+  Goron Mask, Zora Mask, Bunny Hood, Keaton Mask, Mask of Truth, Blast Mask and Stone Mask; and the shared songs, under
+  Shuffle Songs set to Anywhere. With Plentiful on in both games there is still one extra copy. The extra copy is the
+  Plentiful game's own spare, so a shared Song of Soaring gets one only with Majora's Mask's Plentiful Items on, and an
+  item that Ocarina of Time starts with gets no second copy (see the next point). The second copy is named without a
+  game tag, and whichever copy you find second gives nothing new. Shared Shields, Shared Swim and the Shared Gerudo,
+  Skull and Spooky Masks get no extra shared copy. For the shields and the three masks this is what OoTMM does. OoTMM
+  adds a shared scale, where this build adds one more Ocarina of Time scale upgrade instead, and only with Ocarina of
+  Time's Item Pool set to Plentiful. Only a new file with Plentiful in at least one game (Ocarina of Time's Item Pool
+  set to Plentiful, or Majora's Mask's Plentiful Items) and one of these rules on can make a different world. Files
+  already created keep their world.
+- **Starting with a shared item counts in Majora's Mask's logic** (issue #1552). When Ocarina of Time starts with an
+  item that one of its Shared rules shares (for example Start with Epona's Song under Shared Epona's Song, or Start with
+  Minuet of Forest under Shared Minuet of Forest, which is under Cross-Game Songs), Majora's Mask's logic now counts
+  that item from the start, as OoTMM does. This covers the Lens of Truth, the magic arrows, the Hylian and Mirror
+  Shields, the Goron Mask, Zora Mask, Keaton Mask, Mask of Truth, Gerudo Mask, Skull Mask, Spooky Mask and Bunny Hood,
+  Epona's Song, the Song of Storms, the Song of Time, the Sun's Song, Saria's Song and the six warp songs. A Kokiri
+  Sword, bottles or a scale that you start with is not counted yet. Majora's Mask's own copy of a counted item is no
+  longer placed. Three cases differ. With Shuffle Songs set to Off, Epona's Song, the Song of Storms and the Song of
+  Time stay on their usual Majora's Mask checks, which give junk once you hold the song. Majora's Mask has no copy of
+  its own of a shared warp song, the Sun's Song or Saria's Song, so there is none to remove. With Majora's Mask's shops
+  shuffled, the Hero's Shields from its shops join its pool as well; only one Hero's Shield is removed and the others
+  are still placed. With Plentiful on in Majora's Mask, one extra copy of an item from the Plentiful list above is
+  still placed, except a warp song, the Sun's Song or Saria's Song, which Majora's Mask has no copy of to add. Only a
+  new file that starts with such an item can make a different world. Files already created keep their world.
 - **A shop shelf with Deku Sticks or Deku Nuts waits for the bag** (issue #1788). With Shuffle Deku Stick Bag or Shuffle
   Deku Nut Bag on, every shop shelf that holds sticks or nuts, in either game and from either game, now shows them
   before the bag is found and refuses the sale with the shop's own "can't buy this now" reply, as OoTMM does. Before, a
@@ -113,8 +163,9 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   OoTMM. Checked by automated tests; nobody has played it yet.
 - **Majora's Mask: the Sun's Song says that you played it** (issue #1587). With Enable Sun's Song on (Enhancements >
   Items > Ocarina, in the Majora's Mask block; off by default), playing the Sun's Song in Majora's Mask now shows "You
-  played the Sun's Song!" with the song's name in yellow, as OoTMM does, instead of an empty text box. Checked by tests
-  without a running game; nobody has played it yet.
+  played the Sun's Song!" with the song's name in yellow, as OoTMM does, instead of an empty text box. The integration
+  row `IntMMSharedSunSaria` checks the text in a running game, reached with the Shared Sun's Song rule on rather than
+  Enable Sun's Song; nobody has played it yet.
 - **Two new hint options from 2Ship: Song of Soaring Hint and Bank Reward Hint** (issue #1754). Both are checkboxes on
   Randomizer > MM Randomizer, under Hints. Both are off by default and act only in a randomizer file. Like the other
   Majora's Mask randomizer options they are fixed when the file is created: ticking one later does nothing for a file
@@ -293,17 +344,29 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   collects in rooms both ages can reach named the adult's reverse-entry rule without ever evaluating it, so that term
   was always true. It is removed, and new logic tests pin the small-key counts around it: the Master Quest like-like pot
   and north climb chest stay in logic with 6 small keys. No world and no check's logic changes.
-- **Groundwork for a shared Sun's Song, Saria's Song and Bombchu Bag** (issues #1587 and #1702). Part of the code that
-  will let one copy of the Sun's Song, of Saria's Song or of the Bombchu Bag count in both games is in this build,
-  switched off. No menu row offers these rules, and no world can be created with them; the Bombchu Bag rule has no
-  setting at all. If you set one of the hidden keys by hand, in the console or the config file, Generate stops with "Not
-  generated: a rule needs a later build." until you clear it: `gCombo.Rando.SharedSongSun`,
-  `gCombo.Rando.SharedSongSarias`, or `gCombo.Rando.SharedChildWallet`, the key of a wallet rule that is not offered yet
-  either. A new integration test row, `IntMMSharedSunSaria`, switches the two song rules on for itself, creates a world
-  and gives Ocarina of Time its own Sun's Song and Saria's Song. In Majora's Mask, in a running game, it then plays
-  both. The Sun's Song must show its played text and speed the clock up until past 18:00. Saria's Song must end without
-  Majora's Mask's "You can't use that song here" text or any extra prompt, and must still be owned afterwards. No world,
-  no placement and no option changes.
+- **Groundwork for a shared Bombchu Bag and Child's Wallet** (issue #1702). Part of the code that will let one Bombchu
+  Bag, or one Child's Wallet, count in both games is in this build, switched off. No menu row offers these rules, and
+  no world can be created with them; the Bombchu Bag rule has no setting at all. If you set the hidden key
+  `gCombo.Rando.SharedChildWallet` by hand, in the console or the config file, Generate stops with "Not generated: a
+  rule needs a later build." until you clear it. No world, no placement and no option changes.
+- **The shared Sun's Song and Saria's Song are played by an integration test** (issue #1587). The row
+  `IntMMSharedSunSaria` turns the two rules on through their own settings, creates a world and gives Ocarina of Time its
+  own Sun's Song and Saria's Song. In Majora's Mask, in a running game, it then plays both. The Sun's Song must show its
+  played text and speed the clock up until past 18:00. Saria's Song must end without Majora's Mask's "You can't use that
+  song here" text or any extra prompt, and must still be owned afterwards.
+- **Build and code hygiene from Ship of Harkinian** (issue #1732). Eight small upstream changes. When RedShipBlueShip
+  is started from a terminal on Linux or macOS, the console log shows each line's level in colour; the Windows release
+  has no console, and the log file in `logs/` is unchanged. A debug log line about unmatched colour marks in custom
+  messages prints its text instead of a literal "%s"; that line is written only when the log level is Debug or Trace.
+  Ocarina of Time's cutscene loader no longer copies a shared pointer each time one of its four small read helpers
+  runs. On Linux and macOS the math library is linked explicitly, and configuring no longer warns about a CMake package
+  named PkgConf that does not exist; opusfile is found as before. The install rules also drop a leading "./" from their
+  paths, which moves no installed file. When a source file is added to or removed from Ocarina of Time's include, soh
+  or src folders, the build now re-runs CMake's configure step by itself, so nobody has to re-run it by hand. Git now
+  ignores a local `.clangd` file. The helper that writes a fixed-point identity matrix is corrected; nothing in either
+  game reaches it today. A new test row, `OoTGuMtxIdent`, calls that helper directly, without a running game, and checks
+  the fixed-point identity it writes and the round trip of -1.5 and 0.25 through the matrix conversions. No world, save
+  or option changes.
 - **Small clean-ups from Ship of Harkinian** (issue #1748). The readers of spoiler logs and of tracker presets no longer
   copy the whole file each time they read part of it. A solo Ocarina of Time spoiler log that lacks an optional section
   still loads, and one without its "seed" or "finalSeed" entry is still refused, with only a line in the log, as before.

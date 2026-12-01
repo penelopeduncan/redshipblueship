@@ -28,6 +28,32 @@ Everything below passed the automated gates. None of it has been checked by a pe
 
 ### Merged after v0.5.3-alpha, not released yet
 
+- Shared Sun's Song and Shared Saria's Song (issue #1587). An automated run plays both songs in Majora's Mask in a
+  running game with the rules on, but nobody has played a file with them. Not built yet: in Majora's Mask, Saria's Song
+  has no "You played Saria's Song" text of its own, and it plays the Saria's Song tune as its fanfare where OoTMM plays
+  Ocarina of Time's song fanfare and then Saria's Song as background music; and Majora's Mask cannot have a Sun's Song
+  or Saria's Song of its own while the rule is off (its two rows on the MM Randomizer page stay locked). Majora's Mask's
+  item tracker shows the two new song rows in its default layout only: its layout editor cannot place them yet, so a
+  custom layout (the Solver preset included) does not show them. The warp songs from Ocarina of Time have the same gap.
+- Plentiful and a second shared copy (issue #1653). With Plentiful on in either game, a second copy of a shared ocarina
+  button, magic arrow, Lens of Truth, Goron Mask, Zora Mask, Bunny Hood, Keaton Mask, Mask of Truth, Blast Mask or Stone
+  Mask, or of a shared song under Shuffle Songs set to Anywhere, is placed, as OoTMM does. The second copy is the
+  Plentiful game's own spare: a shared Song of Soaring gets one only with Majora's Mask's Plentiful Items on, the shared
+  Sun's Song and Saria's Song only with Ocarina of Time's Item Pool on Plentiful, and an item that Ocarina of Time
+  starts with gets no second copy. Checked without a running game only: nobody has picked up the second copy. It should
+  be named without a game tag, and give nothing new when you already hold the item: a Blue Rupee in Ocarina of Time
+  (Ocarina of Time's own Goron Mask, Zora Mask, Bunny Hood, Keaton Mask and Mask of Truth are given again instead), and
+  a random junk item, such as rupees or ammo, in Majora's Mask. No test creates a whole world in which Ocarina of Time
+  starts with a shared item while Majora's Mask uses Plentiful; that case is checked on the pool only.
+- Starting with a shared item (issue #1552). Majora's Mask's logic counts a song, mask, magic arrow, shield or the Lens
+  of Truth that Ocarina of Time starts with, when its Shared rule is on. Checked without a running game only. Only
+  Shuffle Songs set to Anywhere has been generated with a started shared song; a started shield, mask, arrow or Lens is
+  checked on the pool and in the logic only. One case can leave logic ahead of you: if you start with the Hylian Shield
+  under Shared Shields and a Like Like eats it while you wear it, before you first save, quit or cross to Majora's
+  Mask, Majora's Mask does not receive its Hero's Shield, although logic counts it. Killing that Like Like drops the
+  shield again. Otherwise buy another Hylian Shield, then save or cross: Majora's Mask receives its Hero's Shield when
+  you next arrive there. A shared shield you find in Hyrule does not have this gap: it counts as yours the moment you
+  pick it up.
 - A shop shelf with sticks or nuts before the bag (issue #1788). With Shuffle Deku Stick Bag or Shuffle Deku Nut Bag on,
   a shop shelf holding sticks or nuts, including a pack from the other game, shows them, tells you it cannot sell them,
   and sells them once the bag is found, in either game. Checked without a running game only. In a file from v0.5.3-alpha
@@ -41,7 +67,8 @@ Everything below passed the automated gates. None of it has been checked by a pe
 - Pause Menu Save on by default (issue #1728). Tests check that the pause menu's save hook is armed with the option
   untouched, and earlier tests check that a New Cycle roof save comes back in South Clock Town. No test presses B in the
   pause menu, and nobody has made such a save in a running game since the default changed.
-- The Sun's Song's played text in Majora's Mask (issue #1587). Checked by tests without a running game only. To try it:
+- The Sun's Song's played text in Majora's Mask (issue #1587). An automated run checks the text in a running game with
+  the Shared Sun's Song rule on, not with Enable Sun's Song; nobody has played it. To try it:
   turn Enable Sun's Song on (Enhancements > Items > Ocarina, in the Majora's Mask block), then play the song in Majora's
   Mask: Right, Down, Up, Right, Down, Up. The text box at the top of the screen should read "You played the Sun's Song!"
   with the name in yellow.
@@ -227,9 +254,6 @@ Everything below passed the automated gates. None of it has been checked by a pe
   running game only. Each stays at its usual check in both games, and the second of the two you reach gives junk.
   Nobody has reached both of a song's usual checks in a paired playthrough, so the junk at the second one, and what
   the check trackers show then, have not been seen.
-- Found while playing `v0.5.1-alpha`'s release candidate: with Plentiful item pools and a Shared Items rule on, this build places one copy
-  of the shared item where OoTMM places two (issue #1653). OoTMM adds one more shared copy of the Lens of Truth, the
-  magic arrows, the ocarina buttons, several masks and the scale; this build leaves the spare out for now.
 - Quitting with a Majora's Mask item found in Ocarina of Time not yet sent (issue #1635) was tested by an automated
   quit and reload only, while the item waited for the item queue. An item held for a full cross-game outbox, which
   takes 2048 items waiting to cross, was tested without a running game only. Nobody has quit with an item waiting
@@ -614,7 +638,7 @@ names. (Refreshed 2026-11-09 at `bc09231c`, the code of `v0.5.0-alpha` plus PRs 
 - No issue ([#1170](https://github.com/penelopeduncan/redshipblueship/issues/1170) closed, by design): Link's House Cow shows available once everything needed to win Malon's race is held, as SoH's own Check Tracker shows it: the logic assumes the race can be won (PR [#1178](https://github.com/penelopeduncan/redshipblueship/pull/1178) checked it against upstream).
 - [#1157](https://github.com/penelopeduncan/redshipblueship/issues/1157) (after the alpha): Shuffle Jabber Nuts applies to Ocarina of Time only; Majora's Mask has no talking gate of its own.
 - [#1165](https://github.com/penelopeduncan/redshipblueship/issues/1165) (minor): stray fairies on Ocarina of Time's shelves and in its get-item cutscene are still figures (see the first line of this list).
-- [#1169](https://github.com/penelopeduncan/redshipblueship/issues/1169) (in progress): cross-game warp songs, as in OoTMM. In this build fourteen are offered, off by default, under Randomizer > Cross-Game > Cross-Game Songs: Song of Soaring (OoT), played in Hyrule as a child, and Minuet of Forest (MM) to Prelude of Light (MM), played in Termina, which take a child Link to the song's place in Hyrule (its warp pad, or where Shuffle Warp Songs sent it when the file was created); both games' logic count them. A warp song played in Termina is refused ("You can't use that song here") while Ocarina of Time's half is an adult, in a scene that forbids the Song of Soaring, or for a shuffled grotto destination before Ocarina of Time's tables are ready. The integration row IntMMWarpSongMinuet plays the Minuet in Majora's Mask and arrives in Hyrule; the other five songs and a shuffled destination are covered by ROM-free rows only. Since lane XW14 the seven shared variants (Shared Song of Soaring to Shared Prelude of Light) are offered too, off by default, each greyed until its song is added: under one the song is one item of both games, placed once, and named without "(OoT)" / "(MM)" in item messages and the trackers. Under Shuffle Songs: Off a shared warp song stays at its usual check (Sheik's songs with Sheik, the Song of Soaring in the Southern Swamp), and both games' logic count it once that check is reached; a started shared Minuet of Forest to Prelude of Light under Off is still credited to Majora's Mask only at that check ([#1552](https://github.com/penelopeduncan/redshipblueship/issues/1552)). The integration row IntMMWarpSongMinuetShared learns the Minuet in Ocarina of Time only and plays it in Majora's Mask; nobody has played a shared song by hand. Since lane XW11 the added songs have rows in the Combo Item Tracker and both check trackers count their warp travel; neither pause screen has a row for an added song. Three known gaps under a shared song's rule: Majora's Mask's logic does not credit a shared Minuet of Forest to Prelude of Light that the file starts with, and Ocarina of Time's logic does not credit a shared Song of Soaring that Majora's Mask's file starts with (under Shuffle Songs: Off only once the Southern Swamp check is reached), so a seed can be more conservative than it needs to be ([#1552](https://github.com/penelopeduncan/redshipblueship/issues/1552)); and the shared Gerudo, Skull and Spooky Masks still show "(MM)" after their names; and Ocarina of Time's hints, both spoiler logs and Majora's Mask's item tracker layout editor still name a shared warp song with its game's tag, for example "the Song of Soaring (OoT)" ([#1560](https://github.com/penelopeduncan/redshipblueship/issues/1560)); since fixed, they are named without the tag everywhere except the spoiler logs (issues #1560, #1688, #1698). Under Shuffle Songs: Song Locations the Song of Soaring (OoT) fits with Crossing Direction Both; with Crossing Direction set to Off or MM Items to OoT, the Song of Soaring (OoT) alone already needs an Ocarina of Time song shared or started, under Song Locations too, and under Dungeon Rewards it always does. Otherwise Generate refuses ("Not generated: too many songs for the song checks." or "... for the song spots.").
+- [#1169](https://github.com/penelopeduncan/redshipblueship/issues/1169) (in progress): cross-game warp songs, as in OoTMM. In this build fourteen are offered, off by default, under Randomizer > Cross-Game > Cross-Game Songs: Song of Soaring (OoT), played in Hyrule as a child, and Minuet of Forest (MM) to Prelude of Light (MM), played in Termina, which take a child Link to the song's place in Hyrule (its warp pad, or where Shuffle Warp Songs sent it when the file was created); both games' logic count them. A warp song played in Termina is refused ("You can't use that song here") while Ocarina of Time's half is an adult, in a scene that forbids the Song of Soaring, or for a shuffled grotto destination before Ocarina of Time's tables are ready. The integration row IntMMWarpSongMinuet plays the Minuet in Majora's Mask and arrives in Hyrule; the other five songs and a shuffled destination are covered by ROM-free rows only. Since lane XW14 the seven shared variants (Shared Song of Soaring to Shared Prelude of Light) are offered too, off by default, each greyed until its song is added: under one the song is one item of both games, placed once, and named without "(OoT)" / "(MM)" in item messages and the trackers. Under Shuffle Songs: Off a shared warp song stays at its usual check (Sheik's songs with Sheik, the Song of Soaring in the Southern Swamp), and both games' logic count it once that check is reached; a started shared Minuet of Forest to Prelude of Light is credited to Majora's Mask from the start ([#1552](https://github.com/penelopeduncan/redshipblueship/issues/1552)). The integration row IntMMWarpSongMinuetShared learns the Minuet in Ocarina of Time only and plays it in Majora's Mask; nobody has played a shared song by hand. Since lane XW11 the added songs have rows in the Combo Item Tracker and both check trackers count their warp travel; neither pause screen has a row for an added song. Three known gaps under a shared song's rule: Ocarina of Time's logic does not credit a shared Song of Soaring that Majora's Mask's file starts with (under Shuffle Songs: Off only once the Southern Swamp check is reached), so a seed can be more conservative than it needs to be ([#1552](https://github.com/penelopeduncan/redshipblueship/issues/1552)); and the shared Gerudo, Skull and Spooky Masks still show "(MM)" after their names; and Ocarina of Time's hints, both spoiler logs and Majora's Mask's item tracker layout editor still name a shared warp song with its game's tag, for example "the Song of Soaring (OoT)" ([#1560](https://github.com/penelopeduncan/redshipblueship/issues/1560)); since fixed, they are named without the tag everywhere except the spoiler logs (issues #1560, #1688, #1698). Under Shuffle Songs: Song Locations the Song of Soaring (OoT) fits with Crossing Direction Both; with Crossing Direction set to Off or MM Items to OoT, the Song of Soaring (OoT) alone already needs an Ocarina of Time song shared or started, under Song Locations too, and under Dungeon Rewards it always does. Otherwise Generate refuses ("Not generated: too many songs for the song checks." or "... for the song spots.").
 - No issue ([#1172](https://github.com/penelopeduncan/redshipblueship/issues/1172) closed, PR [#1213](https://github.com/penelopeduncan/redshipblueship/pull/1213)): Termina's dungeon key models are in `2ship.o2r`; the GitHub Actions builds carry them, and a locally staged tree needs the `Generate2ShipOtr` target run again, until when the keys keep their tinted vanilla model. A Majora's Mask key drawn in Hyrule keeps its current look. Nobody has seen the mask and fairy chests or the key models on screen.
 - No issue ([#1173](https://github.com/penelopeduncan/redshipblueship/issues/1173) closed, PR [#1212](https://github.com/penelopeduncan/redshipblueship/pull/1212)): a customised Non-Hookshotable Reticle colour (Cosmetics Editor) applies to Hyrule's Bow reticle but not to Termina's, which stays red; a follow-up. Nobody has seen the Termina hookshot reticle on screen.
 - No issue ([#1187](https://github.com/penelopeduncan/redshipblueship/issues/1187) closed): a file created before PR [#1181](https://github.com/penelopeduncan/redshipblueship/pull/1181) keeps its "No Hint" gossip stones (hints are saved with the file): create a new file.
@@ -1890,13 +1914,23 @@ Each Shared rule on Randomizer > Cross-Game (under Shared Items) is off by defau
   Song, the Song of Storms, the Song of Time, the magic arrows, the shared masks, the shields, the ocarina buttons
   and swimming, when their Shared option is on. The Kokiri Sword and bottles already did this. A later Majora's
   Mask sword copy still crosses.
-- **Starting with a shared item.** If you start with a shared item, the other game's logic does not count it yet,
-  so logic may expect a little less than you have (issue #1552). Play is not affected.
-- **A surplus copy under the plentiful pool.** With Plentiful, a shared item is placed once, as one copy for both
-  games. OoTMM places one more shared copy of some of them (issue #1653).
+- **Starting with a shared item.** If Ocarina of Time starts with a song, mask, magic arrow, shield or the Lens of
+  Truth that one of its Shared rules shares, Majora's Mask's logic counts it from the start (issue #1552). A Kokiri
+  Sword, a scale, wallets, bottles, bags, magic and other items shared by level or count that you start with are not
+  counted for the other game's logic yet, so logic may expect a little less than you have. Play is not affected. For a
+  started Hylian Shield that a Like Like eats, see the issue #1552 entry above.
+- **A surplus copy under the plentiful pool.** With Plentiful, the shared ocarina buttons, magic arrows, Lens of
+  Truth, the Goron Mask, Zora Mask, Bunny Hood, Keaton Mask, Mask of Truth, Blast Mask and Stone Mask, and the shared
+  songs under Shuffle Songs set to Anywhere get one extra copy, as in OoTMM, taken from the Plentiful game's own
+  spare: a shared Song of Soaring only with Majora's Mask's Plentiful Items on, the shared Sun's Song and Saria's
+  Song only with Ocarina of Time's Item Pool on Plentiful, and an item that Ocarina of Time starts with gets no second
+  copy. The second copy has no game tag and gives nothing new once you hold the item. Shared Shields, Shared Swim and
+  the Shared Gerudo, Skull and Spooky Masks get no extra shared copy; for Shared Swim OoTMM adds a shared scale, where
+  this build adds one more Ocarina of Time scale upgrade (issue #1653).
 - **Shields.** With Shared Shields on, a Mirror Shield found in Termina before any Hero's Shield also gives Ocarina of
-  Time the Hylian Shield, Ocarina of Time's own Hylian Shield stays in the pool beside the shared one, and the Item
-  Tracker lists each game's shield in its own section rather than once under Shared.
+  Time the Hylian Shield, Ocarina of Time's own Hylian Shield stays in the pool beside the shared one unless Ocarina of
+  Time starts with the Hylian Shield, when neither copy is placed (issue #1552), and the Item Tracker lists each
+  game's shield in its own section rather than once under Shared.
 - **Bottles.** Shared Bottles shares the bottle count up to Ocarina of Time's four, with each bottle's contents kept
   per game, so Majora's Mask's fifth and sixth bottle slots stay empty. OoTMM's sharedBottles shares six bottles with
   their contents; the difference is deliberate and open to the operator (PR [#1094](https://github.com/penelopeduncan/redshipblueship/pull/1094)).
