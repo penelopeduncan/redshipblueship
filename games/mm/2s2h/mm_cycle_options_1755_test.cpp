@@ -55,12 +55,12 @@ constexpr const char* kScarecrowKey = "gEnhancements.Cycle.DoNotResetScarecrowSo
 constexpr const char* kTingleKey = "gEnhancements.Cycle.TingleAlwaysInClockTown";
 constexpr size_t kScarecrowSongLen = sizeof(gSaveContext.save.saveInfo.scarecrowSpawnSong);
 
-#define CO1755_ASSERT(cond, code, msg)                                                                            \
-    do {                                                                                                          \
-        if (!(cond)) {                                                                                            \
+#define CO1755_ASSERT(cond, code, msg)                                                                         \
+    do {                                                                                                       \
+        if (!(cond)) {                                                                                         \
             printf("[TEST] mm-cycle-options-1755: FAIL(%d): %s (%s:%d)\n", (code), (msg), __FILE__, __LINE__); \
-            return (code);                                                                                        \
-        }                                                                                                         \
+            return (code);                                                                                     \
+        }                                                                                                      \
     } while (0)
 
 void FlushCycleAndTingleHooks() {
@@ -218,8 +218,7 @@ int Run() {
                   "leg 3: Scarecrow on must preserve saveInfo.scarecrowSpawnSong");
     CO1755_ASSERT(memcmp(MM_gScarecrowSpawnSongPtr, pattern, kScarecrowSongLen) == 0, 9,
                   "leg 3: Scarecrow on must copy song into MM_gScarecrowSpawnSongPtr");
-    CO1755_ASSERT(CHECK_WEEKEVENTREG(WEEKEVENTREG_79_08), 10,
-                  "leg 3: Scarecrow on must preserve WEEKEVENTREG_79_08");
+    CO1755_ASSERT(CHECK_WEEKEVENTREG(WEEKEVENTREG_79_08), 10, "leg 3: Scarecrow on must preserve WEEKEVENTREG_79_08");
 
     armScarecrowCycle(false);
     PlaySongOfTime();
