@@ -53,14 +53,14 @@ extern PlayState* OoT_gPlayState;
 
 namespace {
 
-#define ITH_ASSERT(cond, ...)                                           \
-    do {                                                                \
-        if (!(cond)) {                                                  \
-            printf("[TEST] FAIL (oot-items-text-hookify): ");           \
-            printf(__VA_ARGS__);                                        \
-            printf(" (%s:%d)\n", __FILE__, __LINE__);                   \
-            return 1;                                                   \
-        }                                                               \
+#define ITH_ASSERT(cond, ...)                                 \
+    do {                                                      \
+        if (!(cond)) {                                        \
+            printf("[TEST] FAIL (oot-items-text-hookify): "); \
+            printf(__VA_ARGS__);                              \
+            printf(" (%s:%d)\n", __FILE__, __LINE__);         \
+            return 1;                                         \
+        }                                                     \
     } while (0)
 
 const char* const kBlueFireKey = CVAR_ENHANCEMENT("BlueFireArrows");
@@ -88,17 +88,10 @@ struct SiteExpect {
 };
 
 const SiteExpect kSites[] = {
-    { kBlueFireFile, "*", 1 },
-    { kBlueFireFile, "IS_RANDO", 1 },
-    { kBlueFireFile, kBlueFireKey, 1 },
-    { kReticlesFile, "*", 1 },
-    { kReticlesFile, kBowReticleKey, 1 },
-    { kReticlesFile, kBoomerangReticleKey, 1 },
-    { kTextSpeedFile, "*", 1 },
-    { kTextSpeedFile, kTextSpeedKey, 1 },
-    { kTextSpeedFile, kSlowTextSpeedKey, 1 },
-    { kBetterOwlFile, "*", 1 },
-    { kBetterOwlFile, kBetterOwlKey, 1 },
+    { kBlueFireFile, "*", 1 },  { kBlueFireFile, "IS_RANDO", 1 },     { kBlueFireFile, kBlueFireKey, 1 },
+    { kReticlesFile, "*", 1 },  { kReticlesFile, kBowReticleKey, 1 }, { kReticlesFile, kBoomerangReticleKey, 1 },
+    { kTextSpeedFile, "*", 1 }, { kTextSpeedFile, kTextSpeedKey, 1 }, { kTextSpeedFile, kSlowTextSpeedKey, 1 },
+    { kBetterOwlFile, "*", 1 }, { kBetterOwlFile, kBetterOwlKey, 1 },
 };
 
 PlayState sPlay;
@@ -163,9 +156,9 @@ void BeginLeg() {
 
 size_t ReticleHookCount() {
     GameInteractor_Should(VB_DRAW_ADDITIONAL_RETICLES, false, &sPlayer);
-    return GameInteractor::RegisteredGameHooks<GameInteractor::OnVanillaBehavior>::functionsForID
-        [VB_DRAW_ADDITIONAL_RETICLES]
-            .size();
+    return GameInteractor::RegisteredGameHooks<
+               GameInteractor::OnVanillaBehavior>::functionsForID[VB_DRAW_ADDITIONAL_RETICLES]
+        .size();
 }
 
 int CheckOffLeg(const char* label) {
@@ -178,24 +171,21 @@ int CheckOffLeg(const char* label) {
     sPlay.msgCtx.textId = 0x2066;
     sPlay.msgCtx.choiceIndex = 0;
 
-    ITH_ASSERT(!GameInteractor_Should(VB_BG_ICE_SHELTER_MELT, false, &sShelter),
-               "%s: VB_BG_ICE_SHELTER_MELT changed", label);
+    ITH_ASSERT(!GameInteractor_Should(VB_BG_ICE_SHELTER_MELT, false, &sShelter), "%s: VB_BG_ICE_SHELTER_MELT changed",
+               label);
     ITH_ASSERT(GameInteractor_Should(VB_DRAW_ADDITIONAL_RETICLES, true, &sPlayer),
                "%s: VB_DRAW_ADDITIONAL_RETICLES(true) changed", label);
     ITH_ASSERT(!GameInteractor_Should(VB_DRAW_ADDITIONAL_RETICLES, false, &sPlayer),
                "%s: VB_DRAW_ADDITIONAL_RETICLES(false) changed", label);
-    ITH_ASSERT(!GameInteractor_Should(VB_ENABLE_QUICKTEXT, false, 10),
-               "%s: VB_ENABLE_QUICKTEXT(false) changed", label);
-    ITH_ASSERT(GameInteractor_Should(VB_ENABLE_QUICKTEXT, true, 10),
-               "%s: VB_ENABLE_QUICKTEXT(true) changed", label);
+    ITH_ASSERT(!GameInteractor_Should(VB_ENABLE_QUICKTEXT, false, 10), "%s: VB_ENABLE_QUICKTEXT(false) changed", label);
+    ITH_ASSERT(GameInteractor_Should(VB_ENABLE_QUICKTEXT, true, 10), "%s: VB_ENABLE_QUICKTEXT(true) changed", label);
     ITH_ASSERT(!GameInteractor_Should(VB_FIX_TEXT_SPEED_SOFTLOCK, false, 9),
                "%s: VB_FIX_TEXT_SPEED_SOFTLOCK(false) changed", label);
     ITH_ASSERT(GameInteractor_Should(VB_FIX_TEXT_SPEED_SOFTLOCK, true, 15),
                "%s: VB_FIX_TEXT_SPEED_SOFTLOCK(true) changed", label);
-    ITH_ASSERT(!GameInteractor_Should(VB_TEXT_CRAWL_FASTER, false, 10),
-               "%s: VB_TEXT_CRAWL_FASTER(false) changed", label);
-    ITH_ASSERT(!GameInteractor_Should(VB_OWL_CHOOSE_BETTER, false),
-               "%s: VB_OWL_CHOOSE_BETTER(false) changed", label);
+    ITH_ASSERT(!GameInteractor_Should(VB_TEXT_CRAWL_FASTER, false, 10), "%s: VB_TEXT_CRAWL_FASTER(false) changed",
+               label);
+    ITH_ASSERT(!GameInteractor_Should(VB_OWL_CHOOSE_BETTER, false), "%s: VB_OWL_CHOOSE_BETTER(false) changed", label);
 
     ITH_ASSERT(sPlay.msgCtx.textDrawPos == 12 && sPlay.msgCtx.textDelay == 2 && sPlay.msgCtx.textDelayTimer == 5 &&
                    sPlay.msgCtx.decodedTextLen == 40 && sPlay.msgCtx.msgMode == MSGMODE_TEXT_DISPLAYING &&
@@ -245,8 +235,7 @@ int RunLegs() {
     ResetFixtures();
     sHitInfo.toucher.dmgFlags = DMG_ARROW_FIRE;
     sShelter.cylinder1.info.acHitInfo = &sHitInfo;
-    ITH_ASSERT(!GameInteractor_Should(VB_BG_ICE_SHELTER_MELT, false, &sShelter),
-               "(1d): DMG_ARROW_FIRE melted red ice");
+    ITH_ASSERT(!GameInteractor_Should(VB_BG_ICE_SHELTER_MELT, false, &sShelter), "(1d): DMG_ARROW_FIRE melted red ice");
 
     // (2) Reticles
     BeginLeg();
@@ -302,8 +291,7 @@ int RunLegs() {
                "(3): slow crawl timer 5 expected true and 2");
 
     sPlay.msgCtx.textDelayTimer = 0;
-    ITH_ASSERT(!GameInteractor_Should(VB_TEXT_CRAWL_FASTER, false, 10),
-               "(3): slow crawl timer 0 expected false");
+    ITH_ASSERT(!GameInteractor_Should(VB_TEXT_CRAWL_FASTER, false, 10), "(3): slow crawl timer 0 expected false");
 
     sPlay.msgCtx.msgMode = MSGMODE_TEXT_DISPLAYING;
     sPlay.msgCtx.textDrawPos = 12;
