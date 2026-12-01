@@ -1666,8 +1666,8 @@ extern "C" int MM_PairedProfile_RunHeadless(void) {
 //  (c') the production mask, keys on: both rows 1 and (a)'s both-rules digest. RED if
 //      the two bits go back into RSBS_XITEM2_HIDDEN.
 //  (h) DefaultWorldUnmoved: keys unset, at the pre-stage-C level and on the production
-//      mask: the default digest, rows 0/0, the resolved word 0 and one fingerprint
-//      over it. RED if 2d forces without the word's bit.
+//      mask: the default digest, rows 0/0 and the resolved word 0, the stamp inputs
+//      the reveal could move. RED if 2d forces without the word's bit.
 //  (d) MM's own key is never written by (a)-(g).
 //  (e) a half made with both rules off matches with the rules off.
 //  (f) a stale frozen record: frozen rule-on with the keys off folds 0, frozen
@@ -1815,27 +1815,24 @@ int SsrcRunLegs() {
 
     // ---- (h) DefaultWorldUnmoved: with both keys unset the reveal moves nothing --
     // At the mask before #1587 stage C and at the production mask: MM's digest is
-    // the rules-off default, both rows 0, the resolved word 0, and the combo
-    // fingerprint over that resolved word equal across the two. The fingerprint
-    // formula is pinned over fixed inputs by SharedSunSariaRule leg 4 and
-    // RulesOffGoldensUnchanged; a generated default world's placements by
+    // the rules-off default, both rows 0 and the resolved second word 0. Those are
+    // the stamp inputs this stage could move: the fingerprint is a pure function
+    // of them (Combo_ComputeComboSettingsHashEx2), and with the word 0 it folds no
+    // second-word term, which SharedSunSariaRule leg 4 and RulesOffGoldensUnchanged
+    // pin over fixed inputs; a generated default world's placements are pinned by
     // GoldenSeedDigestDefault and GoldenPairedAttemptDigest.
     {
         SsrcSetKeys(false, false);
-        ComboSettingsRecord defaults;
-        Combo_ComboSettingsDefaults(&defaults);
         const int levels[2] = { RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN, RSBS_XITEM2_REVEAL_NONE };
-        uint32_t fingerprint[2] = { 0, 0 };
         for (int l = 0; l < 2; l++) {
             Combo_ComboItemRules2RevealForTest(levels[l]);
             SsrcCarrier();
             const uint32_t digest = SsrcResolve(&sun, &saria);
             const uint32_t word = Combo_ResolveComboItemRules2();
-            fingerprint[l] = Combo_ComputeComboSettingsHashEx2(&defaults, NULL, word, 0x5EED0411u, digest);
             printf("[TEST] mm-shared-song-row-coupled (h) keys unset at reveal level %d: rows %u/%u, digest %08X "
-                   "(default %08X), word %08X, fingerprint %08X\n",
+                   "(default %08X), word %08X\n",
                    levels[l], (unsigned)sun, (unsigned)saria, (unsigned)digest, (unsigned)defaultDigest,
-                   (unsigned)word, (unsigned)fingerprint[l]);
+                   (unsigned)word);
             if (sun != 0 || saria != 0 || digest != defaultDigest || word != 0u) {
                 Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_ALL);
                 return Fail(315,
@@ -1846,12 +1843,6 @@ int SsrcRunLegs() {
             }
         }
         Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_ALL);
-        if (fingerprint[0] != fingerprint[1]) {
-            return Fail(316,
-                        "(h) a default world's fingerprint is %08X before the reveal and %08X after: a default "
-                        "world moved",
-                        (unsigned)fingerprint[0], (unsigned)fingerprint[1]);
-        }
     }
 
     // ---- (f) a stale frozen record never decides ----------------------------
