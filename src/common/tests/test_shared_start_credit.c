@@ -229,10 +229,10 @@ TestResult Test_SharedStartCredit(void) {
                   counted, n);
         SSC_CHECK(n == 2 && SscIsMM(out[0], mmEpona) && SscIsMM(out[1], mmMinuet),
                   "(3) the credits are not the first word's then the second's");
-        SharedItem small[1];
-        memset(small, 0xA5, sizeof(small));
-        const int refused = Combo_SingleBag_StartedSharedCredits(small, 1);
-        SSC_CHECK(refused == -1 && small[0].id == (uint16_t)0xA5A5u,
+        SharedItem tooSmall[1];
+        memset(tooSmall, 0xA5, sizeof(tooSmall));
+        const int refused = Combo_SingleBag_StartedSharedCredits(tooSmall, 1);
+        SSC_CHECK(refused == -1 && tooSmall[0].id == (uint16_t)0xA5A5u,
                   "(3) a buffer smaller than the buildable credits must be refused (-1, nothing written), got %d",
                   refused);
     }

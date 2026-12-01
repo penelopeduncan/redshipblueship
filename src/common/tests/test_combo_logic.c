@@ -4910,12 +4910,12 @@ struct ClStartCreditGuard {
 
 } // namespace
 
-static int sClsFailures;
-#define CLS_CHECK(cond, msg)                                                \
+static int sClStartFailures;
+#define CLSTART_CHECK(cond, msg)                                            \
     do {                                                                    \
         if (!(cond)) {                                                      \
             printf("[TEST] FAIL: %s (%s:%d)\n", (msg), __FILE__, __LINE__); \
-            sClsFailures++;                                                 \
+            sClStartFailures++;                                             \
         }                                                                   \
     } while (0)
 
@@ -4924,7 +4924,7 @@ TestResult Test_ComboLogicStartCredit(void) {
            "seeding, behind OoT's crossing gate, MM-origin only (#1552)\n");
     const uint8_t O = (uint8_t)GAME_OOT;
     const uint8_t M = (uint8_t)GAME_MM;
-    sClsFailures = 0;
+    sClStartFailures = 0;
     ClStartCreditGuard guard;
     (void)Combo_Logic_SetStartCredits(NULL, 0);
     ClUninstall();
@@ -4936,112 +4936,115 @@ TestResult Test_ComboLogicStartCredit(void) {
         ComboLogicRoundResult none;
         const int rcNone = ClStartCreditRound(&none);
         const int assumesNone = ClPairAssumeCalls(&gClMM, kMmStartSong);
-        CLS_CHECK(Combo_Logic_SetStartCredits(&mmSong, 1) == 1, "(1) one credit is set");
+        CLSTART_CHECK(Combo_Logic_SetStartCredits(&mmSong, 1) == 1, "(1) one credit is set");
         ComboLogicRoundResult r;
         const int rc = ClStartCreditRound(&r);
         printf("[TEST] (1) unstarted: rc %d, MM assumes %d, goalMM %d; started: rc %d, MM assumes %d, iterations %d, "
                "goalMM %d, candidates MM %d, travel to OoT %02X (expected 0 0 0; 0 1 >=2 1 1 02)\n",
                rcNone, assumesNone, none.goalMM, rc, ClPairAssumeCalls(&gClMM, kMmStartSong), r.iterations, r.goalMM,
                r.candidatesMM, (unsigned)r.travelToOoT);
-        CLS_CHECK(rcNone == RSBS_COMBO_LOGIC_OK && assumesNone == 0 && none.goalMM == 0 && none.candidatesMM == 0,
-                  "(1) with no start credit MM's engine was handed the song or proved its half");
-        CLS_CHECK(rc == RSBS_COMBO_LOGIC_OK && ClPairAssumeCalls(&gClMM, kMmStartSong) == 1 && r.iterations >= 2,
-                  "(1) MM's engine was not handed exactly ONE copy over a round of several alternations");
-        CLS_CHECK(r.goalMM == 1 && r.goalExpression == 1 && r.candidatesMM == 1,
-                  "(1) the start credit did not prove MM's half or open MM's song-gated host");
-        CLS_CHECK((r.travelToOoT & kClStartTravelBit) != 0u,
-                  "(1) MM's travel fact for the started song did not reach OoT's engine");
-        CLS_CHECK(ClPairAssumeCalls(&gClOoT, kOotSword) == 0, "(1) OoT's engine must never be handed a start credit");
-        CLS_CHECK(ClContractClean(), "(1) no engine saw the other game's id");
+        CLSTART_CHECK(rcNone == RSBS_COMBO_LOGIC_OK && assumesNone == 0 && none.goalMM == 0 && none.candidatesMM == 0,
+                      "(1) with no start credit MM's engine was handed the song or proved its half");
+        CLSTART_CHECK(rc == RSBS_COMBO_LOGIC_OK && ClPairAssumeCalls(&gClMM, kMmStartSong) == 1 && r.iterations >= 2,
+                      "(1) MM's engine was not handed exactly ONE copy over a round of several alternations");
+        CLSTART_CHECK(r.goalMM == 1 && r.goalExpression == 1 && r.candidatesMM == 1,
+                      "(1) the start credit did not prove MM's half or open MM's song-gated host");
+        CLSTART_CHECK((r.travelToOoT & kClStartTravelBit) != 0u,
+                      "(1) MM's travel fact for the started song did not reach OoT's engine");
+        CLSTART_CHECK(ClPairAssumeCalls(&gClOoT, kOotSword) == 0,
+                      "(1) OoT's engine must never be handed a start credit");
+        CLSTART_CHECK(ClContractClean(), "(1) no engine saw the other game's id");
     }
 
     // ---- (2) THE GATE: OoT's crossing closed opens nothing in MM ---------------
     {
         ClBuildStartCreditWorld();
         gClOoT.crossingRequires = kClNeverBit;
-        CLS_CHECK(Combo_Logic_SetStartCredits(&mmSong, 1) == 1, "(2) one credit is set");
+        CLSTART_CHECK(Combo_Logic_SetStartCredits(&mmSong, 1) == 1, "(2) one credit is set");
         ComboLogicRoundResult r;
         const int rc = ClStartCreditRound(&r);
         printf("[TEST] (2) OoT crossing closed: rc %d, MM assumes %d, goalMM %d, candidates MM %d, travel to OoT %02X "
                "(expected 0, 1, 0, 0, 00)\n",
                rc, ClPairAssumeCalls(&gClMM, kMmStartSong), r.goalMM, r.candidatesMM, (unsigned)r.travelToOoT);
-        CLS_CHECK(rc == RSBS_COMBO_LOGIC_OK && r.goalMM == 0 && r.candidatesMM == 0 && r.travelToOoT == 0u,
-                  "(2) the start credit opened an MM fact while OoT's crossing was closed: the runtime delivers the "
-                  "start only at MM's first arrival");
+        CLSTART_CHECK(
+            rc == RSBS_COMBO_LOGIC_OK && r.goalMM == 0 && r.candidatesMM == 0 && r.travelToOoT == 0u,
+            "(2) the start credit opened an MM fact while OoT's crossing was closed: the runtime delivers the "
+            "start only at MM's first arrival");
     }
 
     // ---- (3) REFUSALS: nothing changes ------------------------------------------
     {
-        CLS_CHECK(Combo_Logic_SetStartCredits(&mmSong, 1) == 1, "(3) one credit is set");
+        CLSTART_CHECK(Combo_Logic_SetStartCredits(&mmSong, 1) == 1, "(3) one credit is set");
         const SharedItem ootItem = ClStartItem(O, kOotSword);
-        CLS_CHECK(Combo_Logic_SetStartCredits(&ootItem, 1) == -1,
-                  "(3) an OoT-origin credit must be refused: an MM start reaches OoT only after an MM arrival");
+        CLSTART_CHECK(Combo_Logic_SetStartCredits(&ootItem, 1) == -1,
+                      "(3) an OoT-origin credit must be refused: an MM start reaches OoT only after an MM arrival");
         const SharedItem noGame = ClStartItem((uint8_t)GAME_NONE, kMmStartSong);
-        CLS_CHECK(Combo_Logic_SetStartCredits(&noGame, 1) == -1, "(3) a credit of no game must be refused");
+        CLSTART_CHECK(Combo_Logic_SetStartCredits(&noGame, 1) == -1, "(3) a credit of no game must be refused");
         const SharedItem mixed[2] = { mmSong, ootItem };
-        CLS_CHECK(Combo_Logic_SetStartCredits(mixed, 2) == -1, "(3) a list holding one OoT credit must be refused");
-        CLS_CHECK(Combo_Logic_SetStartCredits(NULL, 1) == -1, "(3) NULL with a positive count must be refused");
-        CLS_CHECK(Combo_Logic_SetStartCredits(&mmSong, -1) == -1, "(3) a negative count must be refused");
+        CLSTART_CHECK(Combo_Logic_SetStartCredits(mixed, 2) == -1, "(3) a list holding one OoT credit must be refused");
+        CLSTART_CHECK(Combo_Logic_SetStartCredits(NULL, 1) == -1, "(3) NULL with a positive count must be refused");
+        CLSTART_CHECK(Combo_Logic_SetStartCredits(&mmSong, -1) == -1, "(3) a negative count must be refused");
         static SharedItem many[RSBS_COMBO_LOGIC_START_CREDIT_CAP + 1];
         for (int i = 0; i < RSBS_COMBO_LOGIC_START_CREDIT_CAP + 1; ++i) {
             many[i] = mmSong;
         }
-        CLS_CHECK(Combo_Logic_SetStartCredits(many, RSBS_COMBO_LOGIC_START_CREDIT_CAP + 1) == -1,
-                  "(3) more credits than the cap must be refused");
+        CLSTART_CHECK(Combo_Logic_SetStartCredits(many, RSBS_COMBO_LOGIC_START_CREDIT_CAP + 1) == -1,
+                      "(3) more credits than the cap must be refused");
         SharedItem got;
         memset(&got, 0, sizeof(got));
-        CLS_CHECK(Combo_Logic_StartCreditCount() == 1 && Combo_Logic_StartCreditAt(0, &got) && got.originGame == M &&
-                      got.id == kMmStartSong,
-                  "(3) a refused call changed the credits in force");
-        CLS_CHECK(!Combo_Logic_StartCreditAt(1, &got) && !Combo_Logic_StartCreditAt(-1, &got) &&
-                      !Combo_Logic_StartCreditAt(0, NULL),
-                  "(3) an out-of-range or NULL read must answer false");
-        CLS_CHECK(Combo_Logic_SetStartCredits(many, RSBS_COMBO_LOGIC_START_CREDIT_CAP) ==
-                      RSBS_COMBO_LOGIC_START_CREDIT_CAP,
-                  "(3) exactly the cap must be accepted");
+        CLSTART_CHECK(Combo_Logic_StartCreditCount() == 1 && Combo_Logic_StartCreditAt(0, &got) &&
+                          got.originGame == M && got.id == kMmStartSong,
+                      "(3) a refused call changed the credits in force");
+        CLSTART_CHECK(!Combo_Logic_StartCreditAt(1, &got) && !Combo_Logic_StartCreditAt(-1, &got) &&
+                          !Combo_Logic_StartCreditAt(0, NULL),
+                      "(3) an out-of-range or NULL read must answer false");
+        CLSTART_CHECK(Combo_Logic_SetStartCredits(many, RSBS_COMBO_LOGIC_START_CREDIT_CAP) ==
+                          RSBS_COMBO_LOGIC_START_CREDIT_CAP,
+                      "(3) exactly the cap must be accepted");
         (void)Combo_Logic_SetStartCredits(NULL, 0);
     }
 
     // ---- (4) AN INPUT OF THE WORLD: kept by the reset, cleared by NULL, 0 --------
     {
         ClBuildStartCreditWorld();
-        CLS_CHECK(Combo_Logic_SetStartCredits(&mmSong, 1) == 1, "(4) one credit is set");
+        CLSTART_CHECK(Combo_Logic_SetStartCredits(&mmSong, 1) == 1, "(4) one credit is set");
         Combo_Logic_ResetPlacements(); // directly: ClInstall would clear it
         ComboLogicRoundResult r;
         const int rc = ClStartCreditRound(&r);
         printf("[TEST] (4) after the reset: count %d, rc %d, MM assumes %d, goalMM %d (expected 1, 0, 1, 1)\n",
                Combo_Logic_StartCreditCount(), rc, ClPairAssumeCalls(&gClMM, kMmStartSong), r.goalMM);
-        CLS_CHECK(Combo_Logic_StartCreditCount() == 1 && rc == RSBS_COMBO_LOGIC_OK &&
-                      ClPairAssumeCalls(&gClMM, kMmStartSong) == 1 && r.goalMM == 1,
-                  "(4) Combo_Logic_ResetPlacements dropped a start credit: a fill retry would lose MM's started half");
-        CLS_CHECK(Combo_Logic_SetStartCredits(NULL, 0) == 0 && Combo_Logic_StartCreditCount() == 0,
-                  "(4) NULL with 0 must clear the credits");
+        CLSTART_CHECK(
+            Combo_Logic_StartCreditCount() == 1 && rc == RSBS_COMBO_LOGIC_OK &&
+                ClPairAssumeCalls(&gClMM, kMmStartSong) == 1 && r.goalMM == 1,
+            "(4) Combo_Logic_ResetPlacements dropped a start credit: a fill retry would lose MM's started half");
+        CLSTART_CHECK(Combo_Logic_SetStartCredits(NULL, 0) == 0 && Combo_Logic_StartCreditCount() == 0,
+                      "(4) NULL with 0 must clear the credits");
         const int rcCleared = ClStartCreditRound(&r);
-        CLS_CHECK(rcCleared == RSBS_COMBO_LOGIC_OK && ClPairAssumeCalls(&gClMM, kMmStartSong) == 0 && r.goalMM == 0,
-                  "(4) a cleared start credit was still delivered");
-        CLS_CHECK(Combo_Logic_SetStartCredits(&mmSong, 1) == 1, "(4) one credit is set again");
+        CLSTART_CHECK(rcCleared == RSBS_COMBO_LOGIC_OK && ClPairAssumeCalls(&gClMM, kMmStartSong) == 0 && r.goalMM == 0,
+                      "(4) a cleared start credit was still delivered");
+        CLSTART_CHECK(Combo_Logic_SetStartCredits(&mmSong, 1) == 1, "(4) one credit is set again");
         Combo_SingleBag_Forget();
-        CLS_CHECK(Combo_Logic_StartCreditCount() == 0,
-                  "(4) Combo_SingleBag_Forget left the start credits in force for the next world");
+        CLSTART_CHECK(Combo_Logic_StartCreditCount() == 0,
+                      "(4) Combo_SingleBag_Forget left the start credits in force for the next world");
     }
 
     // ---- (5) A START IS NO HOST: a forbidden-host round still delivers it -------
     {
         ClBuildStartCreditWorld();
-        CLS_CHECK(Combo_Logic_SetStartCredits(&mmSong, 1) == 1, "(5) one credit is set");
+        CLSTART_CHECK(Combo_Logic_SetStartCredits(&mmSong, 1) == 1, "(5) one credit is set");
         memset(gClMM.assumeCalls, 0, sizeof(gClMM.assumeCalls));
         const ComboLogicHostRef forbid[2] = { ClHostRef(O, 10), ClHostRef(M, 20) };
         ComboLogicRoundResult r;
         const int rc = ClRunForbidden(forbid, 2, &r);
         printf("[TEST] (5) every host forbidden: rc %d, MM assumes %d, goalMM %d (expected 0, 1, 1)\n", rc,
                ClPairAssumeCalls(&gClMM, kMmStartSong), r.goalMM);
-        CLS_CHECK(rc == RSBS_COMBO_LOGIC_OK && ClPairAssumeCalls(&gClMM, kMmStartSong) == 1 && r.goalMM == 1,
-                  "(5) a forbidden host withheld the start credit: a start is held, not found");
-        CLS_CHECK(ClContractClean(), "(5) no engine saw the other game's id");
+        CLSTART_CHECK(rc == RSBS_COMBO_LOGIC_OK && ClPairAssumeCalls(&gClMM, kMmStartSong) == 1 && r.goalMM == 1,
+                      "(5) a forbidden host withheld the start credit: a start is held, not found");
+        CLSTART_CHECK(ClContractClean(), "(5) no engine saw the other game's id");
     }
 
-    printf("[TEST] combo-logic-start-credit: %s\n", sClsFailures == 0 ? "PASS" : "FAIL");
-    return sClsFailures == 0 ? TEST_PASS : TEST_FAIL;
+    printf("[TEST] combo-logic-start-credit: %s\n", sClStartFailures == 0 ? "PASS" : "FAIL");
+    return sClStartFailures == 0 ? TEST_PASS : TEST_FAIL;
 }
 
 // ============================================================================
