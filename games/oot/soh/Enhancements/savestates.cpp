@@ -54,6 +54,7 @@ extern "C" void EnZf_SaveState(SaveStateCtx* ctx);
 extern "C" void EnZl3_SaveState(SaveStateCtx* ctx);
 extern "C" void ObjectKankyo_SaveState(SaveStateCtx* ctx);
 extern "C" void EnHeishi1_SaveState(SaveStateCtx* ctx);
+extern "C" void Player_SaveState(SaveStateCtx* ctx);
 
 extern "C" void Matrix_SaveState(SaveStateCtx* ctx);
 extern "C" void Lights_SaveState(SaveStateCtx* ctx);
@@ -181,31 +182,7 @@ typedef struct SaveStateInfo {
     std::unique_ptr<uint8_t[]> enZl3State;
     std::unique_ptr<uint8_t[]> objectKankyoState;
     std::unique_ptr<uint8_t[]> enHeishi1State;
-
-    // z_player
-    s32 D_80858AA0_copy;
-    s32 OoT_sSavedCurrentMask_copy;
-    Vec3f OoT_sInteractWallCheckResult_copy;
-    Input* sControlInput_copy;
-    u32 OoT_sNoclipEnabled_copy;
-    f32 OoT_sControlStickMagnitude_copy;
-    s16 OoT_sControlStickAngle_copy;
-    s16 OoT_sControlStickWorldYaw_copy;
-    s32 OoT_sUpperBodyIsBusy_copy;
-    s32 sFloorType_copy;
-    f32 OoT_sWaterSpeedFactor_copy;
-    f32 OoT_sInvWaterSpeedFactor_copy;
-    u32 sTouchedWallFlags_copy;
-    u32 sConveyorSpeed_copy;
-    s16 sIsFloorConveyor_copy;
-    s16 sConveyorYaw_copy;
-    f32 sYDistToFloor_copy;
-    s32 OoT_sPrevFloorProperty_copy;
-    s32 OoT_sShapeYawToTouchedWall_copy;
-    s32 OoT_sWorldYawToTouchedWall_copy;
-    s16 sFloorShapePitch_copy;
-    s32 sUseHeldItem_copy;
-    s32 sHeldItemButtonIsHeldDown_copy;
+    std::unique_ptr<uint8_t[]> playerState;
 
     // code_800EC960 extra (#1769)
     OcarinaNote sOcarinaSongs_memoryGame_copy[20];
@@ -423,30 +400,7 @@ void SaveState::SaveOverlayStaticData(void) {
     SaveOverlayState(info->enZl3State, EnZl3_SaveState);
     SaveOverlayState(info->objectKankyoState, ObjectKankyo_SaveState);
     SaveOverlayState(info->enHeishi1State, EnHeishi1_SaveState);
-
-    info->D_80858AA0_copy = D_80858AA0;
-    info->OoT_sSavedCurrentMask_copy = OoT_sSavedCurrentMask;
-    info->OoT_sInteractWallCheckResult_copy = OoT_sInteractWallCheckResult;
-    info->sControlInput_copy = sControlInput;
-    info->OoT_sNoclipEnabled_copy = OoT_sNoclipEnabled;
-    info->OoT_sControlStickMagnitude_copy = OoT_sControlStickMagnitude;
-    info->OoT_sControlStickAngle_copy = OoT_sControlStickAngle;
-    info->OoT_sControlStickWorldYaw_copy = OoT_sControlStickWorldYaw;
-    info->OoT_sUpperBodyIsBusy_copy = OoT_sUpperBodyIsBusy;
-    info->sFloorType_copy = sFloorType;
-    info->OoT_sWaterSpeedFactor_copy = OoT_sWaterSpeedFactor;
-    info->OoT_sInvWaterSpeedFactor_copy = OoT_sInvWaterSpeedFactor;
-    info->sTouchedWallFlags_copy = sTouchedWallFlags;
-    info->sConveyorSpeed_copy = sConveyorSpeed;
-    info->sIsFloorConveyor_copy = sIsFloorConveyor;
-    info->sConveyorYaw_copy = sConveyorYaw;
-    info->sYDistToFloor_copy = sYDistToFloor;
-    info->OoT_sPrevFloorProperty_copy = OoT_sPrevFloorProperty;
-    info->OoT_sShapeYawToTouchedWall_copy = OoT_sShapeYawToTouchedWall;
-    info->OoT_sWorldYawToTouchedWall_copy = OoT_sWorldYawToTouchedWall;
-    info->sFloorShapePitch_copy = sFloorShapePitch;
-    info->sUseHeldItem_copy = sUseHeldItem;
-    info->sHeldItemButtonIsHeldDown_copy = sHeldItemButtonIsHeldDown;
+    SaveOverlayState(info->playerState, Player_SaveState);
 }
 
 void SaveState::LoadOverlayStaticData(void) {
@@ -492,30 +446,7 @@ void SaveState::LoadOverlayStaticData(void) {
     LoadOverlayState(info->enZl3State, EnZl3_SaveState);
     LoadOverlayState(info->objectKankyoState, ObjectKankyo_SaveState);
     LoadOverlayState(info->enHeishi1State, EnHeishi1_SaveState);
-
-    D_80858AA0 = info->D_80858AA0_copy;
-    OoT_sSavedCurrentMask = info->OoT_sSavedCurrentMask_copy;
-    OoT_sInteractWallCheckResult = info->OoT_sInteractWallCheckResult_copy;
-    sControlInput = info->sControlInput_copy;
-    OoT_sNoclipEnabled = info->OoT_sNoclipEnabled_copy;
-    OoT_sControlStickMagnitude = info->OoT_sControlStickMagnitude_copy;
-    OoT_sControlStickAngle = info->OoT_sControlStickAngle_copy;
-    OoT_sControlStickWorldYaw = info->OoT_sControlStickWorldYaw_copy;
-    OoT_sUpperBodyIsBusy = info->OoT_sUpperBodyIsBusy_copy;
-    sFloorType = info->sFloorType_copy;
-    OoT_sWaterSpeedFactor = info->OoT_sWaterSpeedFactor_copy;
-    OoT_sInvWaterSpeedFactor = info->OoT_sInvWaterSpeedFactor_copy;
-    sTouchedWallFlags = info->sTouchedWallFlags_copy;
-    sConveyorSpeed = info->sConveyorSpeed_copy;
-    sIsFloorConveyor = info->sIsFloorConveyor_copy;
-    sConveyorYaw = info->sConveyorYaw_copy;
-    sYDistToFloor = info->sYDistToFloor_copy;
-    OoT_sPrevFloorProperty = info->OoT_sPrevFloorProperty_copy;
-    OoT_sShapeYawToTouchedWall = info->OoT_sShapeYawToTouchedWall_copy;
-    OoT_sWorldYawToTouchedWall = info->OoT_sWorldYawToTouchedWall_copy;
-    sFloorShapePitch = info->sFloorShapePitch_copy;
-    sUseHeldItem = info->sUseHeldItem_copy;
-    sHeldItemButtonIsHeldDown = info->sHeldItemButtonIsHeldDown_copy;
+    LoadOverlayState(info->playerState, Player_SaveState);
 }
 
 void SaveState::SaveMiscCodeData(void) {
