@@ -488,6 +488,18 @@ void SqpFreezeChuBag() {
     Combo_FreezeComboSettings(&rec);
 }
 
+/** #1702 C3: freeze a paired record with OoT's own Child's Wallet shuffle (comboFlags
+ *  0x20) as @p ootShuffles and the derived own-child-wallets marker as @p marker,
+ *  as the creation writes them (Combo_OwnChildWalletsMarkerFor). */
+void SqpFreezeOwnWallets(bool ootShuffles, bool marker) {
+    SqpFreeze(false);
+    ComboSettingsRecord rec;
+    Combo_ComboSettingsDefaults(&rec);
+    rec.comboFlags = 0u;
+    Combo_ComboSettingsApplyCreationWalletChuShuffles(&rec, ootShuffles, false);
+    Combo_FreezeComboSettingsEx2(&rec, NULL, marker ? (uint32_t)RSBS_XITEM2_OWN_CHILD_WALLETS : 0u);
+}
+
 /** #1702 C6: freeze a paired record from the defaults with @p rules2 as the second
  *  rules word (a split bit, or 0 for a world made before C6). */
 void SqpFreezeRules2(uint32_t rules2) {
@@ -666,6 +678,31 @@ TestResult Test_SharedQuantityPolicy(void) {
         SQP_ASSERT(Combo_SharedQuantityPolicyOf(RSBS_SHARED_RES_BOMB_BAG_TIER, &p) &&
                        p.policy == RSBS_SHARED_QTY_TRIM_TO_SHARED_MAX && Combo_SharedQuantityTierBudget(&p, 3, 3) == 3,
                    "P6 (#1702 C6): a world made before C6 (word 0) still trims the shared bomb bags to 3");
+        SqpFreeze(false);
+
+        // #1702 C3 (D2): the wallet tier in split files. W1 the marker beside OoT's
+        // own shuffle (0x20) keeps every copy: catches the keep-all branch dropped
+        // (a TIER trim would credit OoT its first wallet from an MM copy). W2 the
+        // marker alone (only MM shuffles its own, its Child's Wallet a kind-0 id)
+        // trims 2 / 2 as a world with no Child's Wallet shuffled: catches the branch
+        // reading the marker alone. W3 a released 0x20 file (no marker) is today's
+        // trim: catches the branch reading 0x20 alone.
+        const uint8_t kWallet = (uint8_t)RSBS_SHARED_RES_WALLET_TIER;
+        SqpFreezeOwnWallets(true, true);
+        const bool w1 = Combo_SharedQuantityPolicyOf(kWallet, &p) && p.policy == RSBS_SHARED_QTY_KEEP_ALL &&
+                        p.budget == RSBS_SHARED_QTY_BUDGET_NONE && Combo_SharedQuantityTierBudget(&p, 2, 2) == -1;
+        SqpFreezeOwnWallets(false, true);
+        const bool w2 = Combo_SharedQuantityPolicyOf(kWallet, &p) && p.policy == RSBS_SHARED_QTY_TRIM_TO_SHARED_MAX &&
+                        p.ceilingOoT == 2u && p.ceilingMM == 2u && Combo_SharedQuantityTierBudget(&p, 2, 2) == 2;
+        SqpFreezeOwnWallets(true, false);
+        const bool w3 = Combo_SharedQuantityPolicyOf(kWallet, &p) && p.policy == RSBS_SHARED_QTY_TRIM_TO_SHARED_MAX &&
+                        Combo_SharedQuantityTierBudget(&p, 3, 2) == -1 && Combo_SharedQuantityTierBudget(&p, 2, 2) == 2;
+        printf("[TEST] W (#1702 C3) wallet tier: split + 0x20 keep-all %d, split MM-only trim %d, released 0x20 trim "
+               "%d (expected 1 1 1)\n",
+               w1 ? 1 : 0, w2 ? 1 : 0, w3 ? 1 : 0);
+        SQP_ASSERT(w1, "W1 (#1702 C3): a split file where OoT shuffles its own Child's Wallet keeps every wallet copy");
+        SQP_ASSERT(w2, "W2 (#1702 C3): an MM-only split file trims the wallet tier 2 / 2 as before");
+        SQP_ASSERT(w3, "W3 (#1702 C3): a released 0x20 file (no marker) keeps today's wallet-tier trim");
         SqpFreeze(false);
     }
 

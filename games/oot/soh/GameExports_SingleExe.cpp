@@ -7297,8 +7297,11 @@ static void OoT_ApplySharedKind(uint8_t kind) {
             // implies the possession flag. Without it the tier rises with the flag
             // clear (a state SoH alone cannot reach): logic's GetWalletCapacity
             // reads the tier while the frame handler pins rupees at 0. #1702 C1: one
-            // answer with the pair's possession slot (shared_resources.c).
-            if (IS_RANDO && Combo_SharedWalletTierImpliesPossession(walletTier)) {
+            // answer with the pair's possession slot (shared_resources.c). #1702 C3
+            // (ruling 2026-12-01, question 9): not in a file whose games each have
+            // their own Child's Wallet (the frozen derived marker, which no file
+            // created before C3 holds): there only OoT's own Child's Wallet is one.
+            if (IS_RANDO && !Combo_ComboOwnChildWallets() && Combo_SharedWalletTierImpliesPossession(walletTier)) {
                 Flags_SetRandomizerInf(RAND_INF_HAS_WALLET);
             }
 

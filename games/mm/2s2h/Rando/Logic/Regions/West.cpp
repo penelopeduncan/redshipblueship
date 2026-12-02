@@ -202,7 +202,7 @@ static RegisterShipInitFunc initFunc([]() {
     };
     Regions[RR_GREAT_BAY_COAST_MINIGAME_PLATFORMS] = RandoRegion{ .sceneId = SCENE_30GYOSON,
         .checks = {
-            CHECK(RC_GREAT_BAY_COAST_FISHERMAN_MINIGAME, RANDO_EVENTS[RE_CLEARED_GREAT_BAY_TEMPLE] && (HAS_ITEM(ITEM_HOOKSHOT)) && (BETWEEN(TIME_DAY1_AM_07_00, TIME_NIGHT1_AM_04_00) || BETWEEN(TIME_DAY2_AM_07_00, TIME_NIGHT2_AM_04_00) || BETWEEN(TIME_DAY3_AM_07_00, TIME_NIGHT3_AM_04_00))),
+            CHECK(RC_GREAT_BAY_COAST_FISHERMAN_MINIGAME, MM_HAS_WALLET && RANDO_EVENTS[RE_CLEARED_GREAT_BAY_TEMPLE] && (HAS_ITEM(ITEM_HOOKSHOT)) && (BETWEEN(TIME_DAY1_AM_07_00, TIME_NIGHT1_AM_04_00) || BETWEEN(TIME_DAY2_AM_07_00, TIME_NIGHT2_AM_04_00) || BETWEEN(TIME_DAY3_AM_07_00, TIME_NIGHT3_AM_04_00))),
             CHECK(RC_GREAT_BAY_COAST_TREE_01, true),
         },
         .connections = {
@@ -398,13 +398,13 @@ static RegisterShipInitFunc initFunc([]() {
             // leg is Goron or Zora. The vanilla disjunct is textually the old tricks-off condition, so
             // tricks-off nothing moved.
             CHECK(RC_ZORA_HALL_SCRUB_PIECE_OF_HEART, (Flags_GetRandoInf(RANDO_INF_OBTAINED_DEED_MOUNTAIN) && CAN_BE_GORON && CAN_BE_DEKU) || (MM_TRICK(MMRT_ZORA_HALL_SCRUB_HP_NO_DEKU) && (CAN_BE_GORON || CAN_BE_ZORA))),
-            CHECK(RC_ZORA_HALL_SCRUB_POTION_REFILL,  CAN_BE_ZORA),
+            CHECK(RC_ZORA_HALL_SCRUB_POTION_REFILL,  MM_HAS_WALLET && CAN_BE_ZORA),
         },
         .exits = { //     TO                                         FROM
             EXIT(ENTRANCE(ZORA_HALL, 3),                    ENTRANCE(ZORA_HALL_ROOMS, 2), true),
         },
         .events = {
-            EVENT(RE_ACCESS_GREEN_POTION_REFILL, CAN_BE_ZORA),
+            EVENT(RE_ACCESS_GREEN_POTION_REFILL, MM_HAS_WALLET && CAN_BE_ZORA),
         },
     };
     Regions[RR_ZORA_HALL_MIKAUS_ROOM] = RandoRegion{ .name = "Mikau's Room", .sceneId = SCENE_BANDROOM,

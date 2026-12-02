@@ -52,7 +52,7 @@ static RegisterShipInitFunc initFunc([]() {
             // line says it is in logic deliberately, and gating it would TIGHTEN tricks-off logic,
             // which this pass does not do (part 3 owns that question).
             CHECK(RC_DOGGY_RACETRACK_CHEST, HAS_ITEM(ITEM_HOOKSHOT) || CAN_USE_DAY2_RAIN_BEAN || CAN_BE_ZORA || MM_TRICK(MMRT_DOG_RACE_CHEST_NOTHING)),
-            CHECK(RC_DOGGY_RACETRACK_PIECE_OF_HEART,    HAS_ITEM(ITEM_MASK_TRUTH)),
+            CHECK(RC_DOGGY_RACETRACK_PIECE_OF_HEART,    MM_HAS_WALLET && HAS_ITEM(ITEM_MASK_TRUTH)),
             CHECK(RC_DOGGY_RACETRACK_POT_01, true),
             CHECK(RC_DOGGY_RACETRACK_POT_02, true),
             CHECK(RC_DOGGY_RACETRACK_POT_03, true),
@@ -70,7 +70,7 @@ static RegisterShipInitFunc initFunc([]() {
     Regions[RR_GORMAN_TRACK_FRONT] = RandoRegion{ .sceneId = SCENE_KOEPONARACE,
         .checks = {
             CHECK(RC_GORMAN_MILK_PURCHASE, CAN_AFFORD(RC_GORMAN_MILK_PURCHASE) && IS_DAY()),
-            CHECK(RC_GORMAN_TRACK_GARO_MASK, CAN_PLAY_SONG(EPONA) && IS_DAY()),
+            CHECK(RC_GORMAN_TRACK_GARO_MASK, MM_HAS_WALLET && CAN_PLAY_SONG(EPONA) && IS_DAY()),
         },
         .exits = { //     TO                                         FROM
             EXIT(ENTRANCE(MILK_ROAD, 3),                    ENTRANCE(GORMAN_TRACK, 0), true),

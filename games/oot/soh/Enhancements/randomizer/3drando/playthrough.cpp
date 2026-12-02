@@ -1189,7 +1189,16 @@ int Playthrough_Init(uint32_t seed, std::set<RandomizerCheck> excludedLocations,
         // is 0, and the freeze and its fingerprint exactly the Ex form's, unless a
         // Cross-Game Songs row (XW12) or a Shared Sun's / Saria's Song row (#1587
         // stage C) is on.
-        Combo_FreezeComboSettingsEx2(&comboSettings, &comboItemRules, rsbsItemRules2);
+        // #1702 C3 (ruling 2026-12-01, question 9): the derived own-child-wallets
+        // marker, ORed in after the gate above (which reads the keyed word only),
+        // when either game shuffles its own Child's Wallet and the Shared Child's
+        // Wallet rule is off. A world neither game shuffles it in freezes exactly
+        // what it did before.
+        const uint32_t rsbsFrozenRules2 =
+            rsbsItemRules2 | Combo_OwnChildWalletsMarkerFor(rsbsItemRules2,
+                                                            ctx->GetOption(RSK_SHUFFLE_CHILD_WALLET).IsNot(RO_GENERIC_OFF),
+                                                            MM_Rando_ResolveOwnChildWalletShuffle(/*fromSave=*/0) != 0);
+        Combo_FreezeComboSettingsEx2(&comboSettings, &comboItemRules, rsbsFrozenRules2);
         // #1369: publish MM's give capabilities again, now that the record they
         // read the pair's one shuffle from is this world's (the publish above may
         // have read the last file's record).

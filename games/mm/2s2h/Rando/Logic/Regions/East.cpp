@@ -104,7 +104,7 @@ static RegisterShipInitFunc initFunc([]() {
     };
     Regions[RR_GHOST_HUT] = RandoRegion{ .sceneId = SCENE_TOUGITES,
         .checks = {
-            CHECK(RC_IKANA_CANYON_GHOST_HUT_PIECE_OF_HEART, CHECK_MAX_HP(4) && CanKillEnemy(ACTOR_EN_PO_SISTERS)),
+            CHECK(RC_IKANA_CANYON_GHOST_HUT_PIECE_OF_HEART, MM_HAS_WALLET && CHECK_MAX_HP(4) && CanKillEnemy(ACTOR_EN_PO_SISTERS)),
             CHECK(RC_ENEMY_DROP_POE_SISTER, CHECK_MAX_HP(4) && CanKillEnemy(ACTOR_EN_PO_SISTERS)),
         },
         .exits = { //     TO                                         FROM
@@ -146,7 +146,7 @@ static RegisterShipInitFunc initFunc([]() {
         .checks = {
             CHECK(RC_IKANA_CANYON_SCRUB_PIECE_OF_HEART, Flags_GetRandoInf(RANDO_INF_OBTAINED_DEED_OCEAN) && CAN_BE_ZORA && CAN_BE_DEKU),
             CHECK(RC_IKANA_CANYON_SCRUB_HUGE_RUPEE, Flags_GetRandoInf(RANDO_INF_OBTAINED_DEED_OCEAN) && CAN_BE_ZORA),
-            CHECK(RC_IKANA_CANYON_SCRUB_POTION_REFILL, CUR_UPG_VALUE(UPG_WALLET) >= 1),
+            CHECK(RC_IKANA_CANYON_SCRUB_POTION_REFILL, MM_HAS_WALLET && CUR_UPG_VALUE(UPG_WALLET) >= 1),
             CHECK(RC_ENEMY_DROP_OCTOROK, CanKillEnemy(ACTOR_EN_OKUTA) && CAN_USE_ABILITY(SWIM)),
             CHECK(RC_ENEMY_DROP_GARO, CanKillEnemy(ACTOR_EN_JSO)),
         },
@@ -172,7 +172,7 @@ static RegisterShipInitFunc initFunc([]() {
             CONNECTION(RR_IKANA_CANYON_GROTTO, CAN_USE_ABILITY(SWIM)), // TODO: Grotto mapping
         },
         .events = {
-            EVENT(RE_ACCESS_BLUE_POTION_REFILL, CUR_UPG_VALUE(UPG_WALLET) >= 1),
+            EVENT(RE_ACCESS_BLUE_POTION_REFILL, MM_HAS_WALLET && CUR_UPG_VALUE(UPG_WALLET) >= 1),
         },
     };
     Regions[RR_IKANA_CANYON_UPPER] = RandoRegion{ .name = "Upper", .sceneId = SCENE_IKANA,

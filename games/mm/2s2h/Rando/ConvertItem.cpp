@@ -9,6 +9,7 @@
 #include "shared_resources.h"  // src/common — #1561: Combo_SharedSongOffGiveBecomesJunk
 #include "warp_song_items.h"   // src/common — #1561: RSBS_SONG_SPOTS_*
 #include "Rando/StickNutBagGate.h" // #1652 A1: the stick and nut gates
+#include "Rando/WalletChuGate.h"   // #1702 C3: MM_Combo_WalletGated
 #endif
 
 // Copied from z_player.c, we could instead move this to a header file, idk
@@ -170,6 +171,11 @@ bool Rando::IsItemObtainable(RandoItemId randoItemId, RandoCheckId randoCheckId)
                 return false;
             }
             break;
+#ifdef RSBS_SINGLE_EXECUTABLE
+        // #1702 C3: only while Majora's Mask still waits for its own Child's Wallet.
+        case RI_WALLET_CHILD:
+            return MM_Combo_WalletGated() != 0;
+#endif
         case RI_PROGRESSIVE_SWORD:
             if (hasObtainedCheck) {
                 return false;

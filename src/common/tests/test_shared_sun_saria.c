@@ -17,7 +17,8 @@
  *   it, each differently, and with both off it is today's. (5) OFFERED since
  *   #1587 stage C: on the production mask both rules are offered, Generate's
  *   question takes them and each forces its own MM row, while #1702 C2's Shared
- *   Child's Wallet and own-child-wallets marker stay hidden; the TEST ONLY level
+ *   Child's Wallet stays hidden and the own-child-wallets marker (written since
+ *   #1702 C3) is never offered and not refused; the TEST ONLY level
  *   RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN keeps the old hidden answers (refused by
  *   OoTMM's name, no MM row forced). (6) The restore through the API and (7)
  *   through a real .redsave: restored into both keys on the production mask, the
@@ -399,21 +400,22 @@ TestResult SharedSunSariaRule_Run(void) {
     // ---- (5) OFFERED since #1587 stage C; #1702's hidden bits stay hidden -------------
     // Catches: (5a) the two bits put back into RSBS_XITEM2_HIDDEN (no row drawn,
     // Generate refusing them, MM's own row not forced); (5b) the Shared Child's
-    // Wallet rule or the own-child-wallets marker (#1702 C2) leaving the mask with
-    // them, or an unallocated bit offered; (5c) the test level that keeps the old
-    // answers, and so the two Offered gates, covered losing its two bits; (5d) the
+    // Wallet rule (#1702 C2) leaving the mask with them, the own-child-wallets
+    // marker offered or (since #1702 C3, which writes it) refused, or an
+    // unallocated bit offered; (5c) the test level that keeps the old
+    // answers, and so the two Offered gates, covered losing its two bits, losing
+    // the Shared Child's Wallet rule, or refusing the marker again; (5d) the
     // full reveal not offering both.
     {
         char names[192];
         const uint32_t kSsrChildWallet = 0x00010000u;     // #1702 C2 sharedChildWallet, hidden until C5
-        const uint32_t kSsrOwnChildWallets = 0x00080000u; // #1702 C2 ownChildWallets, derived, never offered
+        const uint32_t kSsrOwnChildWallets = 0x00080000u; // #1702 ownChildWallets, derived, never offered
 
         // (5a) The production mask: both offered, neither refused, each forcing its
         // own MM row only.
-        SSR_CHECK((RSBS_XITEM2_HIDDEN & kSsrBoth) == 0u &&
-                      RSBS_XITEM2_HIDDEN == (kSsrChildWallet | kSsrOwnChildWallets),
-                  "(5a) the hidden mask is %08X, want 00090000: neither 0000C000 song inside it since #1587 stage C, "
-                  "#1702 C2's two bits still inside",
+        SSR_CHECK((RSBS_XITEM2_HIDDEN & kSsrBoth) == 0u && RSBS_XITEM2_HIDDEN == kSsrChildWallet,
+                  "(5a) the hidden mask is %08X, want 00010000: neither 0000C000 song inside it since #1587 stage C, "
+                  "only #1702 C2's Shared Child's Wallet still inside (the marker left at C3)",
                   (unsigned)RSBS_XITEM2_HIDDEN);
         for (int song = 0; song < 2; song++) {
             const SsrSong& s = kSsrSongs[song];
@@ -452,10 +454,11 @@ TestResult SharedSunSariaRule_Run(void) {
                       kSsrSongs[song].rule);
         }
 
-        // (5b) The other hidden bits stay hidden, on the production mask and on the
+        // (5b) The other hidden bit stays hidden, on the production mask and on the
         // MM reveal level (which reads the production mask): the Shared Child's
         // Wallet is neither offered nor taken, the derived marker is never offered
-        // and refused by name, and no unallocated bit is offered.
+        // and (since #1702 C3, its first writer) no longer refused, and no
+        // unallocated bit is offered.
         for (int level : { RSBS_XITEM2_REVEAL_NONE, RSBS_XITEM2_REVEAL_MM_SONGS }) {
             Combo_ComboItemRules2RevealForTest(level);
             SSR_CHECK(Combo_ComboItemRule2Offered(kSsrSongs[0].bit) && Combo_ComboItemRule2Offered(kSsrSongs[1].bit),
@@ -470,9 +473,8 @@ TestResult SharedSunSariaRule_Run(void) {
                       "(5b) level %d: songs + child wallet refused %08X ('%s'), want 00010000 'sharedChildWallet'",
                       level, (unsigned)refused, names);
             refused = Combo_ComboItemRules2Refused(kSsrOwnChildWallets, names, sizeof(names));
-            SSR_CHECK(refused == kSsrOwnChildWallets && strcmp(names, "ownChildWallets") == 0,
-                      "(5b) level %d: the own-child-wallets marker refused %08X ('%s'), want 00080000 "
-                      "'ownChildWallets'",
+            SSR_CHECK(refused == 0u && names[0] == '\0',
+                      "(5b) level %d: the own-child-wallets marker refused %08X ('%s'), want 0: #1702 C3 writes it",
                       level, (unsigned)refused, names);
             int unallocatedOffered = 0;
             for (uint32_t b = 0; b < 32u; ++b) {
@@ -503,10 +505,15 @@ TestResult SharedSunSariaRule_Run(void) {
         SSR_CHECK(Combo_ComboItemRules2Refused(kSsrBoth, names, sizeof(names)) == kSsrBoth &&
                       strcmp(names, "sharedSongSun, sharedSongSarias") == 0,
                   "(5c) both rules were refused as '%s' at the pre-stage-C level", names);
+        // Since #1702 C3 only the Shared Child's Wallet rule is hidden with them:
+        // the own-child-wallets marker, written by C3, is not refused here either.
         SSR_CHECK(!Combo_ComboItemRule2Offered(kSsrChildWallet) &&
-                      Combo_ComboItemRules2Refused(kSsrChildWallet | kSsrOwnChildWallets, NULL, 0) ==
-                          (kSsrChildWallet | kSsrOwnChildWallets),
-                  "(5c) the pre-stage-C level does not hide #1702's two bits too");
+                      Combo_ComboItemRules2Refused(kSsrChildWallet | kSsrOwnChildWallets, names, sizeof(names)) ==
+                          kSsrChildWallet &&
+                      strcmp(names, "sharedChildWallet") == 0,
+                  "(5c) the pre-stage-C level does not hide #1702's Shared Child's Wallet too, or refuses the "
+                  "own-child-wallets marker ('%s'; want only 'sharedChildWallet')",
+                  names);
 
         // (5d) The full reveal offers both songs and the Shared Child's Wallet; the
         // derived marker never.

@@ -9,6 +9,7 @@
 #include "Rando/OoTMasksMM.h" // #980: HAS_OOT_MASK
 #include "Rando/WarpSongsMM.h" // #1169 XW5: CAN_PLAY_OOT_WARP_SONG
 #include "combo_mm_hookshot_anywhere.h" // #1574: SHORT_HOOK_ANYWHERE
+#include "Rando/WalletChuGate.h" // #1702 C3: MM_HAS_WALLET
 #endif
 
 #include <functional>
@@ -576,9 +577,26 @@ void ValidateRegionTimeOwnership(RandoRegionId regionId, RandoCheckId checkId, u
 #define CAN_USE_MAGIC_ARROW(arrowType) (HAS_ITEM(ITEM_BOW) && HAS_ITEM(ITEM_ARROW_##arrowType) && HAS_MAGIC)
 #define CAN_LIGHT_TORCH_NEAR_ANOTHER (HAS_ITEM(ITEM_DEKU_STICK) || CAN_USE_MAGIC_ARROW(FIRE))
 #define KEY_COUNT(dungeon) (gSaveContext.save.shipSaveInfo.rando.foundDungeonKeys[DUNGEON_SCENE_INDEX_##dungeon])
+#ifdef RSBS_SINGLE_EXECUTABLE
+// RedShipBlueShip #1702 C3: does Majora's Mask hold a wallet? Always, unless its
+// Child's Wallet is shuffled and not yet found (MM_Combo_HasWallet, the positive
+// complement of MM_Combo_WalletGated: ADR 0010 section 2.3 requires the thing,
+// never its absence). OoTMM's can_use_wallet(1) (macros_mm.yml:412): every rupee
+// cost needs it.
+#define MM_HAS_WALLET (MM_Combo_HasWallet() != 0)
+// OoTMM's wallet_price (macros_mm.yml:413-416): only a price of 0 is free without
+// a wallet. Ungated, MM_HAS_WALLET is true and this is 2Ship's expression.
+#define CAN_AFFORD(rc)                                                                                                \
+    ((RANDO_SAVE_CHECKS[rc].price == 0) ||                                                                            \
+     (MM_HAS_WALLET &&                                                                                                \
+      ((RANDO_SAVE_CHECKS[rc].price < 100) ||                                                                         \
+       (RANDO_SAVE_CHECKS[rc].price <= 200 && CUR_UPG_VALUE(UPG_WALLET) >= 1) || (CUR_UPG_VALUE(UPG_WALLET) >= 2))))
+#else
+#define MM_HAS_WALLET true
 #define CAN_AFFORD(rc)                                                                                                \
     ((RANDO_SAVE_CHECKS[rc].price < 100) || (RANDO_SAVE_CHECKS[rc].price <= 200 && CUR_UPG_VALUE(UPG_WALLET) >= 1) || \
      (CUR_UPG_VALUE(UPG_WALLET) >= 2))
+#endif
 #define HAS_ENOUGH_STRAY_FAIRIES(dungeonIndex) \
     (gSaveContext.save.saveInfo.inventory.strayFairies[dungeonIndex] >= RANDO_SAVE_OPTIONS[RO_MINIMUM_STRAY_FAIRIES])
 #define FOUND_ALL_FROGS                                                                  \

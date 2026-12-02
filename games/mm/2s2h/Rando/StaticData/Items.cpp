@@ -283,6 +283,9 @@ std::map<RandoItemId, RandoStaticItem> Items = {
     RI(RI_SONG_REQUIEM,               "the",  "Requiem of Spirit (MM)",     RITYPE_MAJOR,           ITEM_NONE,                       GI_NONE,                     GID_NONE),
     RI(RI_SONG_NOCTURNE,              "the",  "Nocturne of Shadow (MM)",    RITYPE_MAJOR,           ITEM_NONE,                       GI_NONE,                     GID_NONE),
     RI(RI_SONG_PRELUDE,               "the",  "Prelude of Light (MM)",      RITYPE_MAJOR,           ITEM_NONE,                       GI_NONE,                     GID_NONE),
+    // RedShipBlueShip #1702 C3: Majora's Mask's own Child's Wallet under its Shuffle Child's Wallet. No MM ItemId or
+    // get-item row (MM has no Child's Wallet item): GiveItem.cpp sets its flag; it draws the Adult's Wallet model.
+    RI(RI_WALLET_CHILD,               "the",  "Child's Wallet",             RITYPE_MAJOR,           ITEM_NONE,                       GI_NONE,                     GID_WALLET_ADULT),
 #endif
 };
 
@@ -551,6 +554,9 @@ const char* GetIconTexturePath(RandoItemId randoItemId) {
         case RI_SONG_NOCTURNE:
         case RI_SONG_PRELUDE:
             return MM_WarpSongMM_IconPath(randoItemId);
+        // #1702 C3: Majora's Mask's own Child's Wallet shows the Adult's Wallet icon, as SoH's does.
+        case RI_WALLET_CHILD:
+            return (const char*)MM_gItemIcons[ITEM_WALLET_ADULT];
 #endif
         default:
             break;
