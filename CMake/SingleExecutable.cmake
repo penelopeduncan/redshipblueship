@@ -1660,6 +1660,11 @@ if(BUILD_TESTING)
     # whatever BeginChild returned. Source scan of mod_menu.cpp; ROM-free,
     # display-free.
     redship_add_test(NAME ModMenuChildScope COMMAND redship --test mod-menu-child-scope)
+    # #1848 (slice of #1752): OoT Mod Menu group selection (SoH 5a322418f; Shift
+    # range, including the std::min / std::max lines of 490e13616).
+    # Creates its own ImGui context and drives Click, Ctrl-click, Shift-click and
+    # OoT_ModMenu_DropSelectedHeadless; display-free and ROM-free.
+    redship_add_test(NAME OoTModMenuGroupSelect COMMAND redship --test oot-mod-menu-group-select)
     # #935: libultraship's own Console `set` command (registered by the Console
     # window, so the #930 OoT wrapper does not cover it) fails the command on a
     # value it cannot parse instead of throwing out of Ship::Console::Run and
@@ -2097,6 +2102,10 @@ if(BUILD_TESTING)
     # decodePlayerNameInput (debugSaveEditor.cpp) in all three name languages.
     # Display-free and ROM-free.
     redship_add_test(NAME OoTSaveEditorNameInput COMMAND redship --test oot-save-editor-name-input)
+    # #1848 (slice of #1752): Save Editor player state flag widths and 13 renamed
+    # entries matching PLAYER_STATE1_* / PLAYER_STATE2_* (SoH 4c04c7615).
+    # Display-free and ROM-free.
+    redship_add_test(NAME OoTSaveEditorStateNames COMMAND redship --test oot-save-editor-state-names)
 
     # #999: the Check Tracker's Available Checks prices an unidentified shop, scrub
     # or merchant slot at GetMinimumPrice, and for a Range price setting that must

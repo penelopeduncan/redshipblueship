@@ -653,6 +653,10 @@ int RandoTest_EntrancePinGenerated(void);
 // game's PAL or NTSC encoding (spaces from the first NUL on) and shows a stored name as its text. ROM-free
 // and display-free; body in games/oot/soh/oot_save_editor_name_input_test.cpp. Return 0 on pass.
 int OoTTest_SaveEditorNameInput(void);
+// #1848 (slice of #1752): Mod Menu group selection/drop and Save Editor state flag names;
+// ROM-free and display-free, body in games/oot/soh/oot_dev_tools_1752_test.cpp. Return 0 on pass.
+int OoTTest_ModMenuGroupSelect(void);
+int OoTTest_SaveEditorStateNames(void);
 // #999: a Range price setting's tracker minimum is min(range 1, range 2) * 5 in
 // either slider order. ROM-free and display-free; body in
 // games/oot/soh/oot_price_range_test.cpp. Return 0 on pass.
@@ -1767,6 +1771,16 @@ static TestResult Test_OoTEntrancePin(void) {
 // games/oot/soh/oot_save_editor_name_input_test.cpp. Display-free and ROM-free.
 static TestResult Test_OoTSaveEditorNameInput(void) {
     return OoTTest_SaveEditorNameInput() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// #1848 (slice of #1752, see the extern decls above). Thin wrappers over the C entry points in
+// games/oot/soh/oot_dev_tools_1752_test.cpp. Display-free and ROM-free.
+static TestResult Test_OoTModMenuGroupSelect(void) {
+    return OoTTest_ModMenuGroupSelect() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+static TestResult Test_OoTSaveEditorStateNames(void) {
+    return OoTTest_SaveEditorStateNames() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
 // #999 (see the extern decl above). Thin wrapper over the C entry point in
@@ -11847,6 +11861,12 @@ const TestDescriptor gTests[] = {
     // BeginChild returned. Source scan; display-free, ROM-free.
     { "mod-menu-child-scope", "Mod menu Enabled Mods child ends outside its BeginChild branch (2Ship #1753)",
       Test_ModMenuChildScope },
+    // #1848 (slice of #1752): Mod Menu group selection and drop reorder (SoH 5a322418f; Shift range, including the
+    // std::min / std::max lines of 490e13616). Display-free (creates/destroys its own ImGui context) and ROM-free.
+    { "oot-mod-menu-group-select",
+      "Mod menu Enabled Mods click, Ctrl-click, Shift range (including the std::min / std::max lines of 490e13616) "
+      "and group drop reorder (SoH 5a322418f)",
+      Test_OoTModMenuGroupSelect },
     // #935: libultraship's own `set` command fails on a value it cannot parse instead of ending the process.
     // Display-free, ROM-free.
     { "console-set-parse-guard",
@@ -12141,6 +12161,12 @@ const TestDescriptor gTests[] = {
       "The Save Editor's player-name text box stores and shows the name in the game's encoding (SoH #6474, "
       "#7383)",
       Test_OoTSaveEditorNameInput },
+    // #1848 (slice of #1752): Save Editor player state flag widths and 13 renamed entries (SoH 4c04c7615).
+    // Display-free and ROM-free.
+    { "oot-save-editor-state-names",
+      "Save Editor player state flag lists have expected widths and match PLAYER_STATE1_*/PLAYER_STATE2_* names "
+      "(SoH 4c04c7615)",
+      Test_OoTSaveEditorStateNames },
     // #999: display-free and ROM-free; sets the three price families' own options in
     // a fresh rando Context and touches nothing else.
     { "oot-price-range-minimum",
