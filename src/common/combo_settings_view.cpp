@@ -652,7 +652,9 @@ bool ItemRulesKeyedDiff(const ComboItemRulesRecord* frozenRules, uint32_t frozen
     if (((frozenFlags ^ live.crossItemFlags) & ~Combo_ComboItemRuleKeyedBits()) != 0u) {
         return false;
     }
-    const uint32_t live2 = Combo_ResolveComboItemRules2();
+    // #1702 C3: the derived bits are the file's (no key authors them), as in the
+    // session compare (Combo_ComboSettingsDivergenceForEx2).
+    const uint32_t live2 = Combo_ResolveComboItemRules2() | (frozenRules2 & (uint32_t)RSBS_XITEM2_DERIVED);
     return ((frozenRules2 ^ live2) & ~Combo_ComboItemRule2KeyedBits()) == 0u &&
            Combo_ComboItemRules2Refused(frozenRules2, nullptr, 0) == 0u;
 }

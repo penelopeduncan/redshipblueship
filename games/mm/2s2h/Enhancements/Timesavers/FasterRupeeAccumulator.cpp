@@ -5,6 +5,9 @@
 extern "C" {
 #include "variables.h"
 }
+#ifdef RSBS_SINGLE_EXECUTABLE
+#include "2s2h/Rando/WalletChuGate.h" // #1702 C3: MM_Combo_RupeeCapacity
+#endif
 
 #define CVAR_NAME "gEnhancements.FasterRupeeAccumulator"
 #define CVAR CVarGetInteger(CVAR_NAME, 0)
@@ -19,7 +22,13 @@ void MM_RegisterFasterRupeeAccumulator() {
             return;
         }
 
+#ifdef RSBS_SINGLE_EXECUTABLE
+        // #1702 C3: 0 while Majora's Mask holds no wallet, so the step is 0 and
+        // nothing is counted.
+        s16 capacity = (s16)MM_Combo_RupeeCapacity();
+#else
         s16 capacity = (s16)CUR_CAPACITY(UPG_WALLET);
+#endif
         s16 step = capacity / 50;
 
         // Gaining rupees - add extra per frame on top of vanilla's 1/frame

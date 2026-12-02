@@ -5,6 +5,9 @@
 extern "C" {
 #include "variables.h"
 }
+#ifdef RSBS_SINGLE_EXECUTABLE
+#include "2s2h/Rando/WalletChuGate.h" // #1702 C3: MM_Combo_RupeeCapacity
+#endif
 
 // #1005: this TU is in the single-exe link now (2ship_enh_registrars). OnGameStateUpdate is
 // pumped on every MM frame, including the console-logo, title and file-select states where
@@ -36,7 +39,12 @@ static RegisterShipInitFunc rupeesInitFunc(
     []() {
         COND_HOOK(OnGameStateUpdate, CVarGetInteger("gCheats.InfiniteMoney", 0), []() {
             RSBS_SINGLE_EXE_REQUIRE(MM_gPlayState != NULL);
+#ifdef RSBS_SINGLE_EXECUTABLE
+            // #1702 C3: none while Majora's Mask holds no wallet.
+            gSaveContext.save.saveInfo.playerData.rupees = (s16)MM_Combo_RupeeCapacity();
+#else
             gSaveContext.save.saveInfo.playerData.rupees = CUR_CAPACITY(UPG_WALLET);
+#endif
         });
     },
     { "gCheats.InfiniteMoney" });

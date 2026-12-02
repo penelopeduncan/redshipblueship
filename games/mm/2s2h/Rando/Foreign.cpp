@@ -652,11 +652,8 @@ enum class ProfileEra {
 
 /** The eras before today's, newest first: the order every compare tries them. */
 static constexpr ProfileEra kOlderProfileEras[] = {
-    ProfileEra::PreMMChildWallet,
-    ProfileEra::PreUnsharedMMSongs,
-    ProfileEra::PrePlacementDefaults,
-    ProfileEra::PreHintsOn,
-    ProfileEra::PreAscendingClock,
+    ProfileEra::PreMMChildWallet, ProfileEra::PreUnsharedMMSongs, ProfileEra::PrePlacementDefaults,
+    ProfileEra::PreHintsOn,       ProfileEra::PreAscendingClock,
 };
 
 /** Resolve @p values (from ResolveProfileValues) as @p era's build did. Returns

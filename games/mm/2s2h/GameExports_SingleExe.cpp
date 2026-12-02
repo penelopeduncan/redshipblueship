@@ -6561,7 +6561,7 @@ extern "C" void MM_Combo_ApplyChildWalletBirth(void) {
     gSaveContext.save.saveInfo.playerData.rupees = 0;
     gSaveContext.rupeeAccumulator = 0;
     gSaveContext.save.shipSaveInfo.rando.randoInf[RANDO_INF_OBTAINED_CHILD_WALLET >> 4] &=
-        (u16)~(1u << (RANDO_INF_OBTAINED_CHILD_WALLET & 0xF));
+        (u16) ~(1u << (RANDO_INF_OBTAINED_CHILD_WALLET & 0xF));
 }
 
 namespace {

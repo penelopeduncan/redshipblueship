@@ -28,6 +28,7 @@
 
 #ifdef RSBS_SINGLE_EXECUTABLE
 #include "2s2h/Rando/StickNutBagGate.h" // #1652 A1: MM_Combo_StickNutGiveRefused
+#include "2s2h/Rando/WalletChuGate.h"   // #1702 C3: MM_Combo_WalletGated, the rupee pin and the hidden counter
 // games/mm/2s2h/Rando/ForeignMaskMM.cpp (#1500): a shared mask slot's own item on a
 // button draws the Ocarina of Time mask it stands for; every other item its own icon.
 const char* MM_ForeignMask_ItemIcon(int item, const char* nativeIcon);
@@ -9027,9 +9028,17 @@ void MM_Interface_Draw(PlayState* play) {
         gDPSetEnvColor(OVERLAY_DISP++, sRupeeCounterIconEnvColors[CUR_UPG_VALUE(UPG_WALLET)].r,
                        sRupeeCounterIconEnvColors[CUR_UPG_VALUE(UPG_WALLET)].g,
                        sRupeeCounterIconEnvColors[CUR_UPG_VALUE(UPG_WALLET)].b, 255);
+#ifdef RSBS_SINGLE_EXECUTABLE
+        // #1702 C3: no rupee counter while Majora's Mask holds no wallet (OoTMM's
+        // "invisible - no wallet"; SoH hides its own the same way).
+        if (!MM_Combo_WalletGated()) {
+#endif
         HudEditor_SetActiveElement(HUD_EDITOR_ELEMENT_RUPEE_COUNTER);
         OVERLAY_DISP =
             Gfx_DrawTexRectIA8(OVERLAY_DISP, gRupeeCounterIconTex, 16, 16, 26, 206, 16, 16, 1 << 10, 1 << 10);
+#ifdef RSBS_SINGLE_EXECUTABLE
+        }
+#endif
 
         switch (play->sceneId) {
             case SCENE_INISIE_N:
@@ -9293,6 +9302,12 @@ void MM_Interface_Draw(PlayState* play) {
             magicAlpha = 180;
         }
 
+#ifdef RSBS_SINGLE_EXECUTABLE
+        // #1702 C3: no digits while Majora's Mask holds no wallet.
+        if (MM_Combo_WalletGated()) {
+            sp2C8 = 0;
+        }
+#endif
         for (sp2CE = 0, sp2CA = 42; sp2CE < sp2C8; sp2CE++, sp2CC++, sp2CA += 8) {
             gDPPipeSync(OVERLAY_DISP++);
             gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 0, 0, 0, magicAlpha);
@@ -9731,6 +9746,16 @@ void MM_Interface_Update(PlayState* play) {
     LifeMeter_UpdateColors(play);
 
     // Update rupees
+#ifdef RSBS_SINGLE_EXECUTABLE
+    // #1702 C3: while Majora's Mask holds no wallet it holds no rupees, every
+    // frame (the twin of SoH's pin, hook_handlers.cpp): a pending accumulator is
+    // dropped before the drain below can count it or ask VB_DISCARD_EXCESS_RUPEES
+    // (Auto Bank Deposit), so nothing reaches the count or the bank.
+    if (MM_Combo_WalletGated()) {
+        gSaveContext.save.saveInfo.playerData.rupees = 0;
+        gSaveContext.rupeeAccumulator = 0;
+    }
+#endif
     if (gSaveContext.rupeeAccumulator != 0) {
         if (gSaveContext.rupeeAccumulator > 0) {
             if (gSaveContext.save.saveInfo.playerData.rupees < CUR_CAPACITY(UPG_WALLET)) {

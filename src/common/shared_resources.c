@@ -551,6 +551,15 @@ bool Combo_SharedPickupStepAdmitted(SharedItem item, uint8_t kind) {
         uint16_t held = 0u;
         return !Combo_GetSharedResource(kind, &held) || held == 0u; // #1702 C7: only the bag's own copy
     }
+    if (kind == (uint8_t)RSBS_SHARED_RES_WALLET_TIER && item.originGame == (uint8_t)GAME_OOT &&
+        Combo_ComboOwnChildWallets() && Combo_ComboChildWalletShuffled()) {
+        // #1702 C3: in a file where each game has its own Child's Wallet and Ocarina
+        // of Time shuffles its own, an OoT wallet found in Majora's Mask may be
+        // OoT's Child's Wallet, which only OoT's own give can tell (item.cpp): it
+        // crosses rather than stepping the shared tier. The trim keeps every copy
+        // there (Combo_SharedQuantityPolicyOf).
+        return false;
+    }
     if (kind != (uint8_t)RSBS_SHARED_RES_KOKIRI_SWORD || item.originGame != (uint8_t)GAME_MM) {
         return true;
     }

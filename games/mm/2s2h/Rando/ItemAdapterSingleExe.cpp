@@ -73,6 +73,7 @@
 #include "Rando/Rando.h"               // SaveContext (via variables.h), StaticData::Items, GetIconTexturePath
 #include "Rando/ActorBehavior/Souls.h" // SOUL_RI_TO_RANDO_INF
 #include "Rando/Foreign.h"             // #1369: ShuffleSwimForWorld / ShuffleOcarinaButtonsForWorld
+#include "Rando/WalletChuGate.h"       // #1702 C3: the wallet row under MM's own Shuffle Child's Wallet
 
 extern "C" {
 #include <macros.h>                            // CUR_CAPACITY
@@ -567,10 +568,19 @@ bool MMItemDerive(const SaveContext* src, const MMItemRowDef& def, ComboItemRow*
             // MM's tracker: held from the Adult's Wallet on; the rupees are shown
             // against the current wallet's capacity at every tier.
             const u32 tier = CUR_UPG_VALUE(UPG_WALLET);
-            MMItemFillRando(out, tier >= 2 ? RI_WALLET_GIANT : RI_WALLET_ADULT);
-            out->have = tier >= 1;
+            // #1702 C3: under MM's own Shuffle Child's Wallet the first wallet is the
+            // Child's Wallet, held once found; while it is not, no tier is usable and
+            // the row holds nothing (capacity 0, as MM_Combo_RupeeCapacity answers).
+            const bool gated = MM_Combo_WalletGated() != 0;
+            if (MM_Combo_ChildWalletShuffled() != 0 && tier == 0) {
+                MMItemFillRando(out, RI_WALLET_CHILD);
+                out->have = !gated;
+            } else {
+                MMItemFillRando(out, tier >= 2 ? RI_WALLET_GIANT : RI_WALLET_ADULT);
+                out->have = tier >= 1 && !gated;
+            }
             out->count = gSaveContext.save.saveInfo.playerData.rupees;
-            out->max = (int)CUR_CAPACITY(UPG_WALLET);
+            out->max = MM_Combo_RupeeCapacity();
             // #1143: the Giant's 500, or OoT's Tycoon's 999 once the shared tier reaches it (#1283), as OoT's row.
             out->capacityMax = (int)CAPACITY(UPG_WALLET, tier >= 3 ? 3 : 2);
             return true;
