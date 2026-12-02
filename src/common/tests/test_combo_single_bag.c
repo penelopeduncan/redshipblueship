@@ -263,6 +263,11 @@
  * asserts nothing. RSBS_CSB_FOOLISH_ROUND_CAP bounds (b) per creation (default
  * 4000 rounds) so a runaway zig-zag is reported as capped, not waited on.
  *
+ * RSBS_CSB_G_SEED=<seed> (not set by CTest) replaces leg G's pinned seed, for the
+ * seed scan a re-pin needs when a world move leaves that seed without a crossing
+ * Majora's Mask item on each kind of host. The row then proves nothing about the
+ * pinned seed, and says so in its first line for the leg.
+ *
  * WHY THE `rando` TIER. Everything here needs a real OoT generation and MM's
  * real region graph; a ROM-free run has neither, and every count would be zero.
  *
@@ -2220,8 +2225,15 @@ TestResult ComboSingleBag_Run(void) {
             }
         } restoreCVars{ &savedCVars };
 
-        CSB_ASSERT(Rando_HeadlessSeedTest("RSBSSINGLEBAGSHOPS12") == 0,
-                   "the paired generation with both shop shuffles on failed");
+        const char* kCsbGPinnedSeed = "RSBSSINGLEBAGSHOPS12";
+        const char* csbGSeed = std::getenv("RSBS_CSB_G_SEED");
+        if (csbGSeed == nullptr || csbGSeed[0] == '\0') {
+            csbGSeed = kCsbGPinnedSeed;
+        } else {
+            printf("[TEST] combo-single-bag: G runs on the scan seed %s, not the pinned %s (RSBS_CSB_G_SEED)\n",
+                   csbGSeed, kCsbGPinnedSeed);
+        }
+        CSB_ASSERT(Rando_HeadlessSeedTest(csbGSeed) == 0, "the paired generation with both shop shuffles on failed");
         // V2c. A new generation forgets the one file 1 consumed.
         {
             const char* line = OoT_FileSelect_NoSeedText(kCsbEnglish);
