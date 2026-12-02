@@ -111,8 +111,8 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   with older files, as accepted for this change:
   - An Ocarina of Time spoiler log written by an older version no longer loads, because every such log names the Gold
     Skulltula in the Market's guard house by its old name. The Plandomizer shows "Invalid Spoiler Log Format" for one.
-  - A save or seed package made by an older version still loads, but a saved hint in it that names one of the renamed
-    checks loads disabled.
+  - A save made by an older version still loads, but a saved hint in it that names one of the renamed checks loads
+    disabled.
 
 ### Cross-game randomizer
 
@@ -129,10 +129,11 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
     Song (Cross-Game)"; once a file exists it reads "Already Decided", like every row there.
   - In Majora's Mask the Sun's Song shows "You played the Sun's Song!" when played and, where the clock runs, speeds it
     up. Saria's Song can be played, gives no hint and is never used up. With the rule on, playing it in Majora's Mask
-    shows "You played Saria's Song!" with the name in green, as OoTMM does. When that text closes, the Saria's Song
-    tune starts in place of the area's music, also as in OoTMM. No fanfare plays under Link's notes: OoTMM plays Ocarina
-    of Time's song fanfare there, which Majora's Mask's audio does not have. That is a known gap, tracked in issue
-    #1899 (see Known issues). Majora's Mask's logic never needs either song.
+    shows "You played Saria's Song!" with the name in green, as OoTMM does. When that text closes, the game starts the
+    Saria's Song tune as background music and mutes the area's music, following OoTMM's code; nobody has listened to
+    it yet. No fanfare plays when Link's notes replay; Majora's Mask has no Ocarina of Time Saria's Song fanfare to
+    play there. A test checks that the fanfare player stays silent, but nobody has listened to it in a running game.
+    That is a known gap, tracked in issue #1899 (see Known issues). Majora's Mask's logic never needs either song.
   - Both item trackers show the song as held once either game has it. Majora's Mask's item tracker gains a Sun's Song
     and a Saria's Song row after the Oath to Order when that song's Shared rule, or Majora's Mask's own row for it
     (next point), is on, in its default layout only (see Known issues).
@@ -161,8 +162,9 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
 - **Shared Bomb Bags and Shared Bombchu** (issue #1702). Two new checkboxes under Randomizer > Cross-Game > Shared
   Items, "[Both Games] Shared Bomb Bags" and "[Both Games] Shared Bombchu". Both are off by default, as in OoTMM.
   - Shared Bomb Bags makes the Bomb Bags one item across both games and the bombs one count: a Bomb Bag found in
-    either game raises your bag in both, and bombs found or bought in one game are there in the other. Only one set
-    of Bomb Bags is shuffled, and both games' logic counts it.
+    either game raises your bag in both, and bombs found or bought in one game are there in the other. Usually only
+    one set of Bomb Bags is shuffled; when one game's item pool holds more Bomb Bags than the other's (for example
+    Ocarina of Time's Item Pool on Plentiful), both games' Bomb Bags are kept.
   - Shared Bombchu makes the bombchus one count across both games. It can be ticked only with Shared Bomb Bags on or
     with Ocarina of Time's Bombchu Bag setting other than None. Each game still needs its own way to hold bombchus:
     Majora's Mask its Bomb Bag, Ocarina of Time its Bombchu Bag when that setting is on.
@@ -446,41 +448,46 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   where time runs. Before, learning the Sun's Song and the owl flights left the clock where it was, Impa's escort set
   noon and Zelda's flight set about 7:00. Majora's Mask's clock is not affected.
 - **Settings > Presets: custom presets can be edited** (issue #1733), from Ship of Harkinian. Each custom preset now has
-  an Edit button between Apply and Delete. Edit opens the New Preset window with the preset's name and sections
-  filled in; Save then stores your current settings for the ticked sections under that name, and a new name renames
-  the preset. Presets are now saved with a settings version. Applying a custom preset saved by an older version, or
-  dropping an older settings file on the window, first converts its old settings, as starting the game does for your
-  own settings file. For example, an older preset whose randomizer settings had Skip Child Zelda on now gives Zelda's
-  Letter at the start and Skip Waking Talon.
+  an Edit button between Apply and Delete. It opens the New Preset window with the preset's name and the sections
+  ticked on its row; Save stores your current settings for the ticked sections under that name, and a new name renames
+  the preset. Presets are now saved with a settings version. When an older custom preset's Randomizer section is
+  applied, or an older settings file is dropped on the window, its old settings are converted after they are loaded;
+  for example, an older preset with Skip Child Zelda on now gives Zelda's Letter at the start and Skip Waking Talon.
+  Nobody has tried Edit, a rename or an older preset by hand.
 - **Ocarina of Time: Ivan the Fairy reworked** (issue #1751), from Ship of Harkinian. With Ivan the Fairy (Coop Mode)
   on (Enhancements > Extra Modes; off by default), Ivan now appears as soon as the option is ticked and leaves as soon
   as it is cleared, instead of at the next area. His Farore's Wind is now a gust that pushes Link away from him while
   held, costing magic, instead of letting Link float. His Megaton Hammer now hits things, and he can break pots,
   crates, grass, rocks and bombable walls even far from Link. No Ivan appears in Majora's Mask.
 - **Ocarina of Time: Enemy Randomizer replaces fewer enemies** (issue #1748), from Ship of Harkinian. With Enemy
-  Randomizer on (Enhancements > Extra Modes; off by default), only the enemies an area places when it loads, and eight
+  Randomizer on (Enhancements > Extra Modes; off by default), only the enemies an area places when it loads, and a few
   particular spawns such as Dark Link and Hyrule Field's Stalchildren, are replaced. Enemies that appear during play,
-  such as the parts a Floormaster splits into or Gohma's larvae, are no longer replaced.
+  such as the parts a Floormaster splits into or Gohma's larvae, are no longer replaced. Nobody has checked this in a
+  running game.
 - **Mod packs: custom equipment and Fierce Deity's sheath** (issues #1750, #1737), from Ship of Harkinian and 2Ship.
   Without a mod pack nothing changes. With an Ocarina of Time custom-equipment pack, the custom sword now follows the
   sword Link has equipped, not the item on B, so putting Deku Sticks on B no longer drops or changes it. A Majora's Mask
   mod pack can now give Fierce Deity Link his own sheath model: with the sword in it, or empty while he holds his
   sword.
 - **Time Splits: a failed save no longer wipes your lists** (issue #1467), from Ship of Harkinian. Ocarina of Time's
-  Time Splits window now writes `timesplitdata.json` through a temporary file, so a crash or a full disk during a save
-  no longer loses every saved list. If a save fails, the old file stays and an error line goes to the log.
+  Time Splits window now saves a list to `timesplitdata.json` through a temporary file, so a crash or a full disk while
+  saving a list no longer loses every saved list. If such a save fails, the old file stays and an error line goes to
+  the log. Deleting a list still rewrites the file directly.
 - **Mod Menu and Save Editor** (issue #1752), from Ship of Harkinian. In Ocarina of Time's Mod Menu, enabled mods can
   be selected several at a time (Ctrl-click, Shift-click, or dragging a box in empty space) and dragged together to
   a new place in the order; as before, a new order applies after Apply & Close and a restart. The Save Editor's Player
-  tab gains a search box for the player state flags, and on its Flags tab clicking a flag's name toggles it.
+  tab gains a search box for the player state flags, and in the Flags tab's search results clicking a flag's name
+  toggles it.
 - **Small fixes from Ship of Harkinian** (issue #1746). In Ocarina of Time's advanced resolution settings, the Integer
-  Scale slider's maximum now follows the window size instead of staying at 6, and a negative Vertical Pixel Count is
-  set to 240 instead of 4320. Text-to-speech no longer cuts off long numbers it reads in the pause menu. Gameplay
-  Stats no longer shows an empty tooltip box on rows without a tooltip. In Dev Tools > General, Ocarina of Time's Log
-  Level row now shows while Debug Mode is off, as in Ship of Harkinian.
+  Scale slider's maximum can now go above 6 when the window is large enough, instead of staying at 6, and a negative
+  Vertical Pixel Count is set to 240 instead of 4320. Text-to-speech no longer cuts off long numbers it reads in the
+  pause menu. Gameplay Stats no longer shows an empty tooltip box on rows without a tooltip. In Dev Tools > General,
+  Ocarina of Time's Log Level row now shows while Debug Mode is off, as in Ship of Harkinian.
 - **Ocarina of Time: Blue Fire Arrows, the extra reticles, Text Speed and Better Owl work through hooks** (issue
-  #1753), from Ship of Harkinian. These options work as before. One difference: with Blue Fire Arrows on, an ice-arrow
-  hit now melts red ice even when the arrow itself is gone in the same frame.
+  #1753), from Ship of Harkinian. These options should work as before; nobody has played with them yet. Two
+  differences: with Blue Fire Arrows on, an ice-arrow hit now melts red ice even when the arrow itself is gone in the
+  same frame; and at Text Speed 1 (the default) a quick-text block in a text box is handled as in the original game,
+  without Ship of Harkinian's extra check.
 
 ### Build and tests
 
@@ -507,11 +514,12 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   song here" text or any extra prompt, and must still be owned afterwards. It must also show its own played text, play
   no Saria's Song fanfare, and start the Saria's Song tune as background music once that text closes. The row sees
   which tune is playing where, not what a player hears.
-- **Developer and documentation changes from Ship of Harkinian** (issues #1747, #1748, #1732). A debug save file
-  (Dev Tools) now starts with every randomizer ability (swimming, climbing, crawling, grabbing, opening chests, the six
-  languages, the Child's Wallet, the five ocarina buttons and the Fishing Pole), with Nayru's Love, Roc's Feather and
-  the bean souls. Ocarina of Time's save code hands each save to its writers in a new way; what a save holds does not
-  change. `BUILDING.md`, `CUSTOM_MUSIC.md` and `VERSIONING.md` take Ship of Harkinian's documentation updates.
+- **Developer and documentation changes from Ship of Harkinian** (issues #1747, #1748, #1732). An Ocarina of Time debug
+  save file (Dev Tools) now starts with every randomizer ability (swimming, climbing, crawling, grabbing, opening
+  chests, the six languages, the Child's Wallet, the five ocarina buttons and the Fishing Pole), with Nayru's Love,
+  Roc's Feather and the bean souls. Ocarina of Time's save code hands each save to its writers in a new way; what a save
+  holds does not change. `BUILDING.md`, `CUSTOM_MUSIC.md` and `VERSIONING.md` take Ship of Harkinian's documentation
+  updates.
 - **Build and code hygiene from Ship of Harkinian** (issue #1732). Eight small upstream changes. When RedShipBlueShip
   is started from a terminal on Linux or macOS, the console log shows each line's level in colour; the Windows release
   has no console, and the log file in `logs/` is unchanged. A debug log line about unmatched colour marks in custom

@@ -31,9 +31,10 @@ Everything below passed the automated gates. None of it has been checked by a pe
 - Shared Bomb Bags and Shared Bombchu (issue #1702). Nobody has played a file with either row off, which is now how
   every new paired file starts. Tests cover the sharing, the pool, the pickups, the Song of Time and the loading of
   files made before and after the change. In such a file Majora's Mask's own bombs and bombchus are lost at the Song of
-  Time unless Keep Items on Cycle Reset is on; that is ruled and kept. That option's tooltip names the Powder Keg and
-  the Magic Beans as what it keeps, and does not say that it also keeps unshared bombs and bombchus. A build from
-  before this change refuses a file created with either row off.
+  Time unless Keep Items on Cycle Reset is on; that is ruled and kept. That option's tooltip says the ammo shared with
+  Ocarina of Time is always kept and that the option also keeps the Powder Keg and the Magic Beans; it does not say
+  that the option also keeps bombs and bombchus that are not shared. A build from before this change refuses a file
+  created with either row off.
 - Majora's Mask's Shuffle Child's Wallet (issue #1702). Nobody has played a file with it on; tests cover the gate, the
   start, the rupee limits, the logic, the pool and the loading of files with and without it. Known limits (the first
   three are ruled and kept; the fourth is to be added later):
@@ -50,15 +51,16 @@ Everything below passed the automated gates. None of it has been checked by a pe
   Both were accepted with the change. Tests check the names; nobody has loaded an old spoiler log or save in a running
   game.
 - Treasure Shop Maze set to Tiered (issue #1755). Nobody has looked at the maze in the game. By the code, carried over
-  from 2Ship, the walls next to Link in the front rows stay at their low height instead of rising as he passes.
+  from 2Ship, the walls next to Link stay at their row's tiered height instead of rising to full height as he passes
+  (in every row but the back one, which is already at full height).
 - Options and fixes from Ship of Harkinian and 2Ship merged on 2026-12-02 (issues #1467, #1733, #1737, #1746, #1747,
   #1748, #1750, #1751, #1752, #1753, #1755): the three Time of Day options, the spoiler-drop notification, Minimum
   Heat/Water Timer, the clock after a skipped cutscene, the preset Edit button and preset conversion, Ivan the Fairy,
   the Enemy Randomizer change, the custom-equipment and Fierce Deity sheath changes, the Time Splits save, the Mod Menu
   and Save Editor changes, the resolution and text-to-speech fixes, and Blue Fire Arrows, the reticles, Text Speed and
-  Better Owl. Tests call their code without a running game, and some only read the source. Nobody has played with any
-  of them. The custom-equipment and Fierce Deity changes can only be seen with a mod pack that provides those models,
-  and no test loads one.
+  Better Owl. Their new tests call the code without a running game, and some only read the source; no test plays them
+  in a running game, and they have not been checked in play. The custom-equipment and Fierce Deity changes can only be
+  seen with a mod pack that provides those models, and no test loads one.
 - Majora's Mask's own Sun's Song and Saria's Song in a paired world (issue #1587). Two test rows create such worlds and
   check the pool and the placement; nobody has ticked the rows in a running game or played such a file. Saria's Song
   (MM)'s hint looks at Majora's Mask's checks only. With Shuffle Songs set to Off, Dungeon Rewards or Anywhere and
