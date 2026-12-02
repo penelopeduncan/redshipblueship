@@ -2114,9 +2114,11 @@ void SaveManager::SaveSection(int fileNum, int sectionID, bool threaded) {
     // RSBS commit marshalling (#537). This is the GAME THREAD — the same
     // instant SoH just snapshotted gSaveContext for its own worker — so the
     // whole cross-game snapshot is taken HERE, not in the OnSaveFile hook
-    // (which fires on the pool thread after this snapshot is deleted, and used
-    // to memcpy the LIVE globals mid-mutation: a CRC-valid but semantically
-    // torn .redsave). The staged copy and SoH's saveContext copy describe one
+    // (which fires on the pool thread at the tail of SaveFileThreaded, while
+    // this snapshot is still alive: it is owned by a shared_ptr captured by the
+    // task and released when the task ends. The hook used to memcpy the LIVE
+    // globals mid-mutation: a CRC-valid but semantically torn .redsave). The
+    // staged copy and SoH's saveContext copy describe one
     // instant; the worker later serializes both without touching live state.
     //
     // The stamped monotonic generation rides into BOTH artifacts: the staged

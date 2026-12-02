@@ -28,9 +28,10 @@
  *   4. RTA timing, complete, both a Ganon and a hunt timestamp: the total time
  *      is the hunt's; with no hunt timestamp it is Ganon's; with RTA timing off
  *      it is the frame timers'.
- *   5. SoH 9d81cb03c, upstream PR 7299: SaveStats reads the passed snapshot
- *      rather than gSaveContext, and SaveManager::SaveFunc takes const
- *      SaveContext&.
+ *   5. SoH 9d81cb03c, upstream PR 7299: SaveManager::SaveFunc takes const
+ *      SaveContext& (locked by the file-scope static_assert), and SaveStats
+ *      serialises the passed snapshot rather than gSaveContext (a regression
+ *      guard that was also true before the port).
  */
 
 #ifdef RSBS_SINGLE_EXECUTABLE
@@ -134,7 +135,9 @@ extern "C" int OoT_GameplayStats_RunHeadless(void) {
     Expect(ganonOnly == 500, "leg 4: with no hunt timestamp the total time is not Ganon's (500)");
     Expect(frames == 30, "leg 4: with RTA timing off the total time is not playTimer / 2 + pauseTimer / 3 (30)");
 
-    // Leg 5 (SoH 9d81cb03c, upstream PR 7299): SaveStats reads the passed snapshot rather than gSaveContext.
+    // Leg 5 (SoH 9d81cb03c, upstream PR 7299): SaveStats serialises the passed snapshot rather than gSaveContext.
+    // This is a regression guard that was also true before the port; the file-scope static_assert locks the
+    // ported const SaveContext& signature.
     gSaveContext.ship.stats.heartPieces = 3;
     gSaveContext.ship.stats.heartContainers = 2;
     std::unique_ptr<SaveContext> snap(new SaveContext);
