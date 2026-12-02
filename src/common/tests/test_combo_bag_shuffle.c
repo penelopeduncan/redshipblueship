@@ -869,8 +869,11 @@ TestResult ComboBagShuffleFrozen_Run(void) {
                       ownOn ? 1 : 0, ownRule ? 1 : 0, ownUnfrozen ? 1 : 0);
             // A .redsave holding the marker LOADS, plain and revealed, and keeps it:
             // since #1702 C3 both session compares take the derived bits from the
-            // file. Catches either compare's derived carry dropped (the load would
-            // diverge on crossItemFlags with no key to restore it).
+            // file. Catches the session compare's derived carry dropped (the load
+            // would diverge on crossItemFlags with no key to restore it). The restore
+            // probe is asked directly (derivedUnrestorable), because the load consults
+            // it only after the session compare diverged: catches the restore probe's
+            // own carry dropped (ItemRulesKeyedDiff), which the load alone never shows.
             RsbsSave_ResetSlotSessionState();
             mgr.DeleteSave(0);
             ComboContext_Init();
@@ -883,6 +886,8 @@ TestResult ComboBagShuffleFrozen_Run(void) {
             const bool derivedLoaded = mgr.Load(0);
             const bool derivedKept = Combo_ComboOwnChildWallets();
             const uint32_t derivedDiverged = Combo_ComboSettingsDivergence();
+            const uint32_t derivedUnrestorable = Combo_ComboSettingsUnrestorableBitsEx2(
+                &gComboCtx.comboItemRules, kCbsDerived, RSBS_COMBO_DIVERGE_CROSS_ITEM_FLAGS);
             Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_ALL);
             RsbsSave_ResetSlotSessionState();
             ComboContext_Init();
@@ -905,15 +910,18 @@ TestResult ComboBagShuffleFrozen_Run(void) {
             ComboContext_Init();
             const bool chuLoaded = mgr.Load(0);
             printf("[TEST] (10) .redsave: derived marker loaded %d (revealed %d), comboFlags 80 in memory shared %d / "
-                   "MM %d, loaded %d, quarantine %d (expected 1, 1, 1, 1, 0); marker kept %d, divergence %08X\n",
+                   "MM %d, loaded %d, quarantine %d (expected 1, 1, 1, 1, 0); marker kept %d, divergence %08X, "
+                   "unrestorable %08X\n",
                    derivedLoaded ? 1 : 0, derivedRevealedLoaded ? 1 : 0, chuShared ? 1 : 0, mmChuShared,
-                   chuLoaded ? 1 : 0, RsbsSave_HasQuarantine(0), derivedKept ? 1 : 0, (unsigned)derivedDiverged);
+                   chuLoaded ? 1 : 0, RsbsSave_HasQuarantine(0), derivedKept ? 1 : 0, (unsigned)derivedDiverged,
+                   (unsigned)derivedUnrestorable);
             CBS_CHECK(derivedLoaded && derivedRevealedLoaded && derivedKept &&
-                          (derivedDiverged & (uint32_t)RSBS_COMBO_DIVERGE_CROSS_ITEM_FLAGS) == 0u,
+                          (derivedDiverged & (uint32_t)RSBS_COMBO_DIVERGE_CROSS_ITEM_FLAGS) == 0u &&
+                          derivedUnrestorable == 0u,
                       "(10) A FILE HOLDING THE DERIVED OWN-CHILD-WALLETS MARKER DID NOT LOAD WITH IT (loaded %d, "
-                      "revealed %d, kept %d, divergence %08X): #1702 C3 takes it from the file",
+                      "revealed %d, kept %d, divergence %08X, unrestorable %08X): #1702 C3 takes it from the file",
                       derivedLoaded ? 1 : 0, derivedRevealedLoaded ? 1 : 0, derivedKept ? 1 : 0,
-                      (unsigned)derivedDiverged);
+                      (unsigned)derivedDiverged, (unsigned)derivedUnrestorable);
             CBS_CHECK(chuShared && mmChuShared == 1,
                       "(10) the predicates did not read a frozen comboFlags 0x80 (common %d, MM %d)", chuShared ? 1 : 0,
                       mmChuShared);
@@ -932,6 +940,10 @@ TestResult ComboBagShuffleFrozen_Run(void) {
         // Catches: the file's split bits dropped from the session's word (every split
         // file diverges, MM's arrival refuses every default creation, the load is
         // refused), a key restored over the file, and an arming not reading the bit.
+        // #1702 C3: the fourth word holds the split rules AND the derived
+        // own-child-wallets marker (a default creation that shuffles a Child's
+        // Wallet); it must load, keep both and read the marker back. Catches the
+        // derived carry dropped from either compare where the split carry is kept.
         {
             // THE CREATION'S SPLIT WORD from the two keys and OoT's Bombchu Bag. Both
             // rows on is word 0, so such a world's fingerprint, world hash and bag
@@ -964,9 +976,10 @@ TestResult ComboBagShuffleFrozen_Run(void) {
                           bagsOnly == (uint32_t)RSBS_XITEM2_SPLIT_BOMBCHU &&
                           (resolvedWithKeys & (uint32_t)RSBS_XITEM2_SPLIT_RULES) == 0u,
                       "(12) the creation's split word does not follow the two keys and OoT's Bombchu Bag");
-            static const uint32_t kCbsSplitWords[3] = { (uint32_t)RSBS_XITEM2_SPLIT_BOMB_BAGS,
-                                                        (uint32_t)RSBS_XITEM2_SPLIT_BOMBCHU,
-                                                        (uint32_t)RSBS_XITEM2_SPLIT_RULES };
+            static const uint32_t kCbsSplitWords[4] = {
+                (uint32_t)RSBS_XITEM2_SPLIT_BOMB_BAGS, (uint32_t)RSBS_XITEM2_SPLIT_BOMBCHU,
+                (uint32_t)RSBS_XITEM2_SPLIT_RULES, (uint32_t)(RSBS_XITEM2_SPLIT_RULES | RSBS_XITEM2_OWN_CHILD_WALLETS)
+            };
             int splitCases = 0;
             for (uint32_t w : kCbsSplitWords) {
                 for (int keys = 0; keys < 3; keys++) { // 0 unset, 1 both explicitly 0, 2 both explicitly 1
@@ -1009,11 +1022,13 @@ TestResult ComboBagShuffleFrozen_Run(void) {
                     CBS_CHECK(arrival == 0u && probe == 0u && unrestorable == 0u,
                               "(12) A SPLIT FILE %08X DIVERGES (keys %d): arrival %08X, probe %08X, unrestorable %08X",
                               (unsigned)w, keys, (unsigned)arrival, (unsigned)probe, (unsigned)unrestorable);
+                    const bool markerKept =
+                        Combo_ComboOwnChildWallets() == ((w & (uint32_t)RSBS_XITEM2_OWN_CHILD_WALLETS) != 0u);
                     CBS_CHECK(loaded && word == w && Combo_ComboSettingsDivergence() == 0u && keysKept &&
-                                  RsbsSave_HasQuarantine(0) == 0,
-                              "(12) the .redsave of split word %08X (keys %d) was refused, lost its word (%08X) or "
-                              "restored a key over the file",
-                              (unsigned)w, keys, (unsigned)word);
+                                  RsbsSave_HasQuarantine(0) == 0 && markerKept,
+                              "(12) the .redsave of split word %08X (keys %d) was refused, lost its word (%08X), "
+                              "restored a key over the file or misread the own-child-wallets marker (%d)",
+                              (unsigned)w, keys, (unsigned)word, Combo_ComboOwnChildWallets() ? 1 : 0);
                     CBS_CHECK(bagsArmed == ((w & (uint32_t)RSBS_XITEM2_SPLIT_BOMB_BAGS) == 0u) &&
                                   chuArmed == ((w & (uint32_t)RSBS_XITEM2_SPLIT_BOMBCHU) == 0u),
                               "(12) split word %08X armed the bags %d and the bombchus %d", (unsigned)w,
@@ -1023,7 +1038,7 @@ TestResult ComboBagShuffleFrozen_Run(void) {
             }
             ComboContext_Init();
             CbsClearRule2Keys();
-            CBS_CHECK(splitCases == 9, "(12) %d of the nine split cases ran", splitCases);
+            CBS_CHECK(splitCases == 12, "(12) %d of the twelve split cases ran", splitCases);
         }
 
         // ---- (13) #1702 C6, A RELEASED FILE KEEPS SHARING --------------------------
