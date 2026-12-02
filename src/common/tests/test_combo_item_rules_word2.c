@@ -467,7 +467,8 @@ TestResult ComboItemRulesSecondWord_Run(void) {
 #ifdef RSBS_SOURCE_DIR
         const std::string gen = Xw2ReadSource("games/oot/soh/Enhancements/randomizer/3drando/playthrough.cpp");
         const size_t gate = gen.find("Combo_ComboItemRules2Refused(rsbsItemRules2");
-        const size_t freeze = gen.find("Combo_FreezeComboSettingsEx2(&comboSettings, &comboItemRules, rsbsItemRules2)");
+        const size_t freeze =
+            gen.find("Combo_FreezeComboSettingsEx2(&comboSettings, &comboItemRules, rsbsFrozenRules2)");
         const size_t progress = gen.find("Combo_GenProgress_Begin();");
         XW2_CHECK(!gen.empty() && gate != std::string::npos && freeze != std::string::npos &&
                       progress != std::string::npos && gate < progress && progress < freeze,

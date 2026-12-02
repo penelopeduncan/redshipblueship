@@ -173,8 +173,8 @@ const CwgSite kCwgSites[] = {
     { "swordsman school", RR_SWORDSMAN_SCHOOL, RC_SWORDSMAN_SCHOOL_PIECE_OF_HEART, RE_MAX },
     { "deku playground all days", RR_TOWN_DEKU_PLAYGROUND, RC_DEKU_PLAYGROUND_ALL_DAYS, RE_MAX },
     { "deku playground any day", RR_TOWN_DEKU_PLAYGROUND, RC_DEKU_PLAYGROUND_ANY_DAY, RE_MAX },
-    { "deku playground day 1 rupee", RR_TOWN_DEKU_PLAYGROUND, RC_DEKU_PLAYGROUND_DAY_1_RUPEE_01, RE_MAX },
-    { "deku playground day 3 rupee", RR_TOWN_DEKU_PLAYGROUND, RC_DEKU_PLAYGROUND_DAY_3_RUPEE_06, RE_MAX },
+    // The playground's rupee checks carry no wallet term (they need only their
+    // day's event, Central.cpp): the three day events below gate them.
     { "deku playground day 1", RR_TOWN_DEKU_PLAYGROUND, RC_UNKNOWN, RE_DEKU_PLAYGROUND_1 },
     { "deku playground day 2", RR_TOWN_DEKU_PLAYGROUND, RC_UNKNOWN, RE_DEKU_PLAYGROUND_2 },
     { "deku playground day 3", RR_TOWN_DEKU_PLAYGROUND, RC_UNKNOWN, RE_DEKU_PLAYGROUND_3 },

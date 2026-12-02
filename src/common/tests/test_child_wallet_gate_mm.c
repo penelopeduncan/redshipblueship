@@ -26,7 +26,7 @@
  *   (c) the birth and the give: solo fills to 99; paired, live, the pool's rupees
  *       land under the opened cap and the fill follows the Fill Wallets rule with
  *       nothing minted; (c') paired during a creation the pool is untouched;
- *   (d) MM_Combo_RupeeCapacity;
+ *   (d) MM_Combo_RupeeCapacity; (d') the item view's grant-blocked answer;
  *   (e) the cap-0 apply and harvest: the pool keeps its balance while gated;
  *   (f) CAN_AFFORD: price 0 free, any other price needs the wallet;
  *   (i) the pickup step: in a split file where OoT shuffles its own Child's
@@ -44,6 +44,7 @@
  * file-local name carries the Cwgd prefix.
  */
 
+#include "../combo_item_view.h"
 #include "../combo_logic.h"
 #include "../combo_single_bag.h"
 #include "../context.h"
@@ -324,6 +325,42 @@ TestResult MMChildWalletGate_Run(void) {
         CWGD_CHECK(gatedCap == 0 && heldCap == 99 && adultCap == 200 && offCap == 99,
                    "(d) MM_Combo_RupeeCapacity: gated %d, held %d, tier 1 %d, off %d", gatedCap, heldCap, adultCap,
                    offCap);
+    }
+
+    // ---- (d') The item view's answer (Combo_Item_RegisterGrantBlocked) ----------------
+    // MM's production answer, registered by GameExports_SingleExe.cpp's static
+    // registrar: true for the rupees only while MM runs a live file and is gated.
+    // Catches the registrar dropped (NULL), the gate not read (held true), the kind
+    // not checked (sticks true), the running game not checked (OoT true) and the
+    // live-file term dropped (a creation true).
+    {
+        const ComboItemGrantBlockedFn mmAnswer = Combo_Item_GetGrantBlocked((uint8_t)GAME_MM);
+        CWGD_CHECK(mmAnswer != NULL, "(d') MM registers no grant-blocked answer for the item view");
+        if (mmAnswer != NULL) {
+            const uint8_t rupeeKind = (uint8_t)RSBS_SHARED_RES_RUPEES;
+            CwgdUnfrozen();
+            Context_SetCurrentGame(GAME_MM);
+            MM_CwgTest_ArmLive(1, 1, 0, 1);
+            const bool gatedRupees = mmAnswer(rupeeKind);
+            const bool gatedSticks = mmAnswer((uint8_t)RSBS_SHARED_RES_STICK_COUNT);
+            Context_SetCurrentGame(GAME_OOT);
+            const bool gatedUnderOoT = mmAnswer(rupeeKind);
+            Context_SetCurrentGame(GAME_MM);
+            MM_CwgTest_SetHeld(1);
+            const bool heldRupees = mmAnswer(rupeeKind);
+            MM_CwgTest_ArmLive(1, 1, 0, 0);
+            const bool creationRupees = mmAnswer(rupeeKind);
+            MM_CwgTest_ArmLive(1, 0, 0, 1);
+            const bool offRupees = mmAnswer(rupeeKind);
+            printf(
+                "[TEST] (d') view answer: gated rupees %d, sticks %d, under OoT %d; held %d; creation %d; option off "
+                "%d (want 1 0 0 0 0 0)\n",
+                gatedRupees ? 1 : 0, gatedSticks ? 1 : 0, gatedUnderOoT ? 1 : 0, heldRupees ? 1 : 0,
+                creationRupees ? 1 : 0, offRupees ? 1 : 0);
+            CWGD_CHECK(gatedRupees && !gatedSticks && !gatedUnderOoT && !heldRupees && !creationRupees && !offRupees,
+                       "(d') MM's view answer is wrong (%d %d %d %d %d %d)", gatedRupees ? 1 : 0, gatedSticks ? 1 : 0,
+                       gatedUnderOoT ? 1 : 0, heldRupees ? 1 : 0, creationRupees ? 1 : 0, offRupees ? 1 : 0);
+        }
     }
 
     // ---- (e) + (c) The cap-0 apply and harvest, then the paired give -------------------

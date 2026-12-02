@@ -73,7 +73,6 @@
 #include "Rando/Rando.h"               // SaveContext (via variables.h), StaticData::Items, GetIconTexturePath
 #include "Rando/ActorBehavior/Souls.h" // SOUL_RI_TO_RANDO_INF
 #include "Rando/Foreign.h"             // #1369: ShuffleSwimForWorld / ShuffleOcarinaButtonsForWorld
-#include "Rando/WalletChuGate.h"       // #1702 C3: the wallet row under MM's own Shuffle Child's Wallet
 
 extern "C" {
 #include <macros.h>                            // CUR_CAPACITY
@@ -571,8 +570,15 @@ bool MMItemDerive(const SaveContext* src, const MMItemRowDef& def, ComboItemRow*
             // #1702 C3: under MM's own Shuffle Child's Wallet the first wallet is the
             // Child's Wallet, held once found; while it is not, no tier is usable and
             // the row holds nothing (capacity 0, as MM_Combo_RupeeCapacity answers).
-            const bool gated = MM_Combo_WalletGated() != 0;
-            if (MM_Combo_ChildWalletShuffled() != 0 && tier == 0) {
+            // MM_Combo_ChildWalletShuffled / MM_Combo_WalletGated restated over the
+            // handed buffer: those read the global, which holds OoT's bytes while OoT runs.
+            const bool shuffled = Combo_ComboCrossItemRule2(RSBS_XITEM2_SHARED_CHILD_WALLET) ||
+                                  (IS_RANDO && Rando::Foreign::ShuffleChildWalletForWorld(RANDO_SAVE_OPTIONS));
+            const int walletFlag = RANDO_INF_OBTAINED_CHILD_WALLET;
+            const bool walletFound = IS_RANDO && (gSaveContext.save.shipSaveInfo.rando.randoInf[walletFlag >> 4] &
+                                                  (1 << (walletFlag & 0xF))) != 0;
+            const bool gated = shuffled && !walletFound;
+            if (shuffled && tier == 0) {
                 MMItemFillRando(out, RI_WALLET_CHILD);
                 out->have = !gated;
             } else {
@@ -580,7 +586,7 @@ bool MMItemDerive(const SaveContext* src, const MMItemRowDef& def, ComboItemRow*
                 out->have = tier >= 1 && !gated;
             }
             out->count = gSaveContext.save.saveInfo.playerData.rupees;
-            out->max = MM_Combo_RupeeCapacity();
+            out->max = gated ? 0 : (int)CUR_CAPACITY(UPG_WALLET);
             // #1143: the Giant's 500, or OoT's Tycoon's 999 once the shared tier reaches it (#1283), as OoT's row.
             out->capacityMax = (int)CAPACITY(UPG_WALLET, tier >= 3 ? 3 : 2);
             return true;
@@ -1654,6 +1660,27 @@ extern "C" int MM_ItemAdapter_TestAuthorOcarinaButtons(void* buf, size_t size, i
             const int flag = RANDO_INF_OBTAINED_OCARINA_BUTTON_A + i;
             s->save.shipSaveInfo.rando.randoInf[flag >> 4] |= (u16)(1u << (flag & 0xF));
         }
+    }
+    return 1;
+}
+
+/**
+ * #1702 C3 (combo-item-view): the variant-1 save above (no wallet tier) as a
+ * randomizer file with MM's own Shuffle Child's Wallet frozen on, Glitchless
+ * logic, no rupees, and the Child's Wallet found when `found`. Returns 1, or 0 as
+ * MM_ItemAdapter_TestAuthorSave.
+ */
+extern "C" int MM_ItemAdapter_TestAuthorChildWallet(void* buf, size_t size, int found) {
+    if (MM_ItemAdapter_TestAuthorSave(buf, size, 1) != 1) {
+        return 0;
+    }
+    SaveContext* s = static_cast<SaveContext*>(buf);
+    s->save.shipSaveInfo.saveType = SAVETYPE_RANDO;
+    s->save.shipSaveInfo.rando.randoSaveOptions[RO_SHUFFLE_CHILD_WALLET] = RO_GENERIC_YES;
+    s->save.shipSaveInfo.rando.randoSaveOptions[RO_LOGIC] = RO_LOGIC_GLITCHLESS;
+    if (found != 0) {
+        const int flag = RANDO_INF_OBTAINED_CHILD_WALLET;
+        s->save.shipSaveInfo.rando.randoInf[flag >> 4] |= (u16)(1u << (flag & 0xF));
     }
     return 1;
 }

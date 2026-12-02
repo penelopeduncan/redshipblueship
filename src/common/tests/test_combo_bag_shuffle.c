@@ -948,7 +948,7 @@ TestResult ComboBagShuffleFrozen_Run(void) {
                                      "GetOption(RSK_SHUFFLE_CHILD_WALLET).IsNot(RO_GENERIC_OFF),ctx->GetOption(RSK_"
                                      "BOMBCHU_BAG).IsNot(RO_BOMBCHU_BAG_NONE))";
         const size_t freeze =
-            body.find("Combo_FreezeComboSettingsEx2(&comboSettings, &comboItemRules, rsbsItemRules2)");
+            body.find("Combo_FreezeComboSettingsEx2(&comboSettings, &comboItemRules, rsbsFrozenRules2)");
         printf("[TEST] (7) Playthrough_Init: call at %zu (again %zu), freeze at %zu, text '%s'\n", call, again, freeze,
                callText.c_str());
         CBS_CHECK(!body.empty() && call != std::string::npos && again == std::string::npos &&
@@ -956,7 +956,8 @@ TestResult ComboBagShuffleFrozen_Run(void) {
                   "Playthrough_Init does not write the wallet / bombchu bag bits from RSK_SHUFFLE_CHILD_WALLET and "
                   "RSK_BOMBCHU_BAG (not None), once, before the freeze");
         // (9) from source (#1702 C2): Generate asks the hidden-rules question over the
-        // very word it freezes, inside Playthrough_Init, and returns before the
+        // keyed word it freezes (#1702 C3 ORs only the derived marker in, as
+        // rsbsFrozenRules2), inside Playthrough_Init, and returns before the
         // freeze when it is refused, so a hand-set Shared Child's Wallet key never
         // freezes a world. Catches the gate moved after the freeze, asked of another
         // word, or no longer returning.
