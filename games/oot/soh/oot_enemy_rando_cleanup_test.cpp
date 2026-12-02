@@ -5,8 +5,13 @@
  *
  * Exercises the real ShipInit registrar in games/oot/soh/Enhancements/enemyrandomizer.cpp and the real
  * GameInteractor_Should / OoT_Actor_SpawnEntry paths with BetterDebugWarpScreenMQMode set to
- * WARP_MODE_OVERRIDE_VANILLA_AS_MQ so IsSceneMasterQuest returns false without touching OTRGlobals, and a zeroed
- * PlayState so OoT_Actor_Spawn stops cleanly at Object_GetIndex without loading assets.
+ * WARP_MODE_OVERRIDE_VANILLA_AS_MQ so IsSceneMasterQuest returns false without touching OTRGlobals:
+ * - Legs (c) and (d) test the Lost Woods Octorok discard path inside GetRandomizedEnemy, where the hook clears
+ *   *should and returns without entering OoT_Actor_Spawn.
+ * - Leg (e) tests the Spirit Temple Deku Shield pot rewrite (`ACTOR_OBJ_TSUBO`, params `24597` -> `24067`), which
+ *   modifies a local copy of `params` and enters `OoT_Actor_Spawn` (with `ActorDB::Instance`, `OoT_gPlayState = &play`,
+ *   and an empty `OoT_ZeldaArena_Init(nullptr, 0)` so allocation returns `NULL` cleanly without loading assets),
+ *   locking `ccdd8e63f`'s guarantee that `ActorEntry` is never mutated.
  */
 
 #ifdef RSBS_SINGLE_EXECUTABLE
@@ -22,6 +27,7 @@
 #include <libultraship/bridge/consolevariablebridge.h>
 
 #include "context.h"
+#include "soh/ActorDB.h"
 #include "soh/ShipInit.hpp"
 #include "soh/cvar_prefixes.h"
 #include "soh/Enhancements/enhancementTypes.h"
@@ -30,6 +36,14 @@
 
 extern "C" {
 #include "functions.h"
+#include "src/overlays/actors/ovl_Bg_Haka/z_bg_haka.h"
+#include "src/overlays/actors/ovl_Bg_Haka_Huta/z_bg_haka_huta.h"
+#include "src/overlays/actors/ovl_Bg_Haka_Tubo/z_bg_haka_tubo.h"
+#include "src/overlays/actors/ovl_Bg_Mori_Bigst/z_bg_mori_bigst.h"
+#include "src/overlays/actors/ovl_En_Blkobj/z_en_blkobj.h"
+#include "src/overlays/actors/ovl_En_Encount1/z_en_encount1.h"
+#include "src/overlays/actors/ovl_En_Vali/z_en_vali.h"
+extern PlayState* OoT_gPlayState;
 extern int gMapLoading;
 }
 
@@ -115,13 +129,32 @@ struct ErcStateGuard {
     GameId prevGame;
     ErcSavedCvar enemyRando;
     ErcSavedCvar mqWarpMode;
+    PlayState* prevPlayState;
+    bool ownsActorDB = false;
+    bool ownsArena = false;
 
     ErcStateGuard()
         : prevGame(Context_GetCurrentGame()), enemyRando(ErcSaveCvar(kErcEnemyRandoKey)),
-          mqWarpMode(ErcSaveCvar(kErcMqWarpModeKey)) {
+          mqWarpMode(ErcSaveCvar(kErcMqWarpModeKey)), prevPlayState(OoT_gPlayState) {
+        if (ActorDB::Instance == nullptr) {
+            ActorDB::Instance = new ActorDB();
+            ownsActorDB = true;
+        }
+        if (!ZeldaArena_IsInitalized()) {
+            OoT_ZeldaArena_Init(nullptr, 0);
+            ownsArena = true;
+        }
     }
 
     ~ErcStateGuard() {
+        OoT_gPlayState = prevPlayState;
+        if (ownsArena) {
+            OoT_ZeldaArena_Cleanup();
+        }
+        if (ownsActorDB) {
+            delete ActorDB::Instance;
+            ActorDB::Instance = nullptr;
+        }
         ErcRestoreCvar(mqWarpMode);
         ErcRestoreCvar(enemyRando);
         ErcRunRegistrar(kErcEnemyRandoKey, "enemyrandomizer.cpp");
@@ -131,6 +164,52 @@ struct ErcStateGuard {
     ErcStateGuard(const ErcStateGuard&) = delete;
     ErcStateGuard& operator=(const ErcStateGuard&) = delete;
 };
+
+int ErcCheckOtherVBsOff(PlayState* play, EnBlkobj* blkobj, BgHaka* haka) {
+    static BgHakaTubo hakaTubo;
+    static EnVali vali;
+    static EnEncount1 encount1;
+    static BgMoriBigst moriBigst;
+    static BgHakaHuta hakaHuta;
+
+    std::memset(&hakaTubo, 0, sizeof(hakaTubo));
+    std::memset(&vali, 0, sizeof(vali));
+    std::memset(&encount1, 0, sizeof(encount1));
+    std::memset(&moriBigst, 0, sizeof(moriBigst));
+    std::memset(&hakaHuta, 0, sizeof(hakaHuta));
+
+    hakaTubo.dyna.actor.world.pos.y = -100.0f;
+    vali.actor.world.pos.y = -100.0f;
+    hakaHuta.dyna.actor.world.pos.y = -100.0f;
+    hakaHuta.dyna.actor.home.pos.y = -100.0f;
+
+    Vec3f playerPos{};
+    Vec3f encountPos{};
+    encountPos.y = -100.0f;
+
+    ERC_ASSERT(GameInteractor_Should(VB_ADULT_ZELDA_SPAWN_STALFOS_IN_COLLAPSE, true, play, &playerPos, 0.0, -100.0,
+                                     0.0),
+               "VB_ADULT_ZELDA_SPAWN_STALFOS_IN_COLLAPSE should return true when enemy rando is off");
+    ERC_ASSERT(GameInteractor_Should(VB_BLKOBJ_SPAWN_DARK_LINK, true, blkobj, play),
+               "VB_BLKOBJ_SPAWN_DARK_LINK should return true when enemy rando is off");
+    ERC_ASSERT(GameInteractor_Should(VB_HAKA_TUBO_SPAWN_KEESE, true, &hakaTubo, play),
+               "VB_HAKA_TUBO_SPAWN_KEESE should return true when enemy rando is off");
+    ERC_ASSERT(GameInteractor_Should(VB_HAKA_SPAWN_POE, true, haka, play),
+               "VB_HAKA_SPAWN_POE should return true when enemy rando is off");
+    ERC_ASSERT(GameInteractor_Should(VB_BIRI_SPAWN_JELLYFISH_UPON_DEATH, true, &vali, play),
+               "VB_BIRI_SPAWN_JELLYFISH_UPON_DEATH should return true when enemy rando is off");
+    ERC_ASSERT(GameInteractor_Should(VB_ENCOUNT1_SPAWN_STALCHILD_OR_WOLFOS, true, &encount1, play,
+                                     static_cast<int>(ACTOR_EN_SKB), encountPos, 0),
+               "VB_ENCOUNT1_SPAWN_STALCHILD_OR_WOLFOS should return true when enemy rando is off");
+    ERC_ASSERT(GameInteractor_Should(VB_MORI_BIGST_SUMMON_STALFOS_PAIR, true, &moriBigst, play),
+               "VB_MORI_BIGST_SUMMON_STALFOS_PAIR should return true when enemy rando is off");
+    ERC_ASSERT(GameInteractor_Should(VB_HAKA_HUTA_SPAWN_KEESE, true, &hakaHuta, play),
+               "VB_HAKA_HUTA_SPAWN_KEESE should return true when enemy rando is off");
+    ERC_ASSERT(GameInteractor_Should(VB_HAKA_HUTA_SPAWN_REDEAD, true, &hakaHuta, play),
+               "VB_HAKA_HUTA_SPAWN_REDEAD should return true when enemy rando is off");
+
+    return 0;
+}
 
 int ErcRunTests() {
     Context_SetCurrentGame(GAME_OOT);
@@ -145,77 +224,96 @@ int ErcRunTests() {
     static PlayState play;
     std::memset(&play, 0, sizeof(play));
     play.sceneNum = SCENE_LOST_WOODS;
+    OoT_gPlayState = &play;
 
-    ActorEntry entry{};
-    entry.id = ACTOR_EN_OKUTA;
-    entry.pos.x = 100;
-    entry.pos.y = 0;
-    entry.pos.z = -200;
-    entry.rot.x = 0;
-    entry.rot.y = 0;
-    entry.rot.z = 0;
-    entry.params = 0;
+    static EnBlkobj blkobj;
+    std::memset(&blkobj, 0, sizeof(blkobj));
+    blkobj.dyna.actor.world.pos.y = -100.0f;
 
-    ActorEntry entryBefore{};
-    std::memcpy(&entryBefore, &entry, sizeof(entry));
+    static BgHaka haka;
+    std::memset(&haka, 0, sizeof(haka));
+    haka.dyna.actor.world.pos.y = -100.0f;
+
+    ActorEntry octorokEntry{};
+    octorokEntry.id = ACTOR_EN_OKUTA;
+    octorokEntry.pos.x = 100;
+    octorokEntry.pos.y = 0;
+    octorokEntry.pos.z = -200;
+    octorokEntry.rot.x = 0;
+    octorokEntry.rot.y = 0;
+    octorokEntry.rot.z = 0;
+    octorokEntry.params = 0;
+
+    ActorEntry octorokBefore{};
+    std::memcpy(&octorokBefore, &octorokEntry, sizeof(octorokEntry));
 
     // (b) When RandomizedEnemies is off, VB_SPAWN_ACTOR_ENTRY and the 9 other new VB IDs pass through untouched.
     CVarSetInteger(kErcEnemyRandoKey, ENEMY_RANDOMIZER_OFF);
     ErcRunRegistrar(kErcEnemyRandoKey, "enemyrandomizer.cpp");
 
     Actor* ret = nullptr;
-    ERC_ASSERT(GameInteractor_Should(VB_SPAWN_ACTOR_ENTRY, true, &play.actorCtx, &entry, &play, &ret),
+    ERC_ASSERT(GameInteractor_Should(VB_SPAWN_ACTOR_ENTRY, true, &play.actorCtx, &octorokEntry, &play, &ret),
                "VB_SPAWN_ACTOR_ENTRY should stay true when enemy randomizer is off");
     ERC_ASSERT(ret == nullptr, "VB_SPAWN_ACTOR_ENTRY should leave ret nullptr when enemy randomizer is off");
-
-    static const GIVanillaBehavior kOtherNewVBs[] = {
-        VB_ADULT_ZELDA_SPAWN_STALFOS_IN_COLLAPSE,
-        VB_BLKOBJ_SPAWN_DARK_LINK,
-        VB_HAKA_TUBO_SPAWN_KEESE,
-        VB_HAKA_SPAWN_POE,
-        VB_BIRI_SPAWN_JELLYFISH_UPON_DEATH,
-        VB_ENCOUNT1_SPAWN_STALCHILD_OR_WOLFOS,
-        VB_MORI_BIGST_SUMMON_STALFOS_PAIR,
-        VB_HAKA_HUTA_SPAWN_KEESE,
-        VB_HAKA_HUTA_SPAWN_REDEAD,
-    };
-    for (const GIVanillaBehavior vb : kOtherNewVBs) {
-        ERC_ASSERT(GameInteractor_Should(vb, true, nullptr, nullptr),
-                   "New enemy rando VB hook should return true when enemy randomizer is off");
+    if (ErcCheckOtherVBsOff(&play, &blkobj, &haka) != 0) {
+        return 1;
     }
 
-    // (c) When RandomizedEnemies is on, VB_SPAWN_ACTOR_ENTRY replaces the spawn without mutating ActorEntry.
+    // (c) When RandomizedEnemies is on, Lost Woods Octorok hits the GetRandomizedEnemy discard path (no spawn).
     CVarSetInteger(kErcEnemyRandoKey, ENEMY_RANDOMIZER_RANDOM);
     ErcRunRegistrar(kErcEnemyRandoKey, "enemyrandomizer.cpp");
 
     ret = nullptr;
-    ERC_ASSERT(!GameInteractor_Should(VB_SPAWN_ACTOR_ENTRY, true, &play.actorCtx, &entry, &play, &ret),
-               "VB_SPAWN_ACTOR_ENTRY should return false when randomizing an enemy entry");
+    ERC_ASSERT(!GameInteractor_Should(VB_SPAWN_ACTOR_ENTRY, true, &play.actorCtx, &octorokEntry, &play, &ret),
+               "VB_SPAWN_ACTOR_ENTRY should return false when discarding a Lost Woods Octorok entry");
     ERC_ASSERT(ret == nullptr,
-               "VB_SPAWN_ACTOR_ENTRY should leave ret nullptr on zeroed PlayState without loaded object bank");
-    ERC_ASSERT(std::memcmp(&entry, &entryBefore, sizeof(entry)) == 0,
-               "VB_SPAWN_ACTOR_ENTRY must not mutate ActorEntry");
+               "VB_SPAWN_ACTOR_ENTRY should leave ret nullptr when GetRandomizedEnemy returns 0");
+    ERC_ASSERT(std::memcmp(&octorokEntry, &octorokBefore, sizeof(octorokEntry)) == 0,
+               "Lost Woods Octorok discard path must leave ActorEntry untouched");
 
-    // (d) OoT_Actor_SpawnEntry returns NULL on the headless PlayState and clears gMapLoading.
+    // (d) OoT_Actor_SpawnEntry discards the Lost Woods Octorok without calling OoT_Actor_Spawn and resets gMapLoading.
     gMapLoading = 0;
-    Actor* spawned = OoT_Actor_SpawnEntry(&play.actorCtx, &entry, &play);
-    ERC_ASSERT(spawned == nullptr, "OoT_Actor_SpawnEntry should return NULL on zeroed PlayState");
+    Actor* spawned = OoT_Actor_SpawnEntry(&play.actorCtx, &octorokEntry, &play);
+    ERC_ASSERT(spawned == nullptr,
+               "OoT_Actor_SpawnEntry should return NULL when VB_SPAWN_ACTOR_ENTRY discards Lost Woods Octorok");
     ERC_ASSERT(gMapLoading == 0, "OoT_Actor_SpawnEntry must reset gMapLoading to 0");
-    ERC_ASSERT(std::memcmp(&entry, &entryBefore, sizeof(entry)) == 0,
-               "OoT_Actor_SpawnEntry must not mutate ActorEntry");
+    ERC_ASSERT(std::memcmp(&octorokEntry, &octorokBefore, sizeof(octorokEntry)) == 0,
+               "OoT_Actor_SpawnEntry discard path must leave ActorEntry untouched");
 
-    // (e) Returning-false guard when original vanilla condition is already false.
-    ERC_ASSERT(!GameInteractor_Should(VB_BLKOBJ_SPAWN_DARK_LINK, false, nullptr, nullptr),
+    // (e) Spirit Temple Deku Shield pot (ACTOR_OBJ_TSUBO, params 24597) rewrites local params -> 24067 and enters
+    // OoT_Actor_Spawn without mutating ActorEntry (locking ccdd8e63f). Empty ZeldaArena makes allocation return NULL.
+    play.sceneNum = SCENE_SPIRIT_TEMPLE;
+    ActorEntry potEntry{};
+    potEntry.id = ACTOR_OBJ_TSUBO;
+    potEntry.pos.x = 100;
+    potEntry.pos.y = 0;
+    potEntry.pos.z = -200;
+    potEntry.params = 24597;
+
+    ret = nullptr;
+    ERC_ASSERT(!GameInteractor_Should(VB_SPAWN_ACTOR_ENTRY, true, &play.actorCtx, &potEntry, &play, &ret),
+               "VB_SPAWN_ACTOR_ENTRY should return false for ACTOR_OBJ_TSUBO pot rewrite");
+    ERC_ASSERT(ret == nullptr, "VB_SPAWN_ACTOR_ENTRY should leave ret nullptr when ZeldaArena cannot allocate");
+    ERC_ASSERT(potEntry.params == 24597, "VB_SPAWN_ACTOR_ENTRY must not mutate pot ActorEntry.params");
+
+    gMapLoading = 0;
+    Actor* spawnedPot = OoT_Actor_SpawnEntry(&play.actorCtx, &potEntry, &play);
+    ERC_ASSERT(spawnedPot == nullptr, "OoT_Actor_SpawnEntry should return NULL when ZeldaArena cannot allocate");
+    ERC_ASSERT(gMapLoading == 0, "OoT_Actor_SpawnEntry must reset gMapLoading to 0 after pot spawn");
+    ERC_ASSERT(potEntry.params == 24597, "OoT_Actor_SpawnEntry must not mutate pot ActorEntry.params");
+
+    // (f) Returning-false guard when original vanilla condition is already false.
+    ERC_ASSERT(!GameInteractor_Should(VB_BLKOBJ_SPAWN_DARK_LINK, false, &blkobj, &play),
                "VB_BLKOBJ_SPAWN_DARK_LINK must preserve false vanilla condition");
-    ERC_ASSERT(!GameInteractor_Should(VB_HAKA_SPAWN_POE, false, nullptr, nullptr),
+    ERC_ASSERT(!GameInteractor_Should(VB_HAKA_SPAWN_POE, false, &haka, &play),
                "VB_HAKA_SPAWN_POE must preserve false vanilla condition");
 
-    // (f) Turning RandomizedEnemies back off unregisters the hook so VB_SPAWN_ACTOR_ENTRY returns true again.
+    // (g) Turning RandomizedEnemies back off unregisters the hook so VB_SPAWN_ACTOR_ENTRY returns true again.
     CVarSetInteger(kErcEnemyRandoKey, ENEMY_RANDOMIZER_OFF);
     ErcRunRegistrar(kErcEnemyRandoKey, "enemyrandomizer.cpp");
 
     ret = nullptr;
-    ERC_ASSERT(GameInteractor_Should(VB_SPAWN_ACTOR_ENTRY, true, &play.actorCtx, &entry, &play, &ret),
+    ERC_ASSERT(GameInteractor_Should(VB_SPAWN_ACTOR_ENTRY, true, &play.actorCtx, &octorokEntry, &play, &ret),
                "VB_SPAWN_ACTOR_ENTRY must return true again after disabling RandomizedEnemies");
     ERC_ASSERT(ret == nullptr, "VB_SPAWN_ACTOR_ENTRY must leave ret nullptr after disabling RandomizedEnemies");
 

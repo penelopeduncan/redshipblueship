@@ -2146,10 +2146,10 @@ if(BUILD_TESTING)
     redship_add_test(NAME OoTDarkLinkFixes COMMAND redship --test oot-dark-link-fixes)
 
     # Backport #1852 (SoH b35883e1f, upstream PR 6327; ccdd8e63f, upstream PR 6395):
-    # Enemy randomizer hooks now replace OoT_Actor_Spawn's old canRandomize
-    # parameter via GameInteractor_Should, and VB_SPAWN_ACTOR_ENTRY reads a copy
-    # of ActorEntry and writes Actor** ret without mutating the room's entry.
-    # Display-free and ROM-free.
+    # Enemy randomizer hooks replace OoT_Actor_Spawn's old canRandomize parameter
+    # via GameInteractor_Should, discarding Lost Woods Octorok spawns and
+    # rewriting Spirit Temple Deku Shield pot params (24597 -> 24067) on a local
+    # copy without mutating ActorEntry. Display-free and ROM-free.
     redship_add_test(NAME OoTEnemyRandoCleanup COMMAND redship --test oot-enemy-rando-cleanup)
 
     # Backport #1753 (SoH 236c9c81f #6968, 5c55c01c6 #6969, cca66cdc5 #6972):
