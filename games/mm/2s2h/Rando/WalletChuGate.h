@@ -37,6 +37,14 @@ int MM_Combo_ChildWalletShuffled(void);
  *  predicate stage C3's consumers read. */
 int MM_Combo_WalletGated(void);
 
+/** #1702 C3: 1 while MM holds a wallet, the exact complement of
+ *  MM_Combo_WalletGated, written POSITIVELY for the logic (MM_HAS_WALLET,
+ *  Rando/Logic/Logic.h; ADR 0010 section 2.3 bans a negated player-state term).
+ *  Monotone: the shuffle is frozen at creation, and once
+ *  RANDO_INF_OBTAINED_CHILD_WALLET is set by the give it stays set; a file that
+ *  does not shuffle the Child's Wallet always holds one. */
+int MM_Combo_HasWallet(void);
+
 /** #1702 C3: the most rupees MM may hold now: 0 while MM_Combo_WalletGated, else
  *  CUR_CAPACITY(UPG_WALLET). Every MM rupee writer that could bypass the gate
  *  caps with it (the harvest, the apply, the cycle snapshot, the cheats and

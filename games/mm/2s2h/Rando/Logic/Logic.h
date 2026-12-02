@@ -579,9 +579,11 @@ void ValidateRegionTimeOwnership(RandoRegionId regionId, RandoCheckId checkId, u
 #define KEY_COUNT(dungeon) (gSaveContext.save.shipSaveInfo.rando.foundDungeonKeys[DUNGEON_SCENE_INDEX_##dungeon])
 #ifdef RSBS_SINGLE_EXECUTABLE
 // RedShipBlueShip #1702 C3: does Majora's Mask hold a wallet? Always, unless its
-// Child's Wallet is shuffled and not yet found (MM_Combo_WalletGated). OoTMM's
-// can_use_wallet(1) (macros_mm.yml:412): every rupee cost needs it.
-#define MM_HAS_WALLET (!MM_Combo_WalletGated())
+// Child's Wallet is shuffled and not yet found (MM_Combo_HasWallet, the positive
+// complement of MM_Combo_WalletGated: ADR 0010 section 2.3 requires the thing,
+// never its absence). OoTMM's can_use_wallet(1) (macros_mm.yml:412): every rupee
+// cost needs it.
+#define MM_HAS_WALLET (MM_Combo_HasWallet() != 0)
 // OoTMM's wallet_price (macros_mm.yml:413-416): only a price of 0 is free without
 // a wallet. Ungated, MM_HAS_WALLET is true and this is 2Ship's expression.
 #define CAN_AFFORD(rc)                                                                                                \

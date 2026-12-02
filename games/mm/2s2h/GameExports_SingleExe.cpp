@@ -6545,6 +6545,12 @@ extern "C" int MM_Combo_WalletGated(void) {
     return (MM_Combo_ChildWalletShuffled() != 0 && !MM_SharedChildWalletHeld(0)) ? 1 : 0;
 }
 
+extern "C" int MM_Combo_HasWallet(void) {
+    // The exact complement of MM_Combo_WalletGated, spelled positively for the
+    // logic (MM_HAS_WALLET): not shuffled, or found.
+    return (MM_Combo_ChildWalletShuffled() == 0 || MM_SharedChildWalletHeld(0)) ? 1 : 0;
+}
+
 extern "C" int MM_Combo_ChuBagShared(void) {
     return Combo_ComboBombchuBagShared() ? 1 : 0;
 }
