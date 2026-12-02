@@ -2349,6 +2349,10 @@ if(BUILD_TESTING)
     # Display-free and ROM-free.
     redship_add_test(NAME OoTQolOptions1747 COMMAND redship --test oot-qol-options-1747)
 
+    # #1909 (upstream PR 6305): DisableKokiriDrawDistance.cpp registrar, VB_FADE_KOKIRI,
+    # EnKo table appearDist + fade, and EnMd fade under func_80AAB5A4. Display-free and ROM-free.
+    redship_add_test(NAME OoTKokiriFade COMMAND redship --test oot-kokiri-fade)
+
     # #1747 (SoH ad7d0a66d, upstream PR 7235): CutsceneTime_SimulateScript steps
     # dayTime through empty day/night scripts, fadeInFrames, CS_CMD_TEXTBOX
     # (real and 0xFFFF), CS_CMD_SETTIME, CS_CMD_MISC freeze time, and null.
