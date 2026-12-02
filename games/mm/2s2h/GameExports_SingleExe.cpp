@@ -7615,8 +7615,11 @@ extern "C" void MM_ApplySharedResources(void) {
 //
 // SHARED AMMO, by contrast, needs one — the wipe zeroes AMMO() for every slot
 // in MM_gAmmoItems (arrows, bombs, bombchus, sticks, nuts, and MM-local beans
-// and powder keg) except the pictograph box. The five SHARED counts are
-// bracketed below for the same reason rupees are, in every world.
+// and powder keg) except the pictograph box. The SHARED counts are bracketed
+// below for the same reason rupees are. Since #1702 C6 the bombs and the
+// Bombchus are shared only under Shared Bomb Bags / Shared Bombchu: a count the
+// world does not share is MM's own, and it is kept only as the MM-local counts
+// below are (Combo_SharedResourceCycleKeepsCount).
 // The capacity TIERS need no bracket: the wipe never touches inventory.upgrades,
 // and a monotonic resource could not decay through it anyway.
 //
@@ -7629,7 +7632,8 @@ extern "C" void MM_ApplySharedResources(void) {
 // skips its count and takes the photo (REMOVE_QUEST_ITEM(QUEST_PICTOGRAPH)),
 // and OoTMM resets the pictograph under both values. The "lost" flags OoTMM
 // clears under the option (the five THREEDAYRESET_LOST_* bits) are cleared below
-// in every world already, as the shared counts they report survive. The option
+// for every count the bracket keeps; the lost-bombs flag stays set when a split
+// world's own bombs are wiped (#1702 C6), and Bombchus have no flag. The option
 // is read from the combo record (MM_Rando_FrozenKeepItemsReset), never its key,
 // and once, in Before, so Before and After cannot disagree. 2Ship's own
 // DoNotResetConsumables (2s2h/Enhancements/Cycle/EndOfCycle.cpp) stays unlinked:
@@ -7638,6 +7642,8 @@ extern "C" void MM_ApplySharedResources(void) {
 
 static s16 sPreCycleRupees = 0;
 static s8 sPreCycleAmmo[ARRAY_COUNT(kMMSharedAmmo)];
+// #1702 C6: whether each kMMSharedAmmo row's count survives this cycle, decided once in Before.
+static bool sPreCycleKeepAmmo[ARRAY_COUNT(kMMSharedAmmo)];
 // #1175: the MM-local counts Keep Items on Cycle Reset brackets, by item.
 static const u8 kMMCycleKeptLocalAmmo[] = { ITEM_POWDER_KEG, ITEM_MAGIC_BEANS };
 static s8 sPreCycleLocalAmmo[ARRAY_COUNT(kMMCycleKeptLocalAmmo)];
@@ -7665,12 +7671,14 @@ extern "C" void MM_RegisterSharedResourceCycleHooks(void) {
         // vanilla-reference restore in EndOfCycle.cpp indexes inventory arrays
         // with item enumerators directly, which is correct only because a
         // handful of MM's ids happen to equal their slot numbers.
+        // #1175: the frozen option, read once, here: it keeps the MM-local counts
+        // and (#1702 C6) a bomb or Bombchu count the world does not share.
+        sPreCycleKeepItems = MM_Rando_FrozenKeepItemsReset() != 0;
         for (int i = 0; i < ARRAY_COUNT(kMMSharedAmmo); i++) {
             sPreCycleAmmo[i] = AMMO(kMMSharedAmmo[i].item);
+            sPreCycleKeepAmmo[i] = Combo_SharedResourceCycleKeepsCount(kMMSharedAmmo[i].countKind, sPreCycleKeepItems);
         }
 
-        // #1175: the MM-local counts, only under the frozen option.
-        sPreCycleKeepItems = MM_Rando_FrozenKeepItemsReset() != 0;
         for (int i = 0; i < ARRAY_COUNT(kMMCycleKeptLocalAmmo); i++) {
             sPreCycleLocalAmmo[i] = AMMO(kMMCycleKeptLocalAmmo[i]);
         }
@@ -7683,8 +7691,14 @@ extern "C" void MM_RegisterSharedResourceCycleHooks(void) {
         // same flag 2S2H's DoNotResetRupees clears for the same reason.
         CLEAR_EVENTINF(EVENTINF_THREEDAYRESET_LOST_RUPEES);
 
+        // #1702 C6: a bomb or Bombchu count the world does not share is MM's own,
+        // and the wipe's zero stands unless Keep Items on Cycle Reset keeps it.
+        bool keptBombs = false;
         for (int i = 0; i < ARRAY_COUNT(kMMSharedAmmo); i++) {
-            AMMO(kMMSharedAmmo[i].item) = sPreCycleAmmo[i];
+            if (sPreCycleKeepAmmo[i]) {
+                AMMO(kMMSharedAmmo[i].item) = sPreCycleAmmo[i];
+                keptBombs = keptBombs || kMMSharedAmmo[i].countKind == RSBS_SHARED_RES_BOMB_COUNT;
+            }
         }
         // #1175: Keep Items on Cycle Reset puts the keg and the beans back; off,
         // the wipe's zeros stand, as vanilla's do.
@@ -7696,9 +7710,12 @@ extern "C" void MM_RegisterSharedResourceCycleHooks(void) {
         // Same reasoning as the rupee notice: four of the five shared counts
         // have a "you lost it" flag that the cycle stamps before wiping, and
         // leaving them set makes the game report a loss that no longer
-        // happened. Bombchus have no such flag in vanilla.
+        // happened. Bombchus have no such flag in vanilla. The bomb notice stays
+        // when the bombs really were lost (#1702 C6).
         CLEAR_EVENTINF(EVENTINF_THREEDAYRESET_LOST_ARROW_AMMO);
-        CLEAR_EVENTINF(EVENTINF_THREEDAYRESET_LOST_BOMB_AMMO);
+        if (keptBombs) {
+            CLEAR_EVENTINF(EVENTINF_THREEDAYRESET_LOST_BOMB_AMMO);
+        }
         CLEAR_EVENTINF(EVENTINF_THREEDAYRESET_LOST_NUT_AMMO);
         CLEAR_EVENTINF(EVENTINF_THREEDAYRESET_LOST_STICK_AMMO);
     });

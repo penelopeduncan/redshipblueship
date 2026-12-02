@@ -3031,7 +3031,12 @@ extern "C" int OoT_HintArea_TestSetArea(uint16_t rc, int ra);
 // 0x8F5E9C45): Ship of Harkinian f35f134c9's grammar fixes change the English
 // text of six static hints (Big Poes, the chickens, Malon, horseback archery,
 // the loach, Biggoron). No placement moves through them; the count stays 17.
-static const uint32_t kStaticHintTextDigest = 0x63EB5596u;
+// Re-pinned again by the bomb sharing rows (#1702 C6, PR #1890; generator 8, was
+// 0x63EB5596): Shared Bomb Bags and Shared Bombchu ship off, so a new default
+// paired world freezes the two split rules, folds them into its identity and
+// keeps each game's Bomb Bags in its own pool; each pinned seed is a different
+// world (docs/determinism-goldens.md has the fields); the count stays 17.
+static const uint32_t kStaticHintTextDigest = 0x2E5688A6u;
 static const int kStaticHintCount = 17;
 static const char* const kStaticHintSeed = "RSBSUNIFIED1";
 
