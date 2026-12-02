@@ -1,9 +1,9 @@
 /**
  * @file soh_write_file_safely_test.cpp
  * ROM-free, display-free lock for #1467 (item 2): SaveManager::WriteFileSafely
- * and its Presets and Plandomizer callers write via a temp file and rename
- * instead of truncating the target in place. CTest label "redship", row
- * WriteFileSafelyWriters in CMake/SingleExecutable.cmake, dispatch
+ * and its Presets, Plandomizer and Time Splits callers write via a temp file
+ * and rename instead of truncating the target in place. CTest label "redship",
+ * row WriteFileSafelyWriters in CMake/SingleExecutable.cmake, dispatch
  * "write-file-safely-writers" in src/common/test_runner.cpp.
  */
 
@@ -23,6 +23,7 @@
 
 bool Presets_WriteFile(const std::filesystem::path& target, const nlohmann::json& values);
 bool Plandomizer_WriteSpoilerFile(const std::filesystem::path& target, const nlohmann::json& spoilerSave);
+bool TimeSplits_WriteFile(const std::filesystem::path& target, const nlohmann::json& saveFile);
 
 namespace {
 
@@ -79,6 +80,12 @@ bool WfsCallPlandomizer(const std::filesystem::path& target, const nlohmann::jso
                         const std::string& /*rawContent*/, std::string* expectedBytes) {
     *expectedBytes = payload.dump(4);
     return Plandomizer_WriteSpoilerFile(target, payload);
+}
+
+bool WfsCallTimeSplits(const std::filesystem::path& target, const nlohmann::json& payload,
+                       const std::string& /*rawContent*/, std::string* expectedBytes) {
+    *expectedBytes = payload.dump(4);
+    return TimeSplits_WriteFile(target, payload);
 }
 
 void WfsRunLegs(const WfsWriterCase& writer, const std::filesystem::path& baseDir, int& failures) {
@@ -153,8 +160,9 @@ void WfsRunLegs(const WfsWriterCase& writer, const std::filesystem::path& baseDi
 } // namespace
 
 extern "C" int Soh_WriteFileSafelyWriters_RunHeadless(void) {
-    printf("[TEST] write-file-safely-writers: SaveManager::WriteFileSafely, Presets_WriteFile and "
-           "Plandomizer_WriteSpoilerFile write atomically and leave the target intact on failure (#1467)\n");
+    printf("[TEST] write-file-safely-writers: SaveManager::WriteFileSafely, Presets_WriteFile, "
+           "Plandomizer_WriteSpoilerFile and TimeSplits_WriteFile write atomically and leave the target intact on "
+           "failure (#1467)\n");
     int failures = 0;
 
     const std::filesystem::path dir = rsbs::test::ScratchDir("rsbs_soh_write_file_safely_test");
@@ -162,6 +170,7 @@ extern "C" int Soh_WriteFileSafelyWriters_RunHeadless(void) {
         { "save_manager", WfsCallSaveManager },
         { "presets", WfsCallPresets },
         { "plandomizer", WfsCallPlandomizer },
+        { "time_splits", WfsCallTimeSplits },
     };
     for (const WfsWriterCase& writer : writers) {
         WfsRunLegs(writer, dir, failures);
