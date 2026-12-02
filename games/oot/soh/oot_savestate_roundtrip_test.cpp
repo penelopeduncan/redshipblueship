@@ -1,9 +1,11 @@
 /**
  * @file oot_savestate_roundtrip_test.cpp
  * ROM-free, display-free lock for backport packet #1752 (and #1735 savestates
- * half): Barinade / Bongo Bongo / Morpha statics (PR #6914), OoT_sEffectContext
- * (PR #7042), z_player statics (PR #6927), AudioOcarina statics (PR #6954), and
- * transition actor ID save/restore (PR #6838). CTest label "redship", row
+ * half) plus #1885 macro savestates: Barinade / Bongo Bongo / Morpha statics
+ * (upstream PR 6914), OoT_sEffectContext (upstream PR 7042), z_player statics
+ * (upstream PR 6927), AudioOcarina statics (upstream PR 6954), transition actor
+ * ID save/restore (upstream PR 6838), Matrix_SaveState, sEnFrPointers, and
+ * gGameOverTimer (upstream PR 6904). CTest label "redship", row
  * OoTSaveStateRoundtrip in CMake/SingleExecutable.cmake, dispatch
  * "oot-savestate-roundtrip" in src/common/test_runner.cpp.
  */
@@ -19,8 +21,8 @@
 
 namespace {
 
-// Same copies as games/oot/soh/Enhancements/savestates.cpp (sources: z_boss_va.c, z_boss_mo.c,
-// code_800EC960.c); keep the three in step.
+// File-local type copies matching vendored C sources (z_boss_va.c, z_boss_mo.c,
+// code_800EC960.c).
 struct BossVa;
 
 typedef struct BossVaEffect {
@@ -82,6 +84,8 @@ typedef struct {
 } // namespace
 
 extern "C" {
+#include "src/overlays/actors/ovl_En_Fr/z_en_fr.h"
+
 void* OoT_SaveState_TestCreate(void);
 void OoT_SaveState_TestDestroy(void* state);
 void OoT_SaveState_TestSavePlainBlocks(void* state);
@@ -91,6 +95,8 @@ extern PlayState* OoT_gPlayState;
 extern EffectContext OoT_sEffectContext;
 extern MtxF* OoT_sMatrixStack;
 extern MtxF* OoT_sCurrentMatrix;
+extern EnFrPointers sEnFrPointers;
+extern s16 gGameOverTimer;
 
 // PR #6914: z_boss_mo
 extern void* sMorphaCore;
@@ -666,6 +672,7 @@ int VerifyAudioOcarina() {
 
 extern "C" int OoT_SaveStateRoundtrip_RunHeadless(void) {
     MatrixBufferGuard matrixGuard;
+    MtxF currentMtx = {};
     BaselineGuard guard;
     std::unique_ptr<PlayState> play(new PlayState());
     std::memset(play.get(), 0, sizeof(PlayState));
@@ -678,11 +685,21 @@ extern "C" int OoT_SaveStateRoundtrip_RunHeadless(void) {
     play->transiActorCtx.list = entries;
     OoT_gPlayState = play.get();
 
-    // Seed sentinels for all 5 upstream savestate packets + unserialized sibling song row.
+    // Seed sentinels for all 5 upstream savestate packets, unserialized sibling song row,
+    // and macro-savestate legs (A)-(C).
     PopulateEffectContext(OoT_sEffectContext, true);
     SeedBosses(true);
     SeedPlayer(true);
     SeedAudioOcarina(true);
+    OoT_sCurrentMatrix = &currentMtx;
+    std::memset(OoT_sMatrixStack, 0, sizeof(MtxF) * 20);
+    OoT_sMatrixStack[0].xx = 123.5f;
+    OoT_sMatrixStack[19].ww = -456.25f;
+    currentMtx.xy = 789.75f;
+    sEnFrPointers.flags = 7;
+    sEnFrPointers.frogs[0] = reinterpret_cast<EnFr*>(&sDummyPtrTargets[2]);
+    sEnFrPointers.frogs[4] = reinterpret_cast<EnFr*>(&sDummyPtrTargets[10]);
+    gGameOverTimer = 1234;
     const u8 savedMinuetNote0 = sOcarinaSongs[0][0].noteIdx;
     sOcarinaSongs[0][0].noteIdx = 0x5A;
 
@@ -694,6 +711,13 @@ extern "C" int OoT_SaveStateRoundtrip_RunHeadless(void) {
     SeedBosses(false);
     SeedPlayer(false);
     SeedAudioOcarina(false);
+    OoT_sMatrixStack[0].xx = -1.0f;
+    OoT_sMatrixStack[19].ww = 1.0f;
+    currentMtx.xy = -2.0f;
+    sEnFrPointers.flags = 0;
+    sEnFrPointers.frogs[0] = nullptr;
+    sEnFrPointers.frogs[4] = reinterpret_cast<EnFr*>(&sDummyPtrTargets[1]);
+    gGameOverTimer = 42;
     sOcarinaSongs[0][0].noteIdx = 0x7E;
     entries[0].id = 999;
     entries[1].id = 888;
@@ -705,6 +729,14 @@ extern "C" int OoT_SaveStateRoundtrip_RunHeadless(void) {
     PopulateEffectContext(*expectedEffect, true);
     CHECK(std::memcmp(&OoT_sEffectContext, expectedEffect.get(), sizeof(EffectContext)) == 0,
           "OoT_sEffectContext roundtrip");
+    CHECK(OoT_sMatrixStack[0].xx == 123.5f && OoT_sMatrixStack[19].ww == -456.25f && currentMtx.xy == 789.75f,
+          "Matrix_SaveState roundtrip");
+    OoT_sCurrentMatrix = matrixGuard.storage;
+    CHECK(sEnFrPointers.flags == 7 &&
+              sEnFrPointers.frogs[0] == reinterpret_cast<EnFr*>(&sDummyPtrTargets[2]) &&
+              sEnFrPointers.frogs[4] == reinterpret_cast<EnFr*>(&sDummyPtrTargets[10]),
+          "sEnFrPointers roundtrip");
+    CHECK(gGameOverTimer == 1234, "gGameOverTimer roundtrip");
     if (VerifyBosses() != 0 || VerifyPlayer() != 0 || VerifyAudioOcarina() != 0) {
         sOcarinaSongs[0][0].noteIdx = savedMinuetNote0;
         return 1;

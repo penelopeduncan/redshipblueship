@@ -20,6 +20,7 @@
 #include <libultraship/libultraship.h>
 
 extern "C" PlayState* OoT_gPlayState;
+extern "C" EffectContext OoT_sEffectContext;
 
 extern "C" void BgDdanKd_SaveState(SaveStateCtx* ctx);
 extern "C" void BgDodoago_SaveState(SaveStateCtx* ctx);
@@ -63,7 +64,7 @@ extern "C" void Camera_SaveState(SaveStateCtx* ctx);
 extern "C" void OnePointCutscene_SaveState(SaveStateCtx* ctx);
 extern "C" void Environment_SaveState(SaveStateCtx* ctx);
 extern "C" void MapExp_SaveState(SaveStateCtx* ctx);
-extern "C" void AudioOca_SaveState(SaveStateCtx* ctx);
+extern "C" void AudioOcarina_SaveState(SaveStateCtx* ctx);
 extern "C" void MessagePAL_SaveState(SaveStateCtx* ctx);
 
 static void SaveOverlayState(std::unique_ptr<uint8_t[]>& buf, void (*fn)(SaveStateCtx*)) {
@@ -84,33 +85,6 @@ static void LoadOverlayState(std::unique_ptr<uint8_t[]>& buf, void (*fn)(SaveSta
     ctx.offset = 0;
     fn(&ctx);
 }
-
-// Copies of file-local types from vendored C files, needed to size the saved arrays:
-// SfxPlayerState / FreqLerp / OcarinaStick (code_800EC960.c). Keep each field-for-field identical to its
-// source, and update the copies in games/oot/soh/oot_savestate_roundtrip_test.cpp with them.
-typedef struct {
-    /* 0x0 */ f32 vol;
-    /* 0x4 */ f32 freqScale;
-    /* 0x8 */ s8 reverb;
-    /* 0x9 */ s8 panSigned;
-    /* 0xA */ s8 stereoBits;
-    /* 0xB */ u8 filter;
-    /* 0xC */ u8 unk_0C;
-} SfxPlayerState;
-
-typedef struct {
-    /* 0x0 */ f32 value;
-    /* 0x4 */ f32 target;
-    /* 0x8 */ f32 step;
-    /* 0xC */ s32 remainingFrames;
-} FreqLerp;
-
-typedef struct {
-    s8 x;
-    s8 y;
-} OcarinaStick;
-
-#include "savestates_extern.inc"
 
 typedef struct SaveStateInfo {
     unsigned char sysHeapCopy[SYSTEM_HEAP_SIZE];
@@ -146,7 +120,7 @@ typedef struct SaveStateInfo {
     std::unique_ptr<uint8_t[]> onePointCutsceneState;
     std::unique_ptr<uint8_t[]> environmentState;
     std::unique_ptr<uint8_t[]> mapExpState;
-    std::unique_ptr<uint8_t[]> audioOcaState;
+    std::unique_ptr<uint8_t[]> audioOcarinaState;
     std::unique_ptr<uint8_t[]> messagePalState;
 
     // Overlay static data
@@ -184,83 +158,6 @@ typedef struct SaveStateInfo {
     std::unique_ptr<uint8_t[]> enHeishi1State;
     std::unique_ptr<uint8_t[]> playerState;
 
-    // code_800EC960 extra (#1769)
-    OcarinaNote sOcarinaSongs_memoryGame_copy[20];
-    OcarinaNote sOcarinaSongs_scarecrow_copy[20];
-    u8 sOcaMinigameAppendPos_copy;
-    u8 sOcaMinigameEndPos_copy;
-    f32 D_801305B0_copy;
-    s8 D_801305B4_copy;
-    s8 D_801305B8_copy;
-    s8 D_801305BC_copy;
-    s8 D_801305C0_copy;
-    u8 OoT_sAudioIncreasingTranspose_copy;
-    u8 OoT_sPrevChargeLevel_copy;
-    f32 D_801305F4_copy;
-    u8 D_80130600_copy;
-    s8 D_80130608_copy;
-    s8 OoT_sAudioCutsceneFlag_copy;
-    s8 OoT_sSpecReverb_copy;
-    s8 OoT_sAudioEnvReverb_copy;
-    s8 OoT_sAudioCodeReverb_copy;
-    u8 OoT_sPrevSeqMode_copy;
-    f32 sAudioEnemyDist_copy;
-    s8 sAudioEnemyVol_copy;
-    u16 OoT_sPrevMainBgmSeqId_copy;
-    u8 D_8013062C_copy;
-    u8 D_80130630_copy;
-    u32 OoT_sNumFramesStill_copy;
-    u32 OoT_sNumFramesMoving_copy;
-    u8 OoT_sAudioBaseFilter_copy;
-    u8 OoT_sAudioExtraFilter_copy;
-    u8 OoT_sAudioBaseFilter2_copy;
-    u8 OoT_sAudioExtraFilter2_copy;
-    Vec3f* sSariaBgmPtr_copy;
-    f32 D_80130650_copy;
-    f32 D_8016B7A8_copy;
-    f32 D_8016B7AC_copy;
-    f32 D_8016B7B0_copy;
-    f32 D_8016B7B4_copy;
-    FreqLerp OoT_sRiverFreqScaleLerp_copy;
-    FreqLerp OoT_sWaterfallFreqScaleLerp_copy;
-    f32 D_8016B7D8_copy;
-    s8 D_8016B7DC_copy;
-    f32 D_8016B7E0_copy;
-    u8 D_8016B8B0_copy;
-    u8 D_8016B8B1_copy;
-    u8 D_8016B8B2_copy;
-    u8 D_8016B8B3_copy;
-    u8 sAudioGanonDistVol_copy;
-    SfxPlayerState OoT_sSfxChannelState_copy[0x10];
-    u8 D_8016B9D8_copy;
-    u8 D_8016B9F2_copy;
-    u8 D_8016B9F3_copy;
-    u8 D_8016B9F4_copy;
-    u16 D_8016B9F6_copy;
-    u8 OoT_sRecordingState_copy;
-    u8 OoT_sRecordSongPos_copy;
-    u32 D_80131860_copy;
-    u8 D_80131864_copy;
-    u8 D_80131868_copy;
-    u8 D_8013186C_copy;
-    s8 D_80131870_copy;
-    u8 D_80131874_copy;
-    u8 D_80131878_copy;
-    u8 D_8013187C_copy;
-    u8 OoT_sOcarinaDropInputTimer_copy;
-    OcarinaStaff OoT_sPlayingStaff_copy;
-    OcarinaStaff sDisplayedStaff_copy;
-    OcarinaStaff OoT_sRecordingStaff_copy;
-    u8 OoT_sNotePlaybackVolume_copy;
-    u8 OoT_sNotePlaybackVibrato_copy;
-    s8 sNotePlaybackTone_copy;
-    f32 sNormalizedNotePlaybackTone_copy;
-    f32 sNormalizedNotePlaybackVolume_copy;
-    s32 D_80130F68_copy;
-    u16 D_80130F4C_copy;
-    u32 D_8016BA04_copy;
-    OcarinaStick sCurOcaStick_copy;
-
 } SaveStateInfo;
 
 class SaveState {
@@ -285,8 +182,6 @@ class SaveState {
     void SaveOverlayStaticData(void);
     void LoadOverlayStaticData(void);
 
-    void SaveMiscCodeData(void);
-    void LoadMiscCodeData(void);
     void SaveEffectData(void);
     void LoadEffectData(void);
     void SaveTransitionActors(void);
@@ -366,7 +261,7 @@ void SaveState::SaveOverlayStaticData(void) {
     SaveOverlayState(info->onePointCutsceneState, OnePointCutscene_SaveState);
     SaveOverlayState(info->environmentState, Environment_SaveState);
     SaveOverlayState(info->mapExpState, MapExp_SaveState);
-    SaveOverlayState(info->audioOcaState, AudioOca_SaveState);
+    SaveOverlayState(info->audioOcarinaState, AudioOcarina_SaveState);
     SaveOverlayState(info->messagePalState, MessagePAL_SaveState);
     SaveOverlayState(info->bgDdanKdState, BgDdanKd_SaveState);
     SaveOverlayState(info->bgDodoagoState, BgDodoago_SaveState);
@@ -412,7 +307,7 @@ void SaveState::LoadOverlayStaticData(void) {
     LoadOverlayState(info->onePointCutsceneState, OnePointCutscene_SaveState);
     LoadOverlayState(info->environmentState, Environment_SaveState);
     LoadOverlayState(info->mapExpState, MapExp_SaveState);
-    LoadOverlayState(info->audioOcaState, AudioOca_SaveState);
+    LoadOverlayState(info->audioOcarinaState, AudioOcarina_SaveState);
     LoadOverlayState(info->messagePalState, MessagePAL_SaveState);
     LoadOverlayState(info->bgDdanKdState, BgDdanKd_SaveState);
     LoadOverlayState(info->bgDodoagoState, BgDodoago_SaveState);
@@ -447,166 +342,6 @@ void SaveState::LoadOverlayStaticData(void) {
     LoadOverlayState(info->objectKankyoState, ObjectKankyo_SaveState);
     LoadOverlayState(info->enHeishi1State, EnHeishi1_SaveState);
     LoadOverlayState(info->playerState, Player_SaveState);
-}
-
-void SaveState::SaveMiscCodeData(void) {
-    memcpy(info->sOcarinaSongs_memoryGame_copy, sOcarinaSongs[OCARINA_SONG_MEMORY_GAME],
-           sizeof(sOcarinaSongs[OCARINA_SONG_MEMORY_GAME]));
-    memcpy(info->sOcarinaSongs_scarecrow_copy, sOcarinaSongs[OCARINA_SONG_SCARECROW],
-           sizeof(sOcarinaSongs[OCARINA_SONG_SCARECROW]));
-    info->sOcaMinigameAppendPos_copy = sOcaMinigameAppendPos;
-    info->sOcaMinigameEndPos_copy = sOcaMinigameEndPos;
-    info->D_801305B0_copy = D_801305B0;
-    info->D_801305B4_copy = D_801305B4;
-    info->D_801305B8_copy = D_801305B8;
-    info->D_801305BC_copy = D_801305BC;
-    info->D_801305C0_copy = D_801305C0;
-    info->OoT_sAudioIncreasingTranspose_copy = OoT_sAudioIncreasingTranspose;
-    info->OoT_sPrevChargeLevel_copy = OoT_sPrevChargeLevel;
-    info->D_801305F4_copy = D_801305F4;
-    info->D_80130600_copy = D_80130600;
-    info->D_80130608_copy = D_80130608;
-    info->OoT_sAudioCutsceneFlag_copy = OoT_sAudioCutsceneFlag;
-    info->OoT_sSpecReverb_copy = OoT_sSpecReverb;
-    info->OoT_sAudioEnvReverb_copy = OoT_sAudioEnvReverb;
-    info->OoT_sAudioCodeReverb_copy = OoT_sAudioCodeReverb;
-    info->OoT_sPrevSeqMode_copy = OoT_sPrevSeqMode;
-    info->sAudioEnemyDist_copy = sAudioEnemyDist;
-    info->sAudioEnemyVol_copy = sAudioEnemyVol;
-    info->OoT_sPrevMainBgmSeqId_copy = OoT_sPrevMainBgmSeqId;
-    info->D_8013062C_copy = D_8013062C;
-    info->D_80130630_copy = D_80130630;
-    info->OoT_sNumFramesStill_copy = OoT_sNumFramesStill;
-    info->OoT_sNumFramesMoving_copy = OoT_sNumFramesMoving;
-    info->OoT_sAudioBaseFilter_copy = OoT_sAudioBaseFilter;
-    info->OoT_sAudioExtraFilter_copy = OoT_sAudioExtraFilter;
-    info->OoT_sAudioBaseFilter2_copy = OoT_sAudioBaseFilter2;
-    info->OoT_sAudioExtraFilter2_copy = OoT_sAudioExtraFilter2;
-    info->sSariaBgmPtr_copy = sSariaBgmPtr;
-    info->D_80130650_copy = D_80130650;
-    info->D_8016B7A8_copy = D_8016B7A8;
-    info->D_8016B7AC_copy = D_8016B7AC;
-    info->D_8016B7B0_copy = D_8016B7B0;
-    info->D_8016B7B4_copy = D_8016B7B4;
-    info->OoT_sRiverFreqScaleLerp_copy = OoT_sRiverFreqScaleLerp;
-    info->OoT_sWaterfallFreqScaleLerp_copy = OoT_sWaterfallFreqScaleLerp;
-    info->D_8016B7D8_copy = D_8016B7D8;
-    info->D_8016B7DC_copy = D_8016B7DC;
-    info->D_8016B7E0_copy = D_8016B7E0;
-    info->D_8016B8B0_copy = D_8016B8B0;
-    info->D_8016B8B1_copy = D_8016B8B1;
-    info->D_8016B8B2_copy = D_8016B8B2;
-    info->D_8016B8B3_copy = D_8016B8B3;
-    info->sAudioGanonDistVol_copy = sAudioGanonDistVol;
-    memcpy(info->OoT_sSfxChannelState_copy, OoT_sSfxChannelState, sizeof(OoT_sSfxChannelState));
-    info->D_8016B9D8_copy = D_8016B9D8;
-    info->D_8016B9F2_copy = D_8016B9F2;
-    info->D_8016B9F3_copy = D_8016B9F3;
-    info->D_8016B9F4_copy = D_8016B9F4;
-    info->D_8016B9F6_copy = D_8016B9F6;
-    info->OoT_sRecordingState_copy = OoT_sRecordingState;
-    info->OoT_sRecordSongPos_copy = OoT_sRecordSongPos;
-    info->D_80131860_copy = D_80131860;
-    info->D_80131864_copy = D_80131864;
-    info->D_80131868_copy = D_80131868;
-    info->D_8013186C_copy = D_8013186C;
-    info->D_80131870_copy = D_80131870;
-    info->D_80131874_copy = D_80131874;
-    info->D_80131878_copy = D_80131878;
-    info->D_8013187C_copy = D_8013187C;
-    info->OoT_sOcarinaDropInputTimer_copy = OoT_sOcarinaDropInputTimer;
-    info->OoT_sPlayingStaff_copy = OoT_sPlayingStaff;
-    info->sDisplayedStaff_copy = sDisplayedStaff;
-    info->OoT_sRecordingStaff_copy = OoT_sRecordingStaff;
-    info->OoT_sNotePlaybackVolume_copy = OoT_sNotePlaybackVolume;
-    info->OoT_sNotePlaybackVibrato_copy = OoT_sNotePlaybackVibrato;
-    info->sNotePlaybackTone_copy = sNotePlaybackTone;
-    info->sNormalizedNotePlaybackTone_copy = sNormalizedNotePlaybackTone;
-    info->sNormalizedNotePlaybackVolume_copy = sNormalizedNotePlaybackVolume;
-    info->D_80130F68_copy = D_80130F68;
-    info->D_80130F4C_copy = D_80130F4C;
-    info->D_8016BA04_copy = D_8016BA04;
-    info->sCurOcaStick_copy = sCurOcaStick;
-}
-
-void SaveState::LoadMiscCodeData(void) {
-    memcpy(sOcarinaSongs[OCARINA_SONG_MEMORY_GAME], info->sOcarinaSongs_memoryGame_copy,
-           sizeof(sOcarinaSongs[OCARINA_SONG_MEMORY_GAME]));
-    memcpy(sOcarinaSongs[OCARINA_SONG_SCARECROW], info->sOcarinaSongs_scarecrow_copy,
-           sizeof(sOcarinaSongs[OCARINA_SONG_SCARECROW]));
-    sOcaMinigameAppendPos = info->sOcaMinigameAppendPos_copy;
-    sOcaMinigameEndPos = info->sOcaMinigameEndPos_copy;
-    D_801305B0 = info->D_801305B0_copy;
-    D_801305B4 = info->D_801305B4_copy;
-    D_801305B8 = info->D_801305B8_copy;
-    D_801305BC = info->D_801305BC_copy;
-    D_801305C0 = info->D_801305C0_copy;
-    OoT_sAudioIncreasingTranspose = info->OoT_sAudioIncreasingTranspose_copy;
-    OoT_sPrevChargeLevel = info->OoT_sPrevChargeLevel_copy;
-    D_801305F4 = info->D_801305F4_copy;
-    D_80130600 = info->D_80130600_copy;
-    D_80130608 = info->D_80130608_copy;
-    OoT_sAudioCutsceneFlag = info->OoT_sAudioCutsceneFlag_copy;
-    OoT_sSpecReverb = info->OoT_sSpecReverb_copy;
-    OoT_sAudioEnvReverb = info->OoT_sAudioEnvReverb_copy;
-    OoT_sAudioCodeReverb = info->OoT_sAudioCodeReverb_copy;
-    OoT_sPrevSeqMode = info->OoT_sPrevSeqMode_copy;
-    sAudioEnemyDist = info->sAudioEnemyDist_copy;
-    sAudioEnemyVol = info->sAudioEnemyVol_copy;
-    OoT_sPrevMainBgmSeqId = info->OoT_sPrevMainBgmSeqId_copy;
-    D_8013062C = info->D_8013062C_copy;
-    D_80130630 = info->D_80130630_copy;
-    OoT_sNumFramesStill = info->OoT_sNumFramesStill_copy;
-    OoT_sNumFramesMoving = info->OoT_sNumFramesMoving_copy;
-    OoT_sAudioBaseFilter = info->OoT_sAudioBaseFilter_copy;
-    OoT_sAudioExtraFilter = info->OoT_sAudioExtraFilter_copy;
-    OoT_sAudioBaseFilter2 = info->OoT_sAudioBaseFilter2_copy;
-    OoT_sAudioExtraFilter2 = info->OoT_sAudioExtraFilter2_copy;
-    sSariaBgmPtr = info->sSariaBgmPtr_copy;
-    D_80130650 = info->D_80130650_copy;
-    D_8016B7A8 = info->D_8016B7A8_copy;
-    D_8016B7AC = info->D_8016B7AC_copy;
-    D_8016B7B0 = info->D_8016B7B0_copy;
-    D_8016B7B4 = info->D_8016B7B4_copy;
-    OoT_sRiverFreqScaleLerp = info->OoT_sRiverFreqScaleLerp_copy;
-    OoT_sWaterfallFreqScaleLerp = info->OoT_sWaterfallFreqScaleLerp_copy;
-    D_8016B7D8 = info->D_8016B7D8_copy;
-    D_8016B7DC = info->D_8016B7DC_copy;
-    D_8016B7E0 = info->D_8016B7E0_copy;
-    D_8016B8B0 = info->D_8016B8B0_copy;
-    D_8016B8B1 = info->D_8016B8B1_copy;
-    D_8016B8B2 = info->D_8016B8B2_copy;
-    D_8016B8B3 = info->D_8016B8B3_copy;
-    sAudioGanonDistVol = info->sAudioGanonDistVol_copy;
-    memcpy(OoT_sSfxChannelState, info->OoT_sSfxChannelState_copy, sizeof(OoT_sSfxChannelState));
-    D_8016B9D8 = info->D_8016B9D8_copy;
-    D_8016B9F2 = info->D_8016B9F2_copy;
-    D_8016B9F3 = info->D_8016B9F3_copy;
-    D_8016B9F4 = info->D_8016B9F4_copy;
-    D_8016B9F6 = info->D_8016B9F6_copy;
-    OoT_sRecordingState = info->OoT_sRecordingState_copy;
-    OoT_sRecordSongPos = info->OoT_sRecordSongPos_copy;
-    D_80131860 = info->D_80131860_copy;
-    D_80131864 = info->D_80131864_copy;
-    D_80131868 = info->D_80131868_copy;
-    D_8013186C = info->D_8013186C_copy;
-    D_80131870 = info->D_80131870_copy;
-    D_80131874 = info->D_80131874_copy;
-    D_80131878 = info->D_80131878_copy;
-    D_8013187C = info->D_8013187C_copy;
-    OoT_sOcarinaDropInputTimer = info->OoT_sOcarinaDropInputTimer_copy;
-    OoT_sPlayingStaff = info->OoT_sPlayingStaff_copy;
-    sDisplayedStaff = info->sDisplayedStaff_copy;
-    OoT_sRecordingStaff = info->OoT_sRecordingStaff_copy;
-    OoT_sNotePlaybackVolume = info->OoT_sNotePlaybackVolume_copy;
-    OoT_sNotePlaybackVibrato = info->OoT_sNotePlaybackVibrato_copy;
-    sNotePlaybackTone = info->sNotePlaybackTone_copy;
-    sNormalizedNotePlaybackTone = info->sNormalizedNotePlaybackTone_copy;
-    sNormalizedNotePlaybackVolume = info->sNormalizedNotePlaybackVolume_copy;
-    D_80130F68 = info->D_80130F68_copy;
-    D_80130F4C = info->D_80130F4C_copy;
-    D_8016BA04 = info->D_8016BA04_copy;
-    sCurOcaStick = info->sCurOcaStick_copy;
 }
 
 void SaveState::SaveEffectData(void) {
@@ -736,7 +471,6 @@ void SaveState::Save(void) {
 
     // Various static data
     SaveOverlayStaticData();
-    SaveMiscCodeData();
     SaveEffectData();
     SaveTransitionActors();
 }
@@ -765,7 +499,6 @@ void SaveState::Load(void) {
     // Various static data
     D_801755D0 = info->D_801755D0_copy;
     LoadOverlayStaticData();
-    LoadMiscCodeData();
     LoadEffectData();
     LoadTransitionActors();
 }
@@ -773,14 +506,12 @@ void SaveState::Load(void) {
 #ifdef RSBS_SINGLE_EXECUTABLE
 void SaveState::SavePlainBlocksForTest(void) {
     SaveOverlayStaticData();
-    SaveMiscCodeData();
     SaveEffectData();
     SaveTransitionActors();
 }
 
 void SaveState::LoadPlainBlocksForTest(void) {
     LoadOverlayStaticData();
-    LoadMiscCodeData();
     LoadEffectData();
     LoadTransitionActors();
 }
