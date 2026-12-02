@@ -1,9 +1,9 @@
 /**
  * @file oot_enemy_rando_cleanup_test.cpp
  * @brief ROM-free, display-free headless lock for #1852 (SoH b35883e1f / upstream PR 6327 and ccdd8e63f /
- * upstream PR 6395).
+ * upstream PR 6395) and #1908 (SoH 4e82ea192, upstream PR 6365).
  *
- * Exercises the real ShipInit registrar in games/oot/soh/Enhancements/enemyrandomizer.cpp and the real
+ * Exercises the real ShipInit registrar in games/oot/soh/Enhancements/ExtraModes/EnemyRandomizer.cpp and the real
  * GameInteractor_Should / OoT_Actor_SpawnEntry paths with BetterDebugWarpScreenMQMode set to
  * WARP_MODE_OVERRIDE_VANILLA_AS_MQ so IsSceneMasterQuest returns false without touching OTRGlobals:
  * - Legs (c) and (d) test the Lost Woods Octorok discard path inside GetRandomizedEnemy, where the hook clears
@@ -12,6 +12,9 @@
  *   modifies a local copy of `params` and enters `OoT_Actor_Spawn` (with `ActorDB::Instance`, `OoT_gPlayState = &play`,
  *   and an empty `OoT_ZeldaArena_Init(nullptr, 0)` so allocation returns `NULL` cleanly without loading assets),
  *   locking `ccdd8e63f`'s guarantee that `ActorEntry` is never mutated.
+ * - Leg (h) checks the folded EnemyEntry spawn table (`OoT_EnemyRandomizer_TestListSize` == 60, Anubis / live
+ *   Flare Dancer / Withered Deku Baba labels, and commented-out Leever returning nullptr; SoH 4e82ea192,
+ *   upstream PR 6365).
  */
 
 #ifdef RSBS_SINGLE_EXECUTABLE
@@ -47,6 +50,10 @@ extern "C" {
 extern PlayState* OoT_gPlayState;
 extern int gMapLoading;
 }
+
+// Test hooks in games/oot/soh/Enhancements/ExtraModes/EnemyRandomizer.cpp (SoH 4e82ea192, upstream PR 6365).
+const char* OoT_EnemyRandomizer_TestListLabel(const char* listCVar);
+int OoT_EnemyRandomizer_TestListSize();
 
 #define ERC_ASSERT(cond, msg)                                             \
     do {                                                                  \
@@ -160,7 +167,7 @@ struct ErcStateGuard {
         }
         ErcRestoreCvar(mqWarpMode);
         ErcRestoreCvar(enemyRando);
-        ErcRunRegistrar(kErcEnemyRandoKey, "enemyrandomizer.cpp");
+        ErcRunRegistrar(kErcEnemyRandoKey, "EnemyRandomizer.cpp");
         Context_SetCurrentGame(prevGame);
     }
 
@@ -220,9 +227,9 @@ int ErcRunTests() {
     // Avoid OTRGlobals lookups inside IsSceneMasterQuest during headless dispatch.
     CVarSetInteger(kErcMqWarpModeKey, WARP_MODE_OVERRIDE_VANILLA_AS_MQ);
 
-    // (a) enemyrandomizer.cpp must register exactly one ShipInit callback under RandomizedEnemies.
-    ERC_ASSERT(ErcCountRegistrars(kErcEnemyRandoKey, "enemyrandomizer.cpp") == 1,
-               "enemyrandomizer.cpp must register once under RandomizedEnemies");
+    // (a) EnemyRandomizer.cpp must register exactly one ShipInit callback under RandomizedEnemies.
+    ERC_ASSERT(ErcCountRegistrars(kErcEnemyRandoKey, "EnemyRandomizer.cpp") == 1,
+               "EnemyRandomizer.cpp must register once under RandomizedEnemies");
 
     static PlayState play;
     std::memset(&play, 0, sizeof(play));
@@ -256,7 +263,7 @@ int ErcRunTests() {
 
     // (b) When RandomizedEnemies is off, VB_SPAWN_ACTOR_ENTRY and the 9 other new VB IDs pass through untouched.
     CVarSetInteger(kErcEnemyRandoKey, ENEMY_RANDOMIZER_OFF);
-    ErcRunRegistrar(kErcEnemyRandoKey, "enemyrandomizer.cpp");
+    ErcRunRegistrar(kErcEnemyRandoKey, "EnemyRandomizer.cpp");
 
     Actor* ret = nullptr;
     ERC_ASSERT(GameInteractor_Should(VB_SPAWN_ACTOR_ENTRY, true, &play.actorCtx, &octorokEntry, &play, &ret),
@@ -268,7 +275,7 @@ int ErcRunTests() {
 
     // (c) When RandomizedEnemies is on, Lost Woods Octorok hits the GetRandomizedEnemy discard path (no spawn).
     CVarSetInteger(kErcEnemyRandoKey, ENEMY_RANDOMIZER_RANDOM);
-    ErcRunRegistrar(kErcEnemyRandoKey, "enemyrandomizer.cpp");
+    ErcRunRegistrar(kErcEnemyRandoKey, "EnemyRandomizer.cpp");
 
     ret = nullptr;
     ERC_ASSERT(!GameInteractor_Should(VB_SPAWN_ACTOR_ENTRY, true, &play.actorCtx, &octorokEntry, &play, &ret),
@@ -316,12 +323,29 @@ int ErcRunTests() {
 
     // (g) Turning RandomizedEnemies back off unregisters the hook so VB_SPAWN_ACTOR_ENTRY returns true again.
     CVarSetInteger(kErcEnemyRandoKey, ENEMY_RANDOMIZER_OFF);
-    ErcRunRegistrar(kErcEnemyRandoKey, "enemyrandomizer.cpp");
+    ErcRunRegistrar(kErcEnemyRandoKey, "EnemyRandomizer.cpp");
 
     ret = nullptr;
     ERC_ASSERT(GameInteractor_Should(VB_SPAWN_ACTOR_ENTRY, true, &play.actorCtx, &octorokEntry, &play, &ret),
                "VB_SPAWN_ACTOR_ENTRY must return true again after disabling RandomizedEnemies");
     ERC_ASSERT(ret == nullptr, "VB_SPAWN_ACTOR_ENTRY must leave ret nullptr after disabling RandomizedEnemies");
+
+    // (h) Enemy list table (SoH 4e82ea192, upstream PR 6365): 60 live entries, live Flare Dancer, Gerudo Thief,
+    // and commented-out Leever returns nullptr.
+    ERC_ASSERT(OoT_EnemyRandomizer_TestListSize() == 60, "(h): expected 60 live entries in randomizedEnemySpawnTable");
+    const char* anubisLabel = OoT_EnemyRandomizer_TestListLabel(CVAR_ENHANCEMENT("RandomizedEnemyList.Anubis"));
+    ERC_ASSERT(anubisLabel != nullptr && std::strcmp(anubisLabel, "Anubis") == 0,
+               "(h): RandomizedEnemyList.Anubis label must be Anubis");
+    const char* flareDancerLabel =
+        OoT_EnemyRandomizer_TestListLabel(CVAR_ENHANCEMENT("RandomizedEnemyList.FlareDancer"));
+    ERC_ASSERT(flareDancerLabel != nullptr && std::strcmp(flareDancerLabel, "Flare Dancer") == 0,
+               "(h): RandomizedEnemyList.FlareDancer label must be Flare Dancer");
+    const char* witheredBabaLabel =
+        OoT_EnemyRandomizer_TestListLabel(CVAR_ENHANCEMENT("RandomizedEnemyList.WitheredBaba"));
+    ERC_ASSERT(witheredBabaLabel != nullptr && std::strcmp(witheredBabaLabel, "Withered Deku Baba") == 0,
+               "(h): RandomizedEnemyList.WitheredBaba label must be Withered Deku Baba");
+    ERC_ASSERT(OoT_EnemyRandomizer_TestListLabel(CVAR_ENHANCEMENT("RandomizedEnemyList.Leever")) == nullptr,
+               "(h): commented-out RandomizedEnemyList.Leever must return nullptr");
 
     return 0;
 }

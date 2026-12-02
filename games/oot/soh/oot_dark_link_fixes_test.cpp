@@ -44,7 +44,6 @@
 #include "soh/ActorDB.h"
 #include "soh/ShipInit.hpp"
 #include "soh/cvar_prefixes.h"
-#include "soh/Enhancements/enemyrandomizer.h"
 #include "soh/Enhancements/enhancementTypes.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
@@ -56,6 +55,8 @@
 extern "C" {
 #include "src/overlays/actors/ovl_En_Rr/z_en_rr.h"
 }
+
+const char* OoT_EnemyRandomizer_TestListLabel(const char* listCVar);
 
 namespace {
 
@@ -249,16 +250,11 @@ int RunLegs(void) {
     DLF_ASSERT(CheckVanilla("(e) all off again") == 0, "(e): a guard stayed armed after every trigger went off");
 
     // (f) the rename.
-    int geldbRow = -1;
-    for (int i = 0; i < RANDOMIZED_ENEMY_SPAWN_TABLE_SIZE; i++) {
-        if (strcmp(enemyCVarList[i], CVAR_ENHANCEMENT("RandomizedEnemyList.GerudoFighter")) == 0) {
-            geldbRow = i;
-        }
-    }
-    DLF_ASSERT(geldbRow >= 0, "(f): the RandomizedEnemyList.GerudoFighter key is gone");
-    printf("[TEST] (f) enemy list label: \"%s\", ActorDB: \"%s\"\n", enemyNameList[geldbRow],
+    const char* geldbLabel = OoT_EnemyRandomizer_TestListLabel(CVAR_ENHANCEMENT("RandomizedEnemyList.GerudoFighter"));
+    DLF_ASSERT(geldbLabel != nullptr, "(f): the RandomizedEnemyList.GerudoFighter key is gone");
+    printf("[TEST] (f) enemy list label: \"%s\", ActorDB: \"%s\"\n", geldbLabel,
            ActorDB::Instance->RetrieveEntry(ACTOR_EN_GELDB).desc.c_str());
-    DLF_ASSERT(strcmp(enemyNameList[geldbRow], "Gerudo Thief") == 0, "(f): the enemy list label is not Gerudo Thief");
+    DLF_ASSERT(strcmp(geldbLabel, "Gerudo Thief") == 0, "(f): the enemy list label is not Gerudo Thief");
     DLF_ASSERT(ActorDB::Instance->RetrieveEntry(ACTOR_EN_GELDB).desc == "Gerudo Thief",
                "(f): the ActorDB description of ACTOR_EN_GELDB is not Gerudo Thief");
     return 0;
