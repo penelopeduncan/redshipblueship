@@ -1,15 +1,44 @@
+#include "soh/ActorDB.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 #include "soh/ShipInit.hpp"
+#include "src/overlays/actors/ovl_En_Partner/z_en_partner.h"
 
 extern "C" {
 #include "macros.h"
 #include "functions.h"
 extern PlayState* OoT_gPlayState;
-extern s16 gEnPartnerId;
 }
 
 #define CVAR_NAME CVAR_ENHANCEMENT("IvanCoopModeEnabled")
 #define CVAR_VALUE CVarGetInteger(CVAR_NAME, 0)
+
+static s16 ivanActorId = -1;
+
+static void AddToActorDB() {
+    if (ivanActorId == -1) {
+        ActorDBInit entry = {
+            "En_Partner",
+            "Ivan",
+            ACTORCAT_ITEMACTION,
+            (ACTOR_FLAG_UPDATE_CULLING_DISABLED | ACTOR_FLAG_DRAW_CULLING_DISABLED | ACTOR_FLAG_HOOKSHOT_PULLS_PLAYER |
+             ACTOR_FLAG_CAN_PRESS_SWITCHES),
+            OBJECT_GAMEPLAY_KEEP,
+            sizeof(EnPartner),
+            (ActorFunc)EnPartner_Init,
+            (ActorFunc)EnPartner_Destroy,
+            (ActorFunc)EnPartner_Update,
+            (ActorFunc)EnPartner_Draw,
+            nullptr,
+        };
+        ivanActorId = ActorDB::Instance->AddEntry(entry).entry.id;
+    }
+}
+
+static Actor* FindIvan(ActorContext* actorCtx) {
+    if (ivanActorId == -1)
+        return nullptr;
+    return Actor_Find(actorCtx, ivanActorId, ACTORCAT_ITEMACTION);
+}
 
 static void SpawnIvan() {
     if (!OoT_gPlayState)
@@ -19,11 +48,13 @@ static void SpawnIvan() {
     if (!player)
         return;
 
-    if (Actor_Find(&OoT_gPlayState->actorCtx, gEnPartnerId, ACTORCAT_ITEMACTION))
+    if (FindIvan(&OoT_gPlayState->actorCtx))
         return;
 
+    AddToActorDB();
+
     PosRot& world = player->actor.world;
-    OoT_Actor_Spawn(&OoT_gPlayState->actorCtx, OoT_gPlayState, gEnPartnerId, world.pos.x,
+    OoT_Actor_Spawn(&OoT_gPlayState->actorCtx, OoT_gPlayState, ivanActorId, world.pos.x,
                     world.pos.y + OoT_Player_GetHeight(player) + 5.0f, world.pos.z, 0, world.rot.y, 0, 1);
 }
 
@@ -31,7 +62,7 @@ static void KillIvan() {
     if (!OoT_gPlayState)
         return;
 
-    Actor* ivan = Actor_Find(&OoT_gPlayState->actorCtx, gEnPartnerId, ACTORCAT_ITEMACTION);
+    Actor* ivan = FindIvan(&OoT_gPlayState->actorCtx);
     if (ivan)
         OoT_Actor_Kill(ivan);
 }
@@ -85,8 +116,8 @@ static void PatchDistIfNeeded(Actor* actor) {
     if (!ShouldPatchDist(actor->id))
         return;
 
-    Actor* ivan = Actor_Find(&OoT_gPlayState->actorCtx, gEnPartnerId, ACTORCAT_ITEMACTION);
-    if (ivan == nullptr)
+    Actor* ivan = FindIvan(&OoT_gPlayState->actorCtx);
+    if (!ivan)
         return;
 
     f32 ivanDist = OoT_Actor_WorldDistXZToActor(actor, ivan);

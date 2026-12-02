@@ -1999,8 +1999,9 @@ static TestResult Test_OoTItemsTextHookify(void) {
     return OoT_ItemsTextHookify_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
-// Backport #1847 (slice of #1751; SoH 1c58bcc3e, 65ffd5445): IvanCoop.cpp
-// ShipInit hooks, immediate kill on toggle-off, and ShouldActorUpdate distance
+// Backport #1847 and #1882 (slice of #1751; SoH 1c58bcc3e, 65ffd5445,
+// b09c0733e, upstream PR 6815): IvanCoop.cpp ShipInit hooks, lazy ActorDB
+// registration, immediate kill on toggle-off, and ShouldActorUpdate distance
 // patch/clamp. Body in games/oot/soh/oot_ivan_coop_test.cpp; return 0 on pass.
 extern "C" int OoT_IvanCoop_RunHeadless(void);
 static TestResult Test_OoTIvanCoop(void) {
@@ -12365,11 +12366,13 @@ const TestDescriptor gTests[] = {
       "hooks handle text crawl, quicktext, softlock fix, and owl choice (SoH e628cf057, d9ebce9f9, 412b60a02, "
       "b81d47d79)",
       Test_OoTItemsTextHookify },
-    // Backport #1847 (slice of #1751): display-free and ROM-free; restores
-    // IvanCoopModeEnabled, OoT_gPlayState, the hooks and the current game.
+    // Backport #1847 and #1882 (slice of #1751): display-free and ROM-free;
+    // restores IvanCoopModeEnabled, OoT_gPlayState, RandomizedEnemies,
+    // gMapLoading, gGameInfo, owned ActorDB, the hooks and the current game.
     { "oot-ivan-coop",
-      "IvanCoop.cpp registers under '*' and IvanCoopModeEnabled, kills Ivan on toggle-off, and patches/clamps "
-      "ShouldActorUpdate distances for far pots and crates (SoH 1c58bcc3e, 65ffd5445)",
+      "IvanCoop.cpp registers under '*' and IvanCoopModeEnabled, lazily registers En_Partner in ActorDB on first "
+      "spawn, kills Ivan on toggle-off, and patches/clamps ShouldActorUpdate distances (SoH 1c58bcc3e, 65ffd5445, "
+      "b09c0733e, upstream PR 6815)",
       Test_OoTIvanCoop },
     // SoH c93b6188c: display-free, ROM-free, no global state.
     { "oot-swim-void-respawn-room",
