@@ -16,6 +16,7 @@
 #include "soh/OTRGlobals.h"
 #include "soh/ResourceManagerHelpers.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
+#include "soh/Enhancements/savestate_serialize.h"
 
 #define FLAGS ACTOR_FLAG_UPDATE_CULLING_DISABLED
 
@@ -492,7 +493,7 @@ void func_80B3D118(PlayState* play) {
 
 static Vec3f D_80B42DA0;
 
-s32 D_80B41D90 = 0;
+static s32 D_80B41D90 = 0;
 void EnXc_SetColossusWindSFX(PlayState* play) {
     if (gSaveContext.sceneSetupIndex == 4) {
         static Vec3f sPos = { 0.0f, 0.0f, 0.0f };
@@ -529,7 +530,7 @@ void EnXc_SetColossusWindSFX(PlayState* play) {
     }
 }
 
-s32 sEnXcFlameSpawned = false;
+static s32 sEnXcFlameSpawned = false;
 void EnXc_SpawnFlame(EnXc* this, PlayState* play) {
 
     if (!sEnXcFlameSpawned) {
@@ -564,7 +565,7 @@ void EnXc_DestroyFlame(EnXc* this) {
     OoT_Actor_Kill(&this->actor);
 }
 
-s32 D_80B41DA8 = 1;
+static s32 D_80B41DA8 = 1;
 void EnXc_InitFlame(EnXc* this, PlayState* play) {
     s32 pad;
     s16 sceneNum = play->sceneNum;
@@ -1443,7 +1444,14 @@ void func_80B3F534(PlayState* play) {
     }
 }
 
-s32 D_80B41DAC = 1;
+static s32 D_80B41DAC = 1;
+
+#define EN_XC_SHIP_SAVESTATE_FIELDS(F) \
+    F(D_80B41D90)                      \
+    F(sEnXcFlameSpawned)               \
+    F(D_80B41DA8)                      \
+    F(D_80B41DAC)
+SHIP_SAVESTATE_DEFINE(EnXc, EN_XC_SHIP_SAVESTATE_FIELDS)
 void func_80B3F59C(EnXc* this, PlayState* play) {
     CsCmdActorCue* npcAction = EnXc_GetCsCmd(play, 0);
 
