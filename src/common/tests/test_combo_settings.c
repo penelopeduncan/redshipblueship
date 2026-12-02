@@ -236,11 +236,21 @@ TestResult Test_ComboSettingsFormat(void) {
     // second-word family (their transport is the possession slot). #1702 C3 took
     // the marker out of HIDDEN (its first writer and reader).
     CS_ASSERT(RSBS_XITEM2_SHARED_CHILD_WALLET == 0x00010000u && RSBS_XITEM2_OWN_CHILD_WALLETS == 0x00080000u &&
-                  RSBS_XITEM2_DERIVED == 0x00080000u && RSBS_XITEM2_ALL_V1 == 0x0009FFFFu &&
+                  RSBS_XITEM2_DERIVED == 0x00080000u && RSBS_XITEM2_ALL_V1 == 0x000FFFFFu &&
                   RSBS_XITEM2_HIDDEN == 0x00010000u &&
                   ((RSBS_XITEM2_SHARED_CHILD_WALLET | RSBS_XITEM2_OWN_CHILD_WALLETS) & RSBS_XITEM2_FAMILY_MASK) == 0u,
-              "the #1702 second-word bits moved: rule 00010000, derived 00080000, ALL_V1 0009FFFF, HIDDEN "
-              "00010000 (the Shared Child's Wallet only since #1702 C3), neither a family");
+              "the #1702 second-word bits moved: rule 00010000, derived 00080000, ALL_V1 000FFFFF (C6's two split "
+              "bits), HIDDEN 00010000 (the Shared Child's Wallet only since #1702 C3), neither a family");
+    // #1702 C6: the two INVERTED split rules. Catches either bit moving, a bit not
+    // allocated, one hidden, derived or a family, and the defaults moving off 0 (the
+    // all-clear word is every released file's shared world).
+    CS_ASSERT(RSBS_XITEM2_SPLIT_BOMB_BAGS == 0x00020000u && RSBS_XITEM2_SPLIT_BOMBCHU == 0x00040000u &&
+                  RSBS_XITEM2_SPLIT_RULES == 0x00060000u && (RSBS_XITEM2_SPLIT_RULES & ~RSBS_XITEM2_ALL_V1) == 0u &&
+                  (RSBS_XITEM2_SPLIT_RULES & (RSBS_XITEM2_HIDDEN | RSBS_XITEM2_DERIVED | RSBS_XITEM2_FAMILY_MASK)) ==
+                      0u &&
+                  RSBS_XITEM2_DEFAULTS == 0u,
+              "the #1702 C6 split bits moved: splitBombBags 00020000, splitBombchu 00040000, allocated, offered, "
+              "never derived or a family, defaults 0");
     CS_ASSERT(RSBS_COMBO_SETTINGS_FORMAT_VERSION == 1u,
               "the record format version moved. Spending a spare does NOT earn a bump — #668 spent byte 10 with "
               "a bitset whose CLEAR state is the pre-#668 behaviour, so 'absent' and 'zero' are the same world. "

@@ -776,7 +776,7 @@ lock's leg 3f-2c holds each binding and leg 3f-3b the Mirrored World translation
 | `gEnhancements.DifficultyOptions.FrogChoirCount` | 5 | Frog Choir Count (likewise) | (O) MM-only |
 | `gEnhancements.DifficultyOptions.DeleteFileOnDeath` | off | none | INTENTIONAL, no row. A paired file is one game, so a death may delete only the whole paired save; 2Ship's `DeleteFileOnDeath.cpp` deletes MM's own slot through MM's SaveManager, which the single exe does not compile, so the TU stays unlinked. SoH's own Delete File on Death acts on Ocarina of Time deaths only |
 | `gEnhancements.Minigames.CremiaHugs` | Vanilla | Milk Run Reward Options (Difficulty, Majora's Mask block) | (O) MM-only; from 2Ship's 'Other' block, no nearer SoH relative |
-| `gEnhancements.Items.AmmoBuyback` | Vanilla | Ammo Buyback Options (likewise) | (O) MM-only; from 2Ship's 'Other' block. The ammo sold is the shared count, so a sale in Termina spends Hyrule's too: one pool, one game |
+| `gEnhancements.Items.AmmoBuyback` | Vanilla | Ammo Buyback Options (likewise) | (O) MM-only; from 2Ship's 'Other' block. Where the ammo sold is shared (bombs under Shared Bomb Bags, bombchus under Shared Bombchu, #1702), a sale in Termina spends Hyrule's too: one pool, one game |
 
 **W6-GFX (#1237, #1240) — MM's clock, motion blur and scene-geometry rows, linked and hosted.** MM read eight Graphics
 keys under its own spelling, all (O) MM-only, and two motion blur values that are registers, not keys. The only widgets

@@ -1132,6 +1132,57 @@ TestResult Test_RulesOffGoldensUnchanged(void) {
             (unsigned)neither, (unsigned)ootOnly, (unsigned)mmOnly, (unsigned)both, (unsigned)shared, (unsigned)songs);
     }
 
+    // ---- (6) #1702 C6: the two rows ship OFF, so a NEW default world splits ----------
+    // The one leg of this row whose world is NOT main's (operator ruling 2026-12-01).
+    // With no key set the creation's split word is both bits, whether or not OoT has
+    // a Bombchu Bag (the Shared Bombchu key is off either way); the resolver stays
+    // positive-only (legs 1-4 hold); the split word folds into a new fingerprint;
+    // and a word-0 file (every released file) still arms all three bomb kinds.
+    // Catches: a default on (SplitAuthored 0), the split bits leaking into the
+    // resolver (every compare and every pin above would move), the offer rule
+    // changed, and the arming not reading the word.
+    {
+        const uint32_t splitNoBag = Combo_ComboItemRules2SplitAuthored(false);
+        const uint32_t splitBag = Combo_ComboItemRules2SplitAuthored(true);
+        XW2_CHECK(splitNoBag == (uint32_t)RSBS_XITEM2_SPLIT_RULES && splitBag == (uint32_t)RSBS_XITEM2_SPLIT_RULES &&
+                      (Combo_ResolveComboItemRules2() & (uint32_t)RSBS_XITEM2_SPLIT_RULES) == 0u,
+                  "(6) with no key set the creation splits %08X / %08X (want 00060000 both) and the resolver holds "
+                  "%08X of the split bits (want 0)",
+                  (unsigned)splitNoBag, (unsigned)splitBag,
+                  (unsigned)(Combo_ResolveComboItemRules2() & (uint32_t)RSBS_XITEM2_SPLIT_RULES));
+        XW2_CHECK(!Combo_ComboBombchuSharingOffered(false, false) && Combo_ComboBombchuSharingOffered(true, false) &&
+                      Combo_ComboBombchuSharingOffered(false, true) && Combo_ComboBombchuSharingOffered(true, true),
+                  "(6) Shared Bombchu must be offered exactly when Shared Bomb Bags is on or OoT has a Bombchu Bag");
+        ComboSettingsRecord shipped;
+        Combo_ComboSettingsDefaults(&shipped);
+        // Computed outside the build with main's formula (FNV-1a over the canonical
+        // record, ':', DEADBEEF, ':', 0BADF00D, '%', LE32(00060000)); the same
+        // script reproduces CEA3786B for word 0 and E11C153B at generator 8.
+        const uint32_t splitV0 = Combo_ComputeComboSettingsHashForGeneratorEx2(
+            &shipped, NULL, (uint32_t)RSBS_XITEM2_SPLIT_RULES, kXw2SettingsHash, kXw2ProfileDigest, 0u);
+        const uint32_t splitV8 = Combo_ComputeComboSettingsHashForGeneratorEx2(
+            &shipped, NULL, (uint32_t)RSBS_XITEM2_SPLIT_RULES, kXw2SettingsHash, kXw2ProfileDigest, 8u);
+        XW2_CHECK(splitV0 == 0xD7C93A3Cu && splitV8 == 0x2CAAD51Au,
+                  "(6) the split default world stamps %08X (v0) / %08X (v8); expected D7C93A3C / 2CAAD51A",
+                  (unsigned)splitV0, (unsigned)splitV8);
+        static const uint8_t kXw2BombKinds[3] = { (uint8_t)RSBS_SHARED_RES_BOMB_BAG_TIER,
+                                                  (uint8_t)RSBS_SHARED_RES_BOMB_COUNT,
+                                                  (uint8_t)RSBS_SHARED_RES_BOMBCHU_COUNT };
+        Xw2FreezeWorld(0u);
+        int armedReleased = 0;
+        for (uint8_t kind : kXw2BombKinds) {
+            armedReleased += Combo_SharedResourceKindArmed(kind) ? 1 : 0;
+        }
+        Xw2FreezeWorld((uint32_t)RSBS_XITEM2_SPLIT_RULES);
+        int armedSplit = 0;
+        for (uint8_t kind : kXw2BombKinds) {
+            armedSplit += Combo_SharedResourceKindArmed(kind) ? 1 : 0;
+        }
+        XW2_CHECK(armedReleased == 3 && armedSplit == 0,
+                  "(6) a word-0 file arms %d of the three bomb kinds (want 3), a split file %d (want 0)", armedReleased,
+                  armedSplit);
+    }
+
     ComboContext_Init();
     printf("[TEST] rules-off-goldens-unchanged: %s\n", sXw2Failures == 0 ? "PASS" : "FAIL");
     return sXw2Failures == 0 ? TEST_PASS : TEST_FAIL;

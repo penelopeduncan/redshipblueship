@@ -500,6 +500,15 @@ void SqpFreezeOwnWallets(bool ootShuffles, bool marker) {
     Combo_FreezeComboSettingsEx2(&rec, NULL, marker ? (uint32_t)RSBS_XITEM2_OWN_CHILD_WALLETS : 0u);
 }
 
+/** #1702 C6: freeze a paired record from the defaults with @p rules2 as the second
+ *  rules word (a split bit, or 0 for a world made before C6). */
+void SqpFreezeRules2(uint32_t rules2) {
+    SqpFreeze(false);
+    ComboSettingsRecord rec;
+    Combo_ComboSettingsDefaults(&rec);
+    Combo_FreezeComboSettingsEx2(&rec, NULL, rules2);
+}
+
 /** Q7: puts the process's registered stand-ins back on every exit, so a leg may
  *  clear or replace them. */
 struct SqpStandInGuard {
@@ -647,6 +656,28 @@ TestResult Test_SharedQuantityPolicy(void) {
                    "P2 (#1702 C7): the armed Bombchu Bag tier is a TIER trim with ceilings 3 / 3");
         SQP_ASSERT(Combo_SharedQuantityTierBudget(&p, 3, 2) == 3 && Combo_SharedQuantityTierBudget(&p, 4, 0) == 4,
                    "P3 (#1702 C7): OoT 3 / MM 2 keeps 3 and OoT 4 / MM 0 keeps 4");
+
+        // #1702 C6: Shared Bomb Bags off (the split bit) keeps each game's own bomb
+        // bags whole: KEEP_ALL, no budget, no ceilings, so 3 / 3 is not trimmed and
+        // nothing is credited. A world made before C6 (word 0) still trims to the
+        // shared 3. The Bombchu split bit leaves the bag tier alone. Catches the
+        // arming ignoring the split bit (the bag tier trimmed in a split world, and
+        // Majora's Mask's logic credited with Ocarina of Time's bags), and the bag
+        // tier keyed on the wrong bit.
+        SqpFreezeRules2((uint32_t)RSBS_XITEM2_SPLIT_BOMB_BAGS);
+        SQP_ASSERT(Combo_SharedQuantityPolicyOf(RSBS_SHARED_RES_BOMB_BAG_TIER, &p) &&
+                       p.policy == RSBS_SHARED_QTY_KEEP_ALL && p.budget == RSBS_SHARED_QTY_BUDGET_NONE &&
+                       p.ceilingOoT == 0u && p.ceilingMM == 0u && Combo_SharedQuantityTierBudget(&p, 3, 3) == -1,
+                   "P4 (#1702 C6): with the bomb bags split each game keeps its own three bags");
+        SqpFreezeRules2((uint32_t)RSBS_XITEM2_SPLIT_BOMBCHU);
+        SQP_ASSERT(Combo_SharedQuantityPolicyOf(RSBS_SHARED_RES_BOMB_BAG_TIER, &p) &&
+                       p.policy == RSBS_SHARED_QTY_TRIM_TO_SHARED_MAX && p.budget == RSBS_SHARED_QTY_BUDGET_TIER &&
+                       p.ceilingOoT == 3u && p.ceilingMM == 3u && Combo_SharedQuantityTierBudget(&p, 3, 3) == 3,
+                   "P5 (#1702 C6): the Bombchu split bit alone leaves the shared bomb bags trimmed to 3");
+        SqpFreezeRules2(0u);
+        SQP_ASSERT(Combo_SharedQuantityPolicyOf(RSBS_SHARED_RES_BOMB_BAG_TIER, &p) &&
+                       p.policy == RSBS_SHARED_QTY_TRIM_TO_SHARED_MAX && Combo_SharedQuantityTierBudget(&p, 3, 3) == 3,
+                   "P6 (#1702 C6): a world made before C6 (word 0) still trims the shared bomb bags to 3");
         SqpFreeze(false);
 
         // #1702 C3 (D2): the wallet tier in split files. W1 the marker beside OoT's

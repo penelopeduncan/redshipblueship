@@ -225,10 +225,11 @@ TestResult SharedSunSariaRule_Run(void) {
                   "(1) the bits moved: Sun %08X, Saria's %08X; they are .redsave format (0x4000, 0x8000)",
                   (unsigned)RSBS_XITEM2_SHARED_SONG_SUN, (unsigned)RSBS_XITEM2_SHARED_SONG_SARIAS);
         // #1702 C2 took 0x10000 (the Shared Child's Wallet rule) and 0x80000 (a
-        // derived marker), so ALL_V1 is 0009FFFF; neither is a family or a song.
-        SSR_CHECK(RSBS_XITEM2_ALL_V1 == 0x0009FFFFu && RSBS_XITEM2_FAMILY_MASK == 0x0000FF80u &&
+        // derived marker) and #1702 C6 0x20000 and 0x40000 (the two split rules), so
+        // ALL_V1 is 000FFFFF; none is a family or a song.
+        SSR_CHECK(RSBS_XITEM2_ALL_V1 == 0x000FFFFFu && RSBS_XITEM2_FAMILY_MASK == 0x0000FF80u &&
                       RSBS_XITEM2_SHARED_SONGS == 0x0000FF80u,
-                  "(1) ALL_V1 %08X (want 0009FFFF), FAMILY_MASK %08X and SHARED_SONGS %08X (want 0000FF80)",
+                  "(1) ALL_V1 %08X (want 000FFFFF), FAMILY_MASK %08X and SHARED_SONGS %08X (want 0000FF80)",
                   (unsigned)RSBS_XITEM2_ALL_V1, (unsigned)RSBS_XITEM2_FAMILY_MASK, (unsigned)RSBS_XITEM2_SHARED_SONGS);
         for (int song = 0; song < 2; song++) {
             const SsrSong& s = kSsrSongs[song];

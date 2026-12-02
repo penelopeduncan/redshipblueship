@@ -215,6 +215,11 @@ typedef enum {
     // requirement; hidden until #1702 C5: no row, and Generate refuses). Appended
     // after #1587's ids so no id moves.
     COMBO_SETTING_SHARED_CHILD_WALLET, // gCombo.Rando.SharedChildWallet -> RSBS_XITEM2_SHARED_CHILD_WALLET
+    // #1702 C6: OoTMM's sharedBombBags and sharedBombchu (0 or 1, default 0), keys of
+    // the SECOND rules word stored INVERTED: on = the split bit CLEAR. Never resolved
+    // (Combo_ComboItemRules2SplitAuthored). Appended after C2's id so no id moves.
+    COMBO_SETTING_SHARED_BOMB_BAGS, // gCombo.Rando.SharedBombBags -> ~RSBS_XITEM2_SPLIT_BOMB_BAGS
+    COMBO_SETTING_SHARED_BOMBCHU,   // gCombo.Rando.SharedBombchu -> ~RSBS_XITEM2_SPLIT_BOMBCHU
     COMBO_SETTING_COUNT
 } ComboSettingId;
 
@@ -248,7 +253,9 @@ uint32_t Combo_ComboItemRules2Authored(void);
 uint32_t Combo_ComboItemRule2KeyedBits(void);
 
 /** The second-word bit @p id authors (RSBS_XITEM2_*), or 0 for every other
- *  setting. */
+ *  setting. #1702 C6: for "Shared Bomb Bags" and "Shared Bombchu" the bit is their
+ *  INVERTED split rule (on = the bit clear); both are in
+ *  Combo_ComboItemRule2KeyedBits, neither in Combo_ComboItemRules2Authored. */
 uint32_t Combo_ComboItemRule2BitFor(ComboSettingId id);
 
 /** The tier-4 CVar key for @p id (the RSBS_CVAR_COMBO_RANDO_* literal from
