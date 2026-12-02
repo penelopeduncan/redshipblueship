@@ -109,7 +109,7 @@ extern "C" int MM_SpoilerDropToast1755_RunHeadless(void) {
     OoT_Notification_ClearForTest();
     OoT_Notification_RecordForTest(1);
 
-    SdtRestoreGuard restoreGuard = { spoilerDir, nonSpoilerName, validName, failName,
+    SdtRestoreGuard restoreGuard = { spoilerDir,     nonSpoilerName,  validName,           failName,
                                      hadSpoilerFile, prevSpoilerFile, hadSpoilerFileIndex, prevSpoilerFileIndex };
 
     // Leg 1: non-spoiler JSON returns false, emits no toast, and copies nothing.

@@ -11484,8 +11484,7 @@ const TestDescriptor gTests[] = {
     // the live pairing; divergence refuses through the #533 surface.
     { "mm-spoiler-identity", "A spoiler's foreign section commits only when its identity names the live pairing (#610)",
       Test_MMSpoilerIdentity },
-    { "mm-spoiler-drop-toast-1755",
-      "MM's spoiler drop toasts reach the shared overlay (2Ship upstream PR 1732)",
+    { "mm-spoiler-drop-toast-1755", "MM's spoiler drop toasts reach the shared overlay (2Ship upstream PR 1732)",
       Test_MMSpoilerDropToast1755 },
     { "mm-rando-polish",
       "Plain Check Tracker scene names in both trackers and a refused unknown spoiler item (2Ship #1775, #1478)",
