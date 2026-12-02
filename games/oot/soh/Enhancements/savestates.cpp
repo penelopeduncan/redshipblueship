@@ -32,7 +32,10 @@ extern "C" void BgRelayObjects_SaveState(SaveStateCtx* ctx);
 extern "C" void BgSpot18Basket_SaveState(SaveStateCtx* ctx);
 extern "C" void BossGanon_SaveState(SaveStateCtx* ctx);
 extern "C" void BossGanon2_SaveState(SaveStateCtx* ctx);
+extern "C" void BossMo_SaveState(SaveStateCtx* ctx);
+extern "C" void BossSst_SaveState(SaveStateCtx* ctx);
 extern "C" void BossTw_SaveState(SaveStateCtx* ctx);
+extern "C" void BossVa_SaveState(SaveStateCtx* ctx);
 extern "C" void Demo6k_SaveState(SaveStateCtx* ctx);
 extern "C" void DemoDu_SaveState(SaveStateCtx* ctx);
 extern "C" void DemoKekkai_SaveState(SaveStateCtx* ctx);
@@ -81,46 +84,9 @@ static void LoadOverlayState(std::unique_ptr<uint8_t[]>& buf, void (*fn)(SaveSta
     fn(&ctx);
 }
 
-// Copies of file-local types from vendored C files, needed to size the saved arrays: BossVaEffect
-// (z_boss_va.c), BossMoEffect (z_boss_mo.c), SfxPlayerState / FreqLerp / OcarinaStick
-// (code_800EC960.c). Keep each field-for-field identical to its source, and update the copies in
-// games/oot/soh/oot_savestate_roundtrip_test.cpp with them.
-struct BossVa;
-
-typedef struct BossVaEffect {
-    /* 0x00 */ Vec3f pos;
-    /* 0x0C */ Vec3f velocity;
-    /* 0x18 */ Vec3f accel;
-    /* 0x24 */ u8 type;
-    /* 0x26 */ u16 timer;
-    /* 0x28 */ s16 mode;
-    /* 0x2A */ Vec3s rot;
-    /* 0x30 */ s16 primColor[4];
-    /* 0x38 */ s16 envColor[4];
-    /* 0x40 */ f32 scale;
-    /* 0x44 */ f32 scaleMod;
-    /* 0x48 */ Vec3f offset;
-    /* 0x54 */ struct BossVa* parent;
-    u32 epoch;
-} BossVaEffect; // size = 0x58
-
-typedef struct {
-    /* 0x00 */ Vec3f pos;
-    /* 0x0C */ Vec3f vel;
-    /* 0x18 */ Vec3f accel;
-    /* 0x24 */ u8 type;
-    /* 0x25 */ u8 timer;
-    /* 0x26 */ u8 stopTimer;
-    /* 0x28 */ s16 unk_28; // unused?
-    /* 0x2A */ s16 alpha;
-    /* 0x2C */ s16 rippleMode;
-    /* 0x2E */ s16 maxAlpha;
-    /* 0x30 */ f32 scale;
-    /* 0x30 */ f32 fwork[2];
-    /* 0x3C */ Vec3f* targetPos;
-    u32 epoch;
-} BossMoEffect; // size = 0x40
-
+// Copies of file-local types from vendored C files, needed to size the saved arrays:
+// SfxPlayerState / FreqLerp / OcarinaStick (code_800EC960.c). Keep each field-for-field identical to its
+// source, and update the copies in games/oot/soh/oot_savestate_roundtrip_test.cpp with them.
 typedef struct {
     /* 0x0 */ f32 vol;
     /* 0x4 */ f32 freqScale;
@@ -194,7 +160,10 @@ typedef struct SaveStateInfo {
     std::unique_ptr<uint8_t[]> bgSpot18BasketState;
     std::unique_ptr<uint8_t[]> bossGanonState;
     std::unique_ptr<uint8_t[]> bossGanon2State;
+    std::unique_ptr<uint8_t[]> bossMoState;
+    std::unique_ptr<uint8_t[]> bossSstState;
     std::unique_ptr<uint8_t[]> bossTwState;
+    std::unique_ptr<uint8_t[]> bossVaState;
     std::unique_ptr<uint8_t[]> demo6kState;
     std::unique_ptr<uint8_t[]> demoDuState;
     std::unique_ptr<uint8_t[]> demoKekkaiState;
@@ -212,40 +181,6 @@ typedef struct SaveStateInfo {
     std::unique_ptr<uint8_t[]> enZl3State;
     std::unique_ptr<uint8_t[]> objectKankyoState;
     std::unique_ptr<uint8_t[]> enHeishi1State;
-
-    // z_boss_mo
-    void* sMorphaCore_copy;
-    void* sMorphaTent1_copy;
-    void* sMorphaTent2_copy;
-    BossMoEffect OoT_sEffects_copy[300];
-    s32 sBossMoSeed1_copy;
-    s32 sBossMoSeed2_copy;
-    s32 sBossMoSeed3_copy;
-
-    // z_boss_sst
-    void* sHead_copy;
-    void* sHands_copy[2];
-    void* sFloor_copy;
-    Vec3f sHandOffsets_copy[2];
-    s16 sHandYawOffsets_copy[2];
-    s16 sCutsceneCamera_copy;
-    u32 sBodyStatic_copy;
-    Color_RGBA8 sBodyColor_copy;
-    Color_RGBA8 sStaticColor_copy;
-
-    // z_boss_va
-    u8 sKillBari_copy;
-    u8 sBodyBari_copy[10];
-    s16 sCsCamera_copy;
-    BossVaEffect sVaEffects_copy[400];
-    u8 sBodyState_copy;
-    u8 sFightPhase_copy;
-    s8 sCsState_copy;
-    s16 sDoorState_copy;
-    u8 sPhase3StopMoving_copy;
-    Vec3s sZapperRot_copy;
-    u16 sPhase2Timer_copy;
-    s8 sPhase4HP_copy;
 
     // z_player
     s32 D_80858AA0_copy;
@@ -467,7 +402,10 @@ void SaveState::SaveOverlayStaticData(void) {
     SaveOverlayState(info->bgSpot18BasketState, BgSpot18Basket_SaveState);
     SaveOverlayState(info->bossGanonState, BossGanon_SaveState);
     SaveOverlayState(info->bossGanon2State, BossGanon2_SaveState);
+    SaveOverlayState(info->bossMoState, BossMo_SaveState);
+    SaveOverlayState(info->bossSstState, BossSst_SaveState);
     SaveOverlayState(info->bossTwState, BossTw_SaveState);
+    SaveOverlayState(info->bossVaState, BossVa_SaveState);
     SaveOverlayState(info->demo6kState, Demo6k_SaveState);
     SaveOverlayState(info->demoDuState, DemoDu_SaveState);
     SaveOverlayState(info->demoKekkaiState, DemoKekkai_SaveState);
@@ -485,35 +423,6 @@ void SaveState::SaveOverlayStaticData(void) {
     SaveOverlayState(info->enZl3State, EnZl3_SaveState);
     SaveOverlayState(info->objectKankyoState, ObjectKankyo_SaveState);
     SaveOverlayState(info->enHeishi1State, EnHeishi1_SaveState);
-
-    info->sMorphaCore_copy = sMorphaCore;
-    info->sMorphaTent1_copy = sMorphaTent1;
-    info->sMorphaTent2_copy = sMorphaTent2;
-    memcpy(info->OoT_sEffects_copy, OoT_sEffects, sizeof(OoT_sEffects));
-    info->sBossMoSeed1_copy = sBossMoSeed1;
-    info->sBossMoSeed2_copy = sBossMoSeed2;
-    info->sBossMoSeed3_copy = sBossMoSeed3;
-    info->sHead_copy = sHead;
-    memcpy(info->sHands_copy, sHands, sizeof(sHands));
-    info->sFloor_copy = sFloor;
-    memcpy(info->sHandOffsets_copy, sHandOffsets, sizeof(sHandOffsets));
-    memcpy(info->sHandYawOffsets_copy, sHandYawOffsets, sizeof(sHandYawOffsets));
-    info->sCutsceneCamera_copy = sCutsceneCamera;
-    info->sBodyStatic_copy = sBodyStatic;
-    info->sBodyColor_copy = sBodyColor;
-    info->sStaticColor_copy = sStaticColor;
-    info->sKillBari_copy = sKillBari;
-    memcpy(info->sBodyBari_copy, sBodyBari, sizeof(sBodyBari));
-    info->sCsCamera_copy = sCsCamera;
-    memcpy(info->sVaEffects_copy, sVaEffects, sizeof(sVaEffects));
-    info->sBodyState_copy = sBodyState;
-    info->sFightPhase_copy = sFightPhase;
-    info->sCsState_copy = sCsState;
-    info->sDoorState_copy = sDoorState;
-    info->sPhase3StopMoving_copy = sPhase3StopMoving;
-    info->sZapperRot_copy = sZapperRot;
-    info->sPhase2Timer_copy = sPhase2Timer;
-    info->sPhase4HP_copy = sPhase4HP;
 
     info->D_80858AA0_copy = D_80858AA0;
     info->OoT_sSavedCurrentMask_copy = OoT_sSavedCurrentMask;
@@ -562,7 +471,10 @@ void SaveState::LoadOverlayStaticData(void) {
     LoadOverlayState(info->bgSpot18BasketState, BgSpot18Basket_SaveState);
     LoadOverlayState(info->bossGanonState, BossGanon_SaveState);
     LoadOverlayState(info->bossGanon2State, BossGanon2_SaveState);
+    LoadOverlayState(info->bossMoState, BossMo_SaveState);
+    LoadOverlayState(info->bossSstState, BossSst_SaveState);
     LoadOverlayState(info->bossTwState, BossTw_SaveState);
+    LoadOverlayState(info->bossVaState, BossVa_SaveState);
     LoadOverlayState(info->demo6kState, Demo6k_SaveState);
     LoadOverlayState(info->demoDuState, DemoDu_SaveState);
     LoadOverlayState(info->demoKekkaiState, DemoKekkai_SaveState);
@@ -580,35 +492,6 @@ void SaveState::LoadOverlayStaticData(void) {
     LoadOverlayState(info->enZl3State, EnZl3_SaveState);
     LoadOverlayState(info->objectKankyoState, ObjectKankyo_SaveState);
     LoadOverlayState(info->enHeishi1State, EnHeishi1_SaveState);
-
-    sMorphaCore = info->sMorphaCore_copy;
-    sMorphaTent1 = info->sMorphaTent1_copy;
-    sMorphaTent2 = info->sMorphaTent2_copy;
-    memcpy(OoT_sEffects, info->OoT_sEffects_copy, sizeof(OoT_sEffects));
-    sBossMoSeed1 = info->sBossMoSeed1_copy;
-    sBossMoSeed2 = info->sBossMoSeed2_copy;
-    sBossMoSeed3 = info->sBossMoSeed3_copy;
-    sHead = info->sHead_copy;
-    memcpy(sHands, info->sHands_copy, sizeof(sHands));
-    sFloor = info->sFloor_copy;
-    memcpy(sHandOffsets, info->sHandOffsets_copy, sizeof(sHandOffsets));
-    memcpy(sHandYawOffsets, info->sHandYawOffsets_copy, sizeof(sHandYawOffsets));
-    sCutsceneCamera = info->sCutsceneCamera_copy;
-    sBodyStatic = info->sBodyStatic_copy;
-    sBodyColor = info->sBodyColor_copy;
-    sStaticColor = info->sStaticColor_copy;
-    sKillBari = info->sKillBari_copy;
-    memcpy(sBodyBari, info->sBodyBari_copy, sizeof(sBodyBari));
-    sCsCamera = info->sCsCamera_copy;
-    memcpy(sVaEffects, info->sVaEffects_copy, sizeof(sVaEffects));
-    sBodyState = info->sBodyState_copy;
-    sFightPhase = info->sFightPhase_copy;
-    sCsState = info->sCsState_copy;
-    sDoorState = info->sDoorState_copy;
-    sPhase3StopMoving = info->sPhase3StopMoving_copy;
-    sZapperRot = info->sZapperRot_copy;
-    sPhase2Timer = info->sPhase2Timer_copy;
-    sPhase4HP = info->sPhase4HP_copy;
 
     D_80858AA0 = info->D_80858AA0_copy;
     OoT_sSavedCurrentMask = info->OoT_sSavedCurrentMask_copy;
