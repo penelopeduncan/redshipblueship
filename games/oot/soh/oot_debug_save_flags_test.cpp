@@ -8,7 +8,7 @@
  *   (c) Mode 0 (fileNum 0, GAMEMODE_NORMAL, mode 0):
  *       healthCapacity == STARTING_HEALTH, rupees == 0, RAND_INF_CAN_SWIM clear.
  *   (d) Maxed, mode 2 (fileNum 0, GAMEMODE_NORMAL, mode 2):
- *       maxed fields, ocarina C-down, dungeonItems[19] == 7, dungeonKeys[0] == 9,
+ *       maxed fields, ocarina on C-right (buttonItems[3]), dungeonItems[19] == 7, dungeonKeys[0] == 9,
  *       gsTokens == 100, and ability flags set.
  * CTest label "rando", row OoTDebugSaveFlags in CMake/SingleExecutable.cmake,
  * dispatch "oot-debug-save-flags" in src/common/test_runner.cpp.
