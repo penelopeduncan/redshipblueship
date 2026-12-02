@@ -1045,6 +1045,14 @@ if(BUILD_TESTING)
         LABEL rando
         TIMEOUT 180
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1879 (SoH 7459f6b90, upstream PR 7311): SetDebugRandoAbilities, InitDebugSave,
+    # and InitFileMaxed via Save_InitFile(1) across attract, mode 0, mode 1, and maxed mode 2.
+    # Rando tier: Save_InitFile reads OTRGlobals and SaveManager::Instance.
+    # games/oot/soh/oot_debug_save_flags_test.cpp.
+    redship_add_test(NAME OoTDebugSaveFlags COMMAND redship --test oot-debug-save-flags
+        LABEL rando
+        TIMEOUT 180
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     # The unified Item Tracker overlay (#458 U2): the ADR 0008 inertness
     # tripwire again (no ImGui context, so an ungated draw aborts the process),
     # the ShowOnlyPaused gate, the model reads its draw makes over authored

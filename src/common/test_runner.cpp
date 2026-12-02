@@ -8763,6 +8763,22 @@ TestResult Test_ComboItemViewNewFile(void) {
     return Combo_ItemView_NewFileRunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// games/oot/soh/oot_debug_save_flags_test.cpp (#1879, SoH 7459f6b90, upstream PR 7311):
+// SetDebugRandoAbilities / InitDebugSave / InitFileMaxed over Save_InitFile(1).
+extern "C" int OoT_DebugSaveFlags_RunHeadless(void);
+
+TestResult Test_OoTDebugSaveFlags(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    static char dsfArg0[] = "redship";
+    static char* dsfArgv[] = { dsfArg0, nullptr };
+    InitOTRForMMFirstBoot(1, dsfArgv);
+    return OoT_DebugSaveFlags_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // Unified Item Tracker overlay (#458 U2). The Gui bridges' bring-up (GuiWindow
 // ctors read ConsoleVariables off the Ship::Context singleton).
 TestResult Test_ComboItemTrackerWindow(void) {
@@ -11431,6 +11447,10 @@ const TestDescriptor gTests[] = {
       "The OoT item adapter and the .redsave slot panel read the save Ship of Harkinian's own new-file path authors "
       "(Save_InitFile, no 'ZELDAZ') as a save, live and as the shadow; the title's attract save stays no data (#873)",
       Test_ComboItemViewNewFile },
+    { "oot-debug-save-flags",
+      "Debug saves (attract, mode 1, maxed mode 2) set rando ability flags and bean souls while mode 0 stays "
+      "normal (upstream PR 7311, #1879)",
+      Test_OoTDebugSaveFlags },
     { "combo-item-tracker-window",
       "Item Tracker overlay registers de-collided; inert under every game and while unpaused; draws the view (#458)",
       Test_ComboItemTrackerWindow },
@@ -13562,6 +13582,7 @@ int TestRunner_Run(const char* testName) {
                 strcmp(gTests[i].name, "mm-placement-anywhere-world") == 0 ||
                 strcmp(gTests[i].name, "combo-crossing-views-world") == 0 ||
                 strcmp(gTests[i].name, "combo-item-view-new-file") == 0 ||
+                strcmp(gTests[i].name, "oot-debug-save-flags") == 0 ||
                 strcmp(gTests[i].name, "mm-creation-new-file-world") == 0 ||
                 // Also skipped for a second reason: it is a diagnostic whose
                 // intended outcome on a bad id is a process abort, so it must never
