@@ -87,12 +87,11 @@ extern "C" int OoT_WarningsCleanup1746_RunHeadless(const char* sourceDir) {
     // W2: SohUtils range checks accept valid id 0
     {
         const std::string& sceneName = SohUtils::GetSceneName(0);
-        WC1746_ASSERT(sceneName == "Inside the Deku Tree",
-                      "W2: GetSceneName(0) = '%s' (want 'Inside the Deku Tree')", sceneName.c_str());
+        WC1746_ASSERT(sceneName == "Inside the Deku Tree", "W2: GetSceneName(0) = '%s' (want 'Inside the Deku Tree')",
+                      sceneName.c_str());
 
         const std::string& areaPrefix = SohUtils::GetRandomizerCheckAreaPrefix(0);
-        WC1746_ASSERT(areaPrefix == "KF", "W2: GetRandomizerCheckAreaPrefix(0) = '%s' (want 'KF')",
-                      areaPrefix.c_str());
+        WC1746_ASSERT(areaPrefix == "KF", "W2: GetRandomizerCheckAreaPrefix(0) = '%s' (want 'KF')", areaPrefix.c_str());
     }
 
     // W3: ResolutionEditor::UpdateResolutionVars writes file-scope bounds without shadowing locals
