@@ -180,8 +180,8 @@ void KfLegMido(void) {
     sKfMd.alpha = 255;
     func_80AAB5A4(&sKfMd, &sKfPlay);
     KF_CHECK(sKfMd.alpha < 255, "(5) off: Mido in Lost Woods at 1000 units did not fade (alpha=%d)", sKfMd.alpha);
-    KF_CHECK(sKfMd.actor.shape.shadowAlpha == sKfMd.alpha,
-             "(5) off: shadowAlpha (%d) did not match alpha (%d)", sKfMd.actor.shape.shadowAlpha, sKfMd.alpha);
+    KF_CHECK(sKfMd.actor.shape.shadowAlpha == sKfMd.alpha, "(5) off: shadowAlpha (%d) did not match alpha (%d)",
+             sKfMd.actor.shape.shadowAlpha, sKfMd.alpha);
 
     // (6) Key on, outside Mido's house: fade disabled.
     KfResetState();
