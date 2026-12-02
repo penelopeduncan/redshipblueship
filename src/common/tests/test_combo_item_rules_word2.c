@@ -1105,6 +1105,33 @@ TestResult Test_RulesOffGoldensUnchanged(void) {
                   (unsigned)stamp);
     }
 
+    // ---- (5) #1702 C3: the creation's marker decision ships off ------------------
+    // Combo_OwnChildWalletsMarkerFor is what playthrough.cpp ORs into the frozen
+    // word (MMChildWalletGate anchors the call). Catches a marker written with
+    // neither game shuffling its Child's Wallet (every default world's fingerprint
+    // would move), one missing when either game shuffles it (R2 would run in a
+    // split file), and one written under the Shared Child's Wallet rule.
+    {
+        const uint32_t kMarker = (uint32_t)RSBS_XITEM2_OWN_CHILD_WALLETS;
+        const uint32_t kRule = (uint32_t)RSBS_XITEM2_SHARED_CHILD_WALLET;
+        const uint32_t neither = Combo_OwnChildWalletsMarkerFor(0u, false, false);
+        const uint32_t ootOnly = Combo_OwnChildWalletsMarkerFor(0u, true, false);
+        const uint32_t mmOnly = Combo_OwnChildWalletsMarkerFor(0u, false, true);
+        const uint32_t both = Combo_OwnChildWalletsMarkerFor(0u, true, true);
+        const uint32_t shared = Combo_OwnChildWalletsMarkerFor(kRule, true, true);
+        const uint32_t songs = Combo_OwnChildWalletsMarkerFor((uint32_t)RSBS_XITEM2_SHARED_SONG_SUN, false, false);
+        printf("[TEST] (5) marker: neither %08X, OoT %08X, MM %08X, both %08X, shared rule %08X, a song rule only "
+               "%08X\n",
+               (unsigned)neither, (unsigned)ootOnly, (unsigned)mmOnly, (unsigned)both, (unsigned)shared,
+               (unsigned)songs);
+        XW2_CHECK(neither == 0u && songs == 0u && ootOnly == kMarker && mmOnly == kMarker && both == kMarker &&
+                      shared == 0u,
+                  "#1702 C3: the own-child-wallets marker decision is wrong (neither %08X, OoT %08X, MM %08X, both "
+                  "%08X, shared %08X, songs %08X)",
+                  (unsigned)neither, (unsigned)ootOnly, (unsigned)mmOnly, (unsigned)both, (unsigned)shared,
+                  (unsigned)songs);
+    }
+
     ComboContext_Init();
     printf("[TEST] rules-off-goldens-unchanged: %s\n", sXw2Failures == 0 ? "PASS" : "FAIL");
     return sXw2Failures == 0 ? TEST_PASS : TEST_FAIL;

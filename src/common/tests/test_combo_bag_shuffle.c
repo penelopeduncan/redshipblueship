@@ -843,15 +843,17 @@ TestResult ComboBagShuffleFrozen_Run(void) {
                           (resolvedAll & kCbsDerived) == 0u && (resolvedAll & kCbsRule) == kCbsRule,
                       "(10) the derived marker is keyed (%08X) or resolved (%08X)", (unsigned)keyedDerived,
                       (unsigned)resolvedAll);
-            // Refused by name, never offered, even revealed. Catches the Offered
-            // exclusion of RSBS_XITEM2_DERIVED dropped, and a refusal naming "bit 19".
+            // #1702 C3 writes the marker, so it is no longer refused; it is still
+            // never offered, even revealed. Catches the Offered exclusion of
+            // RSBS_XITEM2_DERIVED dropped, and the marker put back into the hidden
+            // mask (every C3 file holding it would be refused).
             char names[192];
             const uint32_t refused = Combo_ComboItemRules2Refused(kCbsDerived, names, sizeof(names));
             Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_ALL);
             const bool offeredRevealed = Combo_ComboItemRule2Offered(kCbsDerived);
             Combo_ComboItemRules2RevealForTest(0);
-            CBS_CHECK(refused == kCbsDerived && strcmp(names, "ownChildWallets") == 0 &&
-                          !Combo_ComboItemRule2Offered(kCbsDerived) && !offeredRevealed,
+            CBS_CHECK(refused == 0u && names[0] == '\0' && !Combo_ComboItemRule2Offered(kCbsDerived) &&
+                          !offeredRevealed,
                       "(10) the derived marker was refused as %08X ('%s') or offered (revealed %d)", (unsigned)refused,
                       names, offeredRevealed ? 1 : 0);
             // The common predicate reads the frozen marker. Catches it reading the
@@ -865,9 +867,10 @@ TestResult ComboBagShuffleFrozen_Run(void) {
             CBS_CHECK(ownOn && !ownRule && !ownUnfrozen,
                       "(10) Combo_ComboOwnChildWallets read %d / %d / %d (marker, rule only, unfrozen; want 1 0 0)",
                       ownOn ? 1 : 0, ownRule ? 1 : 0, ownUnfrozen ? 1 : 0);
-            // A .redsave holding the marker is refused, EVEN REVEALED: no key can
-            // restore it until stage C3 takes it from the file. Catches the marker
-            // made restorable (a key, or a live copy) before its reader exists.
+            // A .redsave holding the marker LOADS, plain and revealed, and keeps it:
+            // since #1702 C3 both session compares take the derived bits from the
+            // file. Catches either compare's derived carry dropped (the load would
+            // diverge on crossItemFlags with no key to restore it).
             RsbsSave_ResetSlotSessionState();
             mgr.DeleteSave(0);
             ComboContext_Init();
@@ -878,6 +881,8 @@ TestResult ComboBagShuffleFrozen_Run(void) {
             RsbsSave_ResetSlotSessionState();
             ComboContext_Init();
             const bool derivedLoaded = mgr.Load(0);
+            const bool derivedKept = Combo_ComboOwnChildWallets();
+            const uint32_t derivedDiverged = Combo_ComboSettingsDivergence();
             Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_ALL);
             RsbsSave_ResetSlotSessionState();
             ComboContext_Init();
@@ -900,12 +905,15 @@ TestResult ComboBagShuffleFrozen_Run(void) {
             ComboContext_Init();
             const bool chuLoaded = mgr.Load(0);
             printf("[TEST] (10) .redsave: derived marker loaded %d (revealed %d), comboFlags 80 in memory shared %d / "
-                   "MM %d, loaded %d, quarantine %d (expected 0, 0, 1, 1, 0)\n",
+                   "MM %d, loaded %d, quarantine %d (expected 1, 1, 1, 1, 0); marker kept %d, divergence %08X\n",
                    derivedLoaded ? 1 : 0, derivedRevealedLoaded ? 1 : 0, chuShared ? 1 : 0, mmChuShared,
-                   chuLoaded ? 1 : 0, RsbsSave_HasQuarantine(0));
-            CBS_CHECK(!derivedLoaded && !derivedRevealedLoaded,
-                      "(10) A FILE HOLDING THE DERIVED OWN-CHILD-WALLETS MARKER LOADED (revealed %d)",
-                      derivedRevealedLoaded ? 1 : 0);
+                   chuLoaded ? 1 : 0, RsbsSave_HasQuarantine(0), derivedKept ? 1 : 0, (unsigned)derivedDiverged);
+            CBS_CHECK(derivedLoaded && derivedRevealedLoaded && derivedKept &&
+                          (derivedDiverged & (uint32_t)RSBS_COMBO_DIVERGE_CROSS_ITEM_FLAGS) == 0u,
+                      "(10) A FILE HOLDING THE DERIVED OWN-CHILD-WALLETS MARKER DID NOT LOAD WITH IT (loaded %d, "
+                      "revealed %d, kept %d, divergence %08X): #1702 C3 takes it from the file",
+                      derivedLoaded ? 1 : 0, derivedRevealedLoaded ? 1 : 0, derivedKept ? 1 : 0,
+                      (unsigned)derivedDiverged);
             CBS_CHECK(chuShared && mmChuShared == 1,
                       "(10) the predicates did not read a frozen comboFlags 0x80 (common %d, MM %d)", chuShared ? 1 : 0,
                       mmChuShared);

@@ -597,6 +597,7 @@ extern "C" int MM_RandoOptions_RunHeadless(void) {
             { RO_SHUFFLE_SWIM, "Additional Items" },
             { RO_SHUFFLE_OCARINA, "Additional Items" },
             { RO_SHUFFLE_OCARINA_BUTTONS, "Additional Items" },
+            { RO_SHUFFLE_CHILD_WALLET, "Additional Items" }, // #1702 C3
             { RO_SHUFFLE_SKELETON_KEY, "Additional Items" },
             { RO_SHUFFLE_SONG_DOUBLE_TIME, "Additional Items" },
             { RO_SHUFFLE_SONG_INVERTED_TIME, "Additional Items" },
@@ -686,6 +687,22 @@ extern "C" int MM_RandoOptions_RunHeadless(void) {
             Combo_MMOptionAt(shuffleOcarinaAt + 1)->id != (uint16_t)RO_SHUFFLE_OCARINA_BUTTONS) {
             return Fail(82, "Shuffle Ocarina (row %d) is not the row directly before Shuffle Ocarina Buttons (#1671)",
                         shuffleOcarinaAt);
+        }
+        // #1702 C3: Shuffle Child's Wallet is a LIVE checkbox, default off (0 in its
+        // descriptor and its StaticData row), labelled as SoH labels its own, in
+        // Additional Items directly after Shuffle Ocarina Buttons. Catches the row
+        // missing, gated, defaulted on, or moved between the two ocarina rows.
+        const ComboMMOptionDesc* childWallet = Combo_MMOptionById((uint16_t)RO_SHUFFLE_CHILD_WALLET);
+        if (childWallet == NULL || childWallet->defaultValue != 0 ||
+            Rando::StaticData::Options.at(RO_SHUFFLE_CHILD_WALLET).defaultValue != RO_GENERIC_OFF ||
+            childWallet->widget != (uint8_t)COMBO_MM_WIDGET_CHECKBOX ||
+            childWallet->group != (uint8_t)COMBO_MM_GROUP_ADDITIONAL_ITEMS ||
+            strcmp(childWallet->label, "Shuffle Child's Wallet") != 0 ||
+            childWallet->liveness != (uint8_t)COMBO_MM_LIVENESS_LIVE ||
+            Combo_MMOptionAt(shuffleOcarinaAt + 2) == NULL ||
+            Combo_MMOptionAt(shuffleOcarinaAt + 2)->id != (uint16_t)RO_SHUFFLE_CHILD_WALLET) {
+            return Fail(326, "RO_SHUFFLE_CHILD_WALLET is not a LIVE 'Shuffle Child's Wallet' checkbox, default 0, in "
+                             "Additional Items directly after Shuffle Ocarina Buttons (#1702 C3)");
         }
     }
 
