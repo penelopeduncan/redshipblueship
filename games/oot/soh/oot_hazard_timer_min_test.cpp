@@ -40,12 +40,12 @@ extern PlayState* OoT_gPlayState;
 
 namespace {
 
-#define HTM_ASSERT(cond, msg)                                                                   \
-    do {                                                                                        \
-        if (!(cond)) {                                                                          \
+#define HTM_ASSERT(cond, msg)                                                                    \
+    do {                                                                                         \
+        if (!(cond)) {                                                                           \
             printf("[TEST] FAIL (oot-hazard-timer-min): %s (%s:%d)\n", msg, __FILE__, __LINE__); \
-            return 1;                                                                           \
-        }                                                                                       \
+            return 1;                                                                            \
+        }                                                                                        \
     } while (0)
 
 const char* const kHazardTimerMinKey = CVAR_ENHANCEMENT("HazardTimerMin");
@@ -153,23 +153,20 @@ int RunLegs() {
     gSaveContext.timerState = TIMER_STATE_ENV_HAZARD_MOVE;
     gSaveContext.timerSeconds = 3;
     GameInteractor_ExecuteOnGameFrameUpdate();
-    HTM_ASSERT(gSaveContext.timerSeconds == 3,
-               "(c): timerSeconds was modified outside TIMER_STATE_ENV_HAZARD_PREVIEW");
+    HTM_ASSERT(gSaveContext.timerSeconds == 3, "(c): timerSeconds was modified outside TIMER_STATE_ENV_HAZARD_PREVIEW");
 
     // (d) When no normal save is loaded, timerSeconds is left unchanged.
     gSaveContext.timerState = TIMER_STATE_ENV_HAZARD_PREVIEW;
     gSaveContext.timerSeconds = 3;
     gSaveContext.gameMode = GAMEMODE_TITLE_SCREEN;
     GameInteractor_ExecuteOnGameFrameUpdate();
-    HTM_ASSERT(gSaveContext.timerSeconds == 3,
-               "(d): timerSeconds was modified during GAMEMODE_TITLE_SCREEN");
+    HTM_ASSERT(gSaveContext.timerSeconds == 3, "(d): timerSeconds was modified during GAMEMODE_TITLE_SCREEN");
 
     gSaveContext.gameMode = GAMEMODE_NORMAL;
     gSaveContext.fileNum = 0xFF;
     gSaveContext.timerSeconds = 3;
     GameInteractor_ExecuteOnGameFrameUpdate();
-    HTM_ASSERT(gSaveContext.timerSeconds == 3,
-               "(d): timerSeconds was modified for debug fileNum 0xFF");
+    HTM_ASSERT(gSaveContext.timerSeconds == 3, "(d): timerSeconds was modified for debug fileNum 0xFF");
 
     // (e) CVarClear unregisters the hook on the next dispatch, leaving functions empty.
     gSaveContext.fileNum = 0;
@@ -182,8 +179,7 @@ int RunLegs() {
     gSaveContext.timerState = TIMER_STATE_ENV_HAZARD_PREVIEW;
     gSaveContext.timerSeconds = 3;
     GameInteractor_ExecuteOnGameFrameUpdate();
-    HTM_ASSERT(gSaveContext.timerSeconds == 3,
-               "(e): timerSeconds was modified after HazardTimerMin was cleared");
+    HTM_ASSERT(gSaveContext.timerSeconds == 3, "(e): timerSeconds was modified after HazardTimerMin was cleared");
 
     return 0;
 }
