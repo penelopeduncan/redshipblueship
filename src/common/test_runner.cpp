@@ -682,6 +682,9 @@ int OoT_VanillaMagicBoundary_RunHeadless(const char* sourceDir);
 // #1755: five small MM options (PictoBoxOnCUp, AlwaysShowShrineFeathers, DashAfterRoll, AlwaysFindRockSirloin,
 // FishermanJumpingGame). Display-free and ROM-free; body in games/mm/2s2h/mm_small_options_1755_test.cpp.
 int MM_SmallOptions1755_RunHeadless(void);
+// #1884 (tracker #1755): Treasure Chest Shop maze enhancement (Off, Full Height, Tiered; 2Ship upstream PR 1830).
+// Display-free and ROM-free; body in games/mm/2s2h/mm_treasure_chest_shop_maze_test.cpp.
+int MM_TreasureChestShopMaze1755_RunHeadless(void);
 // #702: the per-area exclude-location groups reach OoT's settings fingerprint at
 // their shipped sizes, whichever archives are mounted. Body in
 // games/oot/soh/oot_settings_fold_test.cpp. Runs a real generation, so it needs
@@ -2122,6 +2125,16 @@ static TestResult Test_MMSmallOptions1755(void) {
         return TEST_FAIL;
     }
     return MM_SmallOptions1755_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// #1884 (tracker #1755): Treasure Chest Shop maze enhancement (display-free shared Context bring-up).
+static TestResult Test_MMTreasureChestShopMaze1755(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return MM_TreasureChestShopMaze1755_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
 // MM new-save session guard (#564 V21; see the extern decl above). The display-free shared bring-up, because leg 7
@@ -12186,6 +12199,10 @@ const TestDescriptor gTests[] = {
     // #1755: five small MM options (display-free and ROM-free; restores gSaveContext, CVars, play state, hooks).
     { "mm-small-options-1755", "MM five small enhancement options (2Ship #1558/#1594/#1905/#1938/#1944/#1947)",
       Test_MMSmallOptions1755 },
+    // #1884 (tracker #1755): Treasure Chest Shop maze enhancement (display-free, ROM-free; restores state).
+    { "mm-treasure-chest-shop-maze-1755",
+      "MM Treasure Chest Shop maze: Off, Full Height and Tiered (2Ship upstream PR 1830)",
+      Test_MMTreasureChestShopMaze1755 },
     // #682's two halves. Both display-free and ROM-free, and both order-free:
     // menu-mm-enhancement-rows builds its own SohMenu probes and touches only
     // their private registries, and mm-enhancement-toggles leaves every key at 0,

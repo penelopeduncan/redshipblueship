@@ -2289,6 +2289,10 @@ if(BUILD_TESTING)
     # AlwaysFindRockSirloin, FishermanJumpingGame). Display-free and ROM-free; restores all state.
     redship_add_test(NAME MMSmallOptions1755 COMMAND redship --test mm-small-options-1755)
 
+    # #1884 (tracker #1755): Treasure Chest Shop maze enhancement (Off, Full Height, Tiered; 2Ship upstream PR 1830).
+    # Display-free and ROM-free; restores CVar, timer state, and wall arrays.
+    redship_add_test(NAME MMTreasureChestShopMaze1755 COMMAND redship --test mm-treasure-chest-shop-maze-1755)
+
     # #682: the curated MM enhancement toggles, in two halves that fail
     # differently on purpose.
     #
