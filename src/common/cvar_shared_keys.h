@@ -652,12 +652,21 @@ struct DistinctPair {
 #define RSBS_CVAR_MM_CYCLE_DO_NOT_RESET_BOTTLE_CONTENT "gEnhancements.Cycle.DoNotResetBottleContent"
 #define RSBS_CVAR_MM_CYCLE_DO_NOT_RESET_RAZOR_SWORD "gEnhancements.Cycle.DoNotResetRazorSword"
 #define RSBS_CVAR_MM_CYCLE_DO_NOT_RESET_TIME_SPEED "gEnhancements.Cycle.DoNotResetTimeSpeed"
+// 2Ship upstream PR 1619: Do Not Reset Chateau Status, a Cycle row in 2Ship (after Do Not Reset Time Speed), hosted
+// in the same Quality of Life > Time of Day "Majora's Mask" block. No SoH twin (OoT has no Chateau Romani).
+#define RSBS_CVAR_MM_CYCLE_DO_NOT_RESET_CHATEAU "gEnhancements.Cycle.DoNotResetChateau"
+// 2Ship upstream PR 1692: Do Not Reset Scarecrow's Song, a Cycle row in 2Ship (after Do Not Reset Chateau Status),
+// hosted in the same Quality of Life > Time of Day "Majora's Mask" block. No SoH twin (OoT keeps Scarecrow's Song).
+#define RSBS_CVAR_MM_CYCLE_DO_NOT_RESET_SCARECROW_SONG "gEnhancements.Cycle.DoNotResetScarecrowSong"
 #define RSBS_CVAR_MM_CYCLE_KEEP_EXPRESS_MAIL "gEnhancements.Cycle.KeepExpressMail"
 // 2Ship #1972: Mayor Argues Until Moonfall, a Cycle row in 2Ship (after Keep Express Mail), hosted in the same Quality
 // of Life > Time of Day "Majora's Mask" block. No SoH twin (Ocarina of Time has no mayoral meeting).
 #define RSBS_CVAR_MM_CYCLE_MAYOR_ARGUES_UNTIL_MOONFALL "gEnhancements.Cycle.MayorArguesUntilMoonfall"
 #define RSBS_CVAR_MM_CYCLE_STOP_OCEANSIDE_SPIDER_HOUSE_SQUATTER "gEnhancements.Cycle.StopOceansideSpiderHouseSquatter"
 #define RSBS_CVAR_MM_CYCLE_OCEANSIDE_WALLET_ANY_DAY "gEnhancements.Cycle.OceansideWalletAnyDay"
+// 2Ship upstream PR 1690: Tingle Always in Clock Town, a Cycle row in 2Ship (after Oceanside Wallet Any Day), hosted
+// in the same Quality of Life > Time of Day "Majora's Mask" block. No SoH twin (OoT has no Tingle).
+#define RSBS_CVAR_MM_CYCLE_TINGLE_ALWAYS_IN_CLOCK_TOWN "gEnhancements.Cycle.TingleAlwaysInClockTown"
 // W6-PLAYER
 // W6-PLAYER (#1236): MM's Player, Equipment and PlayerActions rows, hosted on SoH's Enhancements pages
 // (SohGui/HostedMm/SohMenuHostedMmPlayer.cpp). Climb speed and Bombchu drops are held apart (kMustStayDistinct).
@@ -1196,10 +1205,13 @@ inline constexpr std::size_t kTranslatedKeyCount = sizeof(kTranslatedKeys) / siz
     X(RSBS_CVAR_MM_CYCLE_DO_NOT_RESET_BOTTLE_CONTENT)                \
     X(RSBS_CVAR_MM_CYCLE_DO_NOT_RESET_RAZOR_SWORD)                   \
     X(RSBS_CVAR_MM_CYCLE_DO_NOT_RESET_TIME_SPEED)                    \
+    X(RSBS_CVAR_MM_CYCLE_DO_NOT_RESET_CHATEAU)                       \
+    X(RSBS_CVAR_MM_CYCLE_DO_NOT_RESET_SCARECROW_SONG)                \
     X(RSBS_CVAR_MM_CYCLE_KEEP_EXPRESS_MAIL)                          \
     X(RSBS_CVAR_MM_CYCLE_MAYOR_ARGUES_UNTIL_MOONFALL)                \
     X(RSBS_CVAR_MM_CYCLE_STOP_OCEANSIDE_SPIDER_HOUSE_SQUATTER)       \
     X(RSBS_CVAR_MM_CYCLE_OCEANSIDE_WALLET_ANY_DAY)                   \
+    X(RSBS_CVAR_MM_CYCLE_TINGLE_ALWAYS_IN_CLOCK_TOWN)                \
     /* W6-PLAYER */                                                  \
     X(RSBS_CVAR_MM_PLAYER_MANUAL_JUMP)                               \
     X(RSBS_CVAR_MM_PLAYER_DASH_AFTER_ROLL)                           \

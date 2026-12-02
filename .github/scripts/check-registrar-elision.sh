@@ -602,7 +602,9 @@ main() {
         "MM_RegisterUnrestrictedItems()"
         "RegisterElegyAnywhere()"
         "RegisterTimeStopInTemples()"
-        "RegisterEndOfCycleSaveHooks()"
+        # #1850 (2Ship upstream PR 1692, 33422741e): Cycle/EndOfCycle.cpp split its single exported registrar into
+        # file-static per-option functions, so the lib2ship_enh_registrars.a:required archive gate covers it by
+        # member, as it covers Infinite.cpp above.
         "RegisterKeepExpressMail()"
         "RegisterOceansideSpiderHouseSquatter()"
         "RegisterOceansideWalletAnyDay()"

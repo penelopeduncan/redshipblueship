@@ -39,6 +39,7 @@ games/mm/2s2h/DeveloperTools/SaveEditor.h
 games/mm/2s2h/Enhancements/Audio/AudioCollection.h
 games/mm/2s2h/Enhancements/Audio/AudioEditor.h
 games/mm/2s2h/Enhancements/Cycle/MayorArguesUntilMoonfall.cpp
+games/mm/2s2h/Enhancements/Cycle/TingleAlwaysInClockTown.cpp
 games/mm/2s2h/Enhancements/Equipment/ActiveItemOnB.cpp
 games/mm/2s2h/Enhancements/FrameInterpolation/FrameInterpolation.h
 games/mm/2s2h/Enhancements/Items/AmmoBuybackPrice.h
@@ -269,6 +270,7 @@ games/mm/2s2h/mm_triforce_hunt_test.cpp
 games/oot/soh/oot_triforce_hunt_test.cpp
 games/mm/2s2h/mm_shared_bombchu_test.cpp
 games/mm/2s2h/mm_cycle_keep_items_test.cpp
+games/mm/2s2h/mm_cycle_options_1755_test.cpp
 games/mm/2s2h/mm_shared_kokiri_sword_test.cpp
 games/oot/soh/oot_shared_kokiri_sword_test.cpp
 games/mm/2s2h/mm_shared_shields_test.cpp

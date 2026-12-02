@@ -5066,6 +5066,14 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # the seed's Razor Sword, equipped or stolen, through the same headless reset; a
     # vanilla file still drops it to the Kokiri Sword. ROM-free (default tier).
     redship_add_test(NAME MMCycleRazorSword COMMAND redship --test mm-cycle-razor-sword)
+    # #1850 (tracker #1755): the three backported Time Cycle options (Do Not Reset
+    # Chateau Status, Do Not Reset Scarecrow's Song, Tingle Always in Clock Town).
+    # Runs the Razor control first before any option key drive so "IS_RANDO" in
+    # EndOfCycle.cpp's Before list is proven, then drives each key through CVar +
+    # ShipInit over headless Sram_SaveEndOfCycle, OnSaveLoad and
+    # OnActorEntryHalfDaysBits. ROM-free (default tier);
+    # games/mm/2s2h/mm_cycle_options_1755_test.cpp.
+    redship_add_test(NAME MMCycleOptions1755 COMMAND redship --test mm-cycle-options-1755)
     redship_add_test(NAME MMKeepItemsResetFrozen COMMAND redship --test mm-keep-items-reset-frozen)
 
     # #770: two OoT actor Destroys write the save on ANY exit from their scene
