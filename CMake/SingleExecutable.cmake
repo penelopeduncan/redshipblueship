@@ -1001,6 +1001,11 @@ if(BUILD_TESTING)
     # the call sites are checked from source (RSBS_SOURCE_DIR). MM's real give and
     # both games' real shims, ROM-free, no generation: default tier.
     redship_add_test(NAME MMStickNutBagGate COMMAND redship --test mm-stick-nut-bag-gate)
+    # #1702 C3: under Majora's Mask's own Shuffle Child's Wallet the half is born
+    # with no wallet and no rupees; the gate, the give's settle and fill, the rupee
+    # caps, CAN_AFFORD and the pickup step; the call sites are checked from source
+    # (RSBS_SOURCE_DIR). MM's real give and shims, ROM-free, no generation: default tier.
+    redship_add_test(NAME MMChildWalletGate COMMAND redship --test mm-child-wallet-gate)
     redship_add_test(NAME SharedSwimPairs COMMAND redship --test shared-swim-pairs)
     redship_add_test(NAME SharedSwimArrival COMMAND redship --test shared-swim-arrival)
     # #968: Shared Fire, Ice and Light Arrows, three more families on the lens's
@@ -3811,6 +3816,14 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
         LABEL rando
         TIMEOUT 300
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1702 C3: every MM logic row that spends rupees outside CAN_AFFORD (the bank,
+    # the games, the scrubs, the refills, the boat) closed without Majora's Mask's
+    # own Child's Wallet and open with it, over MM's real region lambdas.
+    # games/mm/2s2h/mm_child_wallet_gate_test.cpp. Same bring-up as MMLogicGates.
+    redship_add_test(NAME MMChildWalletLogic COMMAND redship --test mm-child-wallet-logic
+        LABEL rando
+        TIMEOUT 300
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     # #1569: MM pool counts for RI_MASK_GERUDO/SKULL/SPOOKY under frozen rules
     # (InitOTRForMMFirstBoot + MM_Rando_InitCore + MM_ComboLogic_TestPairedPool).
     # On `--test all` skip list like OoTMasksMMLogic (CheckTestRegistration.cmake
@@ -4048,6 +4061,13 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     redship_add_test(NAME UnsharedMMSongSongLocations COMMAND redship --test unshared-mm-song-song-locations
         LABEL rando
         TIMEOUT 900
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1702 C3: one paired generation with Majora's Mask's own Shuffle Child's Wallet
+    # on: the goal proven, the own-child-wallets marker frozen, MM's half born gated,
+    # and MM's one Child's Wallet on no MM check that costs rupees.
+    redship_add_test(NAME MMChildWalletWorld COMMAND redship --test mm-child-wallet-world
+        LABEL rando
+        TIMEOUT 600
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     redship_add_test(NAME SharedWarpSongsEdges COMMAND redship --test shared-warp-songs-edges
         LABEL rando

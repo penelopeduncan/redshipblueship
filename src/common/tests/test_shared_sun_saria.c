@@ -410,8 +410,7 @@ TestResult SharedSunSariaRule_Run(void) {
 
         // (5a) The production mask: both offered, neither refused, each forcing its
         // own MM row only.
-        SSR_CHECK((RSBS_XITEM2_HIDDEN & kSsrBoth) == 0u &&
-                      RSBS_XITEM2_HIDDEN == kSsrChildWallet,
+        SSR_CHECK((RSBS_XITEM2_HIDDEN & kSsrBoth) == 0u && RSBS_XITEM2_HIDDEN == kSsrChildWallet,
                   "(5a) the hidden mask is %08X, want 00010000: neither 0000C000 song inside it since #1587 stage C, "
                   "only #1702 C2's Shared Child's Wallet still inside (the marker left at C3)",
                   (unsigned)RSBS_XITEM2_HIDDEN);

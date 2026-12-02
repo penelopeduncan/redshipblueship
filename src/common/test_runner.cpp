@@ -1019,6 +1019,10 @@ extern "C" {
 // refuses sticks and nuts until the pair's one bag, and a bag found in Termina
 // steps the shared tier at its pickup. FILE SCOPE likewise.
 #include "tests/test_stick_nut_bag_mm.c"
+// #1702 C3: Majora's Mask's own Shuffle Child's Wallet, the split case: the gate,
+// the birth, the give, the rupee caps, CAN_AFFORD and the pickup step (and the
+// world row's run, mm-child-wallet-world). FILE SCOPE likewise.
+#include "tests/test_child_wallet_gate_mm.c"
 // The Shared Swim rule and the pair's one Shuffle Swim / Shuffle Ocarina Buttons
 // (#1369): the gated freeze, both games' swim as one family, the coupling at MM's
 // sites, and the arrival through both games' real shims. FILE SCOPE likewise.
@@ -9731,6 +9735,20 @@ TestResult Test_UnsharedMMSongSongLocations(void) {
     return UnsharedMMSongRow(1);
 }
 
+// #1702 C3: one paired creation with Majora's Mask's own Shuffle Child's Wallet on,
+// the same bring-up as the rows above.
+TestResult Test_MMChildWalletWorld(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    static char cwwArg0[] = "redship";
+    static char* cwwArgv[] = { cwwArg0, nullptr };
+    InitOTRForMMFirstBoot(1, cwwArgv);
+    return MMChildWalletWorld_Run();
+}
+
 // #1502: the confined golden's profile (Small Keys, Boss Keys and Stray Fairies at
 // Own Dungeon, Shuffle Songs at Song Locations) created for real, and the world
 // checked against 2Ship's groups. shared-lens-bag's bring-up.
@@ -10441,6 +10459,16 @@ TestResult Test_MMFortressEvadeGerudo(void) {
         return TEST_FAIL;
     }
     return MM_FortressEvade_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+// #1702 C3: every MM logic row that spends rupees outside CAN_AFFORD needs MM's own
+// Child's Wallet under its Shuffle Child's Wallet (games/mm/2s2h/mm_child_wallet_gate_test.cpp),
+// over MM's real region lambdas. Same bring-up as mm-logic-gates.
+extern "C" int MM_ChildWalletLogic_RunHeadless(void);
+TestResult Test_MMChildWalletLogic(void) {
+    if (!TrackerReachabilityBringUp()) {
+        return TEST_FAIL;
+    }
+    return MM_ChildWalletLogic_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 // #1569: MM pool counts for OoT's masks under frozen rules (tests/test_oot_masks_mm_pool.c),
 // using Test_RandoArmedCapsDigest's bring-up (InitOTRForMMFirstBoot + MM_Rando_InitCore).
@@ -11379,6 +11407,14 @@ const TestDescriptor gTests[] = {
       "drops, shelves and checks refuse sticks and nuts until the pair's one bag, and a bag found in Termina opens "
       "both games at its pickup; with the shuffles off nothing changes (#1652)",
       MMStickNutBagGate_Run },
+    // #1702 C3: Majora's Mask's own Shuffle Child's Wallet. ROM-free: gComboCtx, the
+    // RAM watermark table, MM's real give, conversion, gate helpers and shims; no
+    // CVar, no OTRGlobals.
+    { "mm-child-wallet-gate",
+      "Under Majora's Mask's own Shuffle Child's Wallet the half is born with no wallet and no rupees, holds none "
+      "until its own Child's Wallet, and pays nothing above price 0 without it; files made before it are unchanged "
+      "(#1702)",
+      MMChildWalletGate_Run },
     { "shared-swim-pairs",
       "Both games register their swim as the Shared Swim family, the bag pairs them into one row both solvers credit, "
       "and MM's sites take the pair's one shuffle from the frozen record (#1369)",
@@ -12494,6 +12530,11 @@ const TestDescriptor gTests[] = {
     { "mm-fortress-evade-gerudo",
       "Pirates' Fortress guard-evasion sites require Bow, Hookshot, Zora, Stone, or frozen Gerudo Mask (#1703)",
       Test_MMFortressEvadeGerudo },
+    // #1702 C3. Skipped by `--test all` below like its siblings.
+    { "mm-child-wallet-logic",
+      "Every MM logic row that spends rupees outside CAN_AFFORD needs Majora's Mask's own Child's Wallet under its "
+      "Shuffle Child's Wallet (#1702)",
+      Test_MMChildWalletLogic },
     // #1569. Needs InitOTRForMMFirstBoot + MM_Rando_InitCore; skipped by `--test all` like oot-masks-mm-logic.
     { "oot-masks-mm-pool",
       "MM's pool adds RI_MASK_GERUDO/SKULL/SPOOKY only under their frozen OoT-mask rules and keeps one copy under "
@@ -12621,6 +12662,11 @@ const TestDescriptor gTests[] = {
       "With both Shared rules off and Shuffle Songs at Song Locations, MM's own Sun's Song is one pool row with the "
       "song group, placed on a song check of either game, with no Plentiful copy (#1587)",
       Test_UnsharedMMSongSongLocations },
+    // #1702 C3: a paired creation; skipped by `--test all` below like its siblings.
+    { "mm-child-wallet-world",
+      "A paired world with Majora's Mask's own Shuffle Child's Wallet on is beatable, freezes the own-child-wallets "
+      "marker, and places MM's Child's Wallet on no MM check that costs rupees (#1702)",
+      Test_MMChildWalletWorld },
     { "shared-warp-songs-edges",
       "The Song of Soaring (OoT) beside a shared Minuet fits Dungeon Rewards, under Off the songs family is armed for "
       "a lone Soaring (OoT) whatever the shared rules and never for a shared warp song alone, and a started shared "
@@ -13538,6 +13584,8 @@ int TestRunner_Run(const char* testName) {
                 strcmp(gTests[i].name, "mm-logic-gates") == 0 || strcmp(gTests[i].name, "mm-time-edges") == 0 ||
                 strcmp(gTests[i].name, "oot-masks-mm-logic") == 0 ||
                 strcmp(gTests[i].name, "mm-fortress-evade-gerudo") == 0 ||
+                strcmp(gTests[i].name, "mm-child-wallet-logic") == 0 ||
+                strcmp(gTests[i].name, "mm-child-wallet-world") == 0 ||
                 strcmp(gTests[i].name, "oot-masks-mm-pool") == 0 ||
                 // #1569: each CTest row is its own process, so the first thing it reads is the static-init state;
                 // under `--test all`, FmResetAll clears sOwnedSources[GAME_MM] in-process.

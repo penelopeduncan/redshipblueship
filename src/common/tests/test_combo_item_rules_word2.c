@@ -1124,12 +1124,11 @@ TestResult Test_RulesOffGoldensUnchanged(void) {
                "%08X\n",
                (unsigned)neither, (unsigned)ootOnly, (unsigned)mmOnly, (unsigned)both, (unsigned)shared,
                (unsigned)songs);
-        XW2_CHECK(neither == 0u && songs == 0u && ootOnly == kMarker && mmOnly == kMarker && both == kMarker &&
-                      shared == 0u,
-                  "#1702 C3: the own-child-wallets marker decision is wrong (neither %08X, OoT %08X, MM %08X, both "
-                  "%08X, shared %08X, songs %08X)",
-                  (unsigned)neither, (unsigned)ootOnly, (unsigned)mmOnly, (unsigned)both, (unsigned)shared,
-                  (unsigned)songs);
+        XW2_CHECK(
+            neither == 0u && songs == 0u && ootOnly == kMarker && mmOnly == kMarker && both == kMarker && shared == 0u,
+            "#1702 C3: the own-child-wallets marker decision is wrong (neither %08X, OoT %08X, MM %08X, both "
+            "%08X, shared %08X, songs %08X)",
+            (unsigned)neither, (unsigned)ootOnly, (unsigned)mmOnly, (unsigned)both, (unsigned)shared, (unsigned)songs);
     }
 
     ComboContext_Init();
