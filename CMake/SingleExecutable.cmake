@@ -752,9 +752,9 @@ if(BUILD_TESTING)
     # checked from source (RSBS_SOURCE_DIR). The generated half is ComboSingleBag
     # D2's P8 (rando tier).
     redship_add_test(NAME WothHints COMMAND redship --test woth-hints)
-    # #1475 (lane H1): the combined Hint Tracker's MM side, ROM-free: MM's 76 hint
-    # sources (58 stone placements, scene versions apart, and 18 fixed hints since
-    # #1754; 4 of the read record's 80 bits are left), the resolver's
+    # #1475 (lane H1): the combined Hint Tracker's MM side, ROM-free: MM's 79 hint
+    # sources (58 stone placements, scene versions apart, and 21 fixed hints since
+    # #1754; 1 of the read record's 80 bits is left), the resolver's
     # caller-held stream against Ship_Random, the read record carved at
     # .redsave 929 (cleared by a new file, round-tripped by a .redsave and an
     # OoT -> MM -> OoT crossing pair through the real switch commits), the masked
@@ -1850,6 +1850,11 @@ if(BUILD_TESTING)
     # EnTimeTag/BankSignHint OnOpenText hooks over a calloc'd play state with a three-row
     # messageTableNES. Pure (no display, no ROM); games/mm/2s2h/mm_hint_options_1754_test.cpp.
     redship_add_test(NAME MMHintOptions1754 COMMAND redship --test mm-hint-options-1754)
+    # #1754 / #1853: Transformation Mask Hints (2Ship 3091256aa): live checkbox descriptor,
+    # HintSources Listed/Resolve/Legacy parity (1/2/0/shared placements), ComboHintMMFixedNamesArea,
+    # and EnTalk.cpp 0x1C18 OnOpenText hook over a calloc'd play state. Pure (no display, no ROM);
+    # games/mm/2s2h/mm_transformation_mask_hints_test.cpp.
+    redship_add_test(NAME MMTransformationMaskHints COMMAND redship --test mm-transformation-mask-hints)
     # #1587 stage A: under the frozen Shared Sun's Song / Shared Saria's Song MM's real
     # GeneratePools pools no copy of its own (the red gate for that skip: the bag's pair
     # pass would trim a second copy and hide it end to end), and a shared Saria's Song

@@ -3433,6 +3433,10 @@ typedef enum {
     // RSK_SHUFFLE_CHILD_WALLET. The identity strings fold it only when it is on
     // (off, 0, is the default).
     RO_SHUFFLE_CHILD_WALLET,
+    // Appended for the same reason (#1754): 2Ship's Transformation Mask hint
+    // option (3091256aa, upstream PR 1699). The identity strings fold it only
+    // when it is on (off, 0, is the default).
+    RO_HINTS_TRANSFORMATIONS,
     RO_MAX,
 } RandoOptionId;
 

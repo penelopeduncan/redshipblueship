@@ -415,6 +415,9 @@ bool ComboHintMMFixedNamesArea(uint16_t source) {
         case RSBS_MM_HINT_SRC_HOOKSHOT:
         case RSBS_MM_HINT_SRC_GOLD_DUST:
         case RSBS_MM_HINT_SRC_SONG_OF_SOARING:
+        case RSBS_MM_HINT_SRC_TRANSFORM_DEKU:
+        case RSBS_MM_HINT_SRC_TRANSFORM_GORON:
+        case RSBS_MM_HINT_SRC_TRANSFORM_ZORA:
             return true;
         default:
             return false;
