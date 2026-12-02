@@ -1429,6 +1429,11 @@ extern "C" int MM_VolumeLiveApply_RunHeadless(void);
 // test_mm_warp_song_play.c: it reuses that file's source readers. FILE SCOPE
 // (compiled as C++).
 #include "tests/test_mm_suns_song_played_text.c"
+// #1587 stage S: a shared Saria's Song's own "You played" text, no fanfare and its
+// tune as sub-BGM in Majora's Mask (mm-saria-song-played-text, ROM-free,
+// generation-free). After test_mm_warp_song_play.c: it reuses that file's source
+// readers. FILE SCOPE (compiled as C++).
+#include "tests/test_mm_sarias_song_played_text.c"
 // #1169 lane XW9: the travel facts' game-side locks: OoT's six warp-song root
 // exits, its Soaring fact and XW7's destination rule (oot-warp-travel-edges,
 // ROM-free, generation-free); MM's half (mm-warp-travel-edges) is declared with its
@@ -9411,6 +9416,16 @@ static TestResult Test_MMSunSongPlayedText(void) {
     }
     return MMSunsSongPlayedText_Run();
 }
+// #1587 S: the same bring-up; MM's half swaps in a stand-in play state, message
+// table and combo record and reads no CVar.
+static TestResult Test_MMSariaSongPlayedText(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return MMSariasSongPlayedText_Run();
+}
 // #1169 XW13: no bring-up: the row reads no CVar and no play state.
 static TestResult Test_MMWarpDriveSeam(void) {
     return MMWarpDriveSeam_Run();
@@ -12904,6 +12919,12 @@ const TestDescriptor gTests[] = {
       "0x1B78's box, not MM's empty 0x1B7D; every other song keeps its text, and z_message.c takes the Sun's Song "
       "after the warp songs and before the plain arm (#1587)",
       Test_MMSunSongPlayedText },
+    // #1587 stage S: ROM-free and generation-free; the wrapper brings up the CVar store.
+    { "mm-saria-song-played-text",
+      "Under the frozen Shared Saria's Song rule, playing Saria's Song in MM shows OoTMM's \"You played Saria's "
+      "Song!\" (the name in green) in 0x1B78's box, not MM's empty 0x1B77, with no fanfare and its tune as sub-BGM "
+      "at the text's close; unshared and solo files keep 0x1B72 + song (#1587)",
+      Test_MMSariaSongPlayedText },
     // #1169 XW13: ROM-free and generation-free.
     { "mm-warp-drive-seam",
       "MM's test input seam ORs a latch into controller 1 once and clears it, refuses outside an integration run and "

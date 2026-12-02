@@ -4386,6 +4386,16 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # up. src/common/tests/test_mm_suns_song_played_text.c,
     # games/mm/2s2h/mm_suns_song_played_text_test.cpp.
     redship_add_test(NAME MMSunSongPlayedText COMMAND redship --test mm-sun-song-played-text)
+    # #1587 stage S: under the frozen Shared Saria's Song rule, Saria's Song in MM
+    # shows OoTMM's "You played Saria's Song!" (the name in green) in 0x1B78's box,
+    # plays no fanfare and starts its tune as sub-BGM at the text's close: the pure
+    # helpers, MM's helpers over a stand-in play state, message table and combo record
+    # (unshared, Sun's-rule-only and solo files keep 0x1B72 + song), and the
+    # z_message.c and SariasSongHint.cpp seams by region-scoped anchors. ROM-free,
+    # generating nothing, the CVar store brought up.
+    # src/common/tests/test_mm_sarias_song_played_text.c,
+    # games/mm/2s2h/mm_sarias_song_played_text_test.cpp.
+    redship_add_test(NAME MMSariaSongPlayedText COMMAND redship --test mm-saria-song-played-text)
     # #1169 XW13: the pure half IntMMWarpSongMinuet stands on (MM's test input seam
     # Combo_TestPad_Apply, the Minuet schedule, the arm proofs, the expected OoT
     # arrival), the setter's refusal outside an integration run, and the seam's

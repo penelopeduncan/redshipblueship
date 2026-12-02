@@ -59,6 +59,7 @@
 
 #include "2s2h/CustomMessage/CustomMessage.h" // #1169 XW7: the played text and the warp prompt
 
+#include "combo_song_pool.h"   // src/common: the frozen Shared Saria's Song rule (#1587 S)
 #include "context.h"           // src/common: SharedItem, GAME_OOT, Switch_GetTargetStatus
 #include "entrance.h"          // src/common: ComboWarp_Arm, the pending-switch questions (#1169 XW7)
 #include "foreign_items.h"     // src/common: the second rules word, Combo_GetForeignItemByNameFor
@@ -251,6 +252,7 @@ static_assert(RSBS_MMWP_STATE_FIRST > OCARINA_SONG_TERMINA_WALL && RSBS_MMWP_STA
               "the warp songs' staff states sit above every vanilla state and below 0xFE / 0xFF");
 static_assert((uint16_t)RSBS_MMWP_TEXT_RESTRICTED == 0x1B95u, "MM's restricted-song refusal text");
 static_assert(RSBS_MMSUN_SONG_STATE == OCARINA_SONG_SUNS, "mm_warp_song_play.h spells the Sun's Song's state 11");
+static_assert(RSBS_MMSARIA_SONG_STATE == OCARINA_SONG_SARIAS, "mm_warp_song_play.h spells Saria's Song's state 5");
 
 namespace {
 
@@ -446,6 +448,23 @@ extern "C" bool MM_SunsSongMM_IsPlayedState(unsigned state) {
 extern "C" uint16_t MM_SunsSongMM_PlayedTextId(unsigned state) {
     char text[64];
     if (!Combo_MMSunsSong_IsPlayedState(state) || Combo_MMSunsSong_PlayedText(text, sizeof(text)) < 0) {
+        return (uint16_t)(RSBS_MMSUN_TEXT_VANILLA_BASE + state);
+    }
+    CustomMessage::Entry entry = CustomMessage::LoadVanillaMessageTableEntry((u16)RSBS_MMWP_TEXT_PLAYED_BOX);
+    CustomMessage::SetActiveCustomMessage(text, entry);
+    return (uint16_t)CUSTOM_MESSAGE_ID;
+}
+
+// #1587 stage S: OoTMM's Ocarina_DisplaySongPlayedTextbox writes its custom
+// Saria's Song's "You played Saria's Song!" into 0x1b78's box. Here only under the
+// frozen Shared Saria's Song rule (operator rulings Q1/Q2, 2026-12-01).
+extern "C" bool MM_SariasSongMM_IsPlayedState(unsigned state) {
+    return Combo_MMSariasSong_IsPlayedState(state, Combo_SharedSongFrozenShared(RSBS_XITEM2_SHARED_SONG_SARIAS));
+}
+
+extern "C" uint16_t MM_SariasSongMM_PlayedTextId(unsigned state) {
+    char text[64];
+    if (!MM_SariasSongMM_IsPlayedState(state) || Combo_MMSariasSong_PlayedText(text, sizeof(text)) < 0) {
         return (uint16_t)(RSBS_MMSUN_TEXT_VANILLA_BASE + state);
     }
     CustomMessage::Entry entry = CustomMessage::LoadVanillaMessageTableEntry((u16)RSBS_MMWP_TEXT_PLAYED_BOX);
