@@ -33,11 +33,16 @@ Everything below passed the automated gates. None of it has been checked by a pe
   (MM)'s hint looks at Majora's Mask's checks only. With Shuffle Songs set to Off, Dungeon Rewards or Anywhere and
   Majora's Mask's Plentiful Items on, the copy gets a second copy, as in 2Ship.
 - Shared Sun's Song and Shared Saria's Song (issue #1587). An automated run plays both songs in Majora's Mask in a
-  running game with the rules on, but nobody has played a file with them. Not built yet: in Majora's Mask, Saria's Song
-  has no "You played Saria's Song" text of its own, and it plays the Saria's Song tune as its fanfare where OoTMM plays
-  Ocarina of Time's song fanfare and then Saria's Song as background music. Majora's Mask's item tracker shows the two
+  running game with the rules on, but nobody has played a file with them. Majora's Mask's item tracker shows the two
   new song rows in its default layout only: its layout editor cannot place them yet, so a custom layout (the Solver
-  preset included) does not show them. The warp songs from Ocarina of Time have the same gap.
+  preset included) does not show them. The warp songs from Ocarina of Time have the same gap. Shared Saria's Song in
+  Majora's Mask:
+  - No Ocarina of Time song fanfare plays under Link's notes (Majora's Mask has no such sequence).
+  - The tune that follows mutes the area's music until a scene change. During the Final Hours it keeps playing across
+    scene changes, and the Final Hours music stays silent, until death, game over or a game switch. Both are as in
+    OoTMM.
+  - Majora's Mask's own unshared Saria's Song still shows an empty box and plays the tune as a fanfare that does not
+    stop until you leave the area (2Ship's behaviour; OoTMM gives it the shared song's text and music).
 - Plentiful and a second shared copy (issue #1653). With Plentiful on in either game, a second copy of a shared ocarina
   button, magic arrow, Lens of Truth, Goron Mask, Zora Mask, Bunny Hood, Keaton Mask, Mask of Truth, Blast Mask or Stone
   Mask, or of a shared song under Shuffle Songs set to Anywhere, is placed, as OoTMM does. The second copy is the

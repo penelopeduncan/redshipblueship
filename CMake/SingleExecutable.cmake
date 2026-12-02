@@ -2027,9 +2027,17 @@ if(BUILD_TESTING)
     # and names each bad file in one log line. Display-free and ROM-free.
     # games/oot/soh/soh_presets_folder_test.cpp.
     redship_add_test(NAME PresetsSkipNonJson COMMAND redship --test presets-skip-non-json)
+    # #1842 (backport #1733): ConfigVersion migrations on presets and dropped
+    # configs (upstream PR 7312) and custom preset DeletePreset (upstream PR
+    # 5994). Checks GetConfigVersion, GetLatestConfigVersion == 11,
+    # RunVersionUpdatesFrom (v11 SkipChildZelda -> StartingZeldasLetter +
+    # ShuffleWeirdEgg), the nine shipped built-in preset stamps, DeletePreset
+    # via its seam, and source call sites. Display-free and ROM-free.
+    # games/oot/soh/soh_preset_migrations_test.cpp.
+    redship_add_test(NAME OoTPresetMigrations COMMAND redship --test oot-preset-migrations)
     # #1467 (item 2): SaveManager::WriteFileSafely is public and Presets_WriteFile /
-    # Plandomizer_WriteSpoilerFile write via <target>.tmp + rename instead of
-    # truncating in place. Fresh write, overwrite, stale temp and non-empty temp
+    # Plandomizer_WriteSpoilerFile / TimeSplits_WriteFile write via <target>.tmp + rename
+    # instead of truncating in place. Fresh write, overwrite, stale temp and non-empty temp
     # directory failure legs. Display-free and ROM-free.
     # games/oot/soh/soh_write_file_safely_test.cpp.
     redship_add_test(NAME WriteFileSafelyWriters COMMAND redship --test write-file-safely-writers)
@@ -2159,6 +2167,10 @@ if(BUILD_TESTING)
     # actors pass: options off -> every answer vanilla; one leg per moved
     # behaviour (ten) with the option on. Display-free and ROM-free.
     redship_add_test(NAME OoTMinigameHookify COMMAND redship --test oot-minigame-hookify)
+    # Backport #1847 (slice of #1751; SoH 1c58bcc3e, 65ffd5445): Ivan the Fairy
+    # ShipInit registration, immediate despawn on toggle-off, and ShouldActorUpdate
+    # distance patch/clamp for far pots and crates. Display-free and ROM-free.
+    redship_add_test(NAME OoTIvanCoop COMMAND redship --test oot-ivan-coop)
 
     # SoH c93b6188c (#1748): a swim void without Swim moves the respawn to the
     # entrance's position and now also to the entrance's room. The row drives
@@ -2215,6 +2227,12 @@ if(BUILD_TESTING)
     # Bow Body stays as picked; Bow Tips is half of it and Bow Handle equals it;
     # a x2 copy saturates at 255. Display-free and ROM-free.
     redship_add_test(NAME OoTBowBodyCosmetic COMMAND redship --test oot-bow-body-cosmetic)
+
+    # SoH 6e4c010ff (#1846): custom equipment fallback, sword lookup from
+    # CUR_EQUIP_VALUE, child-aware leftHandClosed for BGS/Giant's Knife,
+    # IsDummyPlayer guard, and removal of HasDummyPlayers and the
+    # EquipmentAlwaysVisible hand-swap block. Display-free and ROM-free.
+    redship_add_test(NAME OoTCustomEquipmentFallback COMMAND redship --test oot-custom-equipment-fallback)
 
     # SoH 847e3cd32 (#1747, the z_map_exp.c hunk only): in a randomizer file
     # Lake Hylia's minimap keyed the lowered-water map on the Water Temple blue
@@ -2289,6 +2307,12 @@ if(BUILD_TESTING)
     # OoT_Player_CanThrowCarriedActor), roll chaining and roll steering.
     # Display-free and ROM-free.
     redship_add_test(NAME OoTQolOptions1747 COMMAND redship --test oot-qol-options-1747)
+
+    # #1747 (SoH ad7d0a66d, upstream PR 7235): CutsceneTime_SimulateScript steps
+    # dayTime through empty day/night scripts, fadeInFrames, CS_CMD_TEXTBOX
+    # (real and 0xFFFF), CS_CMD_SETTIME, CS_CMD_MISC freeze time, and null.
+    # Display-free and ROM-free.
+    redship_add_test(NAME OoTCutsceneTime COMMAND redship --test oot-cutscene-time)
 
     # #1755: five small MM options (PictoBoxOnCUp, AlwaysShowShrineFeathers, DashAfterRoll,
     # AlwaysFindRockSirloin, FishermanJumpingGame). Display-free and ROM-free; restores all state.
@@ -4206,6 +4230,14 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
         LABEL rando
         TIMEOUT 300
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1844 (slice of #1746): OoT grass and Market Guard House GS short names,
+    # spoiler names, locationNameToEnum lookup, and ParseExcludedLocationsJson
+    # after porting SoH 7899b6a04. Same bring-up as OoTTrickText1746: rando tier.
+    # games/oot/soh/oot_grass_names_1746_test.cpp.
+    redship_add_test(NAME OoTGrassNames1746 COMMAND redship --test oot-grass-names-1746
+        LABEL rando
+        TIMEOUT 300
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     # #1556: MM's CustomMessage::AddLineBreaks (backported with #1403): where its
     # newlines and box breaks land, the count restarting at an explicit box break,
     # and no width for an overflowing space. Plain strings and MM's static font
@@ -4406,6 +4438,16 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # up. src/common/tests/test_mm_suns_song_played_text.c,
     # games/mm/2s2h/mm_suns_song_played_text_test.cpp.
     redship_add_test(NAME MMSunSongPlayedText COMMAND redship --test mm-sun-song-played-text)
+    # #1587 stage S: under the frozen Shared Saria's Song rule, Saria's Song in MM
+    # shows OoTMM's "You played Saria's Song!" (the name in green) in 0x1B78's box,
+    # plays no fanfare and starts its tune as sub-BGM at the text's close: the pure
+    # helpers, MM's helpers over a stand-in play state, message table and combo record
+    # (unshared, Sun's-rule-only and solo files keep 0x1B72 + song), and the
+    # z_message.c and SariasSongHint.cpp seams by region-scoped anchors. ROM-free,
+    # generating nothing, the CVar store brought up.
+    # src/common/tests/test_mm_sarias_song_played_text.c,
+    # games/mm/2s2h/mm_sarias_song_played_text_test.cpp.
+    redship_add_test(NAME MMSariaSongPlayedText COMMAND redship --test mm-saria-song-played-text)
     # #1169 XW13: the pure half IntMMWarpSongMinuet stands on (MM's test input seam
     # Combo_TestPad_Apply, the Minuet schedule, the arm proofs, the expected OoT
     # arrival), the setter's refusal outside an integration run, and the seam's
@@ -5566,8 +5608,10 @@ crossing to refuse (#954).")
     # then plays the Sun's Song: matched, the played text 0x004B in 0x1B78's box
     # with stage T's bytes (0x1B7D never seen), SPEED_TIME with R_TIME_SPEED 400,
     # the clock past 18:00 and the speed put back; then Saria's Song: matched, no
-    # 0x1B95, no restricted mode, no custom text, still owned; then the Minuet,
-    # as the unshared row, and OoT must still hold both songs at the arrival.
+    # 0x1B95, no restricted mode, still owned, and (stage S) the played text
+    # 0x004B in 0x1B78's box with stage S's bytes (0x1B77 never seen), no 0x3E on
+    # the fanfare player and 0x3E on BGM_SUB after the text closes; then the
+    # Minuet, as the unshared row, and OoT must still hold both songs at the arrival.
     # Question 3 (blockSunsSong) is recorded only: a same-scene re-arm count, no
     # crossing inside it. One row for both songs: each costs a whole boot,
     # generation and creation. About 600 MM frames more than the Minuet row (two
