@@ -2099,22 +2099,12 @@ static void InitOTRImpl(int argc, char* argv[], bool runExtract) {
     SaveManager::Instance = new SaveManager();
 
     std::shared_ptr<Ship::Config> conf = OTRGlobals::Instance->context->GetConfig();
-    conf->RegisterVersionUpdater(std::make_shared<SOH::ConfigVersion1Updater>());
-    conf->RegisterVersionUpdater(std::make_shared<SOH::ConfigVersion2Updater>());
-    conf->RegisterVersionUpdater(std::make_shared<SOH::ConfigVersion3Updater>());
-    conf->RegisterVersionUpdater(std::make_shared<SOH::ConfigVersion4Updater>());
-    conf->RegisterVersionUpdater(std::make_shared<SOH::ConfigVersion5Updater>());
-    conf->RegisterVersionUpdater(std::make_shared<SOH::ConfigVersion6Updater>());
     // RSBS: cross-game key convergence — MM moves onto OoT's spelling for
     // settings both games mean identically (ADR 0003 §5.1). Version 7 is the
     // audio + tunic tier (#34); version 8 is the inventory §5.3 remainder (#462);
     // version 9 is the #966 key-name gaps (#1027-#1036, #1038); version 10 is first-person auto-centering (#1272);
     // version 11 retires the randomizer's Skip Child Zelda and Kakariko Gate keys (#1404, SoH #6938).
-    conf->RegisterVersionUpdater(std::make_shared<SOH::ConfigVersion7Updater>());
-    conf->RegisterVersionUpdater(std::make_shared<SOH::ConfigVersion8Updater>());
-    conf->RegisterVersionUpdater(std::make_shared<SOH::ConfigVersion9Updater>());
-    conf->RegisterVersionUpdater(std::make_shared<SOH::ConfigVersion10Updater>());
-    conf->RegisterVersionUpdater(std::make_shared<SOH::ConfigVersion11Updater>());
+    SOH::RegisterVersionUpdaters(conf.get());
     conf->RunVersionUpdates();
 
     // RSBS: one-shot import of an existing 2Ship2Harkinian config, mapped
@@ -3399,6 +3389,8 @@ bool SoH_HandleConfigDrop(char* filePath) {
         // throws, as one click per changed row would. It reads the keys, never stores them.
         ShipInitMmBulkCVarWrite mmBulkCVarWrite;
 #endif
+        uint32_t configVersion = SOH::GetConfigVersion(configJson, 0);
+
         CVarClearBlock(CVAR_PREFIX_ENHANCEMENT);
         CVarClearBlock(CVAR_PREFIX_CHEAT);
         CVarClearBlock(CVAR_PREFIX_RANDOMIZER_SETTING);
@@ -3423,6 +3415,9 @@ bool SoH_HandleConfigDrop(char* filePath) {
                 CVarSetFloat(path.c_str(), value.get<float>());
             }
         }
+
+        // Migrate configs from older versions
+        SOH::RunVersionUpdatesFrom(configVersion);
 
         auto gui = Ship::Context::GetInstance()->GetWindow()->GetGui();
         gui->GetGuiWindow("Console")->Hide();

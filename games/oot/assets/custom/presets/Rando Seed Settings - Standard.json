@@ -55,5 +55,6 @@
         }
     },
     "presetName": "Rando Seed Settings - Standard",
-	"isBuiltIn": true
+	"isBuiltIn": true,
+	"ConfigVersion": 11
 }
