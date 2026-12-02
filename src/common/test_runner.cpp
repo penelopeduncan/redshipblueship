@@ -729,6 +729,10 @@ int OoT_TrickText1746Test_Run(void);
 // spoiler names, locationNameToEnum lookup and ParseExcludedLocationsJson (SoH
 // 7899b6a04). Body in games/oot/soh/oot_grass_names_1746_test.cpp. Return 0 on pass.
 int OoT_GrassNames1746Test_Run(void);
+// #1906 (slice of #1746): Progressive Ocarina int32_t count, Fire Arrows clear
+// cast, and debugconsole set_slot 0..2 bounds (SoH 490e13616 / upstream PR 7051).
+// Body in games/oot/soh/oot_warnings_tail_1746_test.cpp. Return 0 on pass.
+int OoT_WarningsTail1746_RunHeadless(const char* sourceDir);
 // #1556: MM's CustomMessage::AddLineBreaks places its newlines and box breaks where
 // the font widths say. Body in games/mm/2s2h/mm_custom_message_line_breaks_test.cpp.
 // Return 0 on pass.
@@ -4318,6 +4322,30 @@ TestResult Test_OoTGrassNames1746(void) {
 
     int rc = OoT_GrassNames1746Test_Run();
     printf("[TEST] %s: oot grass names 1746 rc=%d\n", rc == 0 ? "PASS" : "FAIL", rc);
+    return rc == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// Progressive Ocarina int32_t count, Fire Arrows clear cast, and debugconsole
+// set_slot 0..2 bounds (SoH 490e13616 / upstream PR 7051). Same bring-up as
+// Test_OoTTrickText1746. Assertions in games/oot/soh/oot_warnings_tail_1746_test.cpp.
+TestResult Test_OoTWarningsTail1746(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+
+    static char arg0[] = "redship";
+    static char* fakeArgv[] = { arg0, nullptr };
+    InitOTRForMMFirstBoot(1, fakeArgv);
+
+#ifdef RSBS_SOURCE_DIR
+    const std::string sourceDir = RSBS_SOURCE_DIR;
+#else
+    const std::string sourceDir;
+#endif
+    int rc = OoT_WarningsTail1746_RunHeadless(sourceDir.c_str());
+    printf("[TEST] %s: oot warnings tail 1746 rc=%d\n", rc == 0 ? "PASS" : "FAIL", rc);
     return rc == 0 ? TEST_PASS : TEST_FAIL;
 }
 
@@ -13048,6 +13076,10 @@ const TestDescriptor gTests[] = {
       "OoT Market/Graveyard/LH grass and Market Guard House GS short names, spoiler names, locationNameToEnum lookup, "
       "and ParseExcludedLocationsJson match SoH 7899b6a04 (#1844)",
       Test_OoTGrassNames1746 },
+    { "oot-warnings-tail-1746",
+      "OoT Progressive Ocarina int32_t count, Fire Arrows clear cast, and debugconsole set_slot 0..2 bounds match "
+      "SoH 490e13616 (#1906)",
+      Test_OoTWarningsTail1746 },
     { "mm-custom-message-line-breaks",
       "MM's AddLineBreaks wraps at spaces, makes every fourth wrap a box break, restarts the count at an explicit "
       "one, adds no width for an overflowing space, and loses no letter (#1556)",
@@ -13949,6 +13981,7 @@ int TestRunner_Run(const char* testName) {
                 strcmp(gTests[i].name, "master-sword-respawn") == 0 ||
                 strcmp(gTests[i].name, "oot-trick-text-1746") == 0 ||
                 strcmp(gTests[i].name, "oot-grass-names-1746") == 0 ||
+                strcmp(gTests[i].name, "oot-warnings-tail-1746") == 0 ||
                 strcmp(gTests[i].name, "rando-warp-arrival") == 0 || strcmp(gTests[i].name, "rando-grotto-void") == 0 ||
                 strcmp(gTests[i].name, "shuffled-fairy-no-heal") == 0 ||
                 strcmp(gTests[i].name, "shuffled-fairy-bottle-guard") == 0 ||

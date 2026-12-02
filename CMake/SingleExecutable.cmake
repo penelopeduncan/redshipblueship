@@ -4288,6 +4288,13 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
         LABEL rando
         TIMEOUT 300
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1906 (slice of #1746): Progressive Ocarina int32_t count, Fire Arrows clear
+    # cast, and debugconsole set_slot 0..2 bounds (SoH 490e13616 / upstream PR 7051).
+    # Same bring-up as OoTTrickText1746: rando tier. games/oot/soh/oot_warnings_tail_1746_test.cpp.
+    redship_add_test(NAME OoTWarningsTail1746 COMMAND redship --test oot-warnings-tail-1746
+        LABEL rando
+        TIMEOUT 300
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     # #1556: MM's CustomMessage::AddLineBreaks (backported with #1403): where its
     # newlines and box breaks land, the count restarting at an explicit box break,
     # and no width for an overflowing space. Plain strings and MM's static font
