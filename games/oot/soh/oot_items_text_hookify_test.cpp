@@ -371,7 +371,7 @@ extern "C" int OoT_ItemsTextHookify_RunHeadless(void) {
         saved[i] = CVarGetInteger(kAllKeys[i], kUnset);
     }
     PlayState* const savedPlayState = OoT_gPlayState;
-    const Quest savedQuestId = gSaveContext.ship.quest.id;
+    const u8 savedQuestId = gSaveContext.ship.quest.id;
 
     OoT_gPlayState = &sPlay;
     gSaveContext.ship.quest.id = QUEST_NORMAL;
