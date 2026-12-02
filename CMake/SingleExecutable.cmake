@@ -4418,6 +4418,16 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # up. src/common/tests/test_mm_suns_song_played_text.c,
     # games/mm/2s2h/mm_suns_song_played_text_test.cpp.
     redship_add_test(NAME MMSunSongPlayedText COMMAND redship --test mm-sun-song-played-text)
+    # #1587 stage S: under the frozen Shared Saria's Song rule, Saria's Song in MM
+    # shows OoTMM's "You played Saria's Song!" (the name in green) in 0x1B78's box,
+    # plays no fanfare and starts its tune as sub-BGM at the text's close: the pure
+    # helpers, MM's helpers over a stand-in play state, message table and combo record
+    # (unshared, Sun's-rule-only and solo files keep 0x1B72 + song), and the
+    # z_message.c and SariasSongHint.cpp seams by region-scoped anchors. ROM-free,
+    # generating nothing, the CVar store brought up.
+    # src/common/tests/test_mm_sarias_song_played_text.c,
+    # games/mm/2s2h/mm_sarias_song_played_text_test.cpp.
+    redship_add_test(NAME MMSariaSongPlayedText COMMAND redship --test mm-saria-song-played-text)
     # #1169 XW13: the pure half IntMMWarpSongMinuet stands on (MM's test input seam
     # Combo_TestPad_Apply, the Minuet schedule, the arm proofs, the expected OoT
     # arrival), the setter's refusal outside an integration run, and the seam's
@@ -5578,8 +5588,10 @@ crossing to refuse (#954).")
     # then plays the Sun's Song: matched, the played text 0x004B in 0x1B78's box
     # with stage T's bytes (0x1B7D never seen), SPEED_TIME with R_TIME_SPEED 400,
     # the clock past 18:00 and the speed put back; then Saria's Song: matched, no
-    # 0x1B95, no restricted mode, no custom text, still owned; then the Minuet,
-    # as the unshared row, and OoT must still hold both songs at the arrival.
+    # 0x1B95, no restricted mode, still owned, and (stage S) the played text
+    # 0x004B in 0x1B78's box with stage S's bytes (0x1B77 never seen), no 0x3E on
+    # the fanfare player and 0x3E on BGM_SUB after the text closes; then the
+    # Minuet, as the unshared row, and OoT must still hold both songs at the arrival.
     # Question 3 (blockSunsSong) is recorded only: a same-scene re-arm count, no
     # crossing inside it. One row for both songs: each costs a whole boot,
     # generation and creation. About 600 MM frames more than the Minuet row (two
