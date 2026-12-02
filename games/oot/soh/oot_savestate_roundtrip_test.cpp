@@ -18,6 +18,7 @@
 
 #include <z64.h>
 #include "macros.h"
+#include "global.h"
 
 namespace {
 
@@ -732,8 +733,7 @@ extern "C" int OoT_SaveStateRoundtrip_RunHeadless(void) {
     CHECK(OoT_sMatrixStack[0].xx == 123.5f && OoT_sMatrixStack[19].ww == -456.25f && currentMtx.xy == 789.75f,
           "Matrix_SaveState roundtrip");
     OoT_sCurrentMatrix = matrixGuard.storage;
-    CHECK(sEnFrPointers.flags == 7 &&
-              sEnFrPointers.frogs[0] == reinterpret_cast<EnFr*>(&sDummyPtrTargets[2]) &&
+    CHECK(sEnFrPointers.flags == 7 && sEnFrPointers.frogs[0] == reinterpret_cast<EnFr*>(&sDummyPtrTargets[2]) &&
               sEnFrPointers.frogs[4] == reinterpret_cast<EnFr*>(&sDummyPtrTargets[10]),
           "sEnFrPointers roundtrip");
     CHECK(gGameOverTimer == 1234, "gGameOverTimer roundtrip");
