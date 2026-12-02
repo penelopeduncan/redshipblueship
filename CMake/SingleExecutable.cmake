@@ -1840,6 +1840,10 @@ if(BUILD_TESTING)
     # Fix Deku Butler Shock Animation keeps the shock loop (f7ccda83a). Over a calloc'd play
     # state. Pure (no display, no ROM); games/mm/2s2h/mm_upstream_fixes_1754_test.cpp.
     redship_add_test(NAME MMUpstreamFixes1754 COMMAND redship --test mm-upstream-fixes-1754)
+    # #1883 (tracker #1754): MM Better Owl Warp Menu (2Ship 2a9dd1da1, upstream PR 1572).
+    # BetterOwlWarp_NextCursorPoint, BetterOwlWarp_IsCutoffOnSide, and VB_OWL_WARP_MENU_USE_LINEAR_CURSOR over a
+    # calloc'd stand-in PlayState. Pure (no display, no ROM); games/mm/2s2h/mm_better_owl_warp_menu_test.cpp.
+    redship_add_test(NAME MMBetterOwlWarpMenu COMMAND redship --test mm-better-owl-warp-menu)
     # #1754: Song of Soaring (2Ship e3bfae008 + 74e519def) and Bank Reward (2Ship 2056ebc7a)
     # hint options: live checkbox descriptors, HintSources Listed/Resolve/Legacy parity, and
     # EnTimeTag/BankSignHint OnOpenText hooks over a calloc'd play state with a three-row

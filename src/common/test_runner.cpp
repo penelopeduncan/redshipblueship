@@ -387,6 +387,9 @@ int MM_RuntimeParity_RunHeadless(void);
 // Auto Bank Deposit's milestones and Fix Deku Butler Shock Animation. Needs the display-free
 // shared bring-up first. Returns 0 on pass, non-zero on fail.
 int MM_UpstreamFixes1754_RunHeadless(void);
+// #1883 (tracker #1754): MM Better Owl Warp Menu (2Ship 2a9dd1da1, upstream PR 1572). Display-free and ROM-free;
+// body in games/mm/2s2h/mm_better_owl_warp_menu_test.cpp.
+int MM_BetterOwlWarpMenu_RunHeadless(void);
 // #1754: Song of Soaring (2Ship e3bfae008 + 74e519def) and Bank Reward (2Ship 2056ebc7a) hint
 // options (games/mm/2s2h/mm_hint_options_1754_test.cpp): descriptors, HintSources Listed and
 // Resolve, Legacy/Textbox parity, and OnOpenText hooks. Needs the display-free shared bring-up
@@ -8256,6 +8259,21 @@ static TestResult Test_MMUpstreamFixes1754(void) {
     return MM_UpstreamFixes1754_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// #1883 (tracker #1754): MM Better Owl Warp Menu (display-free shared bring-up for ShipInit and CVars).
+static TestResult Test_MMBetterOwlWarpMenu(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    if (OoT_InitSharedContextSubsystems() != 0) {
+        printf("[TEST] FAIL: shared bring-up reported failure\n");
+        return TEST_FAIL;
+    }
+
+    return MM_BetterOwlWarpMenu_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // #1754: Song of Soaring and Bank Reward hint options. Same display-free shared bring-up as
 // mm-upstream-fixes-1754: reads CVars and registers EnTimeTag/BankSignHint hooks, restoring
 // everything it touches (including re-running both Init functions under the restored save).
@@ -12066,6 +12084,10 @@ const TestDescriptor gTests[] = {
     { "mm-upstream-fixes-1754",
       "Pause Owl Warp asks for the Ocarina and its buttons, and seven more 2Ship fixes hold (#1754, #1755)",
       Test_MMUpstreamFixes1754 },
+    // #1883 (tracker #1754): Better Owl Warp Menu (after mm-registrar-coverage; restores CVars, MM_gPlayState, hooks).
+    { "mm-better-owl-warp-menu",
+      "Better Owl Warp Menu follows stick direction and mirrors cleanly (2Ship upstream PR 1572)",
+      Test_MMBetterOwlWarpMenu },
     // #1754: Song of Soaring and Bank Reward hint options. After mm-registrar-coverage (it
     // registers hooks while it runs); restores everything it touches.
     { "mm-hint-options-1754",
