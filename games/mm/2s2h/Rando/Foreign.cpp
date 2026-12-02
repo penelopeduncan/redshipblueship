@@ -122,8 +122,9 @@ std::string PairedInputSeedString() {
  *  (#1362) at RO_SONG_SHUFFLE_ANYWHERE, Shuffle Wonder Items (#1406), hive
  *  drops (#1410), butterflies (#1407), the #1403 pool/song rows, Hookshot
  *  Anywhere (#1574, RO_HOOKSHOT_ANYWHERE_OFF), Shuffle Ocarina (#1671,
- *  RO_GENERIC_NO), and the Song of Soaring and Bank Reward hints (#1754,
- *  RO_GENERIC_OFF) at 0, theirs. */
+ *  RO_GENERIC_NO), the Song of Soaring and Bank Reward hints (#1754,
+ *  RO_GENERIC_OFF) and Shuffle Child's Wallet (#1702 C3, RO_GENERIC_OFF) at 0,
+ *  theirs. */
 static bool IsAppendedOption(RandoOptionId randoOptionId) {
     return randoOptionId == RO_SHUFFLE_TREE_DROPS || randoOptionId == RO_SHOP_PRICES ||
            randoOptionId == RO_TINGLE_PRICES || randoOptionId == RO_PLACEMENT_BOSS_KEYS ||
@@ -135,7 +136,8 @@ static bool IsAppendedOption(RandoOptionId randoOptionId) {
            randoOptionId == RO_SHUFFLE_SONG_DOUBLE_TIME || randoOptionId == RO_SHUFFLE_SONG_INVERTED_TIME ||
            randoOptionId == RO_SHUFFLE_SONG_SUN || randoOptionId == RO_SHUFFLE_SONG_SARIA ||
            randoOptionId == RO_HOOKSHOT_ANYWHERE || randoOptionId == RO_SHUFFLE_OCARINA ||
-           randoOptionId == RO_HINTS_SONG_OF_SOARING || randoOptionId == RO_HINTS_BANK_SIGN;
+           randoOptionId == RO_HINTS_SONG_OF_SOARING || randoOptionId == RO_HINTS_BANK_SIGN ||
+           randoOptionId == RO_SHUFFLE_CHILD_WALLET;
 }
 
 /** #1403/#1548: whether 0 in an appended option's persisted slot means "not yet
@@ -616,9 +618,23 @@ static bool ApplyPreUnsharedMMSongRows(uint32_t* values) {
     return changed;
 }
 
+/** Before Majora's Mask's own Shuffle Child's Wallet existed (#1702 C3): no build
+ *  had the row, so every older world resolved it off (0), whatever its key holds
+ *  now. Reports whether that changed @p values. */
+static bool ApplyPreMMChildWalletRow(uint32_t* values) {
+    if (values[RO_SHUFFLE_CHILD_WALLET] == RO_GENERIC_OFF) {
+        return false;
+    }
+    values[RO_SHUFFLE_CHILD_WALLET] = RO_GENERIC_OFF;
+    return true;
+}
+
 enum class ProfileEra {
     /** Today's resolution. */
     Current,
+    /** Before Majora's Mask's own Shuffle Child's Wallet (#1702 C3): the row
+     *  resolved off. */
+    PreMMChildWallet,
     /** Before Majora's Mask's own Sun's Song and Saria's Song rows were live in a
      *  paired world (#1587 stage D): both resolved off unless their Shared rule
      *  forced them on. */
@@ -636,6 +652,7 @@ enum class ProfileEra {
 
 /** The eras before today's, newest first: the order every compare tries them. */
 static constexpr ProfileEra kOlderProfileEras[] = {
+    ProfileEra::PreMMChildWallet,
     ProfileEra::PreUnsharedMMSongs,
     ProfileEra::PrePlacementDefaults,
     ProfileEra::PreHintsOn,
@@ -647,19 +664,26 @@ static constexpr ProfileEra kOlderProfileEras[] = {
  *  candidate tried already; @p values is then not a candidate and is discarded.
  *  Every era before #1587 stage D also resolved MM's own Sun's Song and Saria's
  *  Song rows off (ApplyPreUnsharedMMSongRows), whose change it does not report:
- *  the newer era's candidate already carries it. */
+ *  the newer era's candidate already carries it. Likewise every era before #1702
+ *  C3 resolved MM's own Shuffle Child's Wallet off (ApplyPreMMChildWalletRow). */
 static bool ApplyProfileEra(uint32_t* values, ProfileEra era) {
     switch (era) {
+        case ProfileEra::PreMMChildWallet:
+            return ApplyPreMMChildWalletRow(values);
         case ProfileEra::PreUnsharedMMSongs:
+            ApplyPreMMChildWalletRow(values);
             return ApplyPreUnsharedMMSongRows(values);
         case ProfileEra::PrePlacementDefaults:
+            ApplyPreMMChildWalletRow(values);
             ApplyPreUnsharedMMSongRows(values);
             return ApplyPrePlacementDefaults(values);
         case ProfileEra::PreHintsOn:
+            ApplyPreMMChildWalletRow(values);
             ApplyPreUnsharedMMSongRows(values);
             ApplyPrePlacementDefaults(values);
             return ApplyPreHintsOnDefaults(values);
         case ProfileEra::PreAscendingClock:
+            ApplyPreMMChildWalletRow(values);
             ApplyPreUnsharedMMSongRows(values);
             ApplyPrePlacementDefaults(values);
             ApplyPreHintsOnDefaults(values);
@@ -672,6 +696,8 @@ static bool ApplyProfileEra(uint32_t* values, ProfileEra era) {
 /** When a world of @p era was made, for the logs. */
 static const char* ProfileEraName(ProfileEra era) {
     switch (era) {
+        case ProfileEra::PreMMChildWallet:
+            return "before Majora's Mask's own Shuffle Child's Wallet (#1702)";
         case ProfileEra::PreUnsharedMMSongs:
             return "before Majora's Mask's own Sun's Song and Saria's Song rows were live in paired worlds (#1587)";
         case ProfileEra::PrePlacementDefaults:
@@ -936,6 +962,16 @@ std::vector<RandoItemId> PairedStartingItemsForWorld() {
         }
     }
     return items;
+}
+
+bool ShuffleChildWalletForWorld(const uint32_t* options) {
+    // #1702 C3: MM's own option, with a Vanilla-logic exception (unlike the
+    // Ocarina's): Vanilla places nothing from the pool (OnFileCreate.cpp gives every
+    // check its vanilla item), and MM has no vanilla Child's Wallet check, so the
+    // wallet would exist nowhere and the file could never hold a rupee. A paired
+    // world is never Vanilla (PairedLogicForRung).
+    return options != nullptr && options[RO_SHUFFLE_CHILD_WALLET] != RO_GENERIC_NO &&
+           options[RO_LOGIC] != RO_LOGIC_VANILLA;
 }
 
 bool ShuffleOcarinaForWorld(const uint32_t* options) {
@@ -2598,6 +2634,25 @@ extern "C" uint32_t MM_Rando_ResolveOwnShuffleCaps(int fromSave) {
         caps |= RSBS_GIVECAP_OCARINA_BUTTONS;
     }
     return caps;
+}
+
+// ============================================================================
+// MM's OWN Shuffle Child's Wallet (#1702 C3; declared in
+// src/common/combo_mm_options_view.h): ShuffleChildWalletForWorld over the profile
+// MM_Rando_ResolveOwnShuffleCaps resolves, from the same two sources. The creation
+// reads it before the freeze to decide the derived Own Child's Wallets marker
+// (Combo_OwnChildWalletsMarkerFor). 1 or 0.
+// ============================================================================
+extern "C" int MM_Rando_ResolveOwnChildWalletShuffle(int fromSave) {
+    std::vector<uint32_t> values(RO_MAX, 0);
+    if (fromSave != 0) {
+        for (auto& [randoOptionId, randoStaticOption] : Rando::StaticData::Options) {
+            values[randoOptionId] = RANDO_SAVE_OPTIONS[randoOptionId];
+        }
+    } else {
+        Rando::Foreign::ResolveProfileValues(values.data(), /*paired=*/true);
+    }
+    return Rando::Foreign::ShuffleChildWalletForWorld(values.data()) ? 1 : 0;
 }
 
 // ============================================================================

@@ -418,6 +418,14 @@ void MM_Rando_PublishProfileGiveCaps(int fromSave);
 uint32_t MM_Rando_ResolveOwnShuffleCaps(int fromSave);
 
 /**
+ * MM's OWN Shuffle Child's Wallet (#1702 C3): 1 when MM's profile puts its own
+ * Child's Wallet in its pool (RO_SHUFFLE_CHILD_WALLET on and the logic not
+ * Vanilla), else 0. The creation reads it before the freeze to decide the derived
+ * Own Child's Wallets marker (Combo_OwnChildWalletsMarkerFor). @p fromSave as above.
+ */
+int MM_Rando_ResolveOwnChildWalletShuffle(int fromSave);
+
+/**
  * MM's HALF of the combo triforce hunt (ADR 0010 answer O10; the rule is at
  * ComboTriforceRecord, context.h): with RO_SHUFFLE_TRIFORCE_PIECES on,
  * `*outTotal = RO_TRIFORCE_PIECES_MAX` and `*outRequired =

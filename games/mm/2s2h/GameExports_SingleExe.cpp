@@ -100,6 +100,7 @@
 #include "2s2h/Rando/Foreign.h"                   // attempt-ladder outcome accessors (ADR 0010 inc. 1.2)
 #include "2s2h/Rando/StickNutBagGate.h"           // #1652 A1: defined below, header-checked
 #include "2s2h/Rando/WalletChuGate.h"             // #1702 C2: defined below, header-checked
+#include "combo_item_view.h" // #1702 C3: Combo_Item_RegisterGrantBlocked, the Shared Rupees row's wallet gate
 #include "2s2h/ShipInit.hpp"
 #include "2s2h/resource/type/2shResourceType.h"
 #include "2s2h/resource/importer/PathFactory.h"
@@ -300,8 +301,10 @@ static_assert(RO_SHUFFLE_SKELETON_KEY == 57 && RO_SKULLTULA_SHUFFLED == 58 && RO
 static_assert(RI_SKELETON_KEY == RI_SONG_PRELUDE + 1 && RI_SONG_DOUBLE_TIME == RI_SONG_PRELUDE + 2 &&
                   RI_SONG_INVERTED_TIME == RI_SONG_PRELUDE + 3 && RI_MAX_TRAP == RI_SONG_PRELUDE + 4,
               "MM's #1403 items follow the #1485 warp songs: saved checks store RandoItemId");
-static_assert(RI_DEKU_STICK_BAG == RI_MAX_TRAP + 1 && RI_DEKU_NUT_BAG == RI_MAX_TRAP + 2 && RI_MAX == RI_MAX_TRAP + 3,
+static_assert(RI_DEKU_STICK_BAG == RI_MAX_TRAP + 1 && RI_DEKU_NUT_BAG == RI_MAX_TRAP + 2,
               "#1652 A2: two logic-only credit stand-ins follow the draw-only sentinel");
+static_assert(RI_WALLET_CHILD == RI_MAX_TRAP + 3 && RI_MAX == RI_MAX_TRAP + 4,
+              "#1702 C3: Majora's Mask's own Child's Wallet follows the two credit stand-ins");
 static_assert(RANDO_INF_OBTAINED_SONG_DOUBLE_TIME == 78 && RANDO_INF_OBTAINED_SONG_INVERTED_TIME == 79,
               "MM's #1403 randomizer-inf flags are 78 and 79, after RANDO_INF_OBTAINED_OCARINA_BUTTON_C_UP");
 static_assert(RANDO_INF_OBTAINED_CHILD_WALLET == 80 && RANDO_INF_OBTAINED_BOMBCHU_BAG == 81,
@@ -319,8 +322,11 @@ static_assert(RO_PLACEMENT_STRAY_FAIRIES_OTHER == 64,
 static_assert(RO_HOOKSHOT_ANYWHERE == 65 && RO_SHUFFLE_OCARINA == 66,
               "MM's Shuffle Ocarina option is id 66, after RO_HOOKSHOT_ANYWHERE");
 // #1754: the Song of Soaring and Bank Reward hint options are ids 67 and 68, after RO_SHUFFLE_OCARINA.
-static_assert(RO_HINTS_SONG_OF_SOARING == 67 && RO_HINTS_BANK_SIGN == 68 && RO_MAX == 69,
+static_assert(RO_HINTS_SONG_OF_SOARING == 67 && RO_HINTS_BANK_SIGN == 68,
               "MM's #1754 hint options are ids 67 and 68, after RO_SHUFFLE_OCARINA");
+// #1702 C3: Majora's Mask's own Shuffle Child's Wallet is id 69, after RO_HINTS_BANK_SIGN.
+static_assert(RO_SHUFFLE_CHILD_WALLET == 69 && RO_MAX == 70,
+              "MM's #1702 C3 Shuffle Child's Wallet option is id 69, after RO_HINTS_BANK_SIGN");
 // THE LAYOUT PINS (src/common/save_layout_pins.h): 0 until measured, then exact.
 RSBS_LAYOUT_PIN_ASSERT(RSBS_PIN_MM_SAVE_CONTEXT_SIZEOF, sizeof(SaveContext));
 RSBS_LAYOUT_PIN_ASSERT(RSBS_PIN_MM_RANDO_SAVE_INFO_SIZEOF, sizeof(RandoSaveInfo));
@@ -6525,8 +6531,12 @@ bool MM_SharedPossessionPooled(uint16_t nativeId) {
 // stage C8 (the bag).
 
 extern "C" int MM_Combo_ChildWalletShuffled(void) {
-    // Stage C3 ORs in MM's own frozen RO_SHUFFLE_CHILD_WALLET, never a CVar.
-    return Combo_ComboCrossItemRule2(RSBS_XITEM2_SHARED_CHILD_WALLET) ? 1 : 0;
+    // #1702 C3: or MM's own frozen RO_SHUFFLE_CHILD_WALLET (the half's saved
+    // options, never a CVar), 0 in every file created before C3.
+    return (Combo_ComboCrossItemRule2(RSBS_XITEM2_SHARED_CHILD_WALLET) ||
+            (IS_RANDO && Rando::Foreign::ShuffleChildWalletForWorld(RANDO_SAVE_OPTIONS)))
+               ? 1
+               : 0;
 }
 
 extern "C" int MM_Combo_WalletGated(void) {
@@ -6538,6 +6548,42 @@ extern "C" int MM_Combo_WalletGated(void) {
 extern "C" int MM_Combo_ChuBagShared(void) {
     return Combo_ComboBombchuBagShared() ? 1 : 0;
 }
+
+extern "C" int MM_Combo_RupeeCapacity(void) {
+    return MM_Combo_WalletGated() != 0 ? 0 : (int)CUR_CAPACITY(UPG_WALLET);
+}
+
+extern "C" void MM_Combo_ApplyChildWalletBirth(void) {
+    if (MM_Combo_ChildWalletShuffled() == 0) {
+        return;
+    }
+    // Born without the wallet (OoTMM childWallets: wallet index 0, no rupees).
+    gSaveContext.save.saveInfo.playerData.rupees = 0;
+    gSaveContext.rupeeAccumulator = 0;
+    gSaveContext.save.shipSaveInfo.rando.randoInf[RANDO_INF_OBTAINED_CHILD_WALLET >> 4] &=
+        (u16)~(1u << (RANDO_INF_OBTAINED_CHILD_WALLET & 0xF));
+}
+
+namespace {
+/** #1702 C3: the item view's question (Combo_Item_RegisterGrantBlocked), the twin
+ *  of OoT's: the Shared Rupees row reads 0 in Termina while MM holds no wallet,
+ *  the answer the rupee apply takes (MM_Combo_RupeeCapacity). Only while MM is the
+ *  running game on a live file. */
+bool MM_SharedRupeesGrantBlockedForView(uint8_t countKind) {
+    if (countKind != (uint8_t)RSBS_SHARED_RES_RUPEES || Context_GetCurrentGame() != GAME_MM ||
+        MM_Combo_DepartureIsLiveFile() == 0) {
+        return false;
+    }
+    return MM_Combo_WalletGated() != 0;
+}
+
+struct MMGrantBlockedRegistrar {
+    MMGrantBlockedRegistrar() {
+        Combo_Item_RegisterGrantBlocked((uint8_t)GAME_MM, MM_SharedRupeesGrantBlockedForView);
+    }
+};
+const MMGrantBlockedRegistrar gMMGrantBlockedRegistrar;
+} // namespace
 
 /** Register MM's copies of the pair's two possession slots (#1702 C1). Idempotent;
  *  the static registrar below runs it at start-up. */
@@ -6775,7 +6821,9 @@ static uint16_t MM_SharedKindCap(uint8_t kind) {
 // harvested as nothing now and then credited again later. Clamped to the
 // wallet, which is why the wallet tier's harvest runs this.
 static void MM_HarvestSharedRupees(void) {
-    const int32_t walletCap = (int32_t)CUR_CAPACITY(UPG_WALLET);
+    // #1702 C3: 0 while MM holds no wallet, so a pending rupee is dropped, never
+    // harvested into the pool.
+    const int32_t walletCap = (int32_t)MM_Combo_RupeeCapacity();
     int32_t liveRupees = (int32_t)gSaveContext.save.saveInfo.playerData.rupees + (int32_t)gSaveContext.rupeeAccumulator;
     if (liveRupees < 0) {
         liveRupees = 0;
@@ -6910,10 +6958,12 @@ static void MM_ApplySharedKind(uint8_t kind) {
             }
 
             // --- Rupees (consumable), clamped to the wallet capacity just applied.
+            // #1702 C3: against 0 while MM holds no wallet (MM_Combo_RupeeCapacity),
+            // as OoT's apply does: the pool keeps its balance and MM shows 0.
             uint16_t rupees = gSaveContext.save.saveInfo.playerData.rupees < 0
                                   ? 0u
                                   : (uint16_t)gSaveContext.save.saveInfo.playerData.rupees;
-            if (Combo_ApplySharedResource(GAME_MM, RSBS_SHARED_RES_RUPEES, (uint16_t)CUR_CAPACITY(UPG_WALLET),
+            if (Combo_ApplySharedResource(GAME_MM, RSBS_SHARED_RES_RUPEES, (uint16_t)MM_Combo_RupeeCapacity(),
                                           &rupees)) {
                 gSaveContext.save.saveInfo.playerData.rupees = (s16)rupees;
             }
@@ -7219,7 +7269,8 @@ extern "C" void MM_HarvestSharedResources(void) {
  * next harvest folds it into the pool, clamped to the cap. gSaveContext only.
  */
 static void MM_FillWalletAfterStep(s32 tierBefore) {
-    if ((s32)CUR_UPG_VALUE(UPG_WALLET) <= tierBefore || !Combo_SharedWalletFillRule()) {
+    // #1702 C3: no fill while MM holds no wallet (the tier still steps).
+    if ((s32)CUR_UPG_VALUE(UPG_WALLET) <= tierBefore || !Combo_SharedWalletFillRule() || MM_Combo_WalletGated() != 0) {
         return;
     }
     const s32 fill = (s32)CUR_CAPACITY(UPG_WALLET) - (s32)gSaveContext.save.saveInfo.playerData.rupees;
@@ -7227,6 +7278,35 @@ static void MM_FillWalletAfterStep(s32 tierBefore) {
         gSaveContext.rupeeAccumulator = (s16)fill;
         fprintf(stderr, "[MM] shared wallet step: fill-wallets rule on, %d rupees to the tier-%d cap of %d (#1284)\n",
                 (int)fill, (int)CUR_UPG_VALUE(UPG_WALLET), (int)CUR_CAPACITY(UPG_WALLET));
+    }
+}
+
+/**
+ * THE GIVE OF MM'S OWN CHILD'S WALLET (#1702 C3; WalletChuGate.h). The flag first,
+ * so MM_Combo_RupeeCapacity opens. In a paired file, in live MM play only, the
+ * pool's rupees then land under the opened cap (the harvest reads 0 against a
+ * watermark of 0 and changes nothing; the apply writes min(pool, cap)), and the
+ * fill follows the pair's Fill Wallets rule as MM_FillWalletAfterStep does, set
+ * AFTER the apply (which zeroes the accumulator), so the next harvest folds it into
+ * the pool with nothing minted above the cap. Never during a generation: the fill
+ * and the solver give into the live save under GAMEMODE_FILE_SELECT, or inside
+ * OoT's creation, and the pool lives outside the save they snapshot. A solo file
+ * fills unconditionally, as 2Ship's Adult's and Giant's Wallet gives do
+ * (Rando/GiveItem.cpp).
+ */
+extern "C" void MM_Combo_GiveChildWallet(void) {
+    MM_SharedChildWalletGive(0);
+    const bool paired = Combo_ComboSettingsFrozen();
+    if (paired && Context_GetCurrentGame() == GAME_MM && MM_SaveIsLiveFile()) {
+        MM_HarvestSharedKind(RSBS_SHARED_RES_WALLET_TIER);
+        MM_ApplySharedKind(RSBS_SHARED_RES_WALLET_TIER);
+    }
+    if (paired && !Combo_SharedWalletFillRule()) {
+        return;
+    }
+    const s32 fill = (s32)CUR_CAPACITY(UPG_WALLET) - (s32)gSaveContext.save.saveInfo.playerData.rupees;
+    if (fill > 0) {
+        gSaveContext.rupeeAccumulator = (s16)fill;
     }
 }
 
@@ -7648,8 +7728,8 @@ extern "C" void MM_RegisterSharedResourceCycleHooks(void) {
         // Snapshot the SETTLED balance: a pending accumulator is money the
         // player has earned but not yet seen counted, and the wipe below drops
         // it too. Clamped to the wallet so the restore cannot exceed what MM
-        // can hold.
-        const int32_t walletCap = (int32_t)CUR_CAPACITY(UPG_WALLET);
+        // can hold: 0 while MM holds no wallet (#1702 C3).
+        const int32_t walletCap = (int32_t)MM_Combo_RupeeCapacity();
         int32_t settled =
             (int32_t)gSaveContext.save.saveInfo.playerData.rupees + (int32_t)gSaveContext.rupeeAccumulator;
         if (settled < 0) {

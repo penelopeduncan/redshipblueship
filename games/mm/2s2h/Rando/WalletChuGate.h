@@ -8,22 +8,27 @@
  * give, the logic engine, the HUD and a ROM-free row all reach the same answer.
  * Every answer is 0 on every released file (none holds the Shared Child's Wallet
  * rule or comboFlags 0x80), while nothing is frozen (an unpaired boot, the title
- * screen), and on every file a C2 build can create. NO CONSUMER READS THEM IN
- * STAGE C2: stage C3 is the first (ConvertItem, CAN_AFFORD, the HUD, the tracker
- * read MM_Combo_WalletGated, never RANDO_INF_OBTAINED_CHILD_WALLET alone).
+ * screen), and on every file a C2 build can create. Stage C3 is their
+ * first consumer (CAN_AFFORD, the HUD, the tracker and every rupee writer read
+ * MM_Combo_WalletGated or MM_Combo_RupeeCapacity, never
+ * RANDO_INF_OBTAINED_CHILD_WALLET alone), and it ORs MM's own frozen Shuffle
+ * Child's Wallet (RO_SHUFFLE_CHILD_WALLET, the half's RANDO_SAVE_OPTIONS) into the
+ * shuffle. That slot is 0 in every file created before C3, so those stay ungated.
  *
  * Defined in games/mm/2s2h/GameExports_SingleExe.cpp; included there and by
  * every caller, so each signature is checked against the definition.
- * C-compatible: some callers will be C (z_parameter.c in stage C3).
+ * C-compatible: z_parameter.c is a C caller.
  */
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/** 1 while MM's first wallet is a Child's Wallet to be found: since C2 the frozen
- *  Shared Child's Wallet rule (RSBS_XITEM2_SHARED_CHILD_WALLET); stage C3 ORs in
- *  MM's own frozen Shuffle Child's Wallet option. 0 otherwise. First used by C3. */
+/** 1 while MM's first wallet is a Child's Wallet to be found: the frozen Shared
+ *  Child's Wallet rule (RSBS_XITEM2_SHARED_CHILD_WALLET, C2), or (C3) MM's own
+ *  frozen Shuffle Child's Wallet in a randomizer file
+ *  (Rando::Foreign::ShuffleChildWalletForWorld over RANDO_SAVE_OPTIONS). 0
+ *  otherwise. */
 int MM_Combo_ChildWalletShuffled(void);
 
 /** 1 while MM must act as if it held no wallet: MM_Combo_ChildWalletShuffled and
@@ -32,6 +37,26 @@ int MM_Combo_ChildWalletShuffled(void);
  *  predicate stage C3's consumers read. */
 int MM_Combo_WalletGated(void);
 
+/** #1702 C3: the most rupees MM may hold now: 0 while MM_Combo_WalletGated, else
+ *  CUR_CAPACITY(UPG_WALLET). Every MM rupee writer that could bypass the gate
+ *  caps with it (the harvest, the apply, the cycle snapshot, the cheats and
+ *  enhancements that write rupees directly). */
+int MM_Combo_RupeeCapacity(void);
+
+/** #1702 C3: the birth of an MM file whose Child's Wallet is shuffled: no rupees,
+ *  nothing pending, and RANDO_INF_OBTAINED_CHILD_WALLET clear. Does nothing while
+ *  MM_Combo_ChildWalletShuffled is 0. Run after the options reach the save and
+ *  before the starting grant, paired and solo alike. */
+void MM_Combo_ApplyChildWalletBirth(void);
+
+/** #1702 C3: the give of RI_WALLET_CHILD (Rando/GiveItem.cpp). Sets
+ *  RANDO_INF_OBTAINED_CHILD_WALLET. In a paired file (Combo_ComboSettingsFrozen),
+ *  and only in live MM play (never during a generation, whose gives touch only the
+ *  save the fill snapshots), it then settles the shared rupees under the opened cap
+ *  (harvest, then apply), and fills to the capacity only under the pair's Fill
+ *  Wallets rule (Combo_SharedWalletFillRule). A solo file fills unconditionally, as
+ *  2Ship's own wallet gives do. */
+void MM_Combo_GiveChildWallet(void);
 /** 1 while this file shares one Bombchu Bag between the two games (the frozen
  *  comboFlags RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG, Combo_ComboBombchuBagShared).
  *  0 on every loadable file until stage C8 allocates the bit; C8 is the first

@@ -670,6 +670,15 @@ const OptionUi kOptionUi[] = {
     { RO_SHUFFLE_OCARINA_BUTTONS, COMBO_MM_GROUP_ADDITIONAL_ITEMS, COMBO_MM_WIDGET_CHECKBOX,
       "Shuffle Ocarina Buttons", "Ocarina buttons become items; a song is unplayable until its notes are found.",
       0, 0, nullptr, 0, COMBO_MM_LIVENESS_LIVE, "" },
+    // #1702 C3: the combo's own row, the twin of SoH's Shuffle Child's Wallet (its
+    // label; its tooltip's sense). Frozen per file in randoSaveOptions and read from
+    // the half in play (MM_Combo_ChildWalletShuffled), so LIVE for paired and solo
+    // files. After Shuffle Ocarina Buttons: Shuffle Ocarina stays directly before it.
+    { RO_SHUFFLE_CHILD_WALLET, COMBO_MM_GROUP_ADDITIONAL_ITEMS, COMBO_MM_WIDGET_CHECKBOX,
+      "Shuffle Child's Wallet",
+      "Adds the Child's Wallet to the item pool; Majora's Mask otherwise starts with it. No rupees can be carried "
+      "until it is found. No effect under Vanilla logic.",
+      0, 0, nullptr, 0, COMBO_MM_LIVENESS_LIVE, "" },
     { RO_SHUFFLE_SKELETON_KEY, COMBO_MM_GROUP_ADDITIONAL_ITEMS, COMBO_MM_WIDGET_CHECKBOX,
       "Skeleton Key",
       "Adds the Skeleton Key to the item pool. Collecting it immediately grants the maximum number of Small Keys for "
