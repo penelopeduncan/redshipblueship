@@ -676,7 +676,8 @@ bool ItemRulesKeyedDiff(const ComboItemRulesRecord* frozenRules, uint32_t frozen
     if (((frozenFlags ^ live.crossItemFlags) & ~Combo_ComboItemRuleKeyedBits()) != 0u) {
         return false;
     }
-    // #1702 C6: the split rules as the file decided them, the compare's own word.
+    // #1702 C6 and C3: the split rules and the derived bits as the file decided
+    // them, the session compare's own word (Combo_ComboItemRules2LiveForFile).
     const uint32_t live2 = Combo_ComboItemRules2LiveForFile(frozenRules2);
     return ((frozenRules2 ^ live2) & ~Combo_ComboItemRule2KeyedBits()) == 0u &&
            Combo_ComboItemRules2Refused(frozenRules2, nullptr, 0) == 0u;

@@ -6,6 +6,9 @@
 #include "2s2h/CustomItem/CustomItem.h"
 #include "2s2h/ShipUtils.h"
 #include "2s2h/Enhancements/Timesavers/AutoBankDepositMilestones.h"
+#ifdef RSBS_SINGLE_EXECUTABLE
+#include "2s2h/Rando/WalletChuGate.h" // #1702 C3: no deposit without a wallet
+#endif
 
 #include <string>
 #include <vector>
@@ -123,6 +126,13 @@ static void GrantBankerReward(s16 balanceBeforeDeposit, s16 balanceAfterDeposit)
 }
 
 static void HandleWalletOverflow() {
+#ifdef RSBS_SINGLE_EXECUTABLE
+    // #1702 C3: belt and braces behind the per-frame pin (z_parameter.c): nothing
+    // reaches the bank while Majora's Mask holds no wallet.
+    if (MM_Combo_WalletGated()) {
+        return;
+    }
+#endif
     s16 currentBankBalance = HS_GET_BANK_RUPEES();
 
     if (currentBankBalance >= BANK_MAX_CAPACITY) {

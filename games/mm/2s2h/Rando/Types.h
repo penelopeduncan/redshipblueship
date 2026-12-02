@@ -2976,6 +2976,12 @@ typedef enum {
     // After RI_MAX_TRAP so it and every saved id keep their values.
     RI_DEKU_STICK_BAG,
     RI_DEKU_NUT_BAG,
+    // RedShipBlueShip #1702 stage C3: Majora's Mask's own Child's Wallet, pooled
+    // under its Shuffle Child's Wallet (RO_SHUFFLE_CHILD_WALLET). A real item (an
+    // Items row, a name, a draw) with no shared kind: never trimmed or credited,
+    // so the pair's wallet tier stays a pure capacity step. Appended so every
+    // saved id keeps its value.
+    RI_WALLET_CHILD,
 #endif
     RI_MAX,
 } RandoItemId;
@@ -3422,6 +3428,11 @@ typedef enum {
     // (2056ebc7a, upstream PR 1595). The identity strings fold it only when it
     // is on (off, 0, is the default).
     RO_HINTS_BANK_SIGN,
+    // Appended for the same reason (#1702 stage C3): Majora's Mask's own Shuffle
+    // Child's Wallet, a yes/no (RO_GENERIC_*), the twin of SoH's
+    // RSK_SHUFFLE_CHILD_WALLET. The identity strings fold it only when it is on
+    // (off, 0, is the default).
+    RO_SHUFFLE_CHILD_WALLET,
     // Appended for the same reason (#1754): 2Ship's Transformation Mask hint
     // option (3091256aa, upstream PR 1699). The identity strings fold it only
     // when it is on (off, 0, is the default).

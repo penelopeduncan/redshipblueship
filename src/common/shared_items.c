@@ -1086,7 +1086,17 @@ bool Combo_SharedQuantityPolicyOf(uint8_t kind, ComboSharedQuantityPolicy* out) 
         }
         // The one arming gate, read from the one place it lives: a kind the
         // frozen record does not share keeps each game's own copies untrimmed.
-        if (p.policy != RSBS_SHARED_QTY_KEEP_ALL && !Combo_SharedResourceKindArmed(kind)) {
+        // #1702 C3: a file whose games each have their own Child's Wallet (the
+        // frozen own-child-wallets marker) while Ocarina of Time shuffles its own
+        // (comboFlags 0x20) keeps every wallet-tier copy: OoT's Child's Wallet is
+        // one of its Progressive Wallets, and a credit would hand OoT its first one
+        // from a Majora's Mask copy, the possession ruling 9 keeps apart. These
+        // worlds' pools were unequal (3 against 2) and kept whole before C3 too.
+        // Majora's Mask's own Child's Wallet is its own id with no shared kind, so
+        // an MM-only split file trims and credits the tier as before.
+        const bool ownWalletsKeepAll = kind == (uint8_t)RSBS_SHARED_RES_WALLET_TIER && Combo_ComboOwnChildWallets() &&
+                                       Combo_ComboChildWalletShuffled();
+        if (p.policy != RSBS_SHARED_QTY_KEEP_ALL && (ownWalletsKeepAll || !Combo_SharedResourceKindArmed(kind))) {
             p.policy = RSBS_SHARED_QTY_KEEP_ALL;
             p.budget = RSBS_SHARED_QTY_BUDGET_NONE;
             p.fixedCap = 0u;

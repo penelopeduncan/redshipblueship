@@ -233,13 +233,14 @@ TestResult Test_ComboSettingsFormat(void) {
               "CREATION_DERIVED (7C); stage C8, not C2, allocates it");
     // #1702 C2: the second word's Shared Child's Wallet rule and derived marker.
     // Catches either bit moving, a mask not taking it, or either becoming a
-    // second-word family (their transport is the possession slot).
+    // second-word family (their transport is the possession slot). #1702 C3 took
+    // the marker out of HIDDEN (its first writer and reader).
     CS_ASSERT(RSBS_XITEM2_SHARED_CHILD_WALLET == 0x00010000u && RSBS_XITEM2_OWN_CHILD_WALLETS == 0x00080000u &&
                   RSBS_XITEM2_DERIVED == 0x00080000u && RSBS_XITEM2_ALL_V1 == 0x000FFFFFu &&
-                  RSBS_XITEM2_HIDDEN == 0x00090000u &&
+                  RSBS_XITEM2_HIDDEN == 0x00010000u &&
                   ((RSBS_XITEM2_SHARED_CHILD_WALLET | RSBS_XITEM2_OWN_CHILD_WALLETS) & RSBS_XITEM2_FAMILY_MASK) == 0u,
               "the #1702 second-word bits moved: rule 00010000, derived 00080000, ALL_V1 000FFFFF (C6's two split "
-              "bits), HIDDEN 00090000 (#1702's two bits only since #1587 stage C), neither a family");
+              "bits), HIDDEN 00010000 (the Shared Child's Wallet only since #1702 C3), neither a family");
     // #1702 C6: the two INVERTED split rules. Catches either bit moving, a bit not
     // allocated, one hidden, derived or a family, and the defaults moving off 0 (the
     // all-clear word is every released file's shared world).

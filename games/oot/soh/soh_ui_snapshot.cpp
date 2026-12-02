@@ -2924,9 +2924,11 @@ void Session::BuildPageList() {
                         continue;
                     }
                     const std::string name = d->name;
-                    const char* hover = name == "RO_SHUFFLE_OCARINA" ? "shuffle-ocarina-row"
-                                        : name == "MOON_CRASH"       ? "moon-crash-row"
-                                                                     : nullptr;
+                    // #1702 C3: Shuffle Child's Wallet, the row below Shuffle Ocarina Buttons.
+                    const char* hover = name == "RO_SHUFFLE_OCARINA"        ? "shuffle-ocarina-row"
+                                        : name == "RO_SHUFFLE_CHILD_WALLET" ? "shuffle-child-wallet-row"
+                                        : name == "MOON_CRASH"              ? "moon-crash-row"
+                                                                            : nullptr;
                     if (hover != nullptr) {
                         p.hovers.push_back(hover);
                         p.hoverRows[hover] = rowName(d);
