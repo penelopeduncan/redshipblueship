@@ -835,6 +835,18 @@ if(SINGLE_EXECUTABLE_BUILD)
         # MM_GameHooks_ExecuteOnActorEntryHalfDaysBits (GameExports_SingleExe.cpp); its hook guards MM_gPlayState. No
         # stub in mm_stubs.c; no twin in games/oot. MMRegistrarCoverage's key-gap table and MMCycleOptions1755 attribute it.
         "2s2h/Enhancements/Cycle/TingleAlwaysInClockTown.cpp"
+        # #1883: 2Ship upstream PR 1572 (BetterOwlWarpMenu), drawn in Items > Ocarina (SohMenuHostedMmMasksSongs.cpp).
+        # Its registrar is file-static, one RegisterShipInitFunc on its own MM key as upstream's, so the archive gate
+        # covers it by member; it rides VB_OWL_WARP_MENU_USE_LINEAR_CURSOR, appended to GIVanillaBehavior and dispatched
+        # through MM_GameHooks_ExecuteVBShould from z_kaleido_map.c: KaleidoScope_UpdateWorldMapCursor is reached from
+        # z_kaleido_scope_NES.c:4397 (pause map) and :4420 (PAUSE_STATE_OWL_WARP_SELECT, the Song of Soaring map), and
+        # Ship_UpdateWorldMapCursorMirrorWorld is reached from z_kaleido_map.c:1040 when Mirrored World is on. Its body
+        # guards MM_gPlayState. No stub in mm_stubs.c; no twin of BetterOwlWarp_* or RegisterBetterOwlWarpMenu in
+        # games/oot. Songs/PauseOwlWarp.cpp also calls its two extern "C" functions, so the TU would be pulled in by
+        # that reference too. Only MMRegistrarCoverage's W6-MASKS-SONGS probe attributes the TU by registry content;
+        # MMBetterOwlWarpMenu names the TU's two extern "C" functions (harmless because PauseOwlWarp.cpp already
+        # references both, which is also why this list line cannot be mutated).
+        "2s2h/Enhancements/Songs/BetterOwlWarpMenu.cpp"
     )
     list(REMOVE_ITEM ship__Enhancements ${ship__Enh_registrars})
 

@@ -715,6 +715,7 @@ struct DistinctPair {
 // (kTwoShipDoNotImport). Read with an IS_RANDO default by Masks/GoronRollingLenientSpikes.cpp.
 #define RSBS_CVAR_MM_MASKS_GORON_ROLLING_LENIENT_SPIKES "gEnhancements.Masks.GoronRollingLenientSpikes"
 #define RSBS_CVAR_MM_SONGS_PAUSE_OWL_WARP "gEnhancements.Songs.PauseOwlWarp"
+#define RSBS_CVAR_MM_SONGS_BETTER_OWL_WARP_MENU "gEnhancements.Songs.BetterOwlWarpMenu"
 #define RSBS_CVAR_MM_SONGS_ENABLE_SUNS_SONG "gEnhancements.Songs.EnableSunsSong"
 #define RSBS_CVAR_MM_SONGS_ZORA_EGG_COUNT "gEnhancements.Songs.ZoraEggCount"
 #define RSBS_CVAR_MM_SONGS_FASTER_SONG_PLAYBACK "gEnhancements.Songs.FasterSongPlayback"
@@ -1240,6 +1241,7 @@ inline constexpr std::size_t kTranslatedKeyCount = sizeof(kTranslatedKeys) / siz
     X(RSBS_CVAR_MM_MASKS_GORON_ROLLING_IGNORES_MAGIC)                \
     X(RSBS_CVAR_MM_MASKS_GORON_ROLLING_FAST_SPIKES)                  \
     X(RSBS_CVAR_MM_SONGS_PAUSE_OWL_WARP)                             \
+    X(RSBS_CVAR_MM_SONGS_BETTER_OWL_WARP_MENU)                       \
     X(RSBS_CVAR_MM_SONGS_ENABLE_SUNS_SONG)                           \
     X(RSBS_CVAR_MM_SONGS_ZORA_EGG_COUNT)                             \
     X(RSBS_CVAR_MM_SONGS_FASTER_SONG_PLAYBACK)                       \
