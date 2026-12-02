@@ -1944,6 +1944,19 @@ static TestResult Test_OoTMinigameHookify(void) {
     return OoT_MinigameHookify_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// Backport #1847 (slice of #1751; SoH 1c58bcc3e, 65ffd5445): IvanCoop.cpp
+// ShipInit hooks, immediate kill on toggle-off, and ShouldActorUpdate distance
+// patch/clamp. Body in games/oot/soh/oot_ivan_coop_test.cpp; return 0 on pass.
+extern "C" int OoT_IvanCoop_RunHeadless(void);
+static TestResult Test_OoTIvanCoop(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_IvanCoop_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // SoH c93b6188c (#1748): the swim-void respawn takes the entrance's room. Body in
 // games/oot/soh/oot_upstream_small_fixes_test.cpp; pure helper, no Context needed.
 extern "C" int OoT_SwimVoidRespawnRoom_RunHeadless(void);
@@ -12155,6 +12168,12 @@ const TestDescriptor gTests[] = {
       "vanilla with the options off, and each of the ten moved behaviours holds with its option on (SoH #6968, #6969, "
       "#6972)",
       Test_OoTMinigameHookify },
+    // Backport #1847 (slice of #1751): display-free and ROM-free; restores
+    // IvanCoopModeEnabled, OoT_gPlayState, the hooks and the current game.
+    { "oot-ivan-coop",
+      "IvanCoop.cpp registers under '*' and IvanCoopModeEnabled, kills Ivan on toggle-off, and patches/clamps "
+      "ShouldActorUpdate distances for far pots and crates (SoH 1c58bcc3e, 65ffd5445)",
+      Test_OoTIvanCoop },
     // SoH c93b6188c: display-free, ROM-free, no global state.
     { "oot-swim-void-respawn-room",
       "A swim void without Swim respawns in the entrance's room when the entrance is in the current scene, and "
