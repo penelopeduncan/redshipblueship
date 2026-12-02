@@ -2074,6 +2074,17 @@ static TestResult Test_OoTMinigameOptions(void) {
     return OoT_MinigameOptions_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// #1747 (upstream PR 7373): OoT minimum heat/water timer (HazardTimerMin.cpp).
+extern "C" int OoT_HazardTimerMin_RunHeadless(void);
+static TestResult Test_OoTHazardTimerMin(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_HazardTimerMin_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // #1420 (see the extern decl beside oot-price-range-minimum). The display-free shared bring-up, because leg 1 writes
 // and clears the randomizer's Triforce Hunt and Ganon's Boss Key keys and the [Both Games] goal (in memory only).
 static TestResult Test_OoTTrackerSohFixes(void) {
@@ -12156,6 +12167,11 @@ const TestDescriptor gTests[] = {
     { "oot-minigame-options",
       "OoT minigame options registrars and VB/OnPlayerUpdate dispatch match setting toggles (#1747)",
       Test_OoTMinigameOptions },
+    // #1747 (upstream PR 7373): display-free and ROM-free; restores CVar, gSaveContext, OoT_gPlayState, game, hooks.
+    { "oot-hazard-timer-min",
+      "HazardTimerMin registrar and OnGameFrameUpdate hook clamp timerSeconds in PREVIEW when a save is loaded "
+      "(upstream PR 7373)",
+      Test_OoTHazardTimerMin },
     // #1336: display-free and ROM-free: func_80096A74 short-circuits via
     // VB_SHOULD_LOAD_BG_IMAGE when camDataIdx == -1, loads normally when
     // camDataIdx >= 0, and Goron.cpp registers RegisterGoronMessages.
