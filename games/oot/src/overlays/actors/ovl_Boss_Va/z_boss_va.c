@@ -642,13 +642,13 @@ void BossVa_Init(Actor* thisx, PlayState* play2) {
                 }
                 if (GameInteractor_Should(VB_SPAWN_BLUE_WARP, true, this)) {
                     OoT_Actor_Spawn(&play->actorCtx, play, warpId, this->actor.world.pos.x, this->actor.world.pos.y,
-                                this->actor.world.pos.z, 0, 0, 0, 0,
-                                true); //! params could be WARP_DUNGEON_CHILD however this can also spawn Ru1
+                                this->actor.world.pos.z, 0, 0, 0,
+                                0); //! params could be WARP_DUNGEON_CHILD however this can also spawn Ru1
                 }
 
                 if (GameInteractor_Should(VB_SPAWN_HEART_CONTAINER, true)) {
                     OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_ITEM_B_HEART, this->actor.world.pos.x + 160.0f,
-                                this->actor.world.pos.y, this->actor.world.pos.z, 0, 0, 0, 0, true);
+                                this->actor.world.pos.y, this->actor.world.pos.z, 0, 0, 0, 0);
                 }
                 sDoorState = 100;
                 OoT_Actor_Kill(&this->actor);
@@ -1661,7 +1661,7 @@ void BossVa_BodyDeath(BossVa* this, PlayState* play) {
 
                 if (GameInteractor_Should(VB_SPAWN_HEART_CONTAINER, true)) {
                     OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_ITEM_B_HEART, this->actor.world.pos.x,
-                                this->actor.world.pos.y, this->actor.world.pos.z, 0, 0, 0, 0, true);
+                                this->actor.world.pos.y, this->actor.world.pos.z, 0, 0, 0, 0);
                 }
 
                 for (i = 2, sp7C = 2; i > 0; i--) {
@@ -1673,7 +1673,7 @@ void BossVa_BodyDeath(BossVa* this, PlayState* play) {
 
                 if (GameInteractor_Should(VB_SPAWN_BLUE_WARP, true, this)) {
                     OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_EN_RU1, sWarpPos[sp7C].x, sWarpPos[sp7C].y,
-                                sWarpPos[sp7C].z, 0, 0, 0, 0, true);
+                                sWarpPos[sp7C].z, 0, 0, 0, 0);
                 }
             }
         case DEATH_FINISH:
@@ -1783,7 +1783,7 @@ void BossVa_SetupSupportCut(BossVa* this, PlayState* play) {
     sBodyState++;
     sFightPhase++;
     OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_BOSS_VA, this->armTip.x, this->armTip.y + 20.0f, this->armTip.z, 0,
-                this->actor.shape.rot.y, 0, stumpParams, true);
+                this->actor.shape.rot.y, 0, stumpParams);
     OoT_Camera_AddQuake(&play->mainCamera, 2, 11, 8);
     this->burst = false;
     this->timer2 = 0;

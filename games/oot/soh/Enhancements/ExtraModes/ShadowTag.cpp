@@ -29,7 +29,7 @@ static void OnPlayerUpdateShadowTag() {
     }
 
     if (shouldSpawn && (delayTimer <= 0)) {
-        OoT_Actor_Spawn(&OoT_gPlayState->actorCtx, OoT_gPlayState, ACTOR_EN_WALLMAS, 0, 0, 0, 0, 0, 0, 3, false);
+        OoT_Actor_Spawn(&OoT_gPlayState->actorCtx, OoT_gPlayState, ACTOR_EN_WALLMAS, 0, 0, 0, 0, 0, 0, 3);
         shouldSpawn = false;
     } else {
         delayTimer--;

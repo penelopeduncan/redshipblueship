@@ -5289,11 +5289,12 @@ extern "C" void MM_GameHooks_ExecuteOnSceneFlagUnset(s16 sceneId, FlagType flagT
  * over gSaveContext, so it is not the #487 flash-readback class.
  *
  * 2s2h/Enhancements/Cycle/EndOfCycle.cpp's registrants (its own saveInfoCopy
- * plus the DoNotReset{Rupees,Consumables,BottleContent,RazorSword,TimeSpeed}
- * restores) are linked since W6-CYCLE-CHEATS (#1236, ship__Enh_registrars), and
- * the Bottle Content, Razor Sword and Time Speed restores have MM rows on SoH's
- * Quality of Life > Time of Day. The razor-sword hook is forced on for rando
- * (`CVAR || IS_RANDO`), which retired #1215's inline port in OnCycleSave.cpp.
+ * plus the DoNotReset{Rupees,Consumables,BottleContent,RazorSword,TimeSpeed,
+ * Chateau,ScarecrowSong} restores) are linked through `ship__Enh_registrars`,
+ * and the Bottle Content, Razor Sword, Time Speed, Chateau Status and
+ * Scarecrow's Song restores have MM rows on SoH's Quality of Life > Time of
+ * Day. The razor-sword hook is forced on for rando (`CVAR || IS_RANDO`), which
+ * retired #1215's inline port in OnCycleSave.cpp.
  * The Rupees and Consumables restores are held off in the single exe
  * (EndOfCycle.cpp): MM_RegisterSharedResourceCycleHooks below keeps the shared
  * rupees and ammo in every world, and the MM-local counts follow the frozen
@@ -5441,12 +5442,12 @@ extern "C" void MM_GameHooks_ExecuteOnBossDefeated(s16 actorId) {
  * entry. Both call sites already pass a non-NULL one -- MM_Actor_SpawnEntry
  * returns before its call on NULL (#344) -- so this is defence, not a behaviour.
  *
- * WHAT NOW RUNS: the Mayor Argues Until Moonfall option (2Ship #1972,
- * Cycle/MayorArguesUntilMoonfall.cpp), its only registrant, with four id-keyed
- * handlers (En_Muto, En_Baisen, En_Heishi, En_Daiku) armed only while its key is
- * on. The upstream #2010 commit's other half, TingleAlwaysInClockTown.cpp, is an
- * enhancement this tree does not carry. With the key off the registry is empty
- * and both call sites leave the decoded mask exactly as vanilla computed it.
+ * WHAT NOW RUNS: the Mayor Argues Until Moonfall option (2Ship upstream PR 1972,
+ * Cycle/MayorArguesUntilMoonfall.cpp), with four id-keyed handlers (En_Muto,
+ * En_Baisen, En_Heishi, En_Daiku), and Tingle Always in Clock Town (#1850,
+ * Cycle/TingleAlwaysInClockTown.cpp), keyed on ACTOR_EN_BAL, each armed only
+ * while its key is on. With both keys off the registry is empty and both call
+ * sites leave the decoded mask exactly as vanilla computed it.
  */
 extern "C" void MM_GameHooks_ExecuteOnActorEntryHalfDaysBits(ActorEntry* actorEntry, s32* halfDaysBits) {
     if (actorEntry == NULL) {

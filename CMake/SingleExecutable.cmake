@@ -1665,6 +1665,11 @@ if(BUILD_TESTING)
     # whatever BeginChild returned. Source scan of mod_menu.cpp; ROM-free,
     # display-free.
     redship_add_test(NAME ModMenuChildScope COMMAND redship --test mod-menu-child-scope)
+    # #1848 (slice of #1752): OoT Mod Menu group selection (SoH 5a322418f; Shift
+    # range, including the std::min / std::max lines of 490e13616).
+    # Creates its own ImGui context and drives Click, Ctrl-click, Shift-click and
+    # OoT_ModMenu_DropSelectedHeadless; display-free and ROM-free.
+    redship_add_test(NAME OoTModMenuGroupSelect COMMAND redship --test oot-mod-menu-group-select)
     # #935: libultraship's own Console `set` command (registered by the Console
     # window, so the #930 OoT wrapper does not cover it) fails the command on a
     # value it cannot parse instead of throwing out of Ship::Console::Run and
@@ -1963,6 +1968,12 @@ if(BUILD_TESTING)
     # one; Faster Song Playback leaves a falling song's timer alone. Pure (no
     # display, no ROM).
     redship_add_test(NAME MMOcarinaDive COMMAND redship --test mm-ocarina-dive)
+    # #1843 (2Ship upstream PR 1606, upstream PR 1623): the always-on Fierce Deity
+    # sheaths registrant (GfxPatcher/FierceDeitySheaths.cpp, attributed by registry
+    # content) is present once on OnActorUpdate[ACTOR_PLAYER]; leaves human Link
+    # alone and leaves Fierce Deity sheathDLists unchanged when no mod ships the
+    # custom display lists. Pure (no display, no ROM).
+    redship_add_test(NAME MMFierceDeitySheaths COMMAND redship --test mm-fierce-deity-sheaths)
     # The entrance -> region cache's registration boundary (#659).
     # Rando::Logic::Regions is filled by eighteen independent ShipInit
     # registrars whose order is link order, and the cache inside
@@ -2102,6 +2113,10 @@ if(BUILD_TESTING)
     # decodePlayerNameInput (debugSaveEditor.cpp) in all three name languages.
     # Display-free and ROM-free.
     redship_add_test(NAME OoTSaveEditorNameInput COMMAND redship --test oot-save-editor-name-input)
+    # #1848 (slice of #1752): Save Editor player state flag widths and 13 renamed
+    # entries matching PLAYER_STATE1_* / PLAYER_STATE2_* (SoH 4c04c7615).
+    # Display-free and ROM-free.
+    redship_add_test(NAME OoTSaveEditorStateNames COMMAND redship --test oot-save-editor-state-names)
 
     # #999: the Check Tracker's Available Checks prices an unidentified shop, scrub
     # or merchant slot at GetMinimumPrice, and for a Range price setting that must
@@ -2157,6 +2172,13 @@ if(BUILD_TESTING)
     # refused; and the GELDB labels read "Gerudo Thief". Display-free and
     # ROM-free.
     redship_add_test(NAME OoTDarkLinkFixes COMMAND redship --test oot-dark-link-fixes)
+
+    # Backport #1852 (SoH b35883e1f, upstream PR 6327; ccdd8e63f, upstream PR 6395):
+    # Enemy randomizer hooks replace OoT_Actor_Spawn's old canRandomize parameter
+    # via GameInteractor_Should, discarding Lost Woods Octorok spawns and
+    # rewriting Spirit Temple Deku Shield pot params (24597 -> 24067) on a local
+    # copy without mutating ActorEntry. Display-free and ROM-free.
+    redship_add_test(NAME OoTEnemyRandoCleanup COMMAND redship --test oot-enemy-rando-cleanup)
 
     # Backport #1753 (SoH 236c9c81f #6968, 5c55c01c6 #6969, cca66cdc5 #6972):
     # the Bombchu Bowling, frogs' Ocarina game and Shooting Gallery options
@@ -5071,6 +5093,14 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # the seed's Razor Sword, equipped or stolen, through the same headless reset; a
     # vanilla file still drops it to the Kokiri Sword. ROM-free (default tier).
     redship_add_test(NAME MMCycleRazorSword COMMAND redship --test mm-cycle-razor-sword)
+    # #1850 (tracker #1755): the three backported Time Cycle options (Do Not Reset
+    # Chateau Status, Do Not Reset Scarecrow's Song, Tingle Always in Clock Town).
+    # Runs the Razor control first before any option key drive so "IS_RANDO" in
+    # EndOfCycle.cpp's Before list is proven, then drives each key through CVar +
+    # ShipInit over headless Sram_SaveEndOfCycle, OnSaveLoad and
+    # OnActorEntryHalfDaysBits. ROM-free (default tier);
+    # games/mm/2s2h/mm_cycle_options_1755_test.cpp.
+    redship_add_test(NAME MMCycleOptions1755 COMMAND redship --test mm-cycle-options-1755)
     redship_add_test(NAME MMKeepItemsResetFrozen COMMAND redship --test mm-keep-items-reset-frozen)
 
     # #770: two OoT actor Destroys write the save on ANY exit from their scene

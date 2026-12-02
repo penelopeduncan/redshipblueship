@@ -173,6 +173,10 @@ int MM_KeepItemsResetFrozen_Run(void);
 // mm-cycle-razor-sword (#1215, same file): the rando's cycle-save path keeps the
 // seed's Razor Sword (equipped or stolen) through the three-day reset.
 int MM_CycleRazorSword_Run(void);
+// #1850 (tracker #1755, games/mm/2s2h/mm_cycle_options_1755_test.cpp): Do Not Reset
+// Chateau Status, Do Not Reset Scarecrow's Song, and Tingle Always in Clock Town.
+// Needs the display-free shared Context bring-up (no MM InitAll). Return 0 on pass.
+int MM_CycleOptions1755_RunHeadless(void);
 // The cross-game arrival IS MM's intro event (#654, operator ruling 2026-09-16;
 // games/mm/2s2h/mm_combo_first_cycle_test.cpp). Vanilla MM proxies "the intro
 // has not happened yet" off "no Ocarina of Time" and degrades Termina Field to
@@ -471,6 +475,11 @@ int MM_TingleMapDisplay_RunHeadless(void);
 // frames, and Faster Song Playback leaves a falling song alone. Needs the
 // display-free shared bring-up first (it runs MM_Rando_Init). Return 0 on pass.
 int MM_OcarinaDive_RunHeadless(void);
+// #1843 (games/mm/2s2h/mm_fierce_deity_sheaths_test.cpp, 2Ship upstream PR 1606 /
+// upstream PR 1623): the always-on Fierce Deity sheaths registrant is linked and leaves
+// human Link and unmodded Fierce Deity sheathDLists unchanged. Needs the display-free
+// shared bring-up first (it runs MM_Rando_Init). Return 0 on pass.
+int MM_FierceDeitySheaths_RunHeadless(void);
 // The curated MM enhancement keys' liveness evidence
 // (games/mm/2s2h/mm_enhancement_toggles_test.cpp, #682): the EVIDENCE half of the
 // pair above, MM-side because the registries are. Per key: exactly one
@@ -653,6 +662,10 @@ int RandoTest_EntrancePinGenerated(void);
 // game's PAL or NTSC encoding (spaces from the first NUL on) and shows a stored name as its text. ROM-free
 // and display-free; body in games/oot/soh/oot_save_editor_name_input_test.cpp. Return 0 on pass.
 int OoTTest_SaveEditorNameInput(void);
+// #1848 (slice of #1752): Mod Menu group selection/drop and Save Editor state flag names;
+// ROM-free and display-free, body in games/oot/soh/oot_dev_tools_1752_test.cpp. Return 0 on pass.
+int OoTTest_ModMenuGroupSelect(void);
+int OoTTest_SaveEditorStateNames(void);
 // #999: a Range price setting's tracker minimum is min(range 1, range 2) * 5 in
 // either slider order. ROM-free and display-free; body in
 // games/oot/soh/oot_price_range_test.cpp. Return 0 on pass.
@@ -1773,6 +1786,16 @@ static TestResult Test_OoTSaveEditorNameInput(void) {
     return OoTTest_SaveEditorNameInput() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// #1848 (slice of #1752, see the extern decls above). Thin wrappers over the C entry points in
+// games/oot/soh/oot_dev_tools_1752_test.cpp. Display-free and ROM-free.
+static TestResult Test_OoTModMenuGroupSelect(void) {
+    return OoTTest_ModMenuGroupSelect() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+static TestResult Test_OoTSaveEditorStateNames(void) {
+    return OoTTest_SaveEditorStateNames() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // #999 (see the extern decl above). Thin wrapper over the C entry point in
 // games/oot/soh/oot_price_range_test.cpp. Display-free and ROM-free.
 static TestResult Test_OoTPriceRangeMinimum(void) {
@@ -1938,6 +1961,16 @@ static TestResult Test_OoTDarkLinkFixes(void) {
         return TEST_FAIL;
     }
     return OoT_DarkLinkFixes_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+extern "C" int OoT_EnemyRandoCleanup_RunHeadless(void);
+static TestResult Test_OoTEnemyRandoCleanup(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_EnemyRandoCleanup_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
 // Backport #1753 (SoH 236c9c81f, 5c55c01c6, cca66cdc5): the Bombchu Bowling, frogs' Ocarina game and Shooting
@@ -2320,6 +2353,16 @@ static TestResult Test_MMCycleRazorSword(void) {
         return TEST_FAIL;
     }
     return MM_CycleRazorSword_Run() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// #1850 (tracker #1755): three backported Time Cycle options (display-free shared Context bring-up).
+static TestResult Test_MMCycleOptions1755(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return MM_CycleOptions1755_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
 static TestResult Test_MMKeepItemsResetFrozen(void) {
@@ -8545,6 +8588,21 @@ static TestResult Test_MMOcarinaDive(void) {
     return MM_OcarinaDive_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// #1843: Fierce Deity sheaths modding hook. Same display-free bring-up as mm-ocarina-dive.
+static TestResult Test_MMFierceDeitySheaths(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    if (OoT_InitSharedContextSubsystems() != 0) {
+        printf("[TEST] FAIL: shared bring-up reported failure\n");
+        return TEST_FAIL;
+    }
+
+    return MM_FierceDeitySheaths_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // #682's evidence half. Same display-free shared bring-up and the same reason as
 // mm-clock-shuffle-songs: it drives MM's registrars through CVarSetInteger +
 // MM_ShipInit_OnCVarChanged, and reads the Ship::Context singleton's
@@ -11883,6 +11941,12 @@ const TestDescriptor gTests[] = {
     // BeginChild returned. Source scan; display-free, ROM-free.
     { "mod-menu-child-scope", "Mod menu Enabled Mods child ends outside its BeginChild branch (2Ship #1753)",
       Test_ModMenuChildScope },
+    // #1848 (slice of #1752): Mod Menu group selection and drop reorder (SoH 5a322418f; Shift range, including the
+    // std::min / std::max lines of 490e13616). Display-free (creates/destroys its own ImGui context) and ROM-free.
+    { "oot-mod-menu-group-select",
+      "Mod menu Enabled Mods click, Ctrl-click, Shift range (including the std::min / std::max lines of 490e13616) "
+      "and group drop reorder (SoH 5a322418f)",
+      Test_OoTModMenuGroupSelect },
     // #935: libultraship's own `set` command fails on a value it cannot parse instead of ending the process.
     // Display-free, ROM-free.
     { "console-set-parse-guard",
@@ -12040,6 +12104,11 @@ const TestDescriptor gTests[] = {
     { "mm-ocarina-dive",
       "MM's ocarina dive: two grace frames while hovering, no faster song while falling (2Ship #1842)",
       Test_MMOcarinaDive },
+    // #1843. After mm-registrar-coverage for the same reason as mm-ocarina-dive
+    // (it runs MM_Rando_Init); restores the stand-in's fields.
+    { "mm-fierce-deity-sheaths",
+      "MM's Fierce Deity sheaths hook is registered once and leaves unmodded sheathDLists unchanged (#1843)",
+      Test_MMFierceDeitySheaths },
     // The two MM resume-contract tests below mutate process-global state
     // (mm-resume-arena re-inits the MM system arena + heaps; mm-startup-restore
     // scribbles and re-zeroes the unified gSaveContext). Both clean up after
@@ -12177,6 +12246,12 @@ const TestDescriptor gTests[] = {
       "The Save Editor's player-name text box stores and shows the name in the game's encoding (SoH #6474, "
       "#7383)",
       Test_OoTSaveEditorNameInput },
+    // #1848 (slice of #1752): Save Editor player state flag widths and 13 renamed entries (SoH 4c04c7615).
+    // Display-free and ROM-free.
+    { "oot-save-editor-state-names",
+      "Save Editor player state flag lists have expected widths and match PLAYER_STATE1_*/PLAYER_STATE2_* names "
+      "(SoH 4c04c7615)",
+      Test_OoTSaveEditorStateNames },
     // #999: display-free and ROM-free; sets the three price families' own options in
     // a fresh rando Context and touches nothing else.
     { "oot-price-range-minimum",
@@ -12216,6 +12291,12 @@ const TestDescriptor gTests[] = {
       "enemy randomizer, Crowd Control or Sail is on and only then, Link is never refused, and the Gerudo Fighter "
       "labels read Gerudo Thief (SoH #7054, #7272)",
       Test_OoTDarkLinkFixes },
+    // Backport #1852: display-free and ROM-free; restores RandomizedEnemies,
+    // BetterDebugWarpScreenMQMode, OoT_gPlayState, gGameInfo, ZeldaArena, ActorDB and game.
+    { "oot-enemy-rando-cleanup",
+      "Enemy rando GameInteractor_Should hooks replace canRandomize, discard Lost Woods Octorok, and rewrite Spirit "
+      "Temple pot params without mutating ActorEntry (SoH b35883e1f, upstream PR 6327; ccdd8e63f, upstream PR 6395)",
+      Test_OoTEnemyRandoCleanup },
     // Backport #1753: display-free and ROM-free; restores the thirteen option
     // CVars (cleared, never stored, when unset), OoT_gPlayState, the age, the
     // frog pointers, the hooks and the current game.
@@ -13421,6 +13502,10 @@ const TestDescriptor gTests[] = {
       "A rando file keeps the seed's Razor Sword through the three-day reset, equipped or stolen by Takkuri; a "
       "vanilla file drops it to the Kokiri Sword (#1215)",
       Test_MMCycleRazorSword },
+    { "mm-cycle-options-1755",
+      "MM Time Cycle options (Do Not Reset Chateau Status, Do Not Reset Scarecrow's Song, Tingle Always in Clock "
+      "Town) and EndOfCycle Before snapshot (#1850)",
+      Test_MMCycleOptions1755 },
     { "mm-keep-items-reset-frozen",
       "Keep Items on Cycle Reset freezes into the combo record at creation, moves MM's profile stamp only when on, "
       "and is kept by the file-create invalidation, a seed package, a .redsave and the load-time restore (#1175)",

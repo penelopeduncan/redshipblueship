@@ -54,7 +54,7 @@ void OoT_OceffStorm_Init(Actor* thisx, PlayState* play) {
         this->actor.draw = OoT_OceffStorm_Draw2;
     } else {
         OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_EN_OKARINA_EFFECT, this->actor.world.pos.x,
-                    this->actor.world.pos.y - 30.0f, this->actor.world.pos.z, 0, 0, 0, 1, true);
+                    this->actor.world.pos.y - 30.0f, this->actor.world.pos.z, 0, 0, 0, 1);
     }
 }
 
