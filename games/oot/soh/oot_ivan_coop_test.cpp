@@ -1,9 +1,10 @@
 /**
  * @file oot_ivan_coop_test.cpp
- * ROM-free, display-free lock for #1847 (slice of #1751): Ivan the Fairy
- * ShipInit hook registration, immediate despawn when toggled off (SoH
- * 1c58bcc3e, upstream PR 6707), and far pot/crate distance patching and clamp
- * in ShouldActorUpdate (SoH 65ffd5445, upstream PR 6768).
+ * ROM-free, display-free lock for #1847 and #1882 (slice of #1751): Ivan the
+ * Fairy ShipInit hook registration, immediate despawn when toggled off (SoH
+ * 1c58bcc3e, upstream PR 6707), far pot/crate distance patching and clamp in
+ * ShouldActorUpdate (SoH 65ffd5445, upstream PR 6768), and lazy ActorDB
+ * registration on first spawn (SoH b09c0733e, upstream PR 6815).
  *
  * Default-tier row `oot-ivan-coop` (CTest OoTIvanCoop), dispatch in
  * src/common/test_runner.cpp.
@@ -13,8 +14,10 @@
 
 // At file scope, not inside an extern "C" block: z64.h includes <memory> under C++.
 #include <z64.h>
+#include "variables.h"
 
 #include "context.h"
+#include "soh/ActorDB.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 #include "soh/ShipInit.hpp"
@@ -28,7 +31,7 @@
 
 extern "C" {
 extern PlayState* OoT_gPlayState;
-extern s16 gEnPartnerId;
+extern int gMapLoading;
 }
 
 namespace {
@@ -42,12 +45,15 @@ namespace {
     } while (0)
 
 const char* const kIvanKey = CVAR_ENHANCEMENT("IvanCoopModeEnabled");
+const char* const kRandomizedEnemiesKey = CVAR_ENHANCEMENT("RandomizedEnemies");
 constexpr int kUnset = INT_MIN;
 
 PlayState sPlay;
 Player sPlayer;
 Actor sIvan;
 Actor sTarget;
+GameInfo sGameInfo;
+s16 sIvanId = -1;
 
 void IvanCoopNoopUpdate(Actor* actor, PlayState* play) {
     (void)actor;
@@ -92,7 +98,7 @@ void ResetFixtures() {
     sPlay.actorCtx.actorLists[ACTORCAT_PLAYER].head = &sPlayer.actor;
     sPlay.actorCtx.actorLists[ACTORCAT_PLAYER].length = 1;
 
-    sIvan.id = gEnPartnerId;
+    sIvan.id = sIvanId;
     sIvan.category = ACTORCAT_ITEMACTION;
     sIvan.update = IvanCoopNoopUpdate;
     sPlay.actorCtx.actorLists[ACTORCAT_ITEMACTION].head = &sIvan;
@@ -108,6 +114,39 @@ int RunLegs(void) {
     IC_ASSERT(CountIvanSites("*") == 1, "(0): expected 1 IvanCoop.cpp registrar under \"*\"");
     IC_ASSERT(CountIvanSites(kIvanKey) == 1, "(0): expected 1 IvanCoop.cpp registrar under IvanCoopModeEnabled");
     printf("[TEST] (0) registrars present under \"*\" and key\n");
+
+    // (R1) Lazy, not eager: En_Partner is absent before Ivan's first spawn and kill path does not add it.
+    ResetFixtures();
+    sPlay.actorCtx.actorLists[ACTORCAT_ITEMACTION].head = nullptr;
+    sPlay.actorCtx.actorLists[ACTORCAT_ITEMACTION].length = 0;
+    CVarClear(kIvanKey);
+    RunIvanSites(kIvanKey);
+    IC_ASSERT(ActorDB::Instance->RetrieveId("En_Partner") == -1,
+              "(R1): En_Partner registered eagerly while key was cleared");
+    printf("[TEST] (R1) En_Partner absent before first spawn\n");
+
+    // (R2) First spawn registers En_Partner in ActorDB with ACTORCAT_ITEMACTION and stops safely in OoT_Actor_Spawn.
+    CVarSetInteger(kIvanKey, 1);
+    RunIvanSites(kIvanKey);
+    const int registeredId = ActorDB::Instance->RetrieveId("En_Partner");
+    IC_ASSERT(registeredId >= 0, "(R2): En_Partner not registered on first spawn");
+    const ActorDB::Entry& registeredEntry = ActorDB::Instance->RetrieveEntry(registeredId);
+    IC_ASSERT(registeredEntry.entry.valid != 0, "(R2): registered En_Partner entry is invalid");
+    IC_ASSERT(registeredEntry.entry.category == ACTORCAT_ITEMACTION,
+              "(R2): registered En_Partner category is not ACTORCAT_ITEMACTION");
+    IC_ASSERT(sPlay.actorCtx.actorLists[ACTORCAT_ITEMACTION].head == nullptr,
+              "(R2): unexpected actor spawned with empty objectCtx");
+    const int entryCountAfterR2 = ActorDB::Instance->GetEntryCount();
+    printf("[TEST] (R2) lazy ActorDB registration id=%d count=%d\n", registeredId, entryCountAfterR2);
+
+    // (R3) Registered once: re-arming again leaves entry count and En_Partner id unchanged.
+    RunIvanSites(kIvanKey);
+    IC_ASSERT(ActorDB::Instance->GetEntryCount() == entryCountAfterR2,
+              "(R3): ActorDB entry count changed on second spawn");
+    IC_ASSERT(ActorDB::Instance->RetrieveId("En_Partner") == registeredId,
+              "(R3): En_Partner id changed on second spawn");
+    sIvanId = static_cast<s16>(registeredId);
+    printf("[TEST] (R3) registered once (id=%d, count=%d)\n", registeredId, entryCountAfterR2);
 
     // (1) Off removes Ivan at once (1c58bcc3e).
     ResetFixtures();
@@ -199,6 +238,20 @@ extern "C" int OoT_IvanCoop_RunHeadless(void) {
 
     const int savedKey = CVarGetInteger(kIvanKey, kUnset);
     PlayState* const savedPlayState = OoT_gPlayState;
+    const int savedRandEnemies = CVarGetInteger(kRandomizedEnemiesKey, kUnset);
+    const int savedMapLoading = gMapLoading;
+    GameInfo* const savedGameInfo = gGameInfo;
+    bool ownsActorDB = false;
+    if (ActorDB::Instance == nullptr) {
+        ActorDB::Instance = new ActorDB();
+        ownsActorDB = true;
+    }
+
+    memset(&sGameInfo, 0, sizeof(sGameInfo));
+    gGameInfo = &sGameInfo;
+    gMapLoading = 1;
+    CVarClear(kRandomizedEnemiesKey);
+    sIvanId = -1;
 
     OoT_gPlayState = &sPlay;
     const int rc = RunLegs();
@@ -212,6 +265,18 @@ extern "C" int OoT_IvanCoop_RunHeadless(void) {
     RunIvanSites(kIvanKey);
     OoT_gPlayState = savedPlayState;
     Context_SetCurrentGame(prevGame);
+
+    if (savedRandEnemies == kUnset) {
+        CVarClear(kRandomizedEnemiesKey);
+    } else {
+        CVarSetInteger(kRandomizedEnemiesKey, savedRandEnemies);
+    }
+    gMapLoading = savedMapLoading;
+    gGameInfo = savedGameInfo;
+    if (ownsActorDB) {
+        delete ActorDB::Instance;
+        ActorDB::Instance = nullptr;
+    }
 
     if (rc == 0) {
         printf("[TEST] PASS: oot-ivan-coop\n");
