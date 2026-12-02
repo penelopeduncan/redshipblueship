@@ -460,17 +460,18 @@ TestResult MMChildWalletGate_Run(void) {
                    "the checkout's sources could not be read (RSBS_SOURCE_DIR)");
         // The per-frame pin sits before the drain, so the drain and VB_DISCARD_EXCESS_RUPEES never run gated.
         const std::string update = CwgdBody(param, "void MM_Interface_Update(PlayState* play) {");
-        CWGD_CHECK(CwgdBefore(update, "if (MM_Combo_WalletGated()) {", "if (gSaveContext.rupeeAccumulator != 0) {") &&
-                       CwgdBefore(update, "gSaveContext.save.saveInfo.playerData.rupees = 0;",
-                                  "if (gSaveContext.rupeeAccumulator != 0) {"),
-                   "MM_Interface_Update does not pin rupees at 0 before the accumulator drain while gated");
+        CWGD_CHECK(
+            CwgdBefore(update, "if (MM_Combo_WalletGated() != 0) {", "if (gSaveContext.rupeeAccumulator != 0) {") &&
+                CwgdBefore(update, "gSaveContext.save.saveInfo.playerData.rupees = 0;",
+                           "if (gSaveContext.rupeeAccumulator != 0) {"),
+            "MM_Interface_Update does not pin rupees at 0 before the accumulator drain while gated");
         // The counter: the icon and the digits are hidden while gated.
         const std::string draw = CwgdBody(param, "void MM_Interface_Draw(PlayState* play) {");
         CWGD_CHECK(CwgdBefore(draw, "if (!MM_Combo_WalletGated()) {", "gRupeeCounterIconTex") &&
                        CwgdBefore(draw, "if (MM_Combo_WalletGated()) {", "sp2CE < sp2C8"),
                    "MM_Interface_Draw does not hide the rupee icon and digits while gated");
         CWGD_CHECK(CwgdBefore(CwgdBody(exports, "static void MM_HarvestSharedRupees(void) {"),
-                              "(int32_t)MM_Combo_RupeeCapacity()", "Combo_HarvestSharedResource(GAME_MM"),
+                              "walletCap = MM_Combo_RupeeCapacity();", "Combo_HarvestSharedResource(GAME_MM"),
                    "MM_HarvestSharedRupees does not cap with MM_Combo_RupeeCapacity");
         CWGD_CHECK(CwgdBefore(CwgdBody(exports, "static void MM_FillWalletAfterStep(s32 tierBefore) {"),
                               "MM_Combo_WalletGated() != 0", "rupeeAccumulator = (s16)fill;"),

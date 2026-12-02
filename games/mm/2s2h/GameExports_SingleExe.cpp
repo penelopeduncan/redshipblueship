@@ -6823,7 +6823,7 @@ static uint16_t MM_SharedKindCap(uint8_t kind) {
 static void MM_HarvestSharedRupees(void) {
     // #1702 C3: 0 while MM holds no wallet, so a pending rupee is dropped, never
     // harvested into the pool.
-    const int32_t walletCap = (int32_t)MM_Combo_RupeeCapacity();
+    const int32_t walletCap = MM_Combo_RupeeCapacity();
     int32_t liveRupees = (int32_t)gSaveContext.save.saveInfo.playerData.rupees + (int32_t)gSaveContext.rupeeAccumulator;
     if (liveRupees < 0) {
         liveRupees = 0;

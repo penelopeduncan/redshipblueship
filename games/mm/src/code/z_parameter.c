@@ -9751,7 +9751,7 @@ void MM_Interface_Update(PlayState* play) {
     // frame (the twin of SoH's pin, hook_handlers.cpp): a pending accumulator is
     // dropped before the drain below can count it or ask VB_DISCARD_EXCESS_RUPEES
     // (Auto Bank Deposit), so nothing reaches the count or the bank.
-    if (MM_Combo_WalletGated()) {
+    if (MM_Combo_WalletGated() != 0) {
         gSaveContext.save.saveInfo.playerData.rupees = 0;
         gSaveContext.rupeeAccumulator = 0;
     }
