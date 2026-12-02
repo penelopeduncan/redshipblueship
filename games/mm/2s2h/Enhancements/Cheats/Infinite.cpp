@@ -35,16 +35,22 @@ static RegisterShipInitFunc magicInitFunc(
     },
     { "gCheats.InfiniteMagic" });
 
+// The rupees Infinite Money holds. The conditional lives here, outside the COND_HOOK
+// argument list: MSVC rejects a preprocessor directive inside a macro call (C2121).
+static s16 MM_InfiniteMoney_RupeeTarget() {
+#ifdef RSBS_SINGLE_EXECUTABLE
+    // #1702 C3: none while Majora's Mask holds no wallet.
+    return (s16)MM_Combo_RupeeCapacity();
+#else
+    return CUR_CAPACITY(UPG_WALLET);
+#endif
+}
+
 static RegisterShipInitFunc rupeesInitFunc(
     []() {
         COND_HOOK(OnGameStateUpdate, CVarGetInteger("gCheats.InfiniteMoney", 0), []() {
             RSBS_SINGLE_EXE_REQUIRE(MM_gPlayState != NULL);
-#ifdef RSBS_SINGLE_EXECUTABLE
-            // #1702 C3: none while Majora's Mask holds no wallet.
-            gSaveContext.save.saveInfo.playerData.rupees = (s16)MM_Combo_RupeeCapacity();
-#else
-            gSaveContext.save.saveInfo.playerData.rupees = CUR_CAPACITY(UPG_WALLET);
-#endif
+            gSaveContext.save.saveInfo.playerData.rupees = MM_InfiniteMoney_RupeeTarget();
         });
     },
     { "gCheats.InfiniteMoney" });

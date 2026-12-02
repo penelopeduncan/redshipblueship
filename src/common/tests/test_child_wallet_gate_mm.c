@@ -516,11 +516,18 @@ TestResult MMChildWalletGate_Run(void) {
         CWGD_CHECK(CwgdBefore(CwgdBody(exports, "extern \"C\" void MM_RegisterSharedResourceCycleHooks(void) {"),
                               "(int32_t)MM_Combo_RupeeCapacity()", "sPreCycleRupees = (s16)settled;"),
                    "the Song of Time snapshot does not cap with MM_Combo_RupeeCapacity");
-        CWGD_CHECK(CwgdBefore(CwgdBody(faster, "void MM_RegisterFasterRupeeAccumulator() {"),
-                              "(s16)MM_Combo_RupeeCapacity()", "gSaveContext.rupeeAccumulator -= amount;"),
+        // Both read the capacity through a file-static helper (the #ifdef cannot sit inside the
+        // COND_HOOK argument list on MSVC): the helper returns it, and the hook uses the helper.
+        CWGD_CHECK(CwgdBefore(CwgdBody(faster, "static s16 MM_FasterRupeeAccumulator_Capacity() {"),
+                              "return (s16)MM_Combo_RupeeCapacity();", nullptr) &&
+                       CwgdBefore(CwgdBody(faster, "void MM_RegisterFasterRupeeAccumulator() {"),
+                                  "s16 capacity = MM_FasterRupeeAccumulator_Capacity();",
+                                  "gSaveContext.rupeeAccumulator -= amount;"),
                    "Faster Rupee Accumulator does not cap with MM_Combo_RupeeCapacity");
-        CWGD_CHECK(CwgdBefore(CwgdBetween(infinite, "rupeesInitFunc(", "consumeablesInitFunc("),
-                              "(s16)MM_Combo_RupeeCapacity()", nullptr),
+        CWGD_CHECK(CwgdBefore(CwgdBody(infinite, "static s16 MM_InfiniteMoney_RupeeTarget() {"),
+                              "return (s16)MM_Combo_RupeeCapacity();", nullptr) &&
+                       CwgdBefore(CwgdBetween(infinite, "rupeesInitFunc(", "consumeablesInitFunc("),
+                                  "playerData.rupees = MM_InfiniteMoney_RupeeTarget();", nullptr),
                    "Infinite Money does not cap with MM_Combo_RupeeCapacity");
         CWGD_CHECK(CwgdBefore(CwgdBody(bank, "static void HandleWalletOverflow() {"), "if (MM_Combo_WalletGated()) {",
                               "HS_SET_BANK_RUPEES("),
