@@ -28,6 +28,9 @@
  *   4. RTA timing, complete, both a Ganon and a hunt timestamp: the total time
  *      is the hunt's; with no hunt timestamp it is Ganon's; with RTA timing off
  *      it is the frame timers'.
+ *   5. SoH 9d81cb03c, upstream PR 7299: SaveStats reads the passed snapshot
+ *      rather than gSaveContext, and SaveManager::SaveFunc takes const
+ *      SaveContext&.
  */
 
 #ifdef RSBS_SINGLE_EXECUTABLE
@@ -44,10 +47,13 @@ extern "C" {
 #include <cstdio>
 #include <cstring>
 #include <memory>
+#include <type_traits>
 
 // soh/Enhancements/gameplaystats.cpp (C++ linkage): the "sohStats" section's
 // save and version-1 load functions, as InitStatTracker registers them.
 void SaveStats(const SaveContext& saveContext, int sectionID, bool fullSave);
+static_assert(std::is_same_v<SaveManager::SaveFunc, void (*)(const SaveContext&, int, bool)>,
+              "SaveManager::SaveFunc must take const SaveContext&");
 void LoadStatsVersion1();
 
 namespace {
@@ -127,6 +133,19 @@ extern "C" int OoT_GameplayStats_RunHeadless(void) {
     Expect(both == 700, "leg 4: with both timestamps the total time is not the finished hunt's (700)");
     Expect(ganonOnly == 500, "leg 4: with no hunt timestamp the total time is not Ganon's (500)");
     Expect(frames == 30, "leg 4: with RTA timing off the total time is not playTimer / 2 + pauseTimer / 3 (30)");
+
+    // Leg 5 (SoH 9d81cb03c, upstream PR 7299): SaveStats reads the passed snapshot rather than gSaveContext.
+    gSaveContext.ship.stats.heartPieces = 3;
+    gSaveContext.ship.stats.heartContainers = 2;
+    std::unique_ptr<SaveContext> snap(new SaveContext);
+    memset(snap.get(), 0, sizeof(SaveContext));
+    snap->ship.stats.heartPieces = 7;
+    snap->ship.stats.heartContainers = 5;
+    const nlohmann::json section = SaveManager::Instance->TestSaveSectionToJson(SaveStats, snap.get());
+    Expect(section.value("heartPieces", -1) == 7, "leg 5: SaveStats did not write the snapshot's heartPieces (7)");
+    Expect(section.value("heartContainers", -1) == 5,
+           "leg 5: SaveStats did not write the snapshot's heartContainers (5)");
+    Expect(gSaveContext.ship.stats.heartPieces == 3, "leg 5: SaveStats mutated gSaveContext.ship.stats.heartPieces");
 
     memcpy(&gSaveContext, saveBefore.get(), sizeof(SaveContext));
     printf("[TEST] oot-gameplay-stats: %s (%d failure(s))\n", gFailures == 0 ? "PASS" : "FAIL", gFailures);
