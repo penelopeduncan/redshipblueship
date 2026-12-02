@@ -899,8 +899,8 @@ void SaveManager::LoadRandomizer() {
 #endif
 }
 
-void SaveManager::SaveRandomizer(SaveContext* saveContext, int sectionID, bool fullSave) {
-    if (saveContext->ship.quest.id != QUEST_RANDOMIZER) {
+void SaveManager::SaveRandomizer(const SaveContext& saveContext, int sectionID, bool fullSave) {
+    if (saveContext.ship.quest.id != QUEST_RANDOMIZER) {
         return;
     }
 
@@ -1041,38 +1041,38 @@ void SaveManager::SaveRandomizer(SaveContext* saveContext, int sectionID, bool f
     });
 
     SaveManager::Instance->SaveData("triforcePiecesCollected",
-                                    saveContext->ship.quest.data.randomizer.triforcePiecesCollected);
-    SaveManager::Instance->SaveData("bombchuUpgradeLevel", saveContext->ship.quest.data.randomizer.bombchuUpgradeLevel);
-    SaveManager::Instance->SaveData("silverShadowBlades", saveContext->ship.quest.data.randomizer.silverShadowBlades);
-    SaveManager::Instance->SaveData("silverShadowPit", saveContext->ship.quest.data.randomizer.silverShadowPit);
-    SaveManager::Instance->SaveData("silverShadowSpikes", saveContext->ship.quest.data.randomizer.silverShadowSpikes);
-    SaveManager::Instance->SaveData("silverSpiritChild", saveContext->ship.quest.data.randomizer.silverSpiritChild);
-    SaveManager::Instance->SaveData("silverSpiritSun", saveContext->ship.quest.data.randomizer.silverSpiritSun);
+                                    saveContext.ship.quest.data.randomizer.triforcePiecesCollected);
+    SaveManager::Instance->SaveData("bombchuUpgradeLevel", saveContext.ship.quest.data.randomizer.bombchuUpgradeLevel);
+    SaveManager::Instance->SaveData("silverShadowBlades", saveContext.ship.quest.data.randomizer.silverShadowBlades);
+    SaveManager::Instance->SaveData("silverShadowPit", saveContext.ship.quest.data.randomizer.silverShadowPit);
+    SaveManager::Instance->SaveData("silverShadowSpikes", saveContext.ship.quest.data.randomizer.silverShadowSpikes);
+    SaveManager::Instance->SaveData("silverSpiritChild", saveContext.ship.quest.data.randomizer.silverSpiritChild);
+    SaveManager::Instance->SaveData("silverSpiritSun", saveContext.ship.quest.data.randomizer.silverSpiritSun);
     SaveManager::Instance->SaveData("silverSpiritBoulders",
-                                    saveContext->ship.quest.data.randomizer.silverSpiritBoulders);
-    SaveManager::Instance->SaveData("silverBotw", saveContext->ship.quest.data.randomizer.silverBotw);
+                                    saveContext.ship.quest.data.randomizer.silverSpiritBoulders);
+    SaveManager::Instance->SaveData("silverBotw", saveContext.ship.quest.data.randomizer.silverBotw);
     SaveManager::Instance->SaveData("silverIceCavernBlades",
-                                    saveContext->ship.quest.data.randomizer.silverIceCavernBlades);
+                                    saveContext.ship.quest.data.randomizer.silverIceCavernBlades);
     SaveManager::Instance->SaveData("silverIceCavernBlock",
-                                    saveContext->ship.quest.data.randomizer.silverIceCavernBlock);
-    SaveManager::Instance->SaveData("silverGtgSlope", saveContext->ship.quest.data.randomizer.silverGtgSlope);
-    SaveManager::Instance->SaveData("silverGtgLava", saveContext->ship.quest.data.randomizer.silverGtgLava);
-    SaveManager::Instance->SaveData("silverGtgWater", saveContext->ship.quest.data.randomizer.silverGtgWater);
-    SaveManager::Instance->SaveData("silverGanonLight", saveContext->ship.quest.data.randomizer.silverGanonLight);
-    SaveManager::Instance->SaveData("silverGanonForest", saveContext->ship.quest.data.randomizer.silverGanonForest);
-    SaveManager::Instance->SaveData("silverGanonFire", saveContext->ship.quest.data.randomizer.silverGanonFire);
-    SaveManager::Instance->SaveData("silverGanonSpirit", saveContext->ship.quest.data.randomizer.silverGanonSpirit);
+                                    saveContext.ship.quest.data.randomizer.silverIceCavernBlock);
+    SaveManager::Instance->SaveData("silverGtgSlope", saveContext.ship.quest.data.randomizer.silverGtgSlope);
+    SaveManager::Instance->SaveData("silverGtgLava", saveContext.ship.quest.data.randomizer.silverGtgLava);
+    SaveManager::Instance->SaveData("silverGtgWater", saveContext.ship.quest.data.randomizer.silverGtgWater);
+    SaveManager::Instance->SaveData("silverGanonLight", saveContext.ship.quest.data.randomizer.silverGanonLight);
+    SaveManager::Instance->SaveData("silverGanonForest", saveContext.ship.quest.data.randomizer.silverGanonForest);
+    SaveManager::Instance->SaveData("silverGanonFire", saveContext.ship.quest.data.randomizer.silverGanonFire);
+    SaveManager::Instance->SaveData("silverGanonSpirit", saveContext.ship.quest.data.randomizer.silverGanonSpirit);
     SaveManager::Instance->SaveData("silverMqDodongosCavern",
-                                    saveContext->ship.quest.data.randomizer.silverMqDodongosCavern);
+                                    saveContext.ship.quest.data.randomizer.silverMqDodongosCavern);
     SaveManager::Instance->SaveData("silverMqShadowInvisibleBlades",
-                                    saveContext->ship.quest.data.randomizer.silverMqShadowInvisibleBlades);
-    SaveManager::Instance->SaveData("silverMqSpiritLobby", saveContext->ship.quest.data.randomizer.silverMqSpiritLobby);
+                                    saveContext.ship.quest.data.randomizer.silverMqShadowInvisibleBlades);
+    SaveManager::Instance->SaveData("silverMqSpiritLobby", saveContext.ship.quest.data.randomizer.silverMqSpiritLobby);
     SaveManager::Instance->SaveData("silverMqSpiritBigWall",
-                                    saveContext->ship.quest.data.randomizer.silverMqSpiritBigWall);
-    SaveManager::Instance->SaveData("silverMqGanonWater", saveContext->ship.quest.data.randomizer.silverMqGanonWater);
-    SaveManager::Instance->SaveData("silverMqGanonShadow", saveContext->ship.quest.data.randomizer.silverMqGanonShadow);
+                                    saveContext.ship.quest.data.randomizer.silverMqSpiritBigWall);
+    SaveManager::Instance->SaveData("silverMqGanonWater", saveContext.ship.quest.data.randomizer.silverMqGanonWater);
+    SaveManager::Instance->SaveData("silverMqGanonShadow", saveContext.ship.quest.data.randomizer.silverMqGanonShadow);
 
-    SaveManager::Instance->SaveData("pendingIceTrapCount", saveContext->ship.pendingIceTrapCount);
+    SaveManager::Instance->SaveData("pendingIceTrapCount", saveContext.ship.pendingIceTrapCount);
 
     std::shared_ptr<Randomizer> randomizer = OTRGlobals::Instance->gRandomizer;
 
@@ -1999,7 +1999,7 @@ void SaveManager::InitFileMaxed() {
 
 // Threaded SaveFile takes copy of gSaveContext for local unmodified storage
 
-void SaveManager::SaveFileThreaded(int fileNum, SaveContext* saveContext, int sectionID, uint32_t rsbsGeneration,
+void SaveManager::SaveFileThreaded(int fileNum, const SaveContext& saveContext, int sectionID, uint32_t rsbsGeneration,
                                    uint32_t rsbsPairSettingsHash) {
     // RAII, not lock()/unlock(): every statement below can throw (json
     // serialization, std::filesystem::rename, and the OnSaveFile handlers), and
@@ -2066,7 +2066,6 @@ void SaveManager::SaveFileThreaded(int fileNum, SaveContext* saveContext, int se
         if (!saveBlock.contains("sections") || !saveBlock["sections"].contains("base")) {
             SPDLOG_WARN("Skipping section-only save (section {}) for fileNum {}: no base data loaded", sectionID,
                         fileNum);
-            delete saveContext;
             return;
         }
         SaveFuncInfo svi = sectionSaveHandlers.find(sectionID)->second;
@@ -2090,11 +2089,9 @@ void SaveManager::SaveFileThreaded(int fileNum, SaveContext* saveContext, int se
     std::string serialized = saveBlock.dump(1) + "\n";
 
     if (!WriteFileSafely(fileName, tempFile, serialized)) {
-        delete saveContext;
         return;
     }
 
-    delete saveContext;
     InitMeta(fileNum);
     GameInteractor::Instance->ExecuteHooks<GameInteractor::OnSaveFile>(fileNum, sectionID);
     SPDLOG_INFO("Save File Finish - fileNum: {}", fileNum);
@@ -2112,8 +2109,7 @@ void SaveManager::SaveSection(int fileNum, int sectionID, bool threaded) {
         SPDLOG_ERROR("SaveSection: Section ID not registered.");
         return;
     }
-    auto saveContext = new SaveContext;
-    memcpy(saveContext, &gSaveContext, sizeof(gSaveContext));
+    auto saveContext = std::make_shared<SaveContext>(gSaveContext);
 
     // RSBS commit marshalling (#537). This is the GAME THREAD — the same
     // instant SoH just snapshotted gSaveContext for its own worker — so the
@@ -2164,10 +2160,11 @@ void SaveManager::SaveSection(int fileNum, int sectionID, bool threaded) {
     }
 
     if (threaded) {
-        smThreadPool->detach_task(std::bind(&SaveManager::SaveFileThreaded, this, fileNum, saveContext, sectionID,
-                                            rsbsGeneration, rsbsPairSettingsHash));
+        smThreadPool->detach_task([this, fileNum, saveContext, sectionID, rsbsGeneration, rsbsPairSettingsHash] {
+            SaveFileThreaded(fileNum, *saveContext, sectionID, rsbsGeneration, rsbsPairSettingsHash);
+        });
     } else {
-        SaveFileThreaded(fileNum, saveContext, sectionID, rsbsGeneration, rsbsPairSettingsHash);
+        SaveFileThreaded(fileNum, *saveContext, sectionID, rsbsGeneration, rsbsPairSettingsHash);
     }
 }
 
@@ -3264,175 +3261,172 @@ void SaveManager::LoadBaseVersion4() {
 #endif
 }
 
-void SaveManager::SaveBase(SaveContext* saveContext, int sectionID, bool fullSave) {
-    SaveManager::Instance->SaveData("entranceIndex", saveContext->entranceIndex);
-    SaveManager::Instance->SaveData("linkAge", saveContext->linkAge);
-    SaveManager::Instance->SaveData("cutsceneIndex", saveContext->cutsceneIndex);
-    SaveManager::Instance->SaveData("dayTime", saveContext->dayTime);
-    SaveManager::Instance->SaveData("nightFlag", saveContext->nightFlag);
-    SaveManager::Instance->SaveData("totalDays", saveContext->totalDays);
-    SaveManager::Instance->SaveData("bgsDayCount", saveContext->bgsDayCount);
-    SaveManager::Instance->SaveData("deaths", saveContext->deaths);
-    SaveManager::Instance->SaveArray("playerName", ARRAY_COUNT(saveContext->playerName), [&](size_t i) {
-        SaveManager::Instance->SaveData("", saveContext->playerName[i]);
-    });
-    SaveManager::Instance->SaveData("healthCapacity", saveContext->healthCapacity);
-    SaveManager::Instance->SaveData("health", saveContext->health);
-    SaveManager::Instance->SaveData("magicLevel", saveContext->magicLevel);
-    SaveManager::Instance->SaveData("magic", saveContext->magic);
-    SaveManager::Instance->SaveData("rupees", saveContext->rupees);
-    SaveManager::Instance->SaveData("swordHealth", saveContext->swordHealth);
-    SaveManager::Instance->SaveData("naviTimer", saveContext->naviTimer);
-    SaveManager::Instance->SaveData("isMagicAcquired", saveContext->isMagicAcquired);
-    SaveManager::Instance->SaveData("isDoubleMagicAcquired", saveContext->isDoubleMagicAcquired);
-    SaveManager::Instance->SaveData("isDoubleDefenseAcquired", saveContext->isDoubleDefenseAcquired);
-    SaveManager::Instance->SaveData("bgsFlag", saveContext->bgsFlag);
-    SaveManager::Instance->SaveData("ocarinaGameRoundNum", saveContext->ocarinaGameRoundNum);
+void SaveManager::SaveBase(const SaveContext& saveContext, int sectionID, bool fullSave) {
+    SaveManager::Instance->SaveData("entranceIndex", saveContext.entranceIndex);
+    SaveManager::Instance->SaveData("linkAge", saveContext.linkAge);
+    SaveManager::Instance->SaveData("cutsceneIndex", saveContext.cutsceneIndex);
+    SaveManager::Instance->SaveData("dayTime", saveContext.dayTime);
+    SaveManager::Instance->SaveData("nightFlag", saveContext.nightFlag);
+    SaveManager::Instance->SaveData("totalDays", saveContext.totalDays);
+    SaveManager::Instance->SaveData("bgsDayCount", saveContext.bgsDayCount);
+    SaveManager::Instance->SaveData("deaths", saveContext.deaths);
+    SaveManager::Instance->SaveArray("playerName", ARRAY_COUNT(saveContext.playerName),
+                                     [&](size_t i) { SaveManager::Instance->SaveData("", saveContext.playerName[i]); });
+    SaveManager::Instance->SaveData("healthCapacity", saveContext.healthCapacity);
+    SaveManager::Instance->SaveData("health", saveContext.health);
+    SaveManager::Instance->SaveData("magicLevel", saveContext.magicLevel);
+    SaveManager::Instance->SaveData("magic", saveContext.magic);
+    SaveManager::Instance->SaveData("rupees", saveContext.rupees);
+    SaveManager::Instance->SaveData("swordHealth", saveContext.swordHealth);
+    SaveManager::Instance->SaveData("naviTimer", saveContext.naviTimer);
+    SaveManager::Instance->SaveData("isMagicAcquired", saveContext.isMagicAcquired);
+    SaveManager::Instance->SaveData("isDoubleMagicAcquired", saveContext.isDoubleMagicAcquired);
+    SaveManager::Instance->SaveData("isDoubleDefenseAcquired", saveContext.isDoubleDefenseAcquired);
+    SaveManager::Instance->SaveData("bgsFlag", saveContext.bgsFlag);
+    SaveManager::Instance->SaveData("ocarinaGameRoundNum", saveContext.ocarinaGameRoundNum);
     SaveManager::Instance->SaveStruct("childEquips", [&]() {
         SaveManager::Instance->SaveArray(
-            "buttonItems", ARRAY_COUNT(saveContext->childEquips.buttonItems),
-            [&](size_t i) { SaveManager::Instance->SaveData("", saveContext->childEquips.buttonItems[i]); });
+            "buttonItems", ARRAY_COUNT(saveContext.childEquips.buttonItems),
+            [&](size_t i) { SaveManager::Instance->SaveData("", saveContext.childEquips.buttonItems[i]); });
         SaveManager::Instance->SaveArray(
-            "cButtonSlots", ARRAY_COUNT(saveContext->childEquips.cButtonSlots),
-            [&](size_t i) { SaveManager::Instance->SaveData("", saveContext->childEquips.cButtonSlots[i]); });
-        SaveManager::Instance->SaveData("equipment", saveContext->childEquips.equipment);
+            "cButtonSlots", ARRAY_COUNT(saveContext.childEquips.cButtonSlots),
+            [&](size_t i) { SaveManager::Instance->SaveData("", saveContext.childEquips.cButtonSlots[i]); });
+        SaveManager::Instance->SaveData("equipment", saveContext.childEquips.equipment);
     });
     SaveManager::Instance->SaveStruct("adultEquips", [&]() {
         SaveManager::Instance->SaveArray(
-            "buttonItems", ARRAY_COUNT(saveContext->adultEquips.buttonItems),
-            [&](size_t i) { SaveManager::Instance->SaveData("", saveContext->adultEquips.buttonItems[i]); });
+            "buttonItems", ARRAY_COUNT(saveContext.adultEquips.buttonItems),
+            [&](size_t i) { SaveManager::Instance->SaveData("", saveContext.adultEquips.buttonItems[i]); });
         SaveManager::Instance->SaveArray(
-            "cButtonSlots", ARRAY_COUNT(saveContext->adultEquips.cButtonSlots),
-            [&](size_t i) { SaveManager::Instance->SaveData("", saveContext->adultEquips.cButtonSlots[i]); });
-        SaveManager::Instance->SaveData("equipment", saveContext->adultEquips.equipment);
+            "cButtonSlots", ARRAY_COUNT(saveContext.adultEquips.cButtonSlots),
+            [&](size_t i) { SaveManager::Instance->SaveData("", saveContext.adultEquips.cButtonSlots[i]); });
+        SaveManager::Instance->SaveData("equipment", saveContext.adultEquips.equipment);
     });
-    SaveManager::Instance->SaveData("unk_54", saveContext->unk_54);
-    SaveManager::Instance->SaveData("savedSceneNum", saveContext->savedSceneNum);
+    SaveManager::Instance->SaveData("unk_54", saveContext.unk_54);
+    SaveManager::Instance->SaveData("savedSceneNum", saveContext.savedSceneNum);
     SaveManager::Instance->SaveStruct("equips", [&]() {
-        SaveManager::Instance->SaveArray("buttonItems", ARRAY_COUNT(saveContext->equips.buttonItems), [&](size_t i) {
-            SaveManager::Instance->SaveData("", saveContext->equips.buttonItems[i]);
+        SaveManager::Instance->SaveArray("buttonItems", ARRAY_COUNT(saveContext.equips.buttonItems), [&](size_t i) {
+            SaveManager::Instance->SaveData("", saveContext.equips.buttonItems[i]);
         });
-        SaveManager::Instance->SaveArray("cButtonSlots", ARRAY_COUNT(saveContext->equips.cButtonSlots), [&](size_t i) {
-            SaveManager::Instance->SaveData("", saveContext->equips.cButtonSlots[i]);
+        SaveManager::Instance->SaveArray("cButtonSlots", ARRAY_COUNT(saveContext.equips.cButtonSlots), [&](size_t i) {
+            SaveManager::Instance->SaveData("", saveContext.equips.cButtonSlots[i]);
         });
-        SaveManager::Instance->SaveData("equipment", saveContext->equips.equipment);
+        SaveManager::Instance->SaveData("equipment", saveContext.equips.equipment);
     });
     SaveManager::Instance->SaveStruct("inventory", [&]() {
-        SaveManager::Instance->SaveArray("items", ARRAY_COUNT(saveContext->inventory.items), [&](size_t i) {
-            SaveManager::Instance->SaveData("", saveContext->inventory.items[i]);
+        SaveManager::Instance->SaveArray("items", ARRAY_COUNT(saveContext.inventory.items), [&](size_t i) {
+            SaveManager::Instance->SaveData("", saveContext.inventory.items[i]);
         });
-        SaveManager::Instance->SaveArray("ammo", ARRAY_COUNT(saveContext->inventory.ammo), [&](size_t i) {
-            SaveManager::Instance->SaveData("", saveContext->inventory.ammo[i]);
+        SaveManager::Instance->SaveArray("ammo", ARRAY_COUNT(saveContext.inventory.ammo), [&](size_t i) {
+            SaveManager::Instance->SaveData("", saveContext.inventory.ammo[i]);
         });
-        SaveManager::Instance->SaveData("equipment", saveContext->inventory.equipment);
-        SaveManager::Instance->SaveData("upgrades", saveContext->inventory.upgrades);
-        SaveManager::Instance->SaveData("questItems", saveContext->inventory.questItems);
+        SaveManager::Instance->SaveData("equipment", saveContext.inventory.equipment);
+        SaveManager::Instance->SaveData("upgrades", saveContext.inventory.upgrades);
+        SaveManager::Instance->SaveData("questItems", saveContext.inventory.questItems);
         SaveManager::Instance->SaveArray(
-            "dungeonItems", ARRAY_COUNT(saveContext->inventory.dungeonItems),
-            [&](size_t i) { SaveManager::Instance->SaveData("", saveContext->inventory.dungeonItems[i]); });
-        SaveManager::Instance->SaveArray("dungeonKeys", ARRAY_COUNT(saveContext->inventory.dungeonKeys), [&](size_t i) {
-            SaveManager::Instance->SaveData("", saveContext->inventory.dungeonKeys[i]);
+            "dungeonItems", ARRAY_COUNT(saveContext.inventory.dungeonItems),
+            [&](size_t i) { SaveManager::Instance->SaveData("", saveContext.inventory.dungeonItems[i]); });
+        SaveManager::Instance->SaveArray("dungeonKeys", ARRAY_COUNT(saveContext.inventory.dungeonKeys), [&](size_t i) {
+            SaveManager::Instance->SaveData("", saveContext.inventory.dungeonKeys[i]);
         });
-        SaveManager::Instance->SaveData("defenseHearts", saveContext->inventory.defenseHearts);
-        SaveManager::Instance->SaveData("gsTokens", saveContext->inventory.gsTokens);
+        SaveManager::Instance->SaveData("defenseHearts", saveContext.inventory.defenseHearts);
+        SaveManager::Instance->SaveData("gsTokens", saveContext.inventory.gsTokens);
     });
-    SaveManager::Instance->SaveArray("sceneFlags", ARRAY_COUNT(saveContext->sceneFlags), [&](size_t i) {
+    SaveManager::Instance->SaveArray("sceneFlags", ARRAY_COUNT(saveContext.sceneFlags), [&](size_t i) {
         SaveManager::Instance->SaveStruct("", [&]() {
-            SaveManager::Instance->SaveData("chest", saveContext->sceneFlags[i].chest);
-            SaveManager::Instance->SaveData("swch", saveContext->sceneFlags[i].swch);
-            SaveManager::Instance->SaveData("clear", saveContext->sceneFlags[i].clear);
-            SaveManager::Instance->SaveData("collect", saveContext->sceneFlags[i].collect);
-            SaveManager::Instance->SaveData("unk", saveContext->sceneFlags[i].unk);
-            SaveManager::Instance->SaveData("rooms", saveContext->sceneFlags[i].rooms);
-            SaveManager::Instance->SaveData("floors", saveContext->sceneFlags[i].floors);
+            SaveManager::Instance->SaveData("chest", saveContext.sceneFlags[i].chest);
+            SaveManager::Instance->SaveData("swch", saveContext.sceneFlags[i].swch);
+            SaveManager::Instance->SaveData("clear", saveContext.sceneFlags[i].clear);
+            SaveManager::Instance->SaveData("collect", saveContext.sceneFlags[i].collect);
+            SaveManager::Instance->SaveData("unk", saveContext.sceneFlags[i].unk);
+            SaveManager::Instance->SaveData("rooms", saveContext.sceneFlags[i].rooms);
+            SaveManager::Instance->SaveData("floors", saveContext.sceneFlags[i].floors);
         });
     });
     SaveManager::Instance->SaveStruct("fw", [&]() {
         SaveManager::Instance->SaveStruct("pos", [&]() {
-            SaveManager::Instance->SaveData("x", saveContext->fw.pos.x);
-            SaveManager::Instance->SaveData("y", saveContext->fw.pos.y);
-            SaveManager::Instance->SaveData("z", saveContext->fw.pos.z);
+            SaveManager::Instance->SaveData("x", saveContext.fw.pos.x);
+            SaveManager::Instance->SaveData("y", saveContext.fw.pos.y);
+            SaveManager::Instance->SaveData("z", saveContext.fw.pos.z);
         });
-        SaveManager::Instance->SaveData("yaw", saveContext->fw.yaw);
-        SaveManager::Instance->SaveData("playerParams", saveContext->fw.playerParams);
-        SaveManager::Instance->SaveData("entranceIndex", saveContext->fw.entranceIndex);
-        SaveManager::Instance->SaveData("roomIndex", saveContext->fw.roomIndex);
-        SaveManager::Instance->SaveData("set", saveContext->fw.set);
-        SaveManager::Instance->SaveData("tempSwchFlags", saveContext->fw.tempSwchFlags);
-        SaveManager::Instance->SaveData("tempCollectFlags", saveContext->fw.tempCollectFlags);
+        SaveManager::Instance->SaveData("yaw", saveContext.fw.yaw);
+        SaveManager::Instance->SaveData("playerParams", saveContext.fw.playerParams);
+        SaveManager::Instance->SaveData("entranceIndex", saveContext.fw.entranceIndex);
+        SaveManager::Instance->SaveData("roomIndex", saveContext.fw.roomIndex);
+        SaveManager::Instance->SaveData("set", saveContext.fw.set);
+        SaveManager::Instance->SaveData("tempSwchFlags", saveContext.fw.tempSwchFlags);
+        SaveManager::Instance->SaveData("tempCollectFlags", saveContext.fw.tempCollectFlags);
     });
-    SaveManager::Instance->SaveArray("gsFlags", ARRAY_COUNT(saveContext->gsFlags),
-                                     [&](size_t i) { SaveManager::Instance->SaveData("", saveContext->gsFlags[i]); });
-    SaveManager::Instance->SaveArray("highScores", ARRAY_COUNT(saveContext->highScores), [&](size_t i) {
-        SaveManager::Instance->SaveData("", saveContext->highScores[i]);
+    SaveManager::Instance->SaveArray("gsFlags", ARRAY_COUNT(saveContext.gsFlags),
+                                     [&](size_t i) { SaveManager::Instance->SaveData("", saveContext.gsFlags[i]); });
+    SaveManager::Instance->SaveArray("highScores", ARRAY_COUNT(saveContext.highScores),
+                                     [&](size_t i) { SaveManager::Instance->SaveData("", saveContext.highScores[i]); });
+    SaveManager::Instance->SaveArray("eventChkInf", ARRAY_COUNT(saveContext.eventChkInf), [&](size_t i) {
+        SaveManager::Instance->SaveData("", saveContext.eventChkInf[i]);
     });
-    SaveManager::Instance->SaveArray("eventChkInf", ARRAY_COUNT(saveContext->eventChkInf), [&](size_t i) {
-        SaveManager::Instance->SaveData("", saveContext->eventChkInf[i]);
-    });
-    SaveManager::Instance->SaveArray("itemGetInf", ARRAY_COUNT(saveContext->itemGetInf), [&](size_t i) {
-        SaveManager::Instance->SaveData("", saveContext->itemGetInf[i]);
-    });
-    SaveManager::Instance->SaveArray("infTable", ARRAY_COUNT(saveContext->infTable),
-                                     [&](size_t i) { SaveManager::Instance->SaveData("", saveContext->infTable[i]); });
-    SaveManager::Instance->SaveData("worldMapAreaData", saveContext->worldMapAreaData);
-    SaveManager::Instance->SaveData("scarecrowLongSongSet", saveContext->scarecrowLongSongSet);
-    SaveManager::Instance->SaveArray("scarecrowLongSong", ARRAY_COUNT(saveContext->scarecrowLongSong), [&](size_t i) {
+    SaveManager::Instance->SaveArray("itemGetInf", ARRAY_COUNT(saveContext.itemGetInf),
+                                     [&](size_t i) { SaveManager::Instance->SaveData("", saveContext.itemGetInf[i]); });
+    SaveManager::Instance->SaveArray("infTable", ARRAY_COUNT(saveContext.infTable),
+                                     [&](size_t i) { SaveManager::Instance->SaveData("", saveContext.infTable[i]); });
+    SaveManager::Instance->SaveData("worldMapAreaData", saveContext.worldMapAreaData);
+    SaveManager::Instance->SaveData("scarecrowLongSongSet", saveContext.scarecrowLongSongSet);
+    SaveManager::Instance->SaveArray("scarecrowLongSong", ARRAY_COUNT(saveContext.scarecrowLongSong), [&](size_t i) {
         SaveManager::Instance->SaveStruct("", [&]() {
-            SaveManager::Instance->SaveData("noteIdx", saveContext->scarecrowLongSong[i].noteIdx);
-            SaveManager::Instance->SaveData("unk_01", saveContext->scarecrowLongSong[i].unk_01);
-            SaveManager::Instance->SaveData("unk_02", saveContext->scarecrowLongSong[i].unk_02);
-            SaveManager::Instance->SaveData("volume", saveContext->scarecrowLongSong[i].volume);
-            SaveManager::Instance->SaveData("vibrato", saveContext->scarecrowLongSong[i].vibrato);
-            SaveManager::Instance->SaveData("tone", saveContext->scarecrowLongSong[i].tone);
-            SaveManager::Instance->SaveData("semitone", saveContext->scarecrowLongSong[i].semitone);
+            SaveManager::Instance->SaveData("noteIdx", saveContext.scarecrowLongSong[i].noteIdx);
+            SaveManager::Instance->SaveData("unk_01", saveContext.scarecrowLongSong[i].unk_01);
+            SaveManager::Instance->SaveData("unk_02", saveContext.scarecrowLongSong[i].unk_02);
+            SaveManager::Instance->SaveData("volume", saveContext.scarecrowLongSong[i].volume);
+            SaveManager::Instance->SaveData("vibrato", saveContext.scarecrowLongSong[i].vibrato);
+            SaveManager::Instance->SaveData("tone", saveContext.scarecrowLongSong[i].tone);
+            SaveManager::Instance->SaveData("semitone", saveContext.scarecrowLongSong[i].semitone);
         });
     });
-    SaveManager::Instance->SaveData("scarecrowSpawnSongSet", saveContext->scarecrowSpawnSongSet);
-    SaveManager::Instance->SaveArray("scarecrowSpawnSong", ARRAY_COUNT(saveContext->scarecrowSpawnSong), [&](size_t i) {
+    SaveManager::Instance->SaveData("scarecrowSpawnSongSet", saveContext.scarecrowSpawnSongSet);
+    SaveManager::Instance->SaveArray("scarecrowSpawnSong", ARRAY_COUNT(saveContext.scarecrowSpawnSong), [&](size_t i) {
         SaveManager::Instance->SaveStruct("", [&]() {
-            SaveManager::Instance->SaveData("noteIdx", saveContext->scarecrowSpawnSong[i].noteIdx);
-            SaveManager::Instance->SaveData("unk_01", saveContext->scarecrowSpawnSong[i].unk_01);
-            SaveManager::Instance->SaveData("unk_02", saveContext->scarecrowSpawnSong[i].unk_02);
-            SaveManager::Instance->SaveData("volume", saveContext->scarecrowSpawnSong[i].volume);
-            SaveManager::Instance->SaveData("vibrato", saveContext->scarecrowSpawnSong[i].vibrato);
-            SaveManager::Instance->SaveData("tone", saveContext->scarecrowSpawnSong[i].tone);
-            SaveManager::Instance->SaveData("semitone", saveContext->scarecrowSpawnSong[i].semitone);
+            SaveManager::Instance->SaveData("noteIdx", saveContext.scarecrowSpawnSong[i].noteIdx);
+            SaveManager::Instance->SaveData("unk_01", saveContext.scarecrowSpawnSong[i].unk_01);
+            SaveManager::Instance->SaveData("unk_02", saveContext.scarecrowSpawnSong[i].unk_02);
+            SaveManager::Instance->SaveData("volume", saveContext.scarecrowSpawnSong[i].volume);
+            SaveManager::Instance->SaveData("vibrato", saveContext.scarecrowSpawnSong[i].vibrato);
+            SaveManager::Instance->SaveData("tone", saveContext.scarecrowSpawnSong[i].tone);
+            SaveManager::Instance->SaveData("semitone", saveContext.scarecrowSpawnSong[i].semitone);
         });
     });
     SaveManager::Instance->SaveStruct("horseData", [&]() {
-        SaveManager::Instance->SaveData("scene", saveContext->horseData.scene);
+        SaveManager::Instance->SaveData("scene", saveContext.horseData.scene);
         SaveManager::Instance->SaveStruct("pos", [&]() {
-            SaveManager::Instance->SaveData("x", saveContext->horseData.pos.x);
-            SaveManager::Instance->SaveData("y", saveContext->horseData.pos.y);
-            SaveManager::Instance->SaveData("z", saveContext->horseData.pos.z);
+            SaveManager::Instance->SaveData("x", saveContext.horseData.pos.x);
+            SaveManager::Instance->SaveData("y", saveContext.horseData.pos.y);
+            SaveManager::Instance->SaveData("z", saveContext.horseData.pos.z);
         });
-        SaveManager::Instance->SaveData("angle", saveContext->horseData.angle);
+        SaveManager::Instance->SaveData("angle", saveContext.horseData.angle);
     });
 
-    SaveManager::Instance->SaveArray("randomizerInf", ARRAY_COUNT(saveContext->ship.randomizerInf), [&](size_t i) {
-        SaveManager::Instance->SaveData("", saveContext->ship.randomizerInf[i]);
+    SaveManager::Instance->SaveArray("randomizerInf", ARRAY_COUNT(saveContext.ship.randomizerInf), [&](size_t i) {
+        SaveManager::Instance->SaveData("", saveContext.ship.randomizerInf[i]);
     });
-    SaveManager::Instance->SaveData("isMasterQuest", saveContext->ship.quest.id == QUEST_MASTER);
+    SaveManager::Instance->SaveData("isMasterQuest", saveContext.ship.quest.id == QUEST_MASTER);
     SaveManager::Instance->SaveStruct("backupFW", [&]() {
         SaveManager::Instance->SaveStruct("pos", [&]() {
-            SaveManager::Instance->SaveData("x", saveContext->ship.backupFW.pos.x);
-            SaveManager::Instance->SaveData("y", saveContext->ship.backupFW.pos.y);
-            SaveManager::Instance->SaveData("z", saveContext->ship.backupFW.pos.z);
+            SaveManager::Instance->SaveData("x", saveContext.ship.backupFW.pos.x);
+            SaveManager::Instance->SaveData("y", saveContext.ship.backupFW.pos.y);
+            SaveManager::Instance->SaveData("z", saveContext.ship.backupFW.pos.z);
         });
-        SaveManager::Instance->SaveData("yaw", saveContext->ship.backupFW.yaw);
-        SaveManager::Instance->SaveData("playerParams", saveContext->ship.backupFW.playerParams);
-        SaveManager::Instance->SaveData("entranceIndex", saveContext->ship.backupFW.entranceIndex);
-        SaveManager::Instance->SaveData("roomIndex", saveContext->ship.backupFW.roomIndex);
-        SaveManager::Instance->SaveData("set", saveContext->ship.backupFW.set);
-        SaveManager::Instance->SaveData("tempSwchFlags", saveContext->ship.backupFW.tempSwchFlags);
-        SaveManager::Instance->SaveData("tempCollectFlags", saveContext->ship.backupFW.tempCollectFlags);
+        SaveManager::Instance->SaveData("yaw", saveContext.ship.backupFW.yaw);
+        SaveManager::Instance->SaveData("playerParams", saveContext.ship.backupFW.playerParams);
+        SaveManager::Instance->SaveData("entranceIndex", saveContext.ship.backupFW.entranceIndex);
+        SaveManager::Instance->SaveData("roomIndex", saveContext.ship.backupFW.roomIndex);
+        SaveManager::Instance->SaveData("set", saveContext.ship.backupFW.set);
+        SaveManager::Instance->SaveData("tempSwchFlags", saveContext.ship.backupFW.tempSwchFlags);
+        SaveManager::Instance->SaveData("tempCollectFlags", saveContext.ship.backupFW.tempCollectFlags);
     });
-    SaveManager::Instance->SaveData("dogParams", saveContext->dogParams);
-    SaveManager::Instance->SaveData("filenameLanguage", saveContext->ship.filenameLanguage);
-    SaveManager::Instance->SaveData("maskMemory", saveContext->ship.maskMemory);
+    SaveManager::Instance->SaveData("dogParams", saveContext.dogParams);
+    SaveManager::Instance->SaveData("filenameLanguage", saveContext.ship.filenameLanguage);
+    SaveManager::Instance->SaveData("maskMemory", saveContext.ship.maskMemory);
 #ifdef RSBS_SINGLE_EXECUTABLE
     // #977: the worn Majora's Mask mask, kept like maskMemory.
-    SaveManager::Instance->SaveData("foreignMask", saveContext->ship.foreignMask);
+    SaveManager::Instance->SaveData("foreignMask", saveContext.ship.foreignMask);
 #endif
 }
 
@@ -3920,7 +3914,7 @@ void SaveManager::TestRoundTripRandomizerSection(bool* outResetCleared, bool* ou
     nlohmann::json section = nlohmann::json::object();
     nlohmann::json* prev = currentJsonContext;
     currentJsonContext = &section;
-    SaveRandomizer(&gSaveContext, 0, true);
+    SaveRandomizer(gSaveContext, 0, true);
     currentJsonContext = prev;
 
     // Reset the context exactly as Save_LoadFile does before a load: a real
@@ -4002,7 +3996,7 @@ std::string SaveManager::SeedPackageSerializeWorld() {
     nlohmann::json section = nlohmann::json::object();
     nlohmann::json* prev = currentJsonContext;
     currentJsonContext = &section;
-    SaveRandomizer(&gSaveContext, 0, true);
+    SaveRandomizer(gSaveContext, 0, true);
     currentJsonContext = prev;
     // nlohmann::json objects keep their keys sorted, so the text is a function of
     // the world alone.
@@ -4041,7 +4035,7 @@ nlohmann::json SaveManager::TestSaveSectionToJson(SaveFunc func, SaveContext* sa
     nlohmann::json section = nlohmann::json::object();
     nlohmann::json* prev = currentJsonContext;
     currentJsonContext = &section;
-    func(saveContext, 0, true);
+    func(*saveContext, 0, true);
     currentJsonContext = prev;
     return section;
 }
@@ -4094,14 +4088,6 @@ extern "C" void Save_LoadFile(void) {
     Rando::Settings::GetInstance()->AssignContext(OTRGlobals::Instance->gRandoContext);
     OTRGlobals::Instance->gRandoContext->AddExcludedOptions();
     SaveManager::Instance->LoadFile(gSaveContext.fileNum);
-}
-
-extern "C" void Save_AddLoadFunction(char* name, int version, SaveManager::LoadFunc func) {
-    SaveManager::Instance->AddLoadFunction(name, version, func);
-}
-
-extern "C" void Save_AddSaveFunction(char* name, int version, SaveManager::SaveFunc func, bool saveWithBase) {
-    SaveManager::Instance->AddSaveFunction(name, version, func, saveWithBase);
 }
 
 extern "C" SaveFileMetaInfo* Save_GetSaveMetaInfo(int fileNum) {

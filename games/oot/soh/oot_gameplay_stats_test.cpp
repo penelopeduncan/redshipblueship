@@ -47,7 +47,7 @@ extern "C" {
 
 // soh/Enhancements/gameplaystats.cpp (C++ linkage): the "sohStats" section's
 // save and version-1 load functions, as InitStatTracker registers them.
-void SaveStats(SaveContext* saveContext, int sectionID, bool fullSave);
+void SaveStats(const SaveContext& saveContext, int sectionID, bool fullSave);
 void LoadStatsVersion1();
 
 namespace {
