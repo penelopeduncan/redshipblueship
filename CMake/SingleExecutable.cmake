@@ -2200,6 +2200,14 @@ if(BUILD_TESTING)
     # distance patch/clamp for far pots and crates. Display-free and ROM-free.
     redship_add_test(NAME OoTIvanCoop COMMAND redship --test oot-ivan-coop)
 
+    # Backport #1753 (SoH e628cf057, upstream PR 7209; d9ebce9f9, upstream PR
+    # 6278; 412b60a02, upstream PR 6520; b81d47d79, upstream PR 6881): Blue
+    # Fire Arrows damage-flag melt check, Bow/Boomerang additional reticles hook
+    # with Player* arg, Text Speed / Slow Text Speed crawl + quicktext +
+    # softlock hooks, and Better Owl hook. Runs the four registrars out of
+    # ShipInit's map and drives GameInteractor_Should. Display-free and ROM-free.
+    redship_add_test(NAME OoTItemsTextHookify COMMAND redship --test oot-items-text-hookify)
+
     # SoH c93b6188c (#1748): a swim void without Swim moves the respawn to the
     # entrance's position and now also to the entrance's room. The row drives
     # Randomizer_SwimVoidRespawnRoom (hook_handlers.cpp) with a fake entrance

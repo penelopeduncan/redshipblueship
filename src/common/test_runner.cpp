@@ -1986,6 +1986,19 @@ static TestResult Test_OoTMinigameHookify(void) {
     return OoT_MinigameHookify_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// Backport #1753 (SoH e628cf057, d9ebce9f9, 412b60a02, b81d47d79): Blue Fire Arrows, Additional Reticles, Text
+// Speed, and Better Owl hooks. Body in games/oot/soh/oot_items_text_hookify_test.cpp; return 0 on pass. The
+// display-free shared bring-up, because the row writes and clears the six option CVars.
+extern "C" int OoT_ItemsTextHookify_RunHeadless(void);
+static TestResult Test_OoTItemsTextHookify(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_ItemsTextHookify_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // Backport #1847 (slice of #1751; SoH 1c58bcc3e, 65ffd5445): IvanCoop.cpp
 // ShipInit hooks, immediate kill on toggle-off, and ShouldActorUpdate distance
 // patch/clamp. Body in games/oot/soh/oot_ivan_coop_test.cpp; return 0 on pass.
@@ -12344,6 +12357,14 @@ const TestDescriptor gTests[] = {
       "vanilla with the options off, and each of the ten moved behaviours holds with its option on (SoH #6968, #6969, "
       "#6972)",
       Test_OoTMinigameHookify },
+    // Backport #1753: display-free and ROM-free; restores the six option CVars
+    // (cleared, never stored, when unset), OoT_gPlayState, quest.id, the hooks
+    // and the current game.
+    { "oot-items-text-hookify",
+      "Blue Fire Arrows checks dmgFlags, AdditionalReticles tracks its CVars and Player*, and TextSpeed/BetterOwl "
+      "hooks handle text crawl, quicktext, softlock fix, and owl choice (SoH e628cf057, d9ebce9f9, 412b60a02, "
+      "b81d47d79)",
+      Test_OoTItemsTextHookify },
     // Backport #1847 (slice of #1751): display-free and ROM-free; restores
     // IvanCoopModeEnabled, OoT_gPlayState, the hooks and the current game.
     { "oot-ivan-coop",
