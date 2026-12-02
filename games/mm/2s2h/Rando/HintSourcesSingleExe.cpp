@@ -640,30 +640,49 @@ std::string Rando::HintSources::FixedText(uint16_t source, const RandoSaveCheck*
     const std::string msg = BuildFixedText(*row, checks, junkName);
     if (out != nullptr) {
         out->type = (uint8_t)COMBO_HINT_TYPE_FIXED;
-        if (row->item != RI_UNKNOWN) {
-            AddItemLocation(out, checks, row->item);
-        }
         if (IsTransformationMaskSource(row->source)) {
-            bool skippedFirst = false;
+            bool anyObtained = false;
             for (auto& [placement, check] : Rando::StaticData::Checks) {
-                if (checks[placement].randoItemId != row->item) {
-                    continue;
-                }
-                if (!skippedFirst) {
-                    skippedFirst = true;
-                    continue;
-                }
-                ComboHintTarget t = {};
-                t.checkGame = (uint8_t)GAME_MM;
-                t.check = (uint16_t)placement;
-                t.itemGame = (uint8_t)GAME_MM;
-                t.item = (uint16_t)row->item;
-                t.area = Combo_Area_OfCheck((uint8_t)GAME_MM, (uint16_t)placement);
-                (void)Combo_HintResolutionAddTarget(out, &t);
-                if (t.area.area != COMBO_AREA_NONE) {
-                    (void)Combo_HintResolutionAddArea(out, t.area);
+                if (checks[placement].randoItemId == row->item && checks[placement].obtained) {
+                    anyObtained = true;
+                    break;
                 }
             }
+            if (anyObtained) {
+                ComboHintTarget t = {};
+                t.itemGame = (uint8_t)GAME_MM;
+                t.item = (uint16_t)row->item;
+                t.area.game = (uint8_t)GAME_MM;
+                t.area.area = (uint8_t)COMBO_AREA_POCKET;
+                (void)Combo_HintResolutionAddTarget(out, &t);
+                (void)Combo_HintResolutionAddArea(out, t.area);
+            } else {
+                if (row->item != RI_UNKNOWN) {
+                    AddItemLocation(out, checks, row->item);
+                }
+                bool skippedFirst = false;
+                for (auto& [placement, check] : Rando::StaticData::Checks) {
+                    if (checks[placement].randoItemId != row->item) {
+                        continue;
+                    }
+                    if (!skippedFirst) {
+                        skippedFirst = true;
+                        continue;
+                    }
+                    ComboHintTarget t = {};
+                    t.checkGame = (uint8_t)GAME_MM;
+                    t.check = (uint16_t)placement;
+                    t.itemGame = (uint8_t)GAME_MM;
+                    t.item = (uint16_t)row->item;
+                    t.area = Combo_Area_OfCheck((uint8_t)GAME_MM, (uint16_t)placement);
+                    (void)Combo_HintResolutionAddTarget(out, &t);
+                    if (t.area.area != COMBO_AREA_NONE) {
+                        (void)Combo_HintResolutionAddArea(out, t.area);
+                    }
+                }
+            }
+        } else if (row->item != RI_UNKNOWN) {
+            AddItemLocation(out, checks, row->item);
         }
         for (const RandoCheckId check : row->checks) {
             if (check != RC_UNKNOWN) {

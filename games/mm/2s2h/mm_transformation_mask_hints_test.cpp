@@ -19,7 +19,9 @@
  *   4. Two placements (Goron): after clearing RI_MASK_GORON, placing it on two
  *      MM checks resolves to FIXED with targetCount == 2 and text holding both
  *      area names joined by " %w&%y\n"; marking the second check obtained makes
- *      the text hold "%gLink's pocket%w" and neither area name.
+ *      the text hold "%gLink's pocket%w" and neither area name, collapses the
+ *      resolution to one {GAME_MM, COMBO_AREA_POCKET} target/area with no check,
+ *      and leaves kGoronCheck1 unseen across Rando::HintSources::MarkRead.
  *   5. No placement (Zora): after clearing RI_MASK_ZORA with no MM check and no
  *      crossing or shared host row, text holds "%gLink's pocket%w".
  *   5b. (#1839 / #1860) Shared Zora Mask hosted in Ocarina of Time: with the
@@ -88,6 +90,7 @@ extern "C" {
 #include "message_data_static.h"
 int MM_HintSources_TestLegacyFixedText(uint16_t source, char* out, int cap);
 int MM_HintSources_TestTextboxText(uint16_t source, char* out, int cap);
+int MM_HintSources_TestSeen(const void* save, uint16_t check);
 }
 
 namespace {
@@ -283,7 +286,7 @@ int TmhRunResolverLegs(const ComboContext* savedCombo) {
     TMH_ASSERT(std::strstr(goronRes.text, wantJoined.c_str()) != nullptr, 44,
                "Goron Mask two-placement text does not join both areas with ' %w&%y\\n'");
 
-    // Mark the second check obtained -> Link's pocket and neither area name.
+    // Mark the second check obtained -> Link's pocket, single pocket target/area, no Seen mark on kGoronCheck1.
     save->save.shipSaveInfo.rando.randoSaveChecks[kGoronCheck2].obtained = true;
     ComboHintResolution goronObtained{};
     TMH_ASSERT(Rando::HintSources::Resolve(save.get(), RSBS_MM_HINT_SRC_TRANSFORM_GORON, &goronObtained), 45,
@@ -292,6 +295,19 @@ int TmhRunResolverLegs(const ComboContext* savedCombo) {
                    std::strstr(goronObtained.text, goronName1) == nullptr &&
                    std::strstr(goronObtained.text, goronName2) == nullptr,
                46, "Goron Mask hint did not switch to Link's pocket when one placement obtained");
+    TMH_ASSERT(goronObtained.targetCount == 1 && goronObtained.targets[0].checkGame == (uint8_t)GAME_NONE &&
+                   goronObtained.targets[0].check == 0u && goronObtained.targets[0].area.game == (uint8_t)GAME_MM &&
+                   goronObtained.targets[0].area.area == (uint8_t)COMBO_AREA_POCKET && goronObtained.areaCount == 1 &&
+                   goronObtained.areas[0].game == (uint8_t)GAME_MM &&
+                   goronObtained.areas[0].area == (uint8_t)COMBO_AREA_POCKET,
+               47, "Goron Mask obtained hint target/area is not one Link's pocket entry");
+    std::memcpy(&gSaveContext, save.get(), sizeof(SaveContext));
+    TMH_ASSERT(MM_HintSources_TestSeen(nullptr, (uint16_t)kGoronCheck1) == 0, 48,
+               "precondition: kGoronCheck1 is already Seen before MarkRead");
+    Rando::HintSources::MarkRead(RSBS_MM_HINT_SRC_TRANSFORM_GORON);
+    TMH_ASSERT(MM_HintSources_TestSeen(nullptr, (uint16_t)kGoronCheck1) == 0, 49,
+               "MarkRead marked uncollected Goron check Seen when hint named Link's pocket");
+    TmhSetReadBit(RSBS_MM_HINT_SRC_TRANSFORM_GORON, false);
     save->save.shipSaveInfo.rando.randoSaveChecks[kGoronCheck2].obtained = false;
 
     // Leg 5: No placement (Zora).
@@ -333,8 +349,7 @@ int TmhRunResolverLegs(const ComboContext* savedCombo) {
     // Leg 6: TestLegacyFixedText equals TestTextboxText over live gSaveContext.
     // Note: parity check of the live form against the table form, not byte
     // parity with upstream's scene-name text (both call the same helpers).
-    // Put Deku back on kDekuCheck too since kGoronCheck1 == kDekuCheck above.
-    TmhClearMask(save.get(), RI_MASK_DEKU);
+    // Put RI_MASK_DEKU on RC_CLOCK_TOWN_WEST_BANK_PIECE_OF_HEART (leg 4 overwrote Deku's only placement).
     save->save.shipSaveInfo.rando.randoSaveChecks[RC_CLOCK_TOWN_WEST_BANK_PIECE_OF_HEART].randoItemId = RI_MASK_DEKU;
     save->save.shipSaveInfo.rando.randoSaveChecks[RC_CLOCK_TOWN_WEST_BANK_PIECE_OF_HEART].shuffled = true;
     save->save.shipSaveInfo.rando.randoSaveChecks[RC_CLOCK_TOWN_WEST_BANK_PIECE_OF_HEART].obtained = false;
