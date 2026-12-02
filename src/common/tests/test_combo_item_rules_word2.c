@@ -1183,6 +1183,37 @@ TestResult Test_RulesOffGoldensUnchanged(void) {
                   armedSplit);
     }
 
+    // ---- (7) #1702 C3 + C6: the four second words a creation can freeze ---------
+    // Neither, marker only (a Child's Wallet shuffled with both bomb rows on), split
+    // only (the new default) and both. Catches a fold that drops the marker or the
+    // split bits (two of the four worlds would stamp alike), word 0 moving off main's
+    // CEA3786B, the split default moving off leg (6)'s D7C93A3C, and either kind of
+    // bit refused (hidden or unallocated again), which would refuse that world.
+    {
+        ComboSettingsRecord shipped;
+        Combo_ComboSettingsDefaults(&shipped);
+        const uint32_t kMarker = (uint32_t)RSBS_XITEM2_OWN_CHILD_WALLETS;
+        const uint32_t kSplit = (uint32_t)RSBS_XITEM2_SPLIT_RULES;
+        const uint32_t words[4] = { 0u, kMarker, kSplit, kMarker | kSplit };
+        uint32_t stamps[4];
+        bool refusedAny = false;
+        for (int i = 0; i < 4; i++) {
+            stamps[i] = Combo_ComputeComboSettingsHashForGeneratorEx2(&shipped, NULL, words[i], kXw2SettingsHash,
+                                                                      kXw2ProfileDigest, 0u);
+            refusedAny = refusedAny || Combo_ComboItemRules2Refused(words[i], NULL, 0) != 0u;
+        }
+        bool distinct = true;
+        for (int i = 0; i < 4; i++) {
+            for (int j = i + 1; j < 4; j++) {
+                distinct = distinct && stamps[i] != stamps[j];
+            }
+        }
+        XW2_CHECK(stamps[0] == 0xCEA3786Bu && stamps[2] == 0xD7C93A3Cu && distinct && !refusedAny,
+                  "(7) the four words stamp %08X %08X %08X %08X (want CEA3786B, -, D7C93A3C, -, all distinct, none "
+                  "refused)",
+                  (unsigned)stamps[0], (unsigned)stamps[1], (unsigned)stamps[2], (unsigned)stamps[3]);
+    }
+
     ComboContext_Init();
     printf("[TEST] rules-off-goldens-unchanged: %s\n", sXw2Failures == 0 ? "PASS" : "FAIL");
     return sXw2Failures == 0 ? TEST_PASS : TEST_FAIL;
