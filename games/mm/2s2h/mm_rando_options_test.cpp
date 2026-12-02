@@ -2145,9 +2145,11 @@ int SsrcRunLegs() {
     // now at 1, the arrival compare, the no-half probe and a no-half generation match
     // through ProfileEra::PreMMChildWallet and keep the row 0, and the .redsave
     // restore from the half writes 0 back into the key. RED if
-    // ProfileEra::PreMMChildWallet leaves kOlderProfileEras: no older era reports the
-    // row's change alone, so every candidate after it is discarded and the file is
-    // refused. A C3 world made with the key at 1 never matches with it off.
+    // ProfileEra::PreMMChildWallet leaves kOlderProfileEras: PreUnsharedMMSongs then
+    // changes no row of its own (both song rows are already off) and is discarded,
+    // and every older era's candidate also moves the placement rows (and, from
+    // PreHintsOn, the hint rows), so none reproduces the frozen digest and the file
+    // is refused (Fail 328). A C3 world made with the key at 1 never matches with it off.
     {
         const char* const cwKey = Rando::StaticData::Options[RO_SHUFFLE_CHILD_WALLET].cvar;
         SsrcSetKeys(false, false);
