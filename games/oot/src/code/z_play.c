@@ -972,12 +972,6 @@ void OoT_Play_Init(GameState* thisx) {
         OoT_DmaMgr_DmaRomToRam(0x03FEB000, gDebugCutsceneScript, sizeof(sDebugCutsceneScriptBuf));
     }
 #endif
-
-    if (CVarGetInteger(CVAR_ENHANCEMENT("IvanCoopModeEnabled"), 0)) {
-        OoT_Actor_Spawn(&play->actorCtx, play, gEnPartnerId, GET_PLAYER(play)->actor.world.pos.x,
-                        GET_PLAYER(play)->actor.world.pos.y + OoT_Player_GetHeight(GET_PLAYER(play)) + 5.0f,
-                        GET_PLAYER(play)->actor.world.pos.z, 0, 0, 0, 1, true);
-    }
 }
 
 void OoT_Play_Update(PlayState* play) {
