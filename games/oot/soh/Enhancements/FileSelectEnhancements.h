@@ -8,6 +8,8 @@ extern "C" {
 #endif
 const char* SohFileSelect_GetSettingText(u8 optionIndex, u8 language);
 void SohFileSelect_ShowPresetModal();
+bool SohFileSelect_IsQuestHidden(u8 quest);
+u8 SohFileSelect_CountVisibleQuests();
 #ifdef RSBS_SINGLE_EXECUTABLE
 // RSBS (#564 V2): the line the randomizer menu draws under "Start Randomizer"
 // while no seed is loaded (RSM_NO_RANDOMIZER_GENERATED's place).
