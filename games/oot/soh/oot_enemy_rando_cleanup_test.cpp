@@ -187,9 +187,9 @@ int ErcCheckOtherVBsOff(PlayState* play, EnBlkobj* blkobj, BgHaka* haka) {
     Vec3f encountPos{};
     encountPos.y = -100.0f;
 
-    ERC_ASSERT(GameInteractor_Should(VB_ADULT_ZELDA_SPAWN_STALFOS_IN_COLLAPSE, true, play, &playerPos, 0.0, -100.0,
-                                     0.0),
-               "VB_ADULT_ZELDA_SPAWN_STALFOS_IN_COLLAPSE should return true when enemy rando is off");
+    ERC_ASSERT(
+        GameInteractor_Should(VB_ADULT_ZELDA_SPAWN_STALFOS_IN_COLLAPSE, true, play, &playerPos, 0.0, -100.0, 0.0),
+        "VB_ADULT_ZELDA_SPAWN_STALFOS_IN_COLLAPSE should return true when enemy rando is off");
     ERC_ASSERT(GameInteractor_Should(VB_BLKOBJ_SPAWN_DARK_LINK, true, blkobj, play),
                "VB_BLKOBJ_SPAWN_DARK_LINK should return true when enemy rando is off");
     ERC_ASSERT(GameInteractor_Should(VB_HAKA_TUBO_SPAWN_KEESE, true, &hakaTubo, play),
@@ -266,8 +266,7 @@ int ErcRunTests() {
     ret = nullptr;
     ERC_ASSERT(!GameInteractor_Should(VB_SPAWN_ACTOR_ENTRY, true, &play.actorCtx, &octorokEntry, &play, &ret),
                "VB_SPAWN_ACTOR_ENTRY should return false when discarding a Lost Woods Octorok entry");
-    ERC_ASSERT(ret == nullptr,
-               "VB_SPAWN_ACTOR_ENTRY should leave ret nullptr when GetRandomizedEnemy returns 0");
+    ERC_ASSERT(ret == nullptr, "VB_SPAWN_ACTOR_ENTRY should leave ret nullptr when GetRandomizedEnemy returns 0");
     ERC_ASSERT(std::memcmp(&octorokEntry, &octorokBefore, sizeof(octorokEntry)) == 0,
                "Lost Woods Octorok discard path must leave ActorEntry untouched");
 
