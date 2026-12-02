@@ -176,7 +176,7 @@ Actor* BgBreakwall_SpawnFragments(PlayState* play, BgBreakwall* this, Vec3f* pos
                 OoT_Matrix_MultVec3f(&actorPosList[j][k], &actorPos);
                 actor = OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_EN_A_OBJ, OoT_Rand_CenteredFloat(20.0f) + actorPos.x,
                                     OoT_Rand_CenteredFloat(20.0f) + actorPos.y, OoT_Rand_CenteredFloat(20.0f) + actorPos.z,
-                                    actorRotList[k].x, actorRotList[k].y + angle1, actorRotList[k].z, 0x000B, true);
+                                    actorRotList[k].x, actorRotList[k].y + angle1, actorRotList[k].z, 0x000B);
 
                 if ((j & 1) == 0) {
                     func_80033480(play, &actorPos, velocity * 200.0f, 1, 650, 150, 1);
@@ -254,7 +254,7 @@ void BgBreakwall_Wait(BgBreakwall* this, PlayState* play) {
         if ((wallType == BWALL_DC_ENTRANCE) && (!OoT_Flags_GetEventChkInf(EVENTCHKINF_ENTERED_DODONGOS_CAVERN))) {
             OoT_Flags_SetEventChkInf(EVENTCHKINF_ENTERED_DODONGOS_CAVERN);
             if (GameInteractor_Should(VB_PLAY_ENTRANCE_CS, true, EVENTCHKINF_ENTERED_DODONGOS_CAVERN,
-                                      gSaveContext.entranceIndex)) {
+                                      gSaveContext.entranceIndex, gDcOpeningCs)) {
                 Cutscene_SetSegment(play, gDcOpeningCs);
                 gSaveContext.cutsceneTrigger = 1;
                 OoT_Player_SetCsActionWithHaltedActors(play, NULL, 0x31);

@@ -59,8 +59,13 @@
  *              0x1B7D; ends at the text's close (msgMode NONE). 900 frames.
  *   SUN_EFFECT after the close: SPEED_TIME seen, then INACTIVE, the clock past
  *              18:00 and R_TIME_SPEED back to its PREPARE value. 900 frames.
- *   SARIA_END  no 0x1B95, no restricted mode, no custom text, nothing pressed;
- *              ends with Link free for 20 frames, the song still owned. 900 frames.
+ *   SARIA_END  stage S: the played text "You played Saria's Song!" (0x004B in
+ *              0x1B78's box with stage S's bytes, never 0x1B77, never a
+ *              two-choice), no fanfare (the fanfare player never holds 0x3E),
+ *              and 0x3E started on the sub-BGM player at the text's close; no
+ *              0x1B95, no restricted mode, nothing pressed; ends with Link free
+ *              for 20 frames, the sub-BGM still 0x3E and the song still owned.
+ *              900 frames.
  * A background sampler (MwdrSunSample) runs from the Sun's MATCH through
  * SUN_EFFECT: START is never visible from this tick (OceffSpot_End sets it and
  * Interface_Update turns it into SPEED_TIME in the same Play_Update), so the
@@ -164,6 +169,11 @@ const u16 kMwdrSariaTextVanilla = (u16)(RSBS_MMSUN_TEXT_VANILLA_BASE + OCARINA_S
 // "You played the " yellow "Sun's Song" white "!" and the end code.
 const char kMwdrSunTextBody[] = "You played the \x04Sun's Song\x00!\xBF";
 const size_t kMwdrSunTextBodyLen = sizeof(kMwdrSunTextBody) - 1; // 29
+// Stage S's bytes after the header (mm_sarias_song_played_text_test.cpp, S3): "You
+// played " green "Saria's Song" white "!" and the end code. Sized with sizeof, never
+// strlen: the body holds a 0x00.
+const char kMwdrSariaTextBody[] = "You played \x02Saria's Song\x00!\xBF";
+const size_t kMwdrSariaTextBodyLen = sizeof(kMwdrSariaTextBody) - 1; // 27
 const size_t kMwdrMsgHeaderLen = 11;
 
 struct MwdrSunWatch {
@@ -217,6 +227,8 @@ struct MwdrState {
     MwdrSunWatch sun;
     int sariaFreeFrames = 0;
     int sariaPlayedTextId = -1;
+    int sariaSubBgmSeenFrame = -1; // #1587 S: first SARIA_END step frame BGM_SUB read 0x3E
+    bool sariaTextChecked = false; // #1587 S: the played text's bytes were checked
 };
 MwdrState sMwdr;
 
@@ -1022,6 +1034,8 @@ void MwdrStepMatch(PlayState* play) {
                 fflush(stderr);
                 sMwdr.sariaFreeFrames = 0;
                 sMwdr.sariaPlayedTextId = -1;
+                sMwdr.sariaSubBgmSeenFrame = -1;
+                sMwdr.sariaTextChecked = false;
                 MwdrNext(MwdrStep::SariaEnd);
                 break;
         }
@@ -1127,26 +1141,28 @@ void MwdrQ3Sample(PlayState* play) {
 }
 
 /** The custom text's checks, on its first frame in MSGMODE_16..18: 0x1B78's
- *  header (read live from MM's table, both vanilla headers printed) and stage T's
- *  body bytes in the font buffer; the box and position the decoder took and a
- *  log-only look for "Sun's Song" in the decoded text. False on a failed check. */
-bool MwdrSunTextCheck(PlayState* play) {
+ *  header (read live from MM's table, both vanilla headers printed) and the
+ *  stage's body bytes (@p body, @p bodyLen: stage T's Sun's Song, stage S's
+ *  Saria's Song) in the font buffer; the box and position the decoder took and a
+ *  log-only look for @p songName in the decoded text. @p vanillaId is the song's
+ *  own empty entry (0x1B7D, 0x1B77). False on a failed check. */
+bool MwdrPlayedTextCheck(PlayState* play, u16 vanillaId, const char* body, size_t bodyLen, const char* songName) {
     MessageContext* m = &play->msgCtx;
     const unsigned char* buf = m->font.msgBuf.schar;
     u8 box[5] = { 0 };
     u8 vanilla[5] = { 0 };
     const bool haveBox = MwdrVanillaHeader(play, (u16)RSBS_MMWP_TEXT_PLAYED_BOX, box);
-    const bool haveVanilla = MwdrVanillaHeader(play, kMwdrSunTextVanilla, vanilla);
+    const bool haveVanilla = MwdrVanillaHeader(play, vanillaId, vanilla);
     bool sameHeaders = haveBox && haveVanilla;
     for (int i = 0; i < 5 && sameHeaders; i++) {
         sameHeaders = box[i] == vanilla[i];
     }
     fprintf(stderr,
-            "[PFC] shared sun/saria: the played text 0x%04X (msgLength %d): font header %02X %02X %02X %02X %02X; "
-            "0x1B78's %s %02X %02X %02X %02X %02X; 0x1B7D's %s %02X %02X %02X %02X %02X%s; decoded box %u position "
-            "%u\n",
-            (unsigned)m->currentTextId, (int)m->msgLength, buf[0], buf[1], buf[2], buf[3], buf[4],
-            haveBox ? "header" : "(absent)", box[0], box[1], box[2], box[3], box[4],
+            "[PFC] shared sun/saria: the %s played text 0x%04X (msgLength %d): font header %02X %02X %02X %02X %02X; "
+            "0x1B78's %s %02X %02X %02X %02X %02X; 0x%04X's %s %02X %02X %02X %02X %02X%s; decoded box %u "
+            "position %u\n",
+            songName, (unsigned)m->currentTextId, (int)m->msgLength, buf[0], buf[1], buf[2], buf[3], buf[4],
+            haveBox ? "header" : "(absent)", box[0], box[1], box[2], box[3], box[4], (unsigned)vanillaId,
             haveVanilla ? "header" : "(absent)", vanilla[0], vanilla[1], vanilla[2], vanilla[3], vanilla[4],
             sameHeaders ? " (the two vanilla headers are equal: the header check is vacuous)" : "",
             (unsigned)m->textBoxType, (unsigned)m->textBoxPos);
@@ -1156,19 +1172,22 @@ bool MwdrSunTextCheck(PlayState* play) {
     }
     for (int i = 0; i < 5; i++) {
         if (buf[i] != box[i]) {
-            MwdrFail(play, "the Sun's played text is not in 0x1B78's box (the font header differs from 0x1B78's)");
+            std::string why = std::string("the ") + songName;
+            why += " played text is not in 0x1B78's box (the font header differs from 0x1B78's)";
+            MwdrFail(play, why.c_str());
             return false;
         }
     }
-    if (std::memcmp(buf + kMwdrMsgHeaderLen, kMwdrSunTextBody, kMwdrSunTextBodyLen) != 0) {
+    if (std::memcmp(buf + kMwdrMsgHeaderLen, body, bodyLen) != 0) {
         std::string got;
         char hex[4];
-        for (size_t i = 0; i < kMwdrSunTextBodyLen; i++) {
+        for (size_t i = 0; i < bodyLen; i++) {
             snprintf(hex, sizeof(hex), "%02X", (unsigned)buf[kMwdrMsgHeaderLen + i]);
             got += hex;
         }
-        std::string why = "the Sun's played text is not stage T's 'You played the ' yellow 'Sun's Song' white '!' "
-                          "(font bytes after the header: ";
+        std::string why = std::string("the ") + songName;
+        why += " played text is not the stage's 'You played' text with the name coloured (font bytes after the "
+               "header: ";
         why += got;
         why += ")";
         MwdrFail(play, why.c_str());
@@ -1179,9 +1198,10 @@ bool MwdrSunTextCheck(PlayState* play) {
     const size_t decodedLen = (size_t)m->decodedTextLen < decodedCap ? (size_t)m->decodedTextLen : decodedCap;
     const std::string decoded(m->decodedBuffer.schar, decodedLen);
     fprintf(stderr,
-            "[PFC] shared sun/saria: the Sun's played text is stage T's (0x1B78's box, body bytes equal); decoded text "
-            "%s \"Sun's Song\" (log only, %u bytes)\n",
-            decoded.find("Sun's Song") != std::string::npos ? "contains" : "does not contain", (unsigned)decodedLen);
+            "[PFC] shared sun/saria: the %s played text is the stage's (0x1B78's box, body bytes equal); decoded text "
+            "%s \"%s\" (log only, %u bytes)\n",
+            songName, decoded.find(songName) != std::string::npos ? "contains" : "does not contain", songName,
+            (unsigned)decodedLen);
     fflush(stderr);
     return true;
 }
@@ -1204,7 +1224,7 @@ void MwdrStepSunText(PlayState* play) {
         s.customTextFrames++;
         if (!s.textChecked) {
             s.textChecked = true;
-            if (!MwdrSunTextCheck(play)) {
+            if (!MwdrPlayedTextCheck(play, kMwdrSunTextVanilla, kMwdrSunTextBody, kMwdrSunTextBodyLen, "Sun's Song")) {
                 return;
             }
         }
@@ -1278,11 +1298,18 @@ void MwdrStepSunEffect(PlayState* play) {
 }
 
 /**
- * #1587, SARIA_END: from Saria's MATCH, nothing pressed. The claim is "the shared
+ * #1587, SARIA_END: from Saria's MATCH, nothing pressed. The claims: the shared
  * Saria's Song redirect does not open 0x1B95 or enter restricted mode
  * (SariasSongHint.cpp's VB_MSG_CAPTURE_MSGMODE_TEXT_CLOSING_OCARINA_ACTION body),
- * and the song stays owned"; the TEXT_DONE and OnOpenText early returns are the
- * ROM-free MMSharedSariaHooks row's (each is reached only after 0x1B95 opens).
+ * and the song stays owned (stage A); stage S: the played text is "You played
+ * Saria's Song!" in 0x1B78's box (z_message.c's TEXT_BEGIN branch), no fanfare plays
+ * (z_message.c's SETUP guard: the fanfare player never holds 0x3E, from the match,
+ * which is before SETUP_DISPLAY_SONG_PLAYED), and 0x3E starts on the sub-BGM player
+ * at the text's close (the hook's sub-BGM call). The sub-BGM is required at the
+ * advance, at least kMwdrSariaFreeNeeded frames after the close (MwdrLinkFree needs
+ * MSGMODE_NONE), which covers the command's one-frame latency. The TEXT_DONE and
+ * OnOpenText early returns are the ROM-free MMSharedSariaHooks row's (each is
+ * reached only after 0x1B95 opens).
  */
 void MwdrStepSariaEnd(PlayState* play, Player* player) {
     MessageContext* m = &play->msgCtx;
@@ -1295,16 +1322,61 @@ void MwdrStepSariaEnd(PlayState* play, Player* player) {
                        "the shared rule");
         return;
     }
-    if (m->currentTextId == CUSTOM_MESSAGE_ID) {
-        MwdrFail(play, "a custom text opened after Saria's Song (2Ship's one-use prompt or hint)");
+    const u16 fanfareSeq = AudioSeq_GetActiveSeqId(SEQ_PLAYER_FANFARE);
+    const u16 subSeq = AudioSeq_GetActiveSeqId(SEQ_PLAYER_BGM_SUB);
+    if (fanfareSeq == NA_BGM_SARIAS_SONG) {
+        MwdrFail(play, "the fanfare player holds Saria's Song (0x3E) after a shared Saria's Song: stage S's "
+                       "SETUP_DISPLAY_SONG_PLAYED guard in z_message.c did not skip the fanfare");
         return;
     }
-    if (sMwdr.sariaPlayedTextId < 0 &&
-        (m->msgMode == MSGMODE_16 || m->msgMode == MSGMODE_17 || m->msgMode == MSGMODE_18)) {
-        sMwdr.sariaPlayedTextId = (int)m->currentTextId;
+    if (m->msgMode == MSGMODE_16 || m->msgMode == MSGMODE_17 || m->msgMode == MSGMODE_18) {
+        if (m->currentTextId == kMwdrSariaTextVanilla) {
+            MwdrFail(play, "MM's own 0x1B77 opened for a shared Saria's Song: stage S's branch in "
+                           "MSGMODE_DISPLAY_SONG_PLAYED_TEXT_BEGIN did not run");
+            return;
+        }
+        if (m->textboxEndType == TEXTBOX_ENDTYPE_TWO_CHOICE) {
+            MwdrFail(play, "a two-choice text is up after a shared Saria's Song (2Ship's one-use prompt?)");
+            return;
+        }
+        if (sMwdr.sariaPlayedTextId < 0) {
+            sMwdr.sariaPlayedTextId = (int)m->currentTextId;
+        }
+        if (!sMwdr.sariaTextChecked) {
+            sMwdr.sariaTextChecked = true;
+            if (m->currentTextId != CUSTOM_MESSAGE_ID) {
+                char why[200];
+                snprintf(why, sizeof(why),
+                         "the shared Saria's Song's played text is 0x%04X, not the custom 0x%04X (stage S's "
+                         "TEXT_BEGIN branch in z_message.c did not run)",
+                         (unsigned)m->currentTextId, (unsigned)CUSTOM_MESSAGE_ID);
+                MwdrFail(play, why);
+                return;
+            }
+            if (!MwdrPlayedTextCheck(play, kMwdrSariaTextVanilla, kMwdrSariaTextBody, kMwdrSariaTextBodyLen,
+                                     "Saria's Song")) {
+                return;
+            }
+        }
+    }
+    if (sMwdr.sariaSubBgmSeenFrame < 0 && subSeq == NA_BGM_SARIAS_SONG) {
+        sMwdr.sariaSubBgmSeenFrame = sMwdr.stepFrames;
     }
     sMwdr.sariaFreeFrames = MwdrLinkFree(play, player) ? sMwdr.sariaFreeFrames + 1 : 0;
     if (sMwdr.sariaFreeFrames >= kMwdrSariaFreeNeeded) {
+        if (!sMwdr.sariaTextChecked) {
+            MwdrFail(play, "the shared Saria's Song's played text never opened");
+            return;
+        }
+        if (sMwdr.sariaSubBgmSeenFrame < 0 || subSeq != NA_BGM_SARIAS_SONG) {
+            char why[256];
+            snprintf(why, sizeof(why),
+                     "the shared Saria's Song's tune is not on the sub-BGM player (BGM_SUB 0x%04X, FANFARE 0x%04X, "
+                     "first 0x3E step frame %d): SariasSongHint.cpp's [RSBS #1587 S] sub-BGM call did not run",
+                     (unsigned)subSeq, (unsigned)fanfareSeq, sMwdr.sariaSubBgmSeenFrame);
+            MwdrFail(play, why);
+            return;
+        }
         const uint32_t owned2 = Combo_SharedFamilies2Owned();
         const bool quest = CHECK_QUEST_ITEM(QUEST_SONG_SARIA) != 0;
         if (!quest || (owned2 & RSBS_XITEM2_SHARED_SONG_SARIAS) == 0u) {
@@ -1317,11 +1389,13 @@ void MwdrStepSariaEnd(PlayState* play, Player* player) {
             return;
         }
         fprintf(stderr,
-                "[PFC] shared sun/saria: Saria's Song ended with no 0x1B95, no restricted mode and no custom text; "
-                "still owned (quest bit 1, owned2 0x%08X); played text 0x%04X (0x%04X expected, recorded only), "
-                "fanfare 0x%04X, ocarinaMode after the end %d, playedSariasSongState n/a (file-static in "
-                "SariasSongHint.cpp)\n",
-                (unsigned)owned2, (unsigned)(sMwdr.sariaPlayedTextId & 0xFFFF), (unsigned)kMwdrSariaTextVanilla,
+                "[PFC] shared sun/saria: Saria's Song ended with no 0x1B95 and no restricted mode; still owned "
+                "(quest bit 1, owned2 0x%08X); played text 0x%04X (0x%04X expected), font bytes checked; BGM_SUB "
+                "0x3E first seen at step frame %d; at the advance BGM_SUB 0x%04X, FANFARE 0x%04X; fanfare table "
+                "entry 0x%04X (2Ship's, unplayed under the rule); ocarinaMode after the end %d, "
+                "playedSariasSongState n/a (file-static in SariasSongHint.cpp)\n",
+                (unsigned)owned2, (unsigned)(sMwdr.sariaPlayedTextId & 0xFFFF), (unsigned)CUSTOM_MESSAGE_ID,
+                sMwdr.sariaSubBgmSeenFrame, (unsigned)subSeq, (unsigned)fanfareSeq,
                 (unsigned)(u16)sOcarinaSongFanfares[OCARINA_SONG_SARIAS], (int)m->ocarinaMode);
         fflush(stderr);
         sMwdr.song = MwdrSong::Minuet;

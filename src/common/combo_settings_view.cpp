@@ -107,6 +107,10 @@ const ComboSettingDesc kComboSettingDescs[COMBO_SETTING_COUNT] = {
     // #1702 C2: the operator's own name for the row (2026-11-19). No row draws it
     // until #1702 C5 (RSBS_XITEM2_HIDDEN); a load that restores one names it.
     { RSBS_CVAR_COMBO_RANDO_SHARED_CHILD_WALLET, "Shared Child's Wallet" },
+    // #1702 C6: OoTMM's sharedBombBags and sharedBombchu, under OoTMM's own names
+    // (data.ts:3001, :3606). Rows under Shared Items; never restored by a load.
+    { RSBS_CVAR_COMBO_RANDO_SHARED_BOMB_BAGS, "Shared Bomb Bags" },
+    { RSBS_CVAR_COMBO_RANDO_SHARED_BOMBCHU, "Shared Bombchu" },
 };
 
 bool ComboSettingIdValid(ComboSettingId id) {
@@ -185,6 +189,17 @@ const ItemRuleKey kItemRule2Keys[] = {
     { COMBO_SETTING_SHARED_SONG_SUN, RSBS_XITEM2_SHARED_SONG_SUN },         // #1587 S1
     { COMBO_SETTING_SHARED_SONG_SARIAS, RSBS_XITEM2_SHARED_SONG_SARIAS },   // #1587 S1
     { COMBO_SETTING_SHARED_CHILD_WALLET, RSBS_XITEM2_SHARED_CHILD_WALLET }, // #1702 C2 (played from C5)
+};
+
+// #1702 C6: THE INVERTED KEYS. Each authors one RSBS_XITEM2_* SPLIT bit, set when
+// its key is OFF, so the all-clear word stays every released file's shared world.
+// Keyed (Combo_ComboItemRule2KeyedBits, Combo_ComboItemRule2BitFor) but kept OUT of
+// kItemRule2Keys, so Combo_ComboItemRules2Authored and the one resolver stay
+// positive-only: the creation ORs Combo_ComboItemRules2SplitAuthored in, and every
+// compare takes the bits from the file. Not in kRestorable: nothing to restore.
+const ItemRuleKey kItemRule2SplitKeys[] = {
+    { COMBO_SETTING_SHARED_BOMB_BAGS, RSBS_XITEM2_SPLIT_BOMB_BAGS },
+    { COMBO_SETTING_SHARED_BOMBCHU, RSBS_XITEM2_SPLIT_BOMBCHU },
 };
 
 } // namespace
@@ -289,6 +304,13 @@ int32_t Combo_ComboSettingDefault(ComboSettingId id) {
             // A bit of the second word's defaults, the one definition of "what
             // ships" (RSBS_XITEM2_DEFAULTS: every second-word rule off, OoTMM's).
             return ((uint32_t)RSBS_XITEM2_DEFAULTS & Combo_ComboItemRule2BitFor(id)) != 0u ? 1 : 0;
+        case COMBO_SETTING_SHARED_BOMB_BAGS:
+        case COMBO_SETTING_SHARED_BOMBCHU:
+            // #1702 C6 (operator ruling 2026-12-01, question 2; OoTMM data.ts:3007,
+            // :3612): both ship OFF, so a new default file splits. Stated here, as
+            // Shared Swim's is, because the record's default (word 0) is the
+            // INVERSE: an all-clear word shares, as every released file does.
+            return 0;
         default:
             return 0;
     }
@@ -361,6 +383,8 @@ bool Combo_ComboSettingValueValid(ComboSettingId id, int32_t value) {
         case COMBO_SETTING_SHARED_SONG_SUN:     // #1587 S1, the same
         case COMBO_SETTING_SHARED_SONG_SARIAS:  // #1587 S1, the same
         case COMBO_SETTING_SHARED_CHILD_WALLET: // #1702 C2, the same
+        case COMBO_SETTING_SHARED_BOMB_BAGS:    // #1702 C6, the same (stored inverted)
+        case COMBO_SETTING_SHARED_BOMBCHU:      // #1702 C6, the same (stored inverted)
             // EXACTLY 0 or 1, not "nonzero is true" (#886, #668's rule). A flag key
             // holding 2 is a value nobody chose, and the record stores one bit,
             // so a coercion would make two stored values produce the same world.
@@ -652,7 +676,8 @@ bool ItemRulesKeyedDiff(const ComboItemRulesRecord* frozenRules, uint32_t frozen
     if (((frozenFlags ^ live.crossItemFlags) & ~Combo_ComboItemRuleKeyedBits()) != 0u) {
         return false;
     }
-    const uint32_t live2 = Combo_ResolveComboItemRules2();
+    // #1702 C6: the split rules as the file decided them, the compare's own word.
+    const uint32_t live2 = Combo_ComboItemRules2LiveForFile(frozenRules2);
     return ((frozenRules2 ^ live2) & ~Combo_ComboItemRule2KeyedBits()) == 0u &&
            Combo_ComboItemRules2Refused(frozenRules2, nullptr, 0) == 0u;
 }
@@ -725,6 +750,9 @@ int32_t FrozenValue(const ComboSettingsRecord* frozen, const ComboItemRulesRecor
         case COMBO_SETTING_SHARED_CHILD_WALLET: // #1702 C2
             // A bit of the file's second rules word (0: every rule off).
             return (frozenRules2 & Combo_ComboItemRule2BitFor(id)) != 0u ? 1 : 0;
+        case COMBO_SETTING_SHARED_BOMB_BAGS: // #1702 C6: INVERTED, on = the split bit clear
+        case COMBO_SETTING_SHARED_BOMBCHU:
+            return (frozenRules2 & Combo_ComboItemRule2BitFor(id)) == 0u ? 1 : 0;
         default:
             return 0;
     }
@@ -784,11 +812,19 @@ uint32_t Combo_ComboItemRule2KeyedBits(void) {
     for (const ItemRuleKey& k : kItemRule2Keys) {
         bits |= k.bit;
     }
+    for (const ItemRuleKey& k : kItemRule2SplitKeys) { // #1702 C6: keyed, inverted
+        bits |= k.bit;
+    }
     return bits;
 }
 
 uint32_t Combo_ComboItemRule2BitFor(ComboSettingId id) {
     for (const ItemRuleKey& k : kItemRule2Keys) {
+        if (k.id == id) {
+            return k.bit;
+        }
+    }
+    for (const ItemRuleKey& k : kItemRule2SplitKeys) { // #1702 C6: the split bit the key clears
         if (k.id == id) {
             return k.bit;
         }

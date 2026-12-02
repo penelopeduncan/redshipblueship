@@ -346,9 +346,9 @@ void BossDodongo_Init(Actor* thisx, PlayState* play) {
         OoT_Actor_Kill(&this->actor);
         OoT_Actor_SpawnAsChild(&play->actorCtx, &this->actor, play, ACTOR_DOOR_WARP1, -890.0f, -1523.76f, -3304.0f, 0, 0, 0,
                            WARP_DUNGEON_CHILD);
-        OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_BG_BREAKWALL, -890.0f, -1523.76f, -3304.0f, 0, 0, 0, 0x6000, true);
+        OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_BG_BREAKWALL, -890.0f, -1523.76f, -3304.0f, 0, 0, 0, 0x6000);
         if (GameInteractor_Should(VB_SPAWN_HEART_CONTAINER, true)) {
-            OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_ITEM_B_HEART, -690.0f, -1523.76f, -3304.0f, 0, 0, 0, 0, true);
+            OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_ITEM_B_HEART, -690.0f, -1523.76f, -3304.0f, 0, 0, 0, 0);
         }
     }
 
@@ -1584,8 +1584,7 @@ void BossDodongo_DeathCutscene(BossDodongo* this, PlayState* play) {
                 OoT_Animation_Change(&this->skelAnime, &object_kingdodongo_Anim_003CF8, 1.0f, 0.0f,
                                  OoT_Animation_GetLastFrame(&object_kingdodongo_Anim_003CF8), ANIMMODE_ONCE, -1.0f);
                 this->csState = 6;
-                OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_BG_BREAKWALL, -890.0f, -1523.76f, -3304.0f, 0, 0, 0, 0x6000,
-                            true);
+                OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_BG_BREAKWALL, -890.0f, -1523.76f, -3304.0f, 0, 0, 0, 0x6000);
             }
             break;
         case 6:
@@ -1853,7 +1852,7 @@ void BossDodongo_DeathCutscene(BossDodongo* this, PlayState* play) {
                     OoT_Actor_Spawn(
                         &play->actorCtx, play, ACTOR_ITEM_B_HEART,
                         OoT_Math_SinS(this->actor.shape.rot.y) * -50.0f + this->actor.world.pos.x, this->actor.world.pos.y,
-                        OoT_Math_CosS(this->actor.shape.rot.y) * -50.0f + this->actor.world.pos.z, 0, 0, 0, 0, true);
+                        OoT_Math_CosS(this->actor.shape.rot.y) * -50.0f + this->actor.world.pos.z, 0, 0, 0, 0);
                 }
             }
             if (GameInteractor_Should(VB_KING_DODONGO_DEATH_SCENE, this->unk_1DA == 600, this)) {

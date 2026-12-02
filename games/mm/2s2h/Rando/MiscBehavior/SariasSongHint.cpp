@@ -17,9 +17,12 @@ static int playedSariasSongState = 0;
 #ifdef RSBS_SINGLE_EXECUTABLE
 // [RSBS #1587] A shared Saria's Song (the frozen Shared Saria's Song rule) is a
 // permanent song in both games (operator rulings 2026-11-17/18): 2Ship's one-use
-// prompt, hint and removal below do not run, and the song plays the fanfare fix and
-// ends. Read in the hook bodies, not at registration: the cross-item record is
-// session state, and a load commits it before MM's OnFileLoad (save.cpp).
+// prompt, hint and removal below do not run. Stage S (rulings Q1/Q2, 2026-12-01):
+// it shows "You played Saria's Song!" (z_message.c, WarpSongsMM.cpp), plays no
+// fanfare (z_message.c's SETUP_DISPLAY_SONG_PLAYED), and its tune starts as sub-BGM
+// when that text closes (the TEXT_CLOSING hook below), as OoTMM does. Read in the
+// hook bodies, not at registration: the cross-item record is session state, and a
+// load commits it before MM's OnFileLoad (save.cpp).
 #include "combo_song_pool.h"
 #include "foreign_items.h"
 static bool RsbsSariasSongShared() {
@@ -30,6 +33,13 @@ static bool RsbsSariasSongShared() {
     return false;
 }
 #endif
+
+// [RSBS #1587 S] The shared Saria's Song's music (OoTMM mm/ocarina.c:506-507), through a
+// pointer a ROM-free test can swap so it never touches the sequence-command ring.
+static void (*sRsbsSariaSubBgm)(u16) = Audio_PlaySubBgm;
+extern "C" void MM_SariasSongMM_SetSubBgmSinkForTest(void (*sink)(u16)) {
+    sRsbsSariaSubBgm = sink != nullptr ? sink : Audio_PlaySubBgm;
+}
 
 static std::set<RandoItemId> priorityItems = {
     RI_BOW,       RI_HOOKSHOT,          RI_MASK_BLAST,  RI_BOMB_BAG_20,  RI_MASK_DEKU, RI_MASK_GORON,
@@ -121,6 +131,11 @@ void Rando::MiscBehavior::SariasSongHint() {
     COND_VB_SHOULD(VB_MSG_CAPTURE_MSGMODE_TEXT_CLOSING_OCARINA_ACTION, shouldRegister, {
         // [RSBS #1587] shared: no redirect to the prompt; vanilla ends the song
         if (RsbsSariasSongShared()) {
+            // [RSBS #1587 S] OoTMM Ocarina_HandleLastPlayedSong (mm/ocarina.c:506-507): the tune as sub-BGM at
+            // the played text's close
+            if (MM_sLastPlayedSong == OCARINA_SONG_SARIAS) {
+                sRsbsSariaSubBgm(NA_BGM_SARIAS_SONG);
+            }
             va_end(args); // the macro's own va_end is past this return
             return;
         }

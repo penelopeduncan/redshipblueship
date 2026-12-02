@@ -173,6 +173,10 @@ int MM_KeepItemsResetFrozen_Run(void);
 // mm-cycle-razor-sword (#1215, same file): the rando's cycle-save path keeps the
 // seed's Razor Sword (equipped or stolen) through the three-day reset.
 int MM_CycleRazorSword_Run(void);
+// #1850 (tracker #1755, games/mm/2s2h/mm_cycle_options_1755_test.cpp): Do Not Reset
+// Chateau Status, Do Not Reset Scarecrow's Song, and Tingle Always in Clock Town.
+// Needs the display-free shared Context bring-up (no MM InitAll). Return 0 on pass.
+int MM_CycleOptions1755_RunHeadless(void);
 // The cross-game arrival IS MM's intro event (#654, operator ruling 2026-09-16;
 // games/mm/2s2h/mm_combo_first_cycle_test.cpp). Vanilla MM proxies "the intro
 // has not happened yet" off "no Ocarina of Time" and degrades Termina Field to
@@ -475,6 +479,11 @@ int MM_TingleMapDisplay_RunHeadless(void);
 // frames, and Faster Song Playback leaves a falling song alone. Needs the
 // display-free shared bring-up first (it runs MM_Rando_Init). Return 0 on pass.
 int MM_OcarinaDive_RunHeadless(void);
+// #1843 (games/mm/2s2h/mm_fierce_deity_sheaths_test.cpp, 2Ship upstream PR 1606 /
+// upstream PR 1623): the always-on Fierce Deity sheaths registrant is linked and leaves
+// human Link and unmodded Fierce Deity sheathDLists unchanged. Needs the display-free
+// shared bring-up first (it runs MM_Rando_Init). Return 0 on pass.
+int MM_FierceDeitySheaths_RunHeadless(void);
 // The curated MM enhancement keys' liveness evidence
 // (games/mm/2s2h/mm_enhancement_toggles_test.cpp, #682): the EVIDENCE half of the
 // pair above, MM-side because the registries are. Per key: exactly one
@@ -576,6 +585,7 @@ int MM_TrickBindings_RunHeadless(void);
 // Rando::Spoiler::LoadFromFile/ApplyToSaveContext and
 // Rando::Foreign::RecordForeignPickup. Return 0 on pass.
 int MM_SpoilerIdentity_RunHeadless(void);
+int MM_SpoilerDropToast1755_RunHeadless(void);
 int MM_ForeignPickupGate_RunHeadless(void);
 // games/mm/2s2h/mm_rando_polish_test.cpp (2Ship backport M4): the Check
 // Tracker's plain scene names and the spoiler-load unknown-item refusal.
@@ -657,6 +667,10 @@ int RandoTest_EntrancePinGenerated(void);
 // game's PAL or NTSC encoding (spaces from the first NUL on) and shows a stored name as its text. ROM-free
 // and display-free; body in games/oot/soh/oot_save_editor_name_input_test.cpp. Return 0 on pass.
 int OoTTest_SaveEditorNameInput(void);
+// #1848 (slice of #1752): Mod Menu group selection/drop and Save Editor state flag names;
+// ROM-free and display-free, body in games/oot/soh/oot_dev_tools_1752_test.cpp. Return 0 on pass.
+int OoTTest_ModMenuGroupSelect(void);
+int OoTTest_SaveEditorStateNames(void);
 // #999: a Range price setting's tracker minimum is min(range 1, range 2) * 5 in
 // either slider order. ROM-free and display-free; body in
 // games/oot/soh/oot_price_range_test.cpp. Return 0 on pass.
@@ -686,6 +700,9 @@ int OoT_VanillaMagicBoundary_RunHeadless(const char* sourceDir);
 // #1755: five small MM options (PictoBoxOnCUp, AlwaysShowShrineFeathers, DashAfterRoll, AlwaysFindRockSirloin,
 // FishermanJumpingGame). Display-free and ROM-free; body in games/mm/2s2h/mm_small_options_1755_test.cpp.
 int MM_SmallOptions1755_RunHeadless(void);
+// #1884 (tracker #1755): Treasure Chest Shop maze enhancement (Off, Full Height, Tiered; 2Ship upstream PR 1830).
+// Display-free and ROM-free; body in games/mm/2s2h/mm_treasure_chest_shop_maze_test.cpp.
+int MM_TreasureChestShopMaze1755_RunHeadless(void);
 // #702: the per-area exclude-location groups reach OoT's settings fingerprint at
 // their shipped sizes, whichever archives are mounted. Body in
 // games/oot/soh/oot_settings_fold_test.cpp. Runs a real generation, so it needs
@@ -712,6 +729,10 @@ int OoT_ItemTextTest_Run(void);
 // cross-reference and spoiler-log enabledTricks lookup (SoH c021a0e8a,
 // 692ef416e). Body in games/oot/soh/oot_trick_text_1746_test.cpp. Return 0 on pass.
 int OoT_TrickText1746Test_Run(void);
+// #1844 (slice of #1746): OoT grass and Market Guard House GS short names,
+// spoiler names, locationNameToEnum lookup and ParseExcludedLocationsJson (SoH
+// 7899b6a04). Body in games/oot/soh/oot_grass_names_1746_test.cpp. Return 0 on pass.
+int OoT_GrassNames1746Test_Run(void);
 // #1556: MM's CustomMessage::AddLineBreaks places its newlines and box breaks where
 // the font widths say. Body in games/mm/2s2h/mm_custom_message_line_breaks_test.cpp.
 // Return 0 on pass.
@@ -1171,6 +1192,12 @@ extern "C" int MM_VolumeLiveApply_RunHeadless(void);
 // exports, and registers through the production ResourceMgr_LoadSkeletonByName.
 #include "tests/test_skeleton_patcher_layout.c"
 
+// #1846 (SoH 6e4c010ff) OoT custom equipment fallback source lock. FILE SCOPE
+// (compiled as C++): reads games/oot/soh/Enhancements/customequipment.cpp
+// through RSBS_SOURCE_DIR and verifies the ported fallback, sword lookup,
+// child hand DL, and dummy-player checks.
+#include "tests/test_oot_custom_equipment_fallback.c"
+
 // #987 ArchiveManager::AddArchive de-duplication lock. FILE SCOPE (compiled as
 // C++): the ROM-free row drives the C++-linkage ArchiveManager over two
 // temporary O2R zips.
@@ -1433,6 +1460,11 @@ extern "C" int MM_VolumeLiveApply_RunHeadless(void);
 // test_mm_warp_song_play.c: it reuses that file's source readers. FILE SCOPE
 // (compiled as C++).
 #include "tests/test_mm_suns_song_played_text.c"
+// #1587 stage S: a shared Saria's Song's own "You played" text, no fanfare and its
+// tune as sub-BGM in Majora's Mask (mm-saria-song-played-text, ROM-free,
+// generation-free). After test_mm_warp_song_play.c: it reuses that file's source
+// readers. FILE SCOPE (compiled as C++).
+#include "tests/test_mm_sarias_song_played_text.c"
 // #1169 lane XW9: the travel facts' game-side locks: OoT's six warp-song root
 // exits, its Soaring fact and XW7's destination rule (oot-warp-travel-edges,
 // ROM-free, generation-free); MM's half (mm-warp-travel-edges) is declared with its
@@ -1758,6 +1790,16 @@ static TestResult Test_OoTSaveEditorNameInput(void) {
     return OoTTest_SaveEditorNameInput() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// #1848 (slice of #1752, see the extern decls above). Thin wrappers over the C entry points in
+// games/oot/soh/oot_dev_tools_1752_test.cpp. Display-free and ROM-free.
+static TestResult Test_OoTModMenuGroupSelect(void) {
+    return OoTTest_ModMenuGroupSelect() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+static TestResult Test_OoTSaveEditorStateNames(void) {
+    return OoTTest_SaveEditorStateNames() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // #999 (see the extern decl above). Thin wrapper over the C entry point in
 // games/oot/soh/oot_price_range_test.cpp. Display-free and ROM-free.
 static TestResult Test_OoTPriceRangeMinimum(void) {
@@ -1925,6 +1967,16 @@ static TestResult Test_OoTDarkLinkFixes(void) {
     return OoT_DarkLinkFixes_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+extern "C" int OoT_EnemyRandoCleanup_RunHeadless(void);
+static TestResult Test_OoTEnemyRandoCleanup(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_EnemyRandoCleanup_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // Backport #1753 (SoH 236c9c81f, 5c55c01c6, cca66cdc5): the Bombchu Bowling, frogs' Ocarina game and Shooting
 // Gallery options are GameInteractor_Should hooks. Body in games/oot/soh/oot_minigame_hookify_test.cpp; return 0
 // on pass. The display-free shared bring-up, because the row writes and clears the option CVars.
@@ -1936,6 +1988,32 @@ static TestResult Test_OoTMinigameHookify(void) {
         return TEST_FAIL;
     }
     return OoT_MinigameHookify_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// Backport #1753 (SoH e628cf057, d9ebce9f9, 412b60a02, b81d47d79): Blue Fire Arrows, Additional Reticles, Text
+// Speed, and Better Owl hooks. Body in games/oot/soh/oot_items_text_hookify_test.cpp; return 0 on pass. The
+// display-free shared bring-up, because the row writes and clears the six option CVars.
+extern "C" int OoT_ItemsTextHookify_RunHeadless(void);
+static TestResult Test_OoTItemsTextHookify(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_ItemsTextHookify_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// Backport #1847 (slice of #1751; SoH 1c58bcc3e, 65ffd5445): IvanCoop.cpp
+// ShipInit hooks, immediate kill on toggle-off, and ShouldActorUpdate distance
+// patch/clamp. Body in games/oot/soh/oot_ivan_coop_test.cpp; return 0 on pass.
+extern "C" int OoT_IvanCoop_RunHeadless(void);
+static TestResult Test_OoTIvanCoop(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_IvanCoop_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
 // SoH c93b6188c (#1748): the swim-void respawn takes the entrance's room. Body in
@@ -2011,6 +2089,12 @@ static TestResult Test_OoTBowBodyCosmetic(void) {
     return OoT_BowBodyCosmetic_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// SoH 6e4c010ff (#1846): OoT custom equipment fallback source lock. Body in
+// src/common/tests/test_oot_custom_equipment_fallback.c; display-free and ROM-free, no Context needed.
+static TestResult Test_OoTCustomEquipmentFallback(void) {
+    return OoTCustomEquipmentFallback_Run();
+}
+
 // SoH 847e3cd32 (#1747): Lake Hylia's minimap follows the raised-water flag. Body in
 // games/oot/soh/oot_upstream_small_fixes_test.cpp; pure helper over gSaveContext (restored), no Context needed.
 extern "C" int OoT_LakeHyliaMinimap_RunHeadless(void);
@@ -2078,6 +2162,17 @@ static TestResult Test_OoTMinigameOptions(void) {
     return OoT_MinigameOptions_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// #1747 (upstream PR 7373): OoT minimum heat/water timer (HazardTimerMin.cpp).
+extern "C" int OoT_HazardTimerMin_RunHeadless(void);
+static TestResult Test_OoTHazardTimerMin(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_HazardTimerMin_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // #1420 (see the extern decl beside oot-price-range-minimum). The display-free shared bring-up, because leg 1 writes
 // and clears the randomizer's Triforce Hunt and Ganon's Boss Key keys and the [Both Games] goal (in memory only).
 static TestResult Test_OoTTrackerSohFixes(void) {
@@ -2118,6 +2213,13 @@ static TestResult Test_OoTQolOptions1747(void) {
     return OoT_QolOptions1747_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// #1747 (SoH ad7d0a66d, upstream PR 7235): CutsceneTime_SimulateScript clock stepping. Body in
+// games/oot/soh/oot_cutscene_time_test.cpp; return 0 on pass. Display-free, ROM-free, no Context bring-up.
+extern "C" int OoT_CutsceneTime_RunHeadless(void);
+static TestResult Test_OoTCutsceneTime(void) {
+    return OoT_CutsceneTime_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // #1755: five small MM options (display-free shared Context bring-up for ShipInit CVar reads/writes).
 static TestResult Test_MMSmallOptions1755(void) {
     auto ctx = CreateHarnessStyleContext();
@@ -2126,6 +2228,16 @@ static TestResult Test_MMSmallOptions1755(void) {
         return TEST_FAIL;
     }
     return MM_SmallOptions1755_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// #1884 (tracker #1755): Treasure Chest Shop maze enhancement (display-free shared Context bring-up).
+static TestResult Test_MMTreasureChestShopMaze1755(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return MM_TreasureChestShopMaze1755_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
 // MM new-save session guard (#564 V21; see the extern decl above). The display-free shared bring-up, because leg 7
@@ -2279,6 +2391,16 @@ static TestResult Test_MMCycleRazorSword(void) {
         return TEST_FAIL;
     }
     return MM_CycleRazorSword_Run() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// #1850 (tracker #1755): three backported Time Cycle options (display-free shared Context bring-up).
+static TestResult Test_MMCycleOptions1755(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return MM_CycleOptions1755_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
 static TestResult Test_MMKeepItemsResetFrozen(void) {
@@ -2994,7 +3116,12 @@ extern "C" int OoT_HintArea_TestSetArea(uint16_t rc, int ra);
 // 0x8F5E9C45): Ship of Harkinian f35f134c9's grammar fixes change the English
 // text of six static hints (Big Poes, the chickens, Malon, horseback archery,
 // the loach, Biggoron). No placement moves through them; the count stays 17.
-static const uint32_t kStaticHintTextDigest = 0x63EB5596u;
+// Re-pinned again by the bomb sharing rows (#1702 C6, PR #1890; generator 8, was
+// 0x63EB5596): Shared Bomb Bags and Shared Bombchu ship off, so a new default
+// paired world freezes the two split rules, folds them into its identity and
+// keeps each game's Bomb Bags in its own pool; each pinned seed is a different
+// world (docs/determinism-goldens.md has the fields); the count stays 17.
+static const uint32_t kStaticHintTextDigest = 0x2E5688A6u;
 static const int kStaticHintCount = 17;
 static const char* const kStaticHintSeed = "RSBSUNIFIED1";
 
@@ -4171,6 +4298,26 @@ TestResult Test_OoTTrickText1746(void) {
 
     int rc = OoT_TrickText1746Test_Run();
     printf("[TEST] %s: oot trick text 1746 rc=%d\n", rc == 0 ? "PASS" : "FAIL", rc);
+    return rc == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// #1844 (slice of #1746): OoT grass and Market Guard House GS short names,
+// spoiler names, locationNameToEnum lookup and ParseExcludedLocationsJson (SoH
+// 7899b6a04). Same bring-up as Test_OoTTrickText1746. Assertions in
+// games/oot/soh/oot_grass_names_1746_test.cpp.
+TestResult Test_OoTGrassNames1746(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+
+    static char arg0[] = "redship";
+    static char* fakeArgv[] = { arg0, nullptr };
+    InitOTRForMMFirstBoot(1, fakeArgv);
+
+    int rc = OoT_GrassNames1746Test_Run();
+    printf("[TEST] %s: oot grass names 1746 rc=%d\n", rc == 0 ? "PASS" : "FAIL", rc);
     return rc == 0 ? TEST_PASS : TEST_FAIL;
 }
 
@@ -7363,9 +7510,30 @@ static TestResult Test_PresetsSkipNonJson(void) {
     return Soh_PresetsSkipNonJson_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// games/oot/soh/soh_preset_migrations_test.cpp (#1842): ConfigVersion
+// migrations for presets and dropped configs, shipped preset stamps, and
+// DeletePreset through its scratch-folder seam (legs 1-5), plus source
+// call-site checks (leg 6). ROM-free and display-free; needs the shared
+// Context bring-up for the live CVar store.
+extern "C" int Soh_PresetMigrations_RunHeadless(const char* sourceDir);
+
+static TestResult Test_OoTPresetMigrations(void) {
+#ifndef RSBS_SOURCE_DIR
+    printf("[TEST] FAIL (oot-preset-migrations): RSBS_SOURCE_DIR is undefined\n");
+    return TEST_FAIL;
+#else
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return Soh_PresetMigrations_RunHeadless(RSBS_SOURCE_DIR) == 0 ? TEST_PASS : TEST_FAIL;
+#endif
+}
+
 // games/oot/soh/soh_write_file_safely_test.cpp (#1467 item 2):
-// SaveManager::WriteFileSafely, Presets_WriteFile and
-// Plandomizer_WriteSpoilerFile write atomically via <target>.tmp and leave the
+// SaveManager::WriteFileSafely, Presets_WriteFile, Plandomizer_WriteSpoilerFile
+// and TimeSplits_WriteFile write atomically via <target>.tmp and leave the
 // target intact when the temp path cannot be opened. No bring-up: the helpers
 // read no CVars or Ship::Context.
 extern "C" int Soh_WriteFileSafelyWriters_RunHeadless(void);
@@ -8475,6 +8643,21 @@ static TestResult Test_MMOcarinaDive(void) {
     return MM_OcarinaDive_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// #1843: Fierce Deity sheaths modding hook. Same display-free bring-up as mm-ocarina-dive.
+static TestResult Test_MMFierceDeitySheaths(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    if (OoT_InitSharedContextSubsystems() != 0) {
+        printf("[TEST] FAIL: shared bring-up reported failure\n");
+        return TEST_FAIL;
+    }
+
+    return MM_FierceDeitySheaths_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // #682's evidence half. Same display-free shared bring-up and the same reason as
 // mm-clock-shuffle-songs: it drives MM's registrars through CVarSetInteger +
 // MM_ShipInit_OnCVarChanged, and reads the Ship::Context singleton's
@@ -8784,6 +8967,22 @@ TestResult Test_ComboItemViewNewFile(void) {
     return Combo_ItemView_NewFileRunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// games/oot/soh/oot_debug_save_flags_test.cpp (#1879, SoH 7459f6b90, upstream PR 7311):
+// SetDebugRandoAbilities / InitDebugSave / InitFileMaxed over Save_InitFile(1).
+extern "C" int OoT_DebugSaveFlags_RunHeadless(void);
+
+TestResult Test_OoTDebugSaveFlags(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    static char dsfArg0[] = "redship";
+    static char* dsfArgv[] = { dsfArg0, nullptr };
+    InitOTRForMMFirstBoot(1, dsfArgv);
+    return OoT_DebugSaveFlags_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // Unified Item Tracker overlay (#458 U2). The Gui bridges' bring-up (GuiWindow
 // ctors read ConsoleVariables off the Ship::Context singleton).
 TestResult Test_ComboItemTrackerWindow(void) {
@@ -9034,6 +9233,21 @@ TestResult Test_MMSpoilerIdentity(void) {
     }
 
     return MM_SpoilerIdentity_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// MM spoiler-drop toast (#1887, upstream PR 1732): HandleFileDropped emits
+// unmuted toasts through the shared notification overlay; mute the player-level
+// setting here so OoT's Audio_PlaySoundGeneral stays out of a display-free row.
+TestResult Test_MMSpoilerDropToast1755(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    CVarSetInteger("gSettings.Notifications.Mute", 1);
+    const TestResult result = MM_SpoilerDropToast1755_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+    CVarClear("gSettings.Notifications.Mute");
+    return result;
 }
 
 // 2Ship backport M4 (#1775, #1478): the Check Tracker heads five scenes with
@@ -9431,6 +9645,16 @@ static TestResult Test_MMSunSongPlayedText(void) {
         return TEST_FAIL;
     }
     return MMSunsSongPlayedText_Run();
+}
+// #1587 S: the same bring-up; MM's half swaps in a stand-in play state, message
+// table and combo record and reads no CVar.
+static TestResult Test_MMSariaSongPlayedText(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return MMSariasSongPlayedText_Run();
 }
 // #1169 XW13: no bring-up: the row reads no CVar and no play state.
 static TestResult Test_MMWarpDriveSeam(void) {
@@ -10857,6 +11081,19 @@ static TestResult Test_OoTLogNoise(void) {
     return OoT_LogNoise_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// games/oot/soh/oot_warnings_cleanup_1746_test.cpp (#1878, SoH 490e13616):
+// GbiWrap bit_cast encoding, SohUtils id-0 bounds, ResolutionEditor unshadowed bounds.
+extern "C" int OoT_WarningsCleanup1746_RunHeadless(const char* sourceDir);
+
+static TestResult Test_OoTWarningsCleanup1746(void) {
+#ifdef RSBS_SOURCE_DIR
+    const std::string sourceDir = RSBS_SOURCE_DIR;
+#else
+    const std::string sourceDir;
+#endif
+    return OoT_WarningsCleanup1746_RunHeadless(sourceDir.c_str()) == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // games/oot/soh/oot_autosave_load_clock_test.cpp (#1735, SoH d46bfd971): the
 // interval autosave registers an option-gated OnLoadGame hook that resets its
 // clock. Display-free shared bring-up because the row reads, writes and clears
@@ -11452,6 +11689,10 @@ const TestDescriptor gTests[] = {
       "The OoT item adapter and the .redsave slot panel read the save Ship of Harkinian's own new-file path authors "
       "(Save_InitFile, no 'ZELDAZ') as a save, live and as the shadow; the title's attract save stays no data (#873)",
       Test_ComboItemViewNewFile },
+    { "oot-debug-save-flags",
+      "Debug saves (attract, mode 1, maxed mode 2) set rando ability flags and bean souls while mode 0 stays "
+      "normal (upstream PR 7311, #1879)",
+      Test_OoTDebugSaveFlags },
     { "combo-item-tracker-window",
       "Item Tracker overlay registers de-collided; inert under every game and while unpaused; draws the view (#458)",
       Test_ComboItemTrackerWindow },
@@ -11489,6 +11730,8 @@ const TestDescriptor gTests[] = {
     // the live pairing; divergence refuses through the #533 surface.
     { "mm-spoiler-identity", "A spoiler's foreign section commits only when its identity names the live pairing (#610)",
       Test_MMSpoilerIdentity },
+    { "mm-spoiler-drop-toast-1755", "MM's spoiler drop toasts reach the shared overlay (2Ship upstream PR 1732)",
+      Test_MMSpoilerDropToast1755 },
     { "mm-rando-polish",
       "Plain Check Tracker scene names in both trackers and a refused unknown spoiler item (2Ship #1775, #1478)",
       Test_MMRandoPolish },
@@ -11771,6 +12014,12 @@ const TestDescriptor gTests[] = {
     // BeginChild returned. Source scan; display-free, ROM-free.
     { "mod-menu-child-scope", "Mod menu Enabled Mods child ends outside its BeginChild branch (2Ship #1753)",
       Test_ModMenuChildScope },
+    // #1848 (slice of #1752): Mod Menu group selection and drop reorder (SoH 5a322418f; Shift range, including the
+    // std::min / std::max lines of 490e13616). Display-free (creates/destroys its own ImGui context) and ROM-free.
+    { "oot-mod-menu-group-select",
+      "Mod menu Enabled Mods click, Ctrl-click, Shift range (including the std::min / std::max lines of 490e13616) "
+      "and group drop reorder (SoH 5a322418f)",
+      Test_OoTModMenuGroupSelect },
     // #935: libultraship's own `set` command fails on a value it cannot parse instead of ending the process.
     // Display-free, ROM-free.
     { "console-set-parse-guard",
@@ -11933,6 +12182,11 @@ const TestDescriptor gTests[] = {
     { "mm-ocarina-dive",
       "MM's ocarina dive: two grace frames while hovering, no faster song while falling (2Ship #1842)",
       Test_MMOcarinaDive },
+    // #1843. After mm-registrar-coverage for the same reason as mm-ocarina-dive
+    // (it runs MM_Rando_Init); restores the stand-in's fields.
+    { "mm-fierce-deity-sheaths",
+      "MM's Fierce Deity sheaths hook is registered once and leaves unmodded sheathDLists unchanged (#1843)",
+      Test_MMFierceDeitySheaths },
     // The two MM resume-contract tests below mutate process-global state
     // (mm-resume-arena re-inits the MM system arena + heaps; mm-startup-restore
     // scribbles and re-zeroes the unified gSaveContext). Both clean up after
@@ -12018,8 +12272,11 @@ const TestDescriptor gTests[] = {
       Test_OoTMenuRobustness },
     { "presets-skip-non-json", "A non-JSON file in presets/ is skipped with one log line, not thrown (#1210)",
       Test_PresetsSkipNonJson },
+    { "oot-preset-migrations",
+      "Preset/drop ConfigVersion migrations, shipped preset stamps, and custom-preset delete seam (#1842)",
+      Test_OoTPresetMigrations },
     { "write-file-safely-writers",
-      "WriteFileSafely, Presets and Plandomizer write via temp+rename and keep target on failure (#1467)",
+      "WriteFileSafely, Presets, Plandomizer and Time Splits write via temp+rename, keep target on failure (#1467)",
       Test_WriteFileSafelyWriters },
     { "rando-presets-follow-defaults",
       "The shipped Standard and Beginner presets pin no option whose default the D wave moved to OoTMM's, and "
@@ -12067,6 +12324,12 @@ const TestDescriptor gTests[] = {
       "The Save Editor's player-name text box stores and shows the name in the game's encoding (SoH #6474, "
       "#7383)",
       Test_OoTSaveEditorNameInput },
+    // #1848 (slice of #1752): Save Editor player state flag widths and 13 renamed entries (SoH 4c04c7615).
+    // Display-free and ROM-free.
+    { "oot-save-editor-state-names",
+      "Save Editor player state flag lists have expected widths and match PLAYER_STATE1_*/PLAYER_STATE2_* names "
+      "(SoH 4c04c7615)",
+      Test_OoTSaveEditorStateNames },
     // #999: display-free and ROM-free; sets the three price families' own options in
     // a fresh rando Context and touches nothing else.
     { "oot-price-range-minimum",
@@ -12106,6 +12369,12 @@ const TestDescriptor gTests[] = {
       "enemy randomizer, Crowd Control or Sail is on and only then, Link is never refused, and the Gerudo Fighter "
       "labels read Gerudo Thief (SoH #7054, #7272)",
       Test_OoTDarkLinkFixes },
+    // Backport #1852: display-free and ROM-free; restores RandomizedEnemies,
+    // BetterDebugWarpScreenMQMode, OoT_gPlayState, gGameInfo, ZeldaArena, ActorDB and game.
+    { "oot-enemy-rando-cleanup",
+      "Enemy rando GameInteractor_Should hooks replace canRandomize, discard Lost Woods Octorok, and rewrite Spirit "
+      "Temple pot params without mutating ActorEntry (SoH b35883e1f, upstream PR 6327; ccdd8e63f, upstream PR 6395)",
+      Test_OoTEnemyRandoCleanup },
     // Backport #1753: display-free and ROM-free; restores the thirteen option
     // CVars (cleared, never stored, when unset), OoT_gPlayState, the age, the
     // frog pointers, the hooks and the current game.
@@ -12114,6 +12383,20 @@ const TestDescriptor gTests[] = {
       "vanilla with the options off, and each of the ten moved behaviours holds with its option on (SoH #6968, #6969, "
       "#6972)",
       Test_OoTMinigameHookify },
+    // Backport #1753: display-free and ROM-free; restores the six option CVars
+    // (cleared, never stored, when unset), OoT_gPlayState, quest.id, the hooks
+    // and the current game.
+    { "oot-items-text-hookify",
+      "Blue Fire Arrows checks dmgFlags, AdditionalReticles tracks its CVars and Player*, and TextSpeed/BetterOwl "
+      "hooks handle text crawl, quicktext, softlock fix, and owl choice (SoH e628cf057, d9ebce9f9, 412b60a02, "
+      "b81d47d79)",
+      Test_OoTItemsTextHookify },
+    // Backport #1847 (slice of #1751): display-free and ROM-free; restores
+    // IvanCoopModeEnabled, OoT_gPlayState, the hooks and the current game.
+    { "oot-ivan-coop",
+      "IvanCoop.cpp registers under '*' and IvanCoopModeEnabled, kills Ivan on toggle-off, and patches/clamps "
+      "ShouldActorUpdate distances for far pots and crates (SoH 1c58bcc3e, 65ffd5445)",
+      Test_OoTIvanCoop },
     // SoH c93b6188c: display-free, ROM-free, no global state.
     { "oot-swim-void-respawn-room",
       "A swim void without Swim respawns in the entrance's room when the entrance is in the current scene, and "
@@ -12149,6 +12432,11 @@ const TestDescriptor gTests[] = {
       "Editing Bow Body keeps the picked colour and derives Bow Tips and Bow Handle from it, not from a cached "
       "default (SoH 11fd0e0e7)",
       Test_OoTBowBodyCosmetic },
+    // #1846: display-free and ROM-free source lock; reads customequipment.cpp via RSBS_SOURCE_DIR.
+    { "oot-custom-equipment-fallback",
+      "OoT custom equipment resolves custom-only DLs, follows the equipped sword, uses child fist for BGS, and checks "
+      "IsDummyPlayer (SoH 6e4c010ff)",
+      Test_OoTCustomEquipmentFallback },
     // SoH 847e3cd32: display-free, ROM-free; restores the gSaveContext fields it writes.
     { "oot-lake-hylia-minimap",
       "In a randomizer file Lake Hylia's minimap shows the lowered-water map exactly when the raised-water flag is "
@@ -12182,6 +12470,11 @@ const TestDescriptor gTests[] = {
     { "oot-minigame-options",
       "OoT minigame options registrars and VB/OnPlayerUpdate dispatch match setting toggles (#1747)",
       Test_OoTMinigameOptions },
+    // #1747 (upstream PR 7373): display-free and ROM-free; restores CVar, gSaveContext, OoT_gPlayState, game, hooks.
+    { "oot-hazard-timer-min",
+      "HazardTimerMin registrar and OnGameFrameUpdate hook clamp timerSeconds in PREVIEW when a save is loaded "
+      "(upstream PR 7373)",
+      Test_OoTHazardTimerMin },
     // #1336: display-free and ROM-free: func_80096A74 short-circuits via
     // VB_SHOULD_LOAD_BG_IMAGE when camDataIdx == -1, loads normally when
     // camDataIdx >= 0, and Goron.cpp registers RegisterGoronMessages.
@@ -12209,9 +12502,18 @@ const TestDescriptor gTests[] = {
       "Goron Pot spin, heat haze, Saria's gesture, dropping throw-only actors, roll chaining and roll steering follow "
       "their options and are vanilla with them off (SoH #6138, #6663, #6569, #7023, #6604)",
       Test_OoTQolOptions1747 },
+    // #1747 (SoH ad7d0a66d, upstream PR 7235): display-free, ROM-free, no global state.
+    { "oot-cutscene-time",
+      "CutsceneTime_SimulateScript simulates day/night speed, fadeInFrames, textbox pauses, CS_CMD_SETTIME, "
+      "CS_MISC_FREEZE_TIME and null scripts (SoH ad7d0a66d, upstream PR 7235)",
+      Test_OoTCutsceneTime },
     // #1755: five small MM options (display-free and ROM-free; restores gSaveContext, CVars, play state, hooks).
     { "mm-small-options-1755", "MM five small enhancement options (2Ship #1558/#1594/#1905/#1938/#1944/#1947)",
       Test_MMSmallOptions1755 },
+    // #1884 (tracker #1755): Treasure Chest Shop maze enhancement (display-free, ROM-free; restores state).
+    { "mm-treasure-chest-shop-maze-1755",
+      "MM Treasure Chest Shop maze: Off, Full Height and Tiered (2Ship upstream PR 1830)",
+      Test_MMTreasureChestShopMaze1755 },
     // #682's two halves. Both display-free and ROM-free, and both order-free:
     // menu-mm-enhancement-rows builds its own SohMenu probes and touches only
     // their private registries, and mm-enhancement-toggles leaves every key at 0,
@@ -12722,6 +13024,10 @@ const TestDescriptor gTests[] = {
       "OoT trick display names, Hard Ground Jumps description, cross-referenced trick description, and spoiler-log "
       "enabledTricks lookup match SoH c021a0e8a and 692ef416e (#1746)",
       Test_OoTTrickText1746 },
+    { "oot-grass-names-1746",
+      "OoT Market/Graveyard/LH grass and Market Guard House GS short names, spoiler names, locationNameToEnum lookup, "
+      "and ParseExcludedLocationsJson match SoH 7899b6a04 (#1844)",
+      Test_OoTGrassNames1746 },
     { "mm-custom-message-line-breaks",
       "MM's AddLineBreaks wraps at spaces, makes every fourth wrap a box break, restarts the count at an explicit "
       "one, adds no width for an overflowing space, and loses no letter (#1556)",
@@ -12930,6 +13236,12 @@ const TestDescriptor gTests[] = {
       "0x1B78's box, not MM's empty 0x1B7D; every other song keeps its text, and z_message.c takes the Sun's Song "
       "after the warp songs and before the plain arm (#1587)",
       Test_MMSunSongPlayedText },
+    // #1587 stage S: ROM-free and generation-free; the wrapper brings up the CVar store.
+    { "mm-saria-song-played-text",
+      "Under the frozen Shared Saria's Song rule, playing Saria's Song in MM shows OoTMM's \"You played Saria's "
+      "Song!\" (the name in green) in 0x1B78's box, not MM's empty 0x1B77, with no fanfare and its tune as sub-BGM "
+      "at the text's close; unshared and solo files keep 0x1B72 + song (#1587)",
+      Test_MMSariaSongPlayedText },
     // #1169 XW13: ROM-free and generation-free.
     { "mm-warp-drive-seam",
       "MM's test input seam ORs a latch into controller 1 once and clears it, refuses outside an integration run and "
@@ -13157,6 +13469,10 @@ const TestDescriptor gTests[] = {
       "The interval autosave's slot probe never asks for the 0xFF sentinel and logs a slot's existence once per "
       "change; a give the player cannot take yet logs one attempt and one count, not one line per frame (#1204)",
       Test_OoTLogNoise },
+    { "oot-warnings-cleanup-1746",
+      "GbiWrap std::bit_cast encoding, SohUtils id-0 bounds, and ResolutionEditor unshadowed integer scale bounds "
+      "(#1878)",
+      Test_OoTWarningsCleanup1746 },
     { "oot-autosave-load-clock",
       "Autosave registers an option-gated OnLoadGame hook that resets lastSaveTimestamp to GetUnixTimestamp() "
       "(#1735, SoH d46bfd971)",
@@ -13275,6 +13591,10 @@ const TestDescriptor gTests[] = {
       "A rando file keeps the seed's Razor Sword through the three-day reset, equipped or stolen by Takkuri; a "
       "vanilla file drops it to the Kokiri Sword (#1215)",
       Test_MMCycleRazorSword },
+    { "mm-cycle-options-1755",
+      "MM Time Cycle options (Do Not Reset Chateau Status, Do Not Reset Scarecrow's Song, Tingle Always in Clock "
+      "Town) and EndOfCycle Before snapshot (#1850)",
+      Test_MMCycleOptions1755 },
     { "mm-keep-items-reset-frozen",
       "Keep Items on Cycle Reset freezes into the combo record at creation, moves MM's profile stamp only when on, "
       "and is kept by the file-create invalidation, a seed package, a .redsave and the load-time restore (#1175)",
@@ -13437,7 +13757,9 @@ const IntegrationTestDescriptor gIntegrationTests[] = {
       "Happy Mask Shop door and MM's arrival apply must give both; in South Clock Town the Sun's Song is played, its "
       "played text reads 'You played the Sun's Song!' in 0x1B78's box, and the speed-up runs the clock past 18:00 and "
       "puts the time speed back; Saria's Song is played and ends with no 0x1B95 redirect and no restricted mode, still "
-      "owned; then the Minuet crosses as in the unshared row, OoT still holding both songs at the arrival",
+      "owned, its played text reading 'You played Saria's Song!' in 0x1B78's box (stage S), no Saria's Song fanfare "
+      "and its tune on the sub-BGM player after the text closes; then the Minuet crosses as in the unshared row, OoT "
+      "still holding both songs at the arrival",
       INT_TEST_GAMEPLAY_ROUNDTRIP, GAME_OOT, GP_VARIANT_MM_SHARED_SUN_SARIA },
     { "int-mm-shuffle-ocarina",
       "The paired first crossing with Majora's Mask's Shuffle Ocarina on and Moon Crash Behavior on Last Save "
@@ -13588,6 +13910,7 @@ int TestRunner_Run(const char* testName) {
                 strcmp(gTests[i].name, "mm-placement-anywhere-world") == 0 ||
                 strcmp(gTests[i].name, "combo-crossing-views-world") == 0 ||
                 strcmp(gTests[i].name, "combo-item-view-new-file") == 0 ||
+                strcmp(gTests[i].name, "oot-debug-save-flags") == 0 ||
                 strcmp(gTests[i].name, "mm-creation-new-file-world") == 0 ||
                 // Also skipped for a second reason: it is a diagnostic whose
                 // intended outcome on a bad id is a process abort, so it must never
@@ -13603,6 +13926,7 @@ int TestRunner_Run(const char* testName) {
                 strcmp(gTests[i].name, "map-compass-text") == 0 || strcmp(gTests[i].name, "bombchu-drop-rule") == 0 ||
                 strcmp(gTests[i].name, "master-sword-respawn") == 0 ||
                 strcmp(gTests[i].name, "oot-trick-text-1746") == 0 ||
+                strcmp(gTests[i].name, "oot-grass-names-1746") == 0 ||
                 strcmp(gTests[i].name, "rando-warp-arrival") == 0 || strcmp(gTests[i].name, "rando-grotto-void") == 0 ||
                 strcmp(gTests[i].name, "shuffled-fairy-no-heal") == 0 ||
                 strcmp(gTests[i].name, "shuffled-fairy-bottle-guard") == 0 ||

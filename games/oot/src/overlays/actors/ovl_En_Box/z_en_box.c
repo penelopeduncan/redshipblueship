@@ -407,7 +407,7 @@ void EnBox_AppearInit(EnBox* this, PlayState* play) {
         OoT_EnBox_SetupAction(this, EnBox_AppearAnimation);
         this->unk_1A8 = 0;
         OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_DEMO_KANKYO, this->dyna.actor.home.pos.x, this->dyna.actor.home.pos.y,
-                    this->dyna.actor.home.pos.z, 0, 0, 0, 0x0011, true);
+                    this->dyna.actor.home.pos.z, 0, 0, 0, 0x0011);
         Audio_PlaySoundGeneral(NA_SE_EV_TRE_BOX_APPEAR, &this->dyna.actor.projectedPos, 4, &OoT_gSfxDefaultFreqAndVolScale,
                                &OoT_gSfxDefaultFreqAndVolScale, &OoT_gSfxDefaultReverb);
     }

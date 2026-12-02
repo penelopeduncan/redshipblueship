@@ -551,7 +551,9 @@ build would turn the oracle back into a no-op.
    `v0.5.2-alpha` shipped generator 6, for the logic corrections of #1793,
    which move worlds that no golden pins. PR #1799 bumped to 8 after
    `v0.5.3-alpha` shipped generator 7, for the carpet merchant's Jabber Nut
-   term of #1798, which moves worlds only with Shuffle Speak on. See
+   term of #1798, which moves worlds only with Shuffle Speak on. The bomb
+   sharing rows of #1702 (PR #1890) move every new default paired world and
+   ride generator 8, which has not shipped. See
    "The generator version" below.
 
 ## The generator version (#1003)
@@ -1201,6 +1203,45 @@ also pins version 7 beside the older versions. Seed packages written by
 generator 7 are refused, as designed. There is no residual behind an
 unchanged fingerprint: every world this build makes has a new one. No golden
 turns Shuffle Speak on, so no pinned seed shows the move.
+
+The bomb sharing rows of #1702 (2026-12-02, PR #1890), still version 8. The
+Cross-Game page has two new rows, Shared Bomb Bags and Shared Bombchu, and both
+ship off, as in OoTMM. They are stored inverted, as two split rules in the
+second rules word (`RSBS_XITEM2_SPLIT_BOMB_BAGS`, `RSBS_XITEM2_SPLIT_BOMBCHU`),
+so a world frozen without them, which is every world made before this change,
+keeps sharing its Bomb Bags, bombs and Bombchus and keeps its fingerprint. A new
+default paired world freezes both split rules and folds them into its identity.
+The Bomb Bag tier is then no longer a shared quantity, so the trim keeps each
+game's Bomb Bags in its own pool: in the default seed one copy fewer is trimmed
+to filler in each game, and the single bag has two more rows (252 to 254).
+
+All 14 golden files were regenerated. In every seed digest `comboSettingsHash`
+moves, the bag has two more rows, and the fields that follow from the bag move
+with it (`bagSeed`, `mmPlacementHash`, `ootFinalPlacementHash`, the crossings
+and the hints). Ocarina of Time's own head (`seed`, `settingsHash`,
+`placementHash`) is unchanged in every golden.
+`seed-digest-armed-caps` moves in six fields: `comboSettingsHash`,
+`armedBagRows` (315 to 317), `armedBagDigest`, `armedTrimSeed` and one more
+required row in each of `armedOoT` and `armedMM`.
+
+The switch is the only thing that moved. With both rows forced on
+(`RSBS_DIAG_CVARS=gCombo.Rando.SharedBombBags=1,gCombo.Rando.SharedBombchu=1`)
+the build that regenerated the goldens passed `GoldenSeedDigestDefault` and
+`GoldenSeedDigestDefaultHostScale300` on the goldens as they were before, and
+without that variable the default row failed on them. The player-path and
+package-path rows do not read that variable (they create the file as a player
+does, with the shipped defaults), so under it they showed the new default world.
+
+`RandoStaticHintOrder`'s hand pin `kStaticHintTextDigest` moved in the same
+re-pin (`63EB5596` to `2E5688A6`, still 17 hints). `GoldenSeedsRoundBudget`
+reads its pins from the goldens and needed none of its own.
+`ComboSingleBag`'s leg G seed went from `RSBSSINGLEBAGSHOPS12` to
+`RSBSSINGLEBAGSHOPS14`, the next seed whose world has a crossing Majora's Mask
+item on an Ocarina of Time shop shelf, Business Scrub and merchant.
+
+The residual is the one the rows are for: a file made by this build with either
+row off holds a rule bit that builds from before this change do not know, and
+they refuse it. A file made with both rows on holds neither bit.
 
 ## Comparing two binaries by hand: never read a file a bare `--test` did not write
 

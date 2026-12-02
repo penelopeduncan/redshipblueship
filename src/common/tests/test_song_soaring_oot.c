@@ -737,7 +737,7 @@ TestResult OoTSoaringPooledOnlyWhenRuleOn_Run(void) {
         printf("[TEST] rule off (Song Locations): generation %d, %d copies, second word %08X\n", rc, copies,
                (unsigned)Combo_ComboCrossItemFlags2());
         XW4_CHECK(rc == 0, "the rules-off generation failed");
-        XW4_CHECK(copies == 0 && Combo_ComboCrossItemFlags2() == 0u,
+        XW4_CHECK(copies == 0 && (Combo_ComboCrossItemFlags2() & ~(uint32_t)RSBS_XITEM2_SPLIT_RULES) == 0u,
                   "with the rule off OoT's world holds %d copies of the song", copies);
     }
 
@@ -751,8 +751,8 @@ TestResult OoTSoaringPooledOnlyWhenRuleOn_Run(void) {
             printf("[TEST] rule on (%s): generation %d, %d copies, second word %08X\n", kXw4ShuffleNames[modes[m]], rc,
                    copies, (unsigned)Combo_ComboCrossItemFlags2());
             XW4_CHECK(rc == 0, "the rule-on generation under %s failed", kXw4ShuffleNames[modes[m]]);
-            XW4_CHECK(Combo_ComboCrossItemFlags2() == kXw4Soaring, "the creation froze %08X, not songSoaringOot alone",
-                      (unsigned)Combo_ComboCrossItemFlags2());
+            XW4_CHECK((Combo_ComboCrossItemFlags2() & ~(uint32_t)RSBS_XITEM2_SPLIT_RULES) == kXw4Soaring,
+                      "the creation froze %08X, not songSoaringOot alone", (unsigned)Combo_ComboCrossItemFlags2());
             XW4_CHECK(copies == 1, "with the rule on under %s OoT's world holds %d copies, not exactly one",
                       kXw4ShuffleNames[modes[m]], copies);
         }
@@ -769,7 +769,8 @@ TestResult OoTSoaringPooledOnlyWhenRuleOn_Run(void) {
         printf("[TEST] shared Soaring (Anywhere): generation %d, %d copies, second word %08X\n", rc, copies,
                (unsigned)Combo_ComboCrossItemFlags2());
         XW4_CHECK(rc == 0, "the shared-Soaring generation failed");
-        XW4_CHECK(Combo_ComboCrossItemFlags2() == (kXw4Soaring | kXw4SharedSoaring),
+        XW4_CHECK((Combo_ComboCrossItemFlags2() & ~(uint32_t)RSBS_XITEM2_SPLIT_RULES) ==
+                      (kXw4Soaring | kXw4SharedSoaring),
                   "the creation froze %08X, not both Soaring bits", (unsigned)Combo_ComboCrossItemFlags2());
         XW4_CHECK(copies == 0,
                   "with the shared Soaring OoT's world holds %d separate copies: it must be held back, never placed",

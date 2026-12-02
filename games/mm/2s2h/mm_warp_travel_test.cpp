@@ -504,7 +504,8 @@ extern "C" int MM_WarpTravelRounds_RunHeadless(void) {
     }
     restore.word = Combo_ComboItemRules2Word(&gComboCtx.comboItemRules2);
     const uint32_t created = restore.word;
-    MwrCheck(created == 0u, "S1 the world was created with every warp-song rule off",
+    MwrCheck((created & ~(uint32_t)RSBS_XITEM2_SPLIT_RULES) == 0u,
+             "S1 the world was created with every warp-song rule off",
              "the creation froze a second rules word, so the control rounds are not rules-off worlds");
     (void)OoT_ComboLogic_TestTravelEdgeSeen(1);
     (void)MM_ComboLogic_TestSoaringTravelHits(1);
@@ -908,7 +909,8 @@ int MwwCreate(const char* leg, const char* seed, ComboSettingId key, uint32_t bi
         MwwCheck(false, leg, "the paired OoT generation did not leave a frozen paired world at its general pass");
         return 0;
     }
-    MwwCheck(Combo_ComboCrossItemFlags2() == bit, leg, "the frozen second word is not exactly the leg's rule");
+    MwwCheck((Combo_ComboCrossItemFlags2() & ~(uint32_t)RSBS_XITEM2_SPLIT_RULES) == bit, leg,
+             "the frozen second word is not exactly the leg's rule");
     if (MM_Rando_HeadlessPairedHalf() != 0) {
         MwwCheck(false, leg, "MM's creation-time half did not produce a rando world");
         return 0;

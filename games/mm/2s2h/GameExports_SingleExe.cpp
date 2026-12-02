@@ -5286,11 +5286,12 @@ extern "C" void MM_GameHooks_ExecuteOnSceneFlagUnset(s16 sceneId, FlagType flagT
  * over gSaveContext, so it is not the #487 flash-readback class.
  *
  * 2s2h/Enhancements/Cycle/EndOfCycle.cpp's registrants (its own saveInfoCopy
- * plus the DoNotReset{Rupees,Consumables,BottleContent,RazorSword,TimeSpeed}
- * restores) are linked since W6-CYCLE-CHEATS (#1236, ship__Enh_registrars), and
- * the Bottle Content, Razor Sword and Time Speed restores have MM rows on SoH's
- * Quality of Life > Time of Day. The razor-sword hook is forced on for rando
- * (`CVAR || IS_RANDO`), which retired #1215's inline port in OnCycleSave.cpp.
+ * plus the DoNotReset{Rupees,Consumables,BottleContent,RazorSword,TimeSpeed,
+ * Chateau,ScarecrowSong} restores) are linked through `ship__Enh_registrars`,
+ * and the Bottle Content, Razor Sword, Time Speed, Chateau Status and
+ * Scarecrow's Song restores have MM rows on SoH's Quality of Life > Time of
+ * Day. The razor-sword hook is forced on for rando (`CVAR || IS_RANDO`), which
+ * retired #1215's inline port in OnCycleSave.cpp.
  * The Rupees and Consumables restores are held off in the single exe
  * (EndOfCycle.cpp): MM_RegisterSharedResourceCycleHooks below keeps the shared
  * rupees and ammo in every world, and the MM-local counts follow the frozen
@@ -5438,12 +5439,12 @@ extern "C" void MM_GameHooks_ExecuteOnBossDefeated(s16 actorId) {
  * entry. Both call sites already pass a non-NULL one -- MM_Actor_SpawnEntry
  * returns before its call on NULL (#344) -- so this is defence, not a behaviour.
  *
- * WHAT NOW RUNS: the Mayor Argues Until Moonfall option (2Ship #1972,
- * Cycle/MayorArguesUntilMoonfall.cpp), its only registrant, with four id-keyed
- * handlers (En_Muto, En_Baisen, En_Heishi, En_Daiku) armed only while its key is
- * on. The upstream #2010 commit's other half, TingleAlwaysInClockTown.cpp, is an
- * enhancement this tree does not carry. With the key off the registry is empty
- * and both call sites leave the decoded mask exactly as vanilla computed it.
+ * WHAT NOW RUNS: the Mayor Argues Until Moonfall option (2Ship upstream PR 1972,
+ * Cycle/MayorArguesUntilMoonfall.cpp), with four id-keyed handlers (En_Muto,
+ * En_Baisen, En_Heishi, En_Daiku), and Tingle Always in Clock Town (#1850,
+ * Cycle/TingleAlwaysInClockTown.cpp), keyed on ACTOR_EN_BAL, each armed only
+ * while its key is on. With both keys off the registry is empty and both call
+ * sites leave the decoded mask exactly as vanilla computed it.
  */
 extern "C" void MM_GameHooks_ExecuteOnActorEntryHalfDaysBits(ActorEntry* actorEntry, s32* halfDaysBits) {
     if (actorEntry == NULL) {
@@ -7618,8 +7619,11 @@ extern "C" void MM_ApplySharedResources(void) {
 //
 // SHARED AMMO, by contrast, needs one — the wipe zeroes AMMO() for every slot
 // in MM_gAmmoItems (arrows, bombs, bombchus, sticks, nuts, and MM-local beans
-// and powder keg) except the pictograph box. The five SHARED counts are
-// bracketed below for the same reason rupees are, in every world.
+// and powder keg) except the pictograph box. The SHARED counts are bracketed
+// below for the same reason rupees are. Since #1702 C6 the bombs and the
+// Bombchus are shared only under Shared Bomb Bags / Shared Bombchu: a count the
+// world does not share is MM's own, and it is kept only as the MM-local counts
+// below are (Combo_SharedResourceCycleKeepsCount).
 // The capacity TIERS need no bracket: the wipe never touches inventory.upgrades,
 // and a monotonic resource could not decay through it anyway.
 //
@@ -7632,7 +7636,8 @@ extern "C" void MM_ApplySharedResources(void) {
 // skips its count and takes the photo (REMOVE_QUEST_ITEM(QUEST_PICTOGRAPH)),
 // and OoTMM resets the pictograph under both values. The "lost" flags OoTMM
 // clears under the option (the five THREEDAYRESET_LOST_* bits) are cleared below
-// in every world already, as the shared counts they report survive. The option
+// for every count the bracket keeps; the lost-bombs flag stays set when a split
+// world's own bombs are wiped (#1702 C6), and Bombchus have no flag. The option
 // is read from the combo record (MM_Rando_FrozenKeepItemsReset), never its key,
 // and once, in Before, so Before and After cannot disagree. 2Ship's own
 // DoNotResetConsumables (2s2h/Enhancements/Cycle/EndOfCycle.cpp) stays unlinked:
@@ -7641,6 +7646,8 @@ extern "C" void MM_ApplySharedResources(void) {
 
 static s16 sPreCycleRupees = 0;
 static s8 sPreCycleAmmo[ARRAY_COUNT(kMMSharedAmmo)];
+// #1702 C6: whether each kMMSharedAmmo row's count survives this cycle, decided once in Before.
+static bool sPreCycleKeepAmmo[ARRAY_COUNT(kMMSharedAmmo)];
 // #1175: the MM-local counts Keep Items on Cycle Reset brackets, by item.
 static const u8 kMMCycleKeptLocalAmmo[] = { ITEM_POWDER_KEG, ITEM_MAGIC_BEANS };
 static s8 sPreCycleLocalAmmo[ARRAY_COUNT(kMMCycleKeptLocalAmmo)];
@@ -7668,12 +7675,14 @@ extern "C" void MM_RegisterSharedResourceCycleHooks(void) {
         // vanilla-reference restore in EndOfCycle.cpp indexes inventory arrays
         // with item enumerators directly, which is correct only because a
         // handful of MM's ids happen to equal their slot numbers.
+        // #1175: the frozen option, read once, here: it keeps the MM-local counts
+        // and (#1702 C6) a bomb or Bombchu count the world does not share.
+        sPreCycleKeepItems = MM_Rando_FrozenKeepItemsReset() != 0;
         for (int i = 0; i < ARRAY_COUNT(kMMSharedAmmo); i++) {
             sPreCycleAmmo[i] = AMMO(kMMSharedAmmo[i].item);
+            sPreCycleKeepAmmo[i] = Combo_SharedResourceCycleKeepsCount(kMMSharedAmmo[i].countKind, sPreCycleKeepItems);
         }
 
-        // #1175: the MM-local counts, only under the frozen option.
-        sPreCycleKeepItems = MM_Rando_FrozenKeepItemsReset() != 0;
         for (int i = 0; i < ARRAY_COUNT(kMMCycleKeptLocalAmmo); i++) {
             sPreCycleLocalAmmo[i] = AMMO(kMMCycleKeptLocalAmmo[i]);
         }
@@ -7686,8 +7695,14 @@ extern "C" void MM_RegisterSharedResourceCycleHooks(void) {
         // same flag 2S2H's DoNotResetRupees clears for the same reason.
         CLEAR_EVENTINF(EVENTINF_THREEDAYRESET_LOST_RUPEES);
 
+        // #1702 C6: a bomb or Bombchu count the world does not share is MM's own,
+        // and the wipe's zero stands unless Keep Items on Cycle Reset keeps it.
+        bool keptBombs = false;
         for (int i = 0; i < ARRAY_COUNT(kMMSharedAmmo); i++) {
-            AMMO(kMMSharedAmmo[i].item) = sPreCycleAmmo[i];
+            if (sPreCycleKeepAmmo[i]) {
+                AMMO(kMMSharedAmmo[i].item) = sPreCycleAmmo[i];
+                keptBombs = keptBombs || kMMSharedAmmo[i].countKind == RSBS_SHARED_RES_BOMB_COUNT;
+            }
         }
         // #1175: Keep Items on Cycle Reset puts the keg and the beans back; off,
         // the wipe's zeros stand, as vanilla's do.
@@ -7699,9 +7714,12 @@ extern "C" void MM_RegisterSharedResourceCycleHooks(void) {
         // Same reasoning as the rupee notice: four of the five shared counts
         // have a "you lost it" flag that the cycle stamps before wiping, and
         // leaving them set makes the game report a loss that no longer
-        // happened. Bombchus have no such flag in vanilla.
+        // happened. Bombchus have no such flag in vanilla. The bomb notice stays
+        // when the bombs really were lost (#1702 C6).
         CLEAR_EVENTINF(EVENTINF_THREEDAYRESET_LOST_ARROW_AMMO);
-        CLEAR_EVENTINF(EVENTINF_THREEDAYRESET_LOST_BOMB_AMMO);
+        if (keptBombs) {
+            CLEAR_EVENTINF(EVENTINF_THREEDAYRESET_LOST_BOMB_AMMO);
+        }
         CLEAR_EVENTINF(EVENTINF_THREEDAYRESET_LOST_NUT_AMMO);
         CLEAR_EVENTINF(EVENTINF_THREEDAYRESET_LOST_STICK_AMMO);
     });

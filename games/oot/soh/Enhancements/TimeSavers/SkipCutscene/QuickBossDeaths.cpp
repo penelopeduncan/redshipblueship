@@ -136,7 +136,7 @@ void RegisterQuickBossDeaths() {
             }
             // Where the skull lands in the skipped part
             if (GameInteractor_Should(VB_SPAWN_HEART_CONTAINER, true)) {
-                OoT_Actor_Spawn(&OoT_gPlayState->actorCtx, OoT_gPlayState, ACTOR_ITEM_B_HEART, 0.0f, 110.0f, 150.0f, 0, 0, 0, 0, true);
+                OoT_Actor_Spawn(&OoT_gPlayState->actorCtx, OoT_gPlayState, ACTOR_ITEM_B_HEART, 0.0f, 110.0f, 150.0f, 0, 0, 0, 0);
             }
             Audio_QueueSeqCmd(SEQ_PLAYER_BGM_MAIN << 24 | NA_BGM_BOSS_CLEAR);
             OoT_Flags_SetClear(OoT_gPlayState, OoT_gPlayState->roomCtx.curRoom.num);
@@ -169,7 +169,7 @@ void RegisterQuickBossDeaths() {
                                    0.0f, 0, 0, 0, WARP_DUNGEON_ADULT);
             }
             if (GameInteractor_Should(VB_SPAWN_HEART_CONTAINER, true)) {
-                OoT_Actor_Spawn(&OoT_gPlayState->actorCtx, OoT_gPlayState, ACTOR_ITEM_B_HEART, 200.0f, -280.0f, 0.0f, 0, 0, 0, 0, true);
+                OoT_Actor_Spawn(&OoT_gPlayState->actorCtx, OoT_gPlayState, ACTOR_ITEM_B_HEART, 200.0f, -280.0f, 0.0f, 0, 0, 0, 0);
             }
             Audio_QueueSeqCmd(SEQ_PLAYER_BGM_MAIN << 24 | NA_BGM_BOSS_CLEAR);
             OoT_Flags_SetClear(OoT_gPlayState, OoT_gPlayState->roomCtx.curRoom.num);

@@ -4879,7 +4879,14 @@ void MM_Message_DrawMain(PlayState* play, Gfx** gfxP) {
 #endif
                     {
                         AudioOcarina_SetPlaybackSong((u8)msgCtx->songPlayed + 1, 1);
-                        if (msgCtx->songPlayed != OCARINA_SONG_SCARECROW_SPAWN) {
+                        if (msgCtx->songPlayed != OCARINA_SONG_SCARECROW_SPAWN
+#ifdef RSBS_SINGLE_EXECUTABLE
+                            // #1587 S: a shared Saria's Song plays no fanfare (OoTMM's is
+                            // OoT's song fanfare, which MM's audio has no sequence for); its
+                            // tune is sub-BGM at the played text's close (SariasSongHint.cpp).
+                            && !MM_SariasSongMM_IsPlayedState(msgCtx->songPlayed)
+#endif
+                        ) {
                             Audio_PlayFanfareWithPlayerIOPort7((u16)sOcarinaSongFanfares[msgCtx->songPlayed],
                                                                (u8)sOcarinaSongFanfareIoData[CUR_FORM]);
                             AudioSfx_MuteBanks(0x20);
@@ -4907,6 +4914,10 @@ void MM_Message_DrawMain(PlayState* play, Gfx** gfxP) {
                     // #1587 T: the Sun's Song's own text in that box (OoTMM's 0x1b7d
                     // branch), not MM's empty 0x1B7D.
                     MM_Message_ContinueTextbox(play, MM_SunsSongMM_PlayedTextId(msgCtx->songPlayed));
+                } else if (MM_SariasSongMM_IsPlayedState(msgCtx->songPlayed)) {
+                    // #1587 S: a shared Saria's Song's own text in that box (OoTMM
+                    // Ocarina_DisplaySongPlayedTextbox), not MM's empty 0x1B77.
+                    MM_Message_ContinueTextbox(play, MM_SariasSongMM_PlayedTextId(msgCtx->songPlayed));
                 } else
 #endif
                 if (msgCtx->songPlayed == OCARINA_SONG_SCARECROW_SPAWN) {

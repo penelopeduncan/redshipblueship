@@ -65,7 +65,7 @@ void ItemOcarina_Init(Actor* thisx, PlayState* play) {
                 OoT_Actor_Kill(thisx);
                 return;
             }
-            OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_ELF_MSG2, 299.0f, -140.0f, 884.0f, 0, 4, 1, 0x3800, true);
+            OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_ELF_MSG2, 299.0f, -140.0f, 884.0f, 0, 4, 1, 0x3800);
             OoT_Actor_SetScale(thisx, 0.2f);
             break;
         default:
