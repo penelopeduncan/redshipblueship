@@ -1660,7 +1660,8 @@ if(BUILD_TESTING)
     # whatever BeginChild returned. Source scan of mod_menu.cpp; ROM-free,
     # display-free.
     redship_add_test(NAME ModMenuChildScope COMMAND redship --test mod-menu-child-scope)
-    # #1848 (slice of #1752): OoT Mod Menu group selection (SoH 5a322418f, 490e13616).
+    # #1848 (slice of #1752): OoT Mod Menu group selection (SoH 5a322418f; Shift
+    # range, including the std::min / std::max lines of 490e13616).
     # Creates its own ImGui context and drives Click, Ctrl-click, Shift-click and
     # OoT_ModMenu_DropSelectedHeadless; display-free and ROM-free.
     redship_add_test(NAME OoTModMenuGroupSelect COMMAND redship --test oot-mod-menu-group-select)

@@ -1,8 +1,9 @@
 /**
  * @file oot_dev_tools_1752_test.cpp
  * ROM-free, display-free locks for #1848 (slice of #1752): OoT developer-tool
- * UI backports (SoH 5a322418f upstream PR 6649, 490e13616 upstream PR 7051
- * mod_menu.cpp hunk, and 4c04c7615 upstream PR 7198).
+ * UI backports (SoH 5a322418f upstream PR 6649; Shift range, including the
+ * std::min / std::max lines of 490e13616 upstream PR 7051; and 4c04c7615
+ * upstream PR 7198).
  *
  *   - OoTModMenuGroupSelect (`redship --test oot-mod-menu-group-select`):
  *     creates an isolated ImGui context (no font needed because
@@ -92,8 +93,8 @@ std::string FormatList(const std::vector<std::string>& items) {
 } // namespace
 
 extern "C" int OoTTest_ModMenuGroupSelect(void) {
-    printf("[TEST] oot-mod-menu-group-select: click, Ctrl-click, Shift-click and group drop reorder "
-           "(SoH 5a322418f, 490e13616)\n");
+    printf("[TEST] oot-mod-menu-group-select: click, Ctrl-click, Shift range (including the std::min / std::max "
+           "lines of 490e13616) and group drop reorder (SoH 5a322418f)\n");
 
     ModMenuTestGuard guard;
     DEV1752_ASSERT(guard.testContext != nullptr, "ImGui::CreateContext() returned nullptr");
@@ -155,7 +156,20 @@ extern "C" int OoTTest_ModMenuGroupSelect(void) {
     DEV1752_ASSERT(enabledModFiles == expected4, "case 4: got %s, expected %s", FormatList(enabledModFiles).c_str(),
                    FormatList(expected4).c_str());
 
-    printf("[TEST] PASS: oot-mod-menu-group-select (4 selection/drop cases)\n");
+    // Case 5: click b (1), Ctrl-click d (3), drop with source 1 at insertion 0 -> {b, d, a, c, e}
+    enabledModFiles = initial;
+    ClearSelectedMods();
+    io.KeyCtrl = false;
+    io.KeyShift = false;
+    HandleModSelection(1, "b");
+    io.KeyCtrl = true;
+    HandleModSelection(3, "d");
+    OoT_ModMenu_DropSelectedHeadless(1, 0);
+    const std::vector<std::string> expected5 = { "b", "d", "a", "c", "e" };
+    DEV1752_ASSERT(enabledModFiles == expected5, "case 5: got %s, expected %s", FormatList(enabledModFiles).c_str(),
+                   FormatList(expected5).c_str());
+
+    printf("[TEST] PASS: oot-mod-menu-group-select (5 selection/drop cases)\n");
     return 0;
 }
 

@@ -11764,10 +11764,11 @@ const TestDescriptor gTests[] = {
     // BeginChild returned. Source scan; display-free, ROM-free.
     { "mod-menu-child-scope", "Mod menu Enabled Mods child ends outside its BeginChild branch (2Ship #1753)",
       Test_ModMenuChildScope },
-    // #1848 (slice of #1752): Mod Menu group selection and drop reorder (SoH 5a322418f, 490e13616).
-    // Display-free (creates/destroys its own ImGui context) and ROM-free.
+    // #1848 (slice of #1752): Mod Menu group selection and drop reorder (SoH 5a322418f; Shift range, including the
+    // std::min / std::max lines of 490e13616). Display-free (creates/destroys its own ImGui context) and ROM-free.
     { "oot-mod-menu-group-select",
-      "Mod menu Enabled Mods click, Ctrl-click, Shift-click and group drop reorder (SoH 5a322418f, 490e13616)",
+      "Mod menu Enabled Mods click, Ctrl-click, Shift range (including the std::min / std::max lines of 490e13616) "
+      "and group drop reorder (SoH 5a322418f)",
       Test_OoTModMenuGroupSelect },
     // #935: libultraship's own `set` command fails on a value it cannot parse instead of ending the process.
     // Display-free, ROM-free.
