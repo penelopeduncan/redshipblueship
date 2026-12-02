@@ -20,8 +20,8 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   file while that song's Shared rule is off; and Majora's Mask's new Shuffle Child's Wallet, or Ocarina of Time's
   Shuffle Child's Wallet in a paired file. An eighth change moves every new paired world made with the default
   settings: the new Shared Bomb Bags and Shared Bombchu rows are off by default (next point). With both rows ticked,
-  the default pinned test seed gives the world it gave before those rows existed. The save format is still 6, but see the
-  point after next before you save an older file in this version.
+  the default pinned test seed gives the world it gave before those rows existed. The save format is still 6, but see
+  the point after next before you save an older file in this version.
 - **New paired files no longer share bombs by default** (issue #1702). Two new rows, Shared Bomb Bags and Shared
   Bombchu, decide whether the two games share their Bomb Bags, bombs and bombchus, and both are off by default, as in
   OoTMM. Every paired file before this version shared all three, and a file created before this version keeps sharing
