@@ -351,10 +351,10 @@ int TmhRunResolverLegs(const ComboContext* savedCombo) {
                    "MM_HintSources_TestLegacyFixedText differs from MM_HintSources_TestTextboxText");
     }
 
-    // Leg 7: ComboHintMMFixedNamesArea is true for all three sources.
+    // Leg 7: ComboGui::ComboHintMMFixedNamesArea is true for all three sources.
     for (const uint16_t src : kTmhSources) {
-        TMH_ASSERT(ComboHintMMFixedNamesArea(src), 65,
-                   "ComboHintMMFixedNamesArea is false for Transformation Mask source");
+        TMH_ASSERT(ComboGui::ComboHintMMFixedNamesArea(src), 65,
+                   "ComboGui::ComboHintMMFixedNamesArea is false for Transformation Mask source");
     }
     return 0;
 }
