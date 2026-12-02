@@ -1,12 +1,16 @@
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Enhancements/randomizer/randomizer_entrance.h"
+#include "soh/Enhancements/TimeSavers/SkipCutscene/CutsceneTime.h"
 #include "soh/ShipInit.hpp"
 #include <cassert>
 
 extern "C" {
 #include "z64save.h"
+#include "scenes/overworld/spot06/spot06_scene.h"
+#include "scenes/overworld/spot16/spot16_scene.h"
 extern PlayState* OoT_gPlayState;
 extern SaveContext gSaveContext;
+extern u16 gTimeIncrement;
 
 u8 Randomizer_GetSettingValue(RandomizerSettingKey randoSettingKey);
 }
@@ -38,6 +42,11 @@ static s16 GetEntranceIndex(s32 owlType) {
 }
 
 static void SkipOwlTravel(s32 owlType) {
+    // Time keeps running during the flight
+    const char* cutscene = owlType == 7 ? gLakeHyliaOwlCs : gDMTOwlCs;
+    gSaveContext.dayTime = gSaveContext.skyboxTime =
+        CutsceneTime_SimulateScript(cutscene, gSaveContext.dayTime, gTimeIncrement);
+
     OoT_gPlayState->nextEntranceIndex = GetEntranceIndex(owlType);
     OoT_gPlayState->transitionTrigger = TRANS_TRIGGER_START;
     OoT_gPlayState->transitionType = TRANS_TYPE_FADE_BLACK;

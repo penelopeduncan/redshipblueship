@@ -79,5 +79,6 @@
         }
     },
     "presetName": "Rando Seed Settings - Hell Mode",
-	"isBuiltIn": true
+	"isBuiltIn": true,
+	"ConfigVersion": 11
 }
