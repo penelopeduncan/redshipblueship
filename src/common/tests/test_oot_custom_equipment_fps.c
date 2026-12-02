@@ -110,11 +110,12 @@ static TestResult OoTCustomEquipmentFps_Run(void) {
              "(2) RefreshCustomEquipment does not start with folded guard");
     CefCheck(updateEquip.find("Player* player =") == std::string::npos && updateEquip.find("NULL") == std::string::npos,
              "(2) UpdateCustomEquipment still contains Player* player = or NULL");
-    CefCheck(
-        refreshEquip.find("Player* player =") == std::string::npos && refreshEquip.find("NULL") == std::string::npos,
-        "(2) RefreshCustomEquipment still contains Player* player = or NULL");
+    CefCheck(refreshEquip.find("Player* player =") == std::string::npos &&
+                 refreshEquip.find("NULL") == std::string::npos,
+             "(2) RefreshCustomEquipment still contains Player* player = or NULL");
     CefCheck(code.find("z_en_elf.h") == std::string::npos && code.find("\"soh_assets.h\"") == std::string::npos &&
-                 code.find("\"kaleido.h\"") == std::string::npos && code.find("Overlay_DisplayText") == std::string::npos,
+                 code.find("\"kaleido.h\"") == std::string::npos &&
+                 code.find("Overlay_DisplayText") == std::string::npos,
              "(2) customequipment.cpp still contains removed includes or Overlay_DisplayText");
     CefCheck(CefInOrder(code,
                         {
@@ -137,7 +138,8 @@ static TestResult OoTCustomEquipmentFps_Run(void) {
     CfpsCheckHeaderFps(hdr, "Longshot");
 
     // (4) 30dcd7946 FPS resolver functions.
-    CefCheck(CefInnerTrimmed(fpsSlingshot) == "return ResolveCustomChain({ gCustomFPSSlingshotDL, gCustomSlingshotDL });",
+    CefCheck(CefInnerTrimmed(fpsSlingshot) ==
+                 "return ResolveCustomChain({ gCustomFPSSlingshotDL, gCustomSlingshotDL });",
              "(4) GetCustomFPSSlingshotDL body mismatch");
     CefCheck(CefInnerTrimmed(fpsBow) == "return ResolveCustomChain({ gCustomFPSBowDL, gCustomBowDL });",
              "(4) GetCustomFPSBowDL body mismatch");
