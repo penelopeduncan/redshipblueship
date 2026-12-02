@@ -203,9 +203,11 @@ games/oot/soh/oot_two_handed_idle_test.cpp
 games/oot/soh/oot_ocarina_note_mapping_cleanup_test.cpp
 games/oot/soh/oot_room_bg_cam_guard_test.cpp
 games/oot/soh/oot_minigame_options_test.cpp
+games/oot/soh/oot_ivan_coop_test.cpp
 games/oot/soh/oot_xml_skeleton_empty_limb_test.cpp
 games/oot/soh/oot_custom_message_text_test.cpp
 games/oot/soh/oot_trick_text_1746_test.cpp
+games/oot/soh/oot_grass_names_1746_test.cpp
 games/oot/soh/oot_master_sword_respawn_test.cpp
 games/oot/soh/oot_menu_robustness_test.cpp
 games/oot/soh/oot_warp_arrival_test.cpp
@@ -230,6 +232,7 @@ games/oot/soh/SohGui/HostedMm/
 games/oot/soh/soh_menu_capability_test.cpp
 games/oot/soh/soh_menu_combo_section_test.cpp
 games/oot/soh/soh_presets_folder_test.cpp
+games/oot/soh/soh_preset_migrations_test.cpp
 games/oot/soh/soh_write_file_safely_test.cpp
 games/oot/soh/oot_windows_gate_test.cpp
 games/oot/soh/SohGui/OoTActiveGated.h
@@ -392,5 +395,6 @@ games/oot/soh/oot_chest_silver_paired_test.cpp
 games/oot/soh/oot_save_editor_name_input_test.cpp
 games/oot/soh/oot_vanilla_magic_boundary_test.cpp
 games/oot/soh/oot_qol_options_1747_test.cpp
+games/oot/soh/oot_cutscene_time_test.cpp
 games/oot/soh/oot_minigame_hookify_test.cpp
 games/oot/soh/oot_items_text_hookify_test.cpp
