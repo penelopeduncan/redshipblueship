@@ -106,6 +106,16 @@ class ConfigVersion11Updater final : public Ship::ConfigVersionUpdater {
 };
 
 /**
+ * RSBS version 12 — #1907 (upstream PR 7093): the File Select More Info and Passage of Time keys move
+ * under gEnhancements.FileSelect.*.
+ */
+class ConfigVersion12Updater final : public Ship::ConfigVersionUpdater {
+  public:
+    ConfigVersion12Updater();
+    void Update(Ship::Config* conf);
+};
+
+/**
  * @brief The ADR 0003 §6.3 conflict rule, as a pure predicate.
  *
  * A config can legitimately hold BOTH spellings of a converged setting: the

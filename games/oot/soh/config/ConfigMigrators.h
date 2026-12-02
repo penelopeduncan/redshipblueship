@@ -1735,4 +1735,13 @@ std::vector<Migration> version10Migrations = {
     { MigrationAction::RenameIfAbsent, "gEnhancements.Camera.FirstPerson.DisableFirstPersonAutoCenterView",
       "gSettings.DisableFirstPersonAutoCenterView" },
 };
+
+/**
+ * RSBS version 12 — #1907 (upstream PR 7093): File Select More Info and Passage of Time move under
+ * gEnhancements.FileSelect.*.
+ */
+std::vector<Migration> version12Migrations = {
+    { MigrationAction::Rename, "gEnhancements.FileSelectMoreInfo", "gEnhancements.FileSelect.MoreInfo" },
+    { MigrationAction::Rename, "gEnhancements.TimeFlowFileSelect", "gEnhancements.FileSelect.TimeFlow" },
+};
 } // namespace SOH
