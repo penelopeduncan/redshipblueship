@@ -5556,8 +5556,10 @@ crossing to refuse (#954).")
     # then plays the Sun's Song: matched, the played text 0x004B in 0x1B78's box
     # with stage T's bytes (0x1B7D never seen), SPEED_TIME with R_TIME_SPEED 400,
     # the clock past 18:00 and the speed put back; then Saria's Song: matched, no
-    # 0x1B95, no restricted mode, no custom text, still owned; then the Minuet,
-    # as the unshared row, and OoT must still hold both songs at the arrival.
+    # 0x1B95, no restricted mode, still owned, and (stage S) the played text
+    # 0x004B in 0x1B78's box with stage S's bytes (0x1B77 never seen), no 0x3E on
+    # the fanfare player and 0x3E on BGM_SUB after the text closes; then the
+    # Minuet, as the unshared row, and OoT must still hold both songs at the arrival.
     # Question 3 (blockSunsSong) is recorded only: a same-scene re-arm count, no
     # crossing inside it. One row for both songs: each costs a whole boot,
     # generation and creation. About 600 MM frames more than the Minuet row (two

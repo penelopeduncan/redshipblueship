@@ -13432,7 +13432,9 @@ const IntegrationTestDescriptor gIntegrationTests[] = {
       "Happy Mask Shop door and MM's arrival apply must give both; in South Clock Town the Sun's Song is played, its "
       "played text reads 'You played the Sun's Song!' in 0x1B78's box, and the speed-up runs the clock past 18:00 and "
       "puts the time speed back; Saria's Song is played and ends with no 0x1B95 redirect and no restricted mode, still "
-      "owned; then the Minuet crosses as in the unshared row, OoT still holding both songs at the arrival",
+      "owned, its played text reading 'You played Saria's Song!' in 0x1B78's box (stage S), no Saria's Song fanfare "
+      "and its tune on the sub-BGM player after the text closes; then the Minuet crosses as in the unshared row, OoT "
+      "still holding both songs at the arrival",
       INT_TEST_GAMEPLAY_ROUNDTRIP, GAME_OOT, GP_VARIANT_MM_SHARED_SUN_SARIA },
     { "int-mm-shuffle-ocarina",
       "The paired first crossing with Majora's Mask's Shuffle Ocarina on and Moon Crash Behavior on Last Save "
