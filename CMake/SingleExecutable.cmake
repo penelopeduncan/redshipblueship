@@ -2229,6 +2229,12 @@ if(BUILD_TESTING)
     # EquipmentAlwaysVisible hand-swap block. Display-free and ROM-free.
     redship_add_test(NAME OoTCustomEquipmentFallback COMMAND redship --test oot-custom-equipment-fallback)
 
+    # SoH 8c4d4738c, upstream PR 6396; 30dcd7946, upstream PR 6543 (#1881):
+    # custom equipment cleanup (extern "C" include block, folded guards,
+    # end-of-file registrar) and first-person bow/slingshot/hookshot/longshot
+    # custom DL resolvers with third-person fallback. Display-free and ROM-free.
+    redship_add_test(NAME OoTCustomEquipmentFps COMMAND redship --test oot-custom-equipment-fps)
+
     # SoH 847e3cd32 (#1747, the z_map_exp.c hunk only): in a randomizer file
     # Lake Hylia's minimap keyed the lowered-water map on the Water Temple blue
     # warp, so it showed raised water after the floor switch lowered it. The row

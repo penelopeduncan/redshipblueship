@@ -1177,6 +1177,12 @@ extern "C" int MM_VolumeLiveApply_RunHeadless(void);
 // child hand DL, and dummy-player checks.
 #include "tests/test_oot_custom_equipment_fallback.c"
 
+// #1881 (SoH 8c4d4738c, 30dcd7946) OoT custom equipment cleanup and FPS model
+// source lock. FILE SCOPE (compiled as C++): reuses Cef* helpers from
+// test_oot_custom_equipment_fallback.c to verify customequipment.cpp and
+// object_custom_equip.h via RSBS_SOURCE_DIR.
+#include "tests/test_oot_custom_equipment_fps.c"
+
 // #987 ArchiveManager::AddArchive de-duplication lock. FILE SCOPE (compiled as
 // C++): the ROM-free row drives the C++-linkage ArchiveManager over two
 // temporary O2R zips.
@@ -2034,6 +2040,12 @@ static TestResult Test_OoTBowBodyCosmetic(void) {
 // src/common/tests/test_oot_custom_equipment_fallback.c; display-free and ROM-free, no Context needed.
 static TestResult Test_OoTCustomEquipmentFallback(void) {
     return OoTCustomEquipmentFallback_Run();
+}
+
+// SoH 8c4d4738c, 30dcd7946 (#1881): OoT custom equipment cleanup and FPS model source lock.
+// Body in src/common/tests/test_oot_custom_equipment_fps.c; display-free and ROM-free, no Context needed.
+static TestResult Test_OoTCustomEquipmentFps(void) {
+    return OoTCustomEquipmentFps_Run();
 }
 
 // SoH 847e3cd32 (#1747): Lake Hylia's minimap follows the raised-water flag. Body in
@@ -12214,6 +12226,11 @@ const TestDescriptor gTests[] = {
       "OoT custom equipment resolves custom-only DLs, follows the equipped sword, uses child fist for BGS, and checks "
       "IsDummyPlayer (SoH 6e4c010ff)",
       Test_OoTCustomEquipmentFallback },
+    // #1881: display-free and ROM-free source lock; reads customequipment.cpp and object_custom_equip.h.
+    { "oot-custom-equipment-fps",
+      "OoT custom equipment folds guards, moves registrar to EOF, and resolves FPS bow/slingshot/hookshot/longshot "
+      "DLs (SoH 8c4d4738c, 30dcd7946)",
+      Test_OoTCustomEquipmentFps },
     // SoH 847e3cd32: display-free, ROM-free; restores the gSaveContext fields it writes.
     { "oot-lake-hylia-minimap",
       "In a randomizer file Lake Hylia's minimap shows the lowered-water map exactly when the raised-water flag is "
