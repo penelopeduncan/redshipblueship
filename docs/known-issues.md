@@ -35,8 +35,8 @@ Everything below passed the automated gates. None of it has been checked by a pe
   the Magic Beans as what it keeps, and does not say that it also keeps unshared bombs and bombchus. A build from
   before this change refuses a file created with either row off.
 - Majora's Mask's Shuffle Child's Wallet (issue #1702). Nobody has played a file with it on; tests cover the gate, the
-  start, the rupee limits, the logic, the pool and the loading of files with and without it. Known limits, all ruled
-  and kept except the last:
+  start, the rupee limits, the logic, the pool and the loading of files with and without it. Known limits (the first
+  three are ruled and kept; the fourth is to be added later):
   - A bigger wallet found before the Child's Wallet raises Majora's Mask's wallet size, but holds no rupees until the
     Child's Wallet is found. OoTMM always gives the Child's Wallet first.
   - With Ocarina of Time's Shuffle Child's Wallet also on in a paired file, the wallet upgrades are all kept in
