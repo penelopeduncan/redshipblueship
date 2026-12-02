@@ -17,7 +17,8 @@
  *   it, each differently, and with both off it is today's. (5) OFFERED since
  *   #1587 stage C: on the production mask both rules are offered, Generate's
  *   question takes them and each forces its own MM row, while #1702 C2's Shared
- *   Child's Wallet and own-child-wallets marker stay hidden; the TEST ONLY level
+ *   Child's Wallet stays hidden and the own-child-wallets marker (written since
+ *   #1702 C3) is never offered and not refused; the TEST ONLY level
  *   RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN keeps the old hidden answers (refused by
  *   OoTMM's name, no MM row forced). (6) The restore through the API and (7)
  *   through a real .redsave: restored into both keys on the production mask, the
@@ -402,7 +403,8 @@ TestResult SharedSunSariaRule_Run(void) {
     // Wallet rule (#1702 C2) leaving the mask with them, the own-child-wallets
     // marker offered or (since #1702 C3, which writes it) refused, or an
     // unallocated bit offered; (5c) the test level that keeps the old
-    // answers, and so the two Offered gates, covered losing its two bits; (5d) the
+    // answers, and so the two Offered gates, covered losing its two bits, losing
+    // the Shared Child's Wallet rule, or refusing the marker again; (5d) the
     // full reveal not offering both.
     {
         char names[192];
@@ -503,10 +505,15 @@ TestResult SharedSunSariaRule_Run(void) {
         SSR_CHECK(Combo_ComboItemRules2Refused(kSsrBoth, names, sizeof(names)) == kSsrBoth &&
                       strcmp(names, "sharedSongSun, sharedSongSarias") == 0,
                   "(5c) both rules were refused as '%s' at the pre-stage-C level", names);
+        // Since #1702 C3 only the Shared Child's Wallet rule is hidden with them:
+        // the own-child-wallets marker, written by C3, is not refused here either.
         SSR_CHECK(!Combo_ComboItemRule2Offered(kSsrChildWallet) &&
-                      Combo_ComboItemRules2Refused(kSsrChildWallet | kSsrOwnChildWallets, NULL, 0) ==
-                          (kSsrChildWallet | kSsrOwnChildWallets),
-                  "(5c) the pre-stage-C level does not hide #1702's two bits too");
+                      Combo_ComboItemRules2Refused(kSsrChildWallet | kSsrOwnChildWallets, names, sizeof(names)) ==
+                          kSsrChildWallet &&
+                      strcmp(names, "sharedChildWallet") == 0,
+                  "(5c) the pre-stage-C level does not hide #1702's Shared Child's Wallet too, or refuses the "
+                  "own-child-wallets marker ('%s'; want only 'sharedChildWallet')",
+                  names);
 
         // (5d) The full reveal offers both songs and the Shared Child's Wallet; the
         // derived marker never.
