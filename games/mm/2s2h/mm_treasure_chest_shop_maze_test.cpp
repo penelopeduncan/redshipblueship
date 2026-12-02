@@ -14,7 +14,8 @@
  *   3. Tiered: key 2, timer counting -> 12 dispatches settle non-negative cells of row i to
  *      20.0f + 100.0f * (10 - i) / 10.0f (inactive); -10.0f cells stay untouched.
  *   4. Tiered after Full Height: settle at key 1 (all 120.0f), then switch to key 2 and settle without resetting the
- *      grid -> rows step down to the tiered heights (proves the CVar is read per-frame, not cached at registration).
+ *      grid -> rows step down to the tiered heights (proves a maze settled at Full Height settles down to the tiered
+ *      heights after a mode switch, without a fresh fill).
  */
 
 #include "global.h"
