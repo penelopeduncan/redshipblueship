@@ -50,12 +50,12 @@ extern bool BetterOwlWarp_NextCursorPoint(s16* cursorPoint, PauseContext* pauseC
 
 namespace {
 
-#define BOW_ASSERT(cond, code, msg)                                                                                \
-    do {                                                                                                           \
-        if (!(cond)) {                                                                                             \
+#define BOW_ASSERT(cond, code, msg)                                                                              \
+    do {                                                                                                         \
+        if (!(cond)) {                                                                                           \
             printf("[TEST] FAIL(%d): mm-better-owl-warp-menu: %s (%s:%d)\n", (code), (msg), __FILE__, __LINE__); \
-            return (code);                                                                                         \
-        }                                                                                                          \
+            return (code);                                                                                       \
+        }                                                                                                        \
     } while (0)
 
 constexpr const char* kBowCVar = "gEnhancements.Songs.BetterOwlWarpMenu";
@@ -202,8 +202,7 @@ int BowRunLeg2(PauseContext* pauseCtx) {
                "Leg 2 Clock Town going left with Zora Cape unlocked should not be cutoff");
 
     pauseCtx->stickAdjX = 0;
-    BOW_ASSERT(!BetterOwlWarp_IsCutoffOnSide(OWL_WARP_GREAT_BAY_COAST, pauseCtx), 34,
-               "Leg 2 zero stick returned true");
+    BOW_ASSERT(!BetterOwlWarp_IsCutoffOnSide(OWL_WARP_GREAT_BAY_COAST, pauseCtx), 34, "Leg 2 zero stick returned true");
 
     pauseCtx->stickAdjX = -31;
     BOW_ASSERT(!BetterOwlWarp_IsCutoffOnSide(OWL_WARP_STONE_TOWER + 1, pauseCtx), 35,
