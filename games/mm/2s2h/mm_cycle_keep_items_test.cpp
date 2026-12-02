@@ -317,7 +317,7 @@ extern "C" int MM_CycleKeepItems_Run(void) {
         Combo_FreezeComboSettingsEx2(&rec, NULL, (uint32_t)RSBS_XITEM2_SPLIT_RULES);
         gComboCtx.mmKeepItemsReset = (uint8_t)keep;
         KIR_ASSERT(!Combo_ComboBombBagsShared() && !Combo_ComboBombchuShared(),
-                   "(3) the frozen split word does not split the bombs (vacuity guard)");
+                   "(3)/(4) the frozen split word does not split the bombs (vacuity guard)");
         ArmCycleInventory();
         PlaySongOfTime();
         PrintCounts(leg);

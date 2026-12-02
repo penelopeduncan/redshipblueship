@@ -7632,7 +7632,8 @@ extern "C" void MM_ApplySharedResources(void) {
 // skips its count and takes the photo (REMOVE_QUEST_ITEM(QUEST_PICTOGRAPH)),
 // and OoTMM resets the pictograph under both values. The "lost" flags OoTMM
 // clears under the option (the five THREEDAYRESET_LOST_* bits) are cleared below
-// in every world already, as the shared counts they report survive. The option
+// for every count the bracket keeps; the lost-bombs flag stays set when a split
+// world's own bombs are wiped (#1702 C6), and Bombchus have no flag. The option
 // is read from the combo record (MM_Rando_FrozenKeepItemsReset), never its key,
 // and once, in Before, so Before and After cannot disagree. 2Ship's own
 // DoNotResetConsumables (2s2h/Enhancements/Cycle/EndOfCycle.cpp) stays unlinked:
