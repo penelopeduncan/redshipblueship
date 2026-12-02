@@ -89,6 +89,8 @@ void OoT_SaveState_TestLoadPlainBlocks(void* state);
 
 extern PlayState* OoT_gPlayState;
 extern EffectContext OoT_sEffectContext;
+extern MtxF* OoT_sMatrixStack;
+extern MtxF* OoT_sCurrentMatrix;
 
 // PR #6914: z_boss_mo
 extern void* sMorphaCore;
@@ -252,6 +254,20 @@ struct TestSaveState {
     }
     void Load() {
         OoT_SaveState_TestLoadPlainBlocks(handle);
+    }
+};
+
+struct MatrixBufferGuard {
+    MtxF* prevStack = OoT_sMatrixStack;
+    MtxF* prevCurrent = OoT_sCurrentMatrix;
+    MtxF storage[20] = {};
+    MatrixBufferGuard() {
+        OoT_sMatrixStack = storage;
+        OoT_sCurrentMatrix = storage;
+    }
+    ~MatrixBufferGuard() {
+        OoT_sMatrixStack = prevStack;
+        OoT_sCurrentMatrix = prevCurrent;
     }
 };
 
@@ -649,6 +665,7 @@ int VerifyAudioOcarina() {
 } // namespace
 
 extern "C" int OoT_SaveStateRoundtrip_RunHeadless(void) {
+    MatrixBufferGuard matrixGuard;
     BaselineGuard guard;
     std::unique_ptr<PlayState> play(new PlayState());
     std::memset(play.get(), 0, sizeof(PlayState));

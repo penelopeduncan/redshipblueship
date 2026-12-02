@@ -11,6 +11,7 @@
 
 #include "soh/frame_interpolation.h"
 #include <assert.h>
+#include "soh/Enhancements/savestate_serialize.h"
 
 #define FLAGS (ACTOR_FLAG_UPDATE_CULLING_DISABLED | ACTOR_FLAG_DRAW_CULLING_DISABLED | ACTOR_FLAG_UPDATE_DURING_OCARINA)
 
@@ -60,8 +61,13 @@ const ActorInit Object_Kankyo_InitVars = {
     (ActorResetFunc)ObjectKankyo_Reset,
 };
 
-u8 sKankyoIsSpawned = false;
-s16 sTrailingFairies = 0;
+static u8 sKankyoIsSpawned = false;
+static s16 sTrailingFairies = 0;
+
+#define OBJECT_KANKYO_SHIP_SAVESTATE_FIELDS(F) \
+    F(sKankyoIsSpawned)                        \
+    F(sTrailingFairies)
+SHIP_SAVESTATE_DEFINE(ObjectKankyo, OBJECT_KANKYO_SHIP_SAVESTATE_FIELDS)
 
 void OoT_ObjectKankyo_SetupAction(ObjectKankyo* this, ObjectKankyoActionFunc action) {
     this->actionFunc = action;
