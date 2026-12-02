@@ -2225,7 +2225,7 @@ TestResult ComboSingleBag_Run(void) {
             }
         } restoreCVars{ &savedCVars };
 
-        const char* kCsbGPinnedSeed = "RSBSSINGLEBAGSHOPS12";
+        const char* kCsbGPinnedSeed = "RSBSSINGLEBAGSHOPS14";
         const char* csbGSeed = std::getenv("RSBS_CSB_G_SEED");
         if (csbGSeed == nullptr || csbGSeed[0] == '\0') {
             csbGSeed = kCsbGPinnedSeed;
@@ -2264,8 +2264,12 @@ TestResult ComboSingleBag_Run(void) {
         // defaults (#1548) moved every world again: seeds 5 to 10 each lack a crossing MM
         // item on one of the three kinds. It is RSBSSINGLEBAGSHOPS12 since the Moon Crash
         // default (#1671, PR #1673) moved every world: seed 11's world no longer has a
-        // crossing MM item on each kind. When a re-pin moves this world again, pick the
-        // next suffix whose world has a crossing MM item on each of the three kinds.
+        // crossing MM item on each kind. It is RSBSSINGLEBAGSHOPS14 since the bomb sharing rows
+        // (#1702 C6, PR #1890) moved every default world: seed 12's new world and seed
+        // 13's each have a kind of host whose MM items are all credited at pickup.
+        // When a re-pin moves this world again, pick the next suffix whose world has a
+        // crossing MM item on each of the three kinds (RSBS_CSB_G_SEED scans without a
+        // rebuild).
         auto creditedAtPickup = [](const SharedItem& item) {
             uint8_t kind = 0;
             uint16_t units = 0;
