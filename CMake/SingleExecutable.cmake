@@ -2388,6 +2388,11 @@ if(BUILD_TESTING)
     # registrars and real GameInteractor_Should / OnPlayerUpdate dispatch. Display-free, ROM-free.
     redship_add_test(NAME OoTMinigameOptions COMMAND redship --test oot-minigame-options)
 
+    # #1747: Minimum heat/water timer backport (upstream PR 7373, commit a93fec263).
+    # Drives HazardTimerMin.cpp registrars and real GameInteractor_ExecuteOnGameFrameUpdate
+    # dispatch across save-load and timer-state legs. Display-free, ROM-free.
+    redship_add_test(NAME OoTHazardTimerMin COMMAND redship --test oot-hazard-timer-min)
+
     # Every --test row in one process, so its time grows with the table. On the hosted
     # Windows runner it took 50 s and then timed out at the 60 s default (2026-11-11).
     redship_add_test(NAME AllTests COMMAND redship --test all
