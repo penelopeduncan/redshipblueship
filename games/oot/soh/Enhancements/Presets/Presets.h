@@ -23,6 +23,10 @@ void applyPreset(std::string presetName, std::vector<PresetSection> includeSecti
 // manager is needed), and the folder setting and the loaded preset list are put back before it returns.
 std::vector<std::string> Presets_LoadFolderForTest(const std::string& folder);
 
+// Test seam (#1842): loads `folder` via LoadUserPresets(), deletes `name` via DeletePreset(), and returns the
+// remaining preset names. Restores the caller's preset folder and loaded preset map before returning.
+std::vector<std::string> Presets_DeleteInFolderForTest(const std::string& folder, const std::string& name);
+
 // #1272 (from #1233): the preset block a CVar rides, by its top-level family (the segment before its first dot), or
 // PRESET_SECTION_MAX when no block saves or applies it. The lock that every Majora's Mask row's key rides the block of
 // the page that holds it reads this.

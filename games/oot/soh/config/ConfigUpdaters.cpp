@@ -1,4 +1,11 @@
 #include "ConfigUpdaters.h"
+
+#include <array>
+#include <algorithm>
+#include <memory>
+#include <libultraship/bridge/consolevariablebridge.h>
+#include <spdlog/spdlog.h>
+#include <ship/Context.h>
 #include "ConfigMigrators.h"
 #include "soh/Enhancements/audio/AudioCollection.h"
 #include "soh/Enhancements/randomizer/randomizerTypes.h"
@@ -315,5 +322,49 @@ void ConfigVersion11Updater::Update(Ship::Config* conf) {
     }
     CVarClear("gRandoSettings.SkipChildZelda");
     CVarClear("gRandoSettings.KakarikoGate");
+}
+
+// v4+ also run on dropped configs and presets
+static const auto& GetVersionUpdaters() {
+    static const std::array<std::shared_ptr<Ship::ConfigVersionUpdater>, 11> updaters = {
+        std::make_shared<ConfigVersion1Updater>(), std::make_shared<ConfigVersion2Updater>(),
+        std::make_shared<ConfigVersion3Updater>(), std::make_shared<ConfigVersion4Updater>(),
+        std::make_shared<ConfigVersion5Updater>(), std::make_shared<ConfigVersion6Updater>(),
+        std::make_shared<ConfigVersion7Updater>(), std::make_shared<ConfigVersion8Updater>(),
+        std::make_shared<ConfigVersion9Updater>(), std::make_shared<ConfigVersion10Updater>(),
+        std::make_shared<ConfigVersion11Updater>(),
+    };
+    return updaters;
+}
+
+void RegisterVersionUpdaters(Ship::Config* conf) {
+    for (const auto& updater : GetVersionUpdaters()) {
+        conf->RegisterVersionUpdater(updater);
+    }
+}
+
+void RunVersionUpdatesFrom(uint32_t fromVersion) {
+    if (fromVersion < GetLatestConfigVersion()) {
+        SPDLOG_INFO("Migrating config from ConfigVersion {} to {}", fromVersion, GetLatestConfigVersion());
+    }
+    fromVersion = std::max(fromVersion, 3u);
+    Ship::Config* conf = Ship::Context::GetInstance()->GetConfig().get();
+    for (const auto& updater : GetVersionUpdaters()) {
+        if (updater->GetVersion() > fromVersion) {
+            updater->Update(conf);
+        }
+    }
+}
+
+uint32_t GetLatestConfigVersion() {
+    return GetVersionUpdaters().back()->GetVersion();
+}
+
+uint32_t GetConfigVersion(const nlohmann::json& json, uint32_t defaultVersion) {
+    auto version = json.find("ConfigVersion");
+    if (version == json.end() || !version->is_number_unsigned()) {
+        return defaultVersion;
+    }
+    return version->get<uint32_t>();
 }
 } // namespace SOH

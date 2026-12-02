@@ -57,5 +57,6 @@
         }
     },
     "presetName": "Enhancements - Curated Returning Vanilla",
-	"isBuiltIn": true
+	"isBuiltIn": true,
+	"ConfigVersion": 11
 }
