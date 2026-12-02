@@ -1150,6 +1150,35 @@ TestResult Test_SharedTierPickup(void) {
     }
     OoT_SharedTierTest_SetChuBagMode(-1);
 
+    // (BS) #1702 C6: Shared Bomb Bags off (every new default world). MM's bag
+    // picked up in Hyrule is not a step: it crosses to MM as its own bag, OoT's tier
+    // and bombs do not move, and the pool grows no bag or bomb slot. Catches the bag
+    // tier armed in a split world (mutation `return Combo_ComboBombBagsShared();` ->
+    // `return true;`: OoT's tier rises to 2, the pool reads 2, no crossing).
+    StFreezeWorld(false);
+    {
+        ComboSettingsRecord rec;
+        Combo_ComboSettingsDefaults(&rec);
+        Combo_FreezeComboSettingsEx2(&rec, NULL, (uint32_t)RSBS_XITEM2_SPLIT_BOMB_BAGS);
+    }
+    ST_CHECK(Combo_SetForeignPlacementOoT(kStOoTHost[0], mmBag) >= 0, "(BS) could not place MM's bag on an OoT check");
+    OoT_SharedTierTest_ArmLive();
+    OoT_SharedTierTest_SetBombBag(1, 10);
+    OoT_HarvestSharedResources();
+    OoT_ApplySharedResources();
+    {
+        const int recorded = OoT_Rando_Foreign_RecordPickup(kStOoTHost[0]);
+        const int tier = OoT_SharedTierTest_BombBagTier();
+        const int bombs = OoT_SharedTierTest_Bombs();
+        const int crossings = Combo_CountSharedItems(GAME_MM, /*includeRedeemed=*/true);
+        printf("[TEST] (BS) Shared Bomb Bags off, MM's bag picked up in Hyrule: pickup %d, OoT tier %d, bombs %d, pool "
+               "tier %d, pool bombs %d, MM crossings %d (expected 1, 1, 10, -1, -1, 1)\n",
+               recorded, tier, bombs, StPool(kBag), StPool(kBombs), crossings);
+        ST_CHECK(recorded == 1 && tier == 1 && bombs == 10 && StPool(kBag) == -1 && StPool(kBombs) == -1 &&
+                     crossings == 1,
+                 "(BS) with Shared Bomb Bags off MM's bag in Hyrule must cross to MM and leave OoT's bag alone");
+    }
+
     MM_ForeignItem_TestResetPending();
     Combo_ClearSharedItemOutbox();
     ComboContext_Init();

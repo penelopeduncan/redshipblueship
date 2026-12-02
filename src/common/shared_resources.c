@@ -221,8 +221,8 @@ bool Combo_SaveIsLiveFile(GameId game, int32_t gameMode) {
 }
 
 bool Combo_SharedResourceKindArmed(uint8_t kind) {
-    // ONE conditional kind, and the condition is the FROZEN world rule, not a
-    // live preference. Everything else #525 decided for every world, except
+    // The conditional kinds below, each decided by the FROZEN world rule, never
+    // a live preference. Everything else #525 decided for every world, except
     // the retired ocarina below.
     //
     // Deliberately a positive allowlist of the conditional kinds rather than a
@@ -263,6 +263,16 @@ bool Combo_SharedResourceKindArmed(uint8_t kind) {
     // before C8, so the kind is inert: no slot, no apply, no step.
     if (kind == (uint8_t)RSBS_SHARED_RES_BOMBCHU_BAG_TIER) {
         return Combo_SharedBombchuBagTierArmed();
+    }
+    // #1702 C6: Shared Bomb Bags and Shared Bombchu, read from the FROZEN split
+    // bits (inverted: a word without them, every file before C6, shares). Unarmed,
+    // each game keeps its own bag, bombs or Bombchus: no slot, no apply, no
+    // pickup credit or step (a far copy crosses), and the trim keeps both pools.
+    if (kind == (uint8_t)RSBS_SHARED_RES_BOMB_BAG_TIER || kind == (uint8_t)RSBS_SHARED_RES_BOMB_COUNT) {
+        return Combo_ComboBombBagsShared();
+    }
+    if (kind == (uint8_t)RSBS_SHARED_RES_BOMBCHU_COUNT) {
+        return Combo_ComboBombchuShared();
     }
     return true;
 }

@@ -913,6 +913,150 @@ TestResult ComboBagShuffleFrozen_Run(void) {
                       "(10) A FILE WITH comboFlags 0x80 LOADED: the reserved bit must be refused until stage C8");
             ComboContext_Init();
         }
+
+        // ---- (12) #1702 C6, SPLIT WORDS LOAD AND ARRIVE ------------------------------
+        // No key resolves a split bit, so every compare must take the file's
+        // (Combo_ComboItemRules2LiveForFile). A file holding either split bit (every
+        // new default file holds both) is checked with the two keys unset, both 0 and
+        // both 1: the arrival compare and the load probe find no crossItemFlags
+        // divergence, the .redsave loads with no restore and no refusal, the word
+        // comes back whole, and each bomb kind is armed exactly when its bit is clear.
+        // Catches: the file's split bits dropped from the session's word (every split
+        // file diverges, MM's arrival refuses every default creation, the load is
+        // refused), a key restored over the file, and an arming not reading the bit.
+        {
+            // THE CREATION'S SPLIT WORD from the two keys and OoT's Bombchu Bag. Both
+            // rows on is word 0, so such a world's fingerprint, world hash and bag
+            // seeds are main's (RulesOffGoldensUnchanged legs 1-4 pin word 0); Shared
+            // Bombchu on without Shared Bomb Bags shares only with OoT's bag (plan
+            // question 3). Catches the keys read inverted, a row authoring the other
+            // row's bit, and the offer rule dropped or reversed.
+            ComboContext_Init();
+            CbsClearRule2Keys();
+            const bool keysSet = Combo_ComboSettingSet(COMBO_SETTING_SHARED_BOMB_BAGS, 1) == 1 &&
+                                 Combo_ComboSettingSet(COMBO_SETTING_SHARED_BOMBCHU, 1) == 1;
+            const uint32_t bothOnNoBag = Combo_ComboItemRules2SplitAuthored(false);
+            const uint32_t bothOnBag = Combo_ComboItemRules2SplitAuthored(true);
+            const bool bagsOffSet = Combo_ComboSettingSet(COMBO_SETTING_SHARED_BOMB_BAGS, 0) == 1;
+            const uint32_t chuOnlyNoBag = Combo_ComboItemRules2SplitAuthored(false);
+            const uint32_t chuOnlyBag = Combo_ComboItemRules2SplitAuthored(true);
+            const bool swapSet = Combo_ComboSettingSet(COMBO_SETTING_SHARED_BOMB_BAGS, 1) == 1 &&
+                                 Combo_ComboSettingSet(COMBO_SETTING_SHARED_BOMBCHU, 0) == 1;
+            const uint32_t bagsOnly = Combo_ComboItemRules2SplitAuthored(true);
+            const uint32_t resolvedWithKeys = Combo_ResolveComboItemRules2();
+            CbsClearRule2Keys();
+            printf(
+                "[TEST] (12) split word from the keys: both on %08X / %08X, Shared Bombchu only %08X / %08X (no bag / "
+                "OoT bag), Shared Bomb Bags only %08X, resolver %08X\n",
+                (unsigned)bothOnNoBag, (unsigned)bothOnBag, (unsigned)chuOnlyNoBag, (unsigned)chuOnlyBag,
+                (unsigned)bagsOnly, (unsigned)resolvedWithKeys);
+            CBS_CHECK(keysSet && bagsOffSet && swapSet && bothOnNoBag == 0u && bothOnBag == 0u &&
+                          chuOnlyNoBag == (uint32_t)RSBS_XITEM2_SPLIT_RULES &&
+                          chuOnlyBag == (uint32_t)RSBS_XITEM2_SPLIT_BOMB_BAGS &&
+                          bagsOnly == (uint32_t)RSBS_XITEM2_SPLIT_BOMBCHU &&
+                          (resolvedWithKeys & (uint32_t)RSBS_XITEM2_SPLIT_RULES) == 0u,
+                      "(12) the creation's split word does not follow the two keys and OoT's Bombchu Bag");
+            static const uint32_t kCbsSplitWords[3] = { (uint32_t)RSBS_XITEM2_SPLIT_BOMB_BAGS,
+                                                        (uint32_t)RSBS_XITEM2_SPLIT_BOMBCHU,
+                                                        (uint32_t)RSBS_XITEM2_SPLIT_RULES };
+            int splitCases = 0;
+            for (uint32_t w : kCbsSplitWords) {
+                for (int keys = 0; keys < 3; keys++) { // 0 unset, 1 both explicitly 0, 2 both explicitly 1
+                    ComboContext_Init();
+                    CbsClearRule2Keys();
+                    if (keys != 0) {
+                        CBS_CHECK(Combo_ComboSettingSet(COMBO_SETTING_SHARED_BOMB_BAGS, keys - 1) == 1 &&
+                                      Combo_ComboSettingSet(COMBO_SETTING_SHARED_BOMBCHU, keys - 1) == 1,
+                                  "(12) the writer refused the bomb rows' keys %d", keys - 1);
+                    }
+                    RsbsSave_ResetSlotSessionState();
+                    mgr.DeleteSave(0);
+                    CbsSeedShadows(0x69u);
+                    CbsFreezeWorldC2(0u, w);
+                    CbsSeedShadows(0x69u);
+                    const uint32_t arrival = Combo_ComboSettingsDivergence();
+                    const uint32_t probe = Combo_ComboSettingsDivergenceForEx2(
+                        &gComboCtx.comboSettings, &gComboCtx.comboItemRules, w, gComboCtx.comboSettingsHash,
+                        gComboCtx.sharedRandoSettingsHash, gComboCtx.mmProfileDigest);
+                    const uint32_t unrestorable = Combo_ComboSettingsUnrestorableBitsEx2(
+                        &gComboCtx.comboItemRules, w, RSBS_COMBO_DIVERGE_CROSS_ITEM_FLAGS);
+                    CBS_CHECK(mgr.Save(0), "(12) Save(0) failed for split word %08X", (unsigned)w);
+                    RsbsSave_ResetSlotSessionState();
+                    ComboContext_Init();
+                    const bool loaded = mgr.Load(0);
+                    const uint32_t word = Combo_ComboItemRules2Word(&gComboCtx.comboItemRules2);
+                    const bool bagsArmed = Combo_SharedResourceKindArmed((uint8_t)RSBS_SHARED_RES_BOMB_BAG_TIER) &&
+                                           Combo_SharedResourceKindArmed((uint8_t)RSBS_SHARED_RES_BOMB_COUNT);
+                    const bool chuArmed = Combo_SharedResourceKindArmed((uint8_t)RSBS_SHARED_RES_BOMBCHU_COUNT);
+                    const bool keysKept =
+                        keys == 0 ? (!Combo_ComboSettingIsExplicit(COMBO_SETTING_SHARED_BOMB_BAGS) &&
+                                     !Combo_ComboSettingIsExplicit(COMBO_SETTING_SHARED_BOMBCHU))
+                                  : (Combo_ComboSettingResolved(COMBO_SETTING_SHARED_BOMB_BAGS) == keys - 1 &&
+                                     Combo_ComboSettingResolved(COMBO_SETTING_SHARED_BOMBCHU) == keys - 1);
+                    printf("[TEST] (12) split word %08X, keys %d: arrival %08X, probe %08X, unrestorable %08X, loaded "
+                           "%d, word %08X, divergence %08X, bags armed %d, bombchu armed %d, keys kept %d\n",
+                           (unsigned)w, keys, (unsigned)arrival, (unsigned)probe, (unsigned)unrestorable,
+                           loaded ? 1 : 0, (unsigned)word, (unsigned)Combo_ComboSettingsDivergence(), bagsArmed ? 1 : 0,
+                           chuArmed ? 1 : 0, keysKept ? 1 : 0);
+                    CBS_CHECK(arrival == 0u && probe == 0u && unrestorable == 0u,
+                              "(12) A SPLIT FILE %08X DIVERGES (keys %d): arrival %08X, probe %08X, unrestorable %08X",
+                              (unsigned)w, keys, (unsigned)arrival, (unsigned)probe, (unsigned)unrestorable);
+                    CBS_CHECK(loaded && word == w && Combo_ComboSettingsDivergence() == 0u && keysKept &&
+                                  RsbsSave_HasQuarantine(0) == 0,
+                              "(12) the .redsave of split word %08X (keys %d) was refused, lost its word (%08X) or "
+                              "restored a key over the file",
+                              (unsigned)w, keys, (unsigned)word);
+                    CBS_CHECK(bagsArmed == ((w & (uint32_t)RSBS_XITEM2_SPLIT_BOMB_BAGS) == 0u) &&
+                                  chuArmed == ((w & (uint32_t)RSBS_XITEM2_SPLIT_BOMBCHU) == 0u),
+                              "(12) split word %08X armed the bags %d and the bombchus %d", (unsigned)w,
+                              bagsArmed ? 1 : 0, chuArmed ? 1 : 0);
+                    splitCases++;
+                }
+            }
+            ComboContext_Init();
+            CbsClearRule2Keys();
+            CBS_CHECK(splitCases == 9, "(12) %d of the nine split cases ran", splitCases);
+        }
+
+        // ---- (13) #1702 C6, A RELEASED FILE KEEPS SHARING --------------------------
+        // A word-0 file (every v0.5.x file, and every file made before C6) under the
+        // new default keys (both explicitly 0): no divergence, the .redsave loads, and
+        // all three bomb kinds stay armed. A stored bit 17 flipped without a restamp is
+        // fingerprint damage. Catches the arming reading the keys instead of the file
+        // (all three unarmed here), and a split bit the fingerprint does not bind.
+        {
+            ComboContext_Init();
+            CbsClearRule2Keys();
+            CBS_CHECK(Combo_ComboSettingSet(COMBO_SETTING_SHARED_BOMB_BAGS, 0) == 1 &&
+                          Combo_ComboSettingSet(COMBO_SETTING_SHARED_BOMBCHU, 0) == 1,
+                      "(13) the writer refused the bomb rows' keys 0");
+            RsbsSave_ResetSlotSessionState();
+            mgr.DeleteSave(0);
+            CbsSeedShadows(0x6Au);
+            CbsFreezeWorldC2(0u, 0u);
+            CbsSeedShadows(0x6Au);
+            const uint32_t before = Combo_ComboSettingsDivergence();
+            CBS_CHECK(mgr.Save(0), "(13) Save(0) failed for the released file");
+            RsbsSave_ResetSlotSessionState();
+            ComboContext_Init();
+            const bool loaded = mgr.Load(0);
+            const bool allArmed = Combo_SharedResourceKindArmed((uint8_t)RSBS_SHARED_RES_BOMB_BAG_TIER) &&
+                                  Combo_SharedResourceKindArmed((uint8_t)RSBS_SHARED_RES_BOMB_COUNT) &&
+                                  Combo_SharedResourceKindArmed((uint8_t)RSBS_SHARED_RES_BOMBCHU_COUNT) &&
+                                  Combo_ComboBombBagsShared() && Combo_ComboBombchuShared();
+            const uint32_t after = Combo_ComboSettingsDivergence();
+            Combo_ComboItemRules2Store(&gComboCtx.comboItemRules2, (uint32_t)RSBS_XITEM2_SPLIT_BOMB_BAGS);
+            const uint32_t flipped = Combo_ComboSettingsDivergence();
+            printf("[TEST] (13) released word-0 file under keys 0: divergence %08X, loaded %d, after %08X, all armed "
+                   "%d, bit 17 flipped %08X\n",
+                   (unsigned)before, loaded ? 1 : 0, (unsigned)after, allArmed ? 1 : 0, (unsigned)flipped);
+            CBS_CHECK(before == 0u && loaded && after == 0u && allArmed,
+                      "(13) A RELEASED FILE STOPPED SHARING ITS BOMB ITEMS or was refused under the new default keys");
+            CBS_CHECK((flipped & RSBS_COMBO_DIVERGE_FINGERPRINT) != 0u,
+                      "(13) a split bit flipped into a released file without a restamp is not fingerprint damage");
+            ComboContext_Init();
+            CbsClearRule2Keys();
+        }
         RsbsSave_ResetSlotSessionState();
         mgr.DeleteSave(0);
         mgr.SetSaveDirectory(priorSaveDir);
@@ -952,7 +1096,11 @@ TestResult ComboBagShuffleFrozen_Run(void) {
         // freeze when it is refused, so a hand-set Shared Child's Wallet key never
         // freezes a world. Catches the gate moved after the freeze, asked of another
         // word, or no longer returning.
-        const size_t resolveAt = body.find("const uint32_t rsbsItemRules2 = Combo_ResolveComboItemRules2();");
+        // #1702 C6: the frozen word is the resolver's word with the creation's split
+        // rules ORed in (catches the OR dropped, or taken from another option).
+        const size_t resolveAt = body.find(
+            "const uint32_t rsbsItemRules2 = Combo_ResolveComboItemRules2() | "
+            "Combo_ComboItemRules2SplitAuthored(ctx->GetOption(RSK_BOMBCHU_BAG).IsNot(RO_BOMBCHU_BAG_NONE));");
         const size_t gateAt = (resolveAt == std::string::npos)
                                   ? std::string::npos
                                   : body.find("Combo_ComboItemRules2Refused(rsbsItemRules2,", resolveAt);

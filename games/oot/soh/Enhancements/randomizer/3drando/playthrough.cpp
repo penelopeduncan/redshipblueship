@@ -1074,7 +1074,10 @@ int Playthrough_Init(uint32_t seed, std::set<RandomizerCheck> excludedLocations,
     // extension is off (OoTMM's `cond`), so once every allocated rule is offered
     // this gate is a BACKSTOP no resolved word reaches. The player hears it as "Not
     // generated: a rule needs a later build." (D4).
-    const uint32_t rsbsItemRules2 = Combo_ResolveComboItemRules2();
+    // #1702 C6: the two INVERTED split rules (Shared Bomb Bags, Shared Bombchu; off
+    // by default) join the resolver's word here, at creation only, from the keys and
+    // OoT's own Bombchu Bag option (the same one the 0x40 bit below freezes).
+    const uint32_t rsbsItemRules2 = Combo_ResolveComboItemRules2() | Combo_ComboItemRules2SplitAuthored(ctx->GetOption(RSK_BOMBCHU_BAG).IsNot(RO_BOMBCHU_BAG_NONE));
     {
         char rsbsRefusedRules[160];
         if (Combo_ComboItemRules2Refused(rsbsItemRules2, rsbsRefusedRules, sizeof(rsbsRefusedRules)) != 0u) {

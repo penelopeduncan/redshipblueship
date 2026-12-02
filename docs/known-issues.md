@@ -1904,7 +1904,7 @@ Each Shared rule on Randomizer > Cross-Game (under Shared Items) is off by defau
   junk (PR [#1616](https://github.com/penelopeduncan/redshipblueship/pull/1616), issue
   [#1561](https://github.com/penelopeduncan/redshipblueship/issues/1561)).
 - **Not every far-game upgrade steps the shared pool at the pickup** (PR [#1122](https://github.com/penelopeduncan/redshipblueship/pull/1122)). Since #1122 a capacity
-  upgrade found in the other game (bomb bag, quiver, wallet, magic, Double Defense, heart pieces and containers,
+  upgrade found in the other game (bomb bag under Shared Bomb Bags, quiver, wallet, magic, Double Defense, heart pieces and containers,
   hookshot, and bottles under Shared Bottles) raises your tier at once, and since
   [#1145](https://github.com/penelopeduncan/redshipblueship/issues/1145) so does the Kokiri Sword under Shared Kokiri
   Sword. Majora's Mask's sword does this only while the shared sword is still empty (neither game has handed you a

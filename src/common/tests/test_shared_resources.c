@@ -887,6 +887,67 @@ TestResult Test_SharedResources(void) {
     SR_ASSERT(SR_Pool(RSBS_SHARED_RES_BOTTLE_COUNT) == RSBS_SHARED_RES_BOTTLE_COUNT + 100);
     SR_FreshWorld();
 
+    // ------------------------------------------------------------------
+    // (8) #1702 C6: THE SPLIT BITS ARM THE THREE BOMB KINDS.
+    // ------------------------------------------------------------------
+    // Unfrozen, and frozen with word 0 (every file before C6), all three are
+    // armed. Frozen with RSBS_XITEM2_SPLIT_BOMB_BAGS the bag tier and the bomb
+    // count are not, with RSBS_XITEM2_SPLIT_BOMBCHU the bombchu count is not, and
+    // an unarmed kind gets no slot from a harvest, a pickup credit or a tier step,
+    // and its apply refuses a raw slot. Catches the arming ignoring either bit
+    // (mutations `return Combo_ComboBombBagsShared();` and `return
+    // Combo_ComboBombchuShared();` -> `return true;`), reading the wrong bit, and an
+    // unarmed kind that still grows a slot.
+    {
+        const uint8_t kSrBag = (uint8_t)RSBS_SHARED_RES_BOMB_BAG_TIER;
+        const uint8_t kSrBombs = (uint8_t)RSBS_SHARED_RES_BOMB_COUNT;
+        const uint8_t kSrChus = (uint8_t)RSBS_SHARED_RES_BOMBCHU_COUNT;
+        SR_FreshWorld();
+        SR_ASSERT(Combo_SharedResourceKindArmed(kSrBag) && Combo_SharedResourceKindArmed(kSrBombs) &&
+                  Combo_SharedResourceKindArmed(kSrChus));
+        const uint32_t kSrWords[4] = { 0u, (uint32_t)RSBS_XITEM2_SPLIT_BOMB_BAGS, (uint32_t)RSBS_XITEM2_SPLIT_BOMBCHU,
+                                       (uint32_t)RSBS_XITEM2_SPLIT_RULES };
+        for (int w = 0; w < 4; w++) {
+            SR_FreshWorld();
+            gComboCtx.sourceIsRando = true;
+            gComboCtx.sharedRandoSeed = 0x1702C601u;
+            gComboCtx.sharedRandoSettingsHash = 0x1702C602u;
+            gComboCtx.mmProfileDigest = 0x1702C603u;
+            ComboSettingsRecord rec;
+            Combo_ComboSettingsDefaults(&rec);
+            Combo_FreezeComboSettingsEx2(&rec, NULL, kSrWords[w]);
+            const bool bagsShared = (kSrWords[w] & (uint32_t)RSBS_XITEM2_SPLIT_BOMB_BAGS) == 0u;
+            const bool chusShared = (kSrWords[w] & (uint32_t)RSBS_XITEM2_SPLIT_BOMBCHU) == 0u;
+            SR_ASSERT(Combo_ComboBombBagsShared() == bagsShared && Combo_ComboBombchuShared() == chusShared);
+            SR_ASSERT(Combo_SharedResourceKindArmed(kSrBag) == bagsShared);
+            SR_ASSERT(Combo_SharedResourceKindArmed(kSrBombs) == bagsShared);
+            SR_ASSERT(Combo_SharedResourceKindArmed(kSrChus) == chusShared);
+            // Every writer: a slot exactly where the kind is armed.
+            Combo_HarvestSharedResource(GAME_OOT, kSrBag, 2);
+            Combo_HarvestSharedResource(GAME_MM, kSrBombs, 20);
+            const bool credited = Combo_CreditSharedResource(kSrChus, 5);
+            SR_ASSERT(credited == chusShared);
+            SR_ASSERT(Combo_GetSharedResource(kSrBag, &probe) == bagsShared);
+            SR_ASSERT(Combo_GetSharedResource(kSrBombs, &probe) == bagsShared);
+            SR_ASSERT(Combo_GetSharedResource(kSrChus, &probe) == chusShared);
+            SR_FreshWorld();
+            Combo_FreezeComboSettingsEx2(&rec, NULL, kSrWords[w]);
+            SR_ASSERT(Combo_StepSharedTier(kSrBag, 1, 3) == bagsShared);
+            SR_ASSERT(Combo_GetSharedResource(kSrBag, &probe) == bagsShared);
+            // A raw slot under an unarmed kind is inert: the apply refuses it and
+            // the game keeps its own count (nothing duplicated).
+            if (!chusShared) {
+                gComboCtx.sharedResources[0].kind = kSrChus;
+                gComboCtx.sharedResources[0].flags = 0u;
+                gComboCtx.sharedResources[0].value = 40u;
+                uint16_t live = 7;
+                SR_ASSERT(!Combo_ApplySharedResource(GAME_MM, kSrChus, 40, &live) && live == 7);
+                memset(&gComboCtx.sharedResources[0], 0, sizeof(gComboCtx.sharedResources[0]));
+            }
+        }
+        SR_FreshWorld();
+    }
+
     printf("[TEST] PASS: watermark survives the 500/999 round trip, disciplines split, load cannot "
            "double-count, both slot blocks reachable, title-screen saves cannot enter the pool\n");
     return TEST_PASS;
