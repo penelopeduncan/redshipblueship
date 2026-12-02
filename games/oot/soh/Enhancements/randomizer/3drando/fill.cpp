@@ -789,11 +789,9 @@ void ValidateEntrances(bool checkOtherEntranceAccess) {
         for (const RandomizerCheck loc : ctx->allLocations) {
             if (!ctx->GetItemLocation(loc)->IsAddedToPool()) {
                 ctx->allLocationsReachable = false;
-                auto message =
-                    "Location " +
-                    Rando::StaticData::GetLocation(ctx->GetItemLocation(loc)->GetRandomizerCheck())->GetName() +
-                    " not reachable\n";
-                LUSLOG_DEBUG("%s", message.c_str());
+                SPDLOG_DEBUG(
+                    "Location {} not reachable",
+                    Rando::StaticData::GetLocation(ctx->GetItemLocation(loc)->GetRandomizerCheck())->GetName());
 #ifndef ENABLE_DEBUG
                 break;
 #endif
@@ -1039,9 +1037,8 @@ static void AssumedFill(const std::vector<RandomizerGet>& items, const std::vect
 
             // retry if there are no more locations to place items
             if (accessibleLocations.empty()) {
-                SPDLOG_DEBUG("\nCANNOT PLACE ");
-                SPDLOG_DEBUG(Rando::StaticData::RetrieveItem(item).GetName().GetEnglish());
-                SPDLOG_DEBUG(". TRYING AGAIN...\n");
+                SPDLOG_DEBUG("CANNOT PLACE {}. TRYING_AGAIN...",
+                             Rando::StaticData::RetrieveItem(item).GetName().GetEnglish());
 
                 // reset any locations that got an item
                 for (RandomizerCheck loc : attemptedLocations) {
@@ -1070,8 +1067,8 @@ static void AssumedFill(const std::vector<RandomizerGet>& items, const std::vect
             if (!ctx->GetOption(RSK_ALL_LOCATIONS_REACHABLE)) {
                 logic->Reset();
                 if (CheckBeatable()) {
-                    SPDLOG_DEBUG("Game beatable, now placing items randomly. " + std::to_string(itemsToPlace.size()) +
-                                 " major items remaining.\n\n");
+                    SPDLOG_DEBUG("Game beatable, now placing items randomly. {} major items remaining",
+                                 itemsToPlace.size());
                     FastFill(itemsToPlace, GetEmptyLocations(allowedLocations), true);
                     return;
                 }

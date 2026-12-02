@@ -6,6 +6,7 @@
 #include "soh/Enhancements/gameplaystats.h"
 
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
+#include "soh/SaveManager.h"
 #include "soh_assets.h"
 #include <soh/SohGui/SohGui.hpp>
 #include "soh/SohGui/UIWidgets.hpp"
@@ -370,6 +371,10 @@ void TimeSplitsSkipSplit(uint32_t index) {
     }
 }
 
+bool TimeSplits_WriteFile(const std::filesystem::path& target, const nlohmann::json& saveFile) {
+    return SaveManager::WriteFileSafely(target, target.string() + ".tmp", saveFile.dump(4));
+}
+
 void TimeSplitsFileManagement(uint32_t action, const char* listEntry, std::vector<SplitObject> listData) {
     std::string filename = Ship::Context::GetPathRelativeToAppDirectory("timesplitdata.json");
     json saveFile;
@@ -388,11 +393,7 @@ void TimeSplitsFileManagement(uint32_t action, const char* listEntry, std::vecto
         saveFile[listEntry] = listArray;
 
         // Update Save File on Disk
-        std::ofstream outputFile(filename);
-        if (outputFile.is_open()) {
-            outputFile << saveFile.dump(4);
-            outputFile.close();
-        }
+        TimeSplits_WriteFile(filename, saveFile);
     }
 
     if (action == SPLIT_ACTION_LOAD) {

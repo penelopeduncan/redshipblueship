@@ -708,6 +708,10 @@ int OoT_ItemTextTest_Run(void);
 // cross-reference and spoiler-log enabledTricks lookup (SoH c021a0e8a,
 // 692ef416e). Body in games/oot/soh/oot_trick_text_1746_test.cpp. Return 0 on pass.
 int OoT_TrickText1746Test_Run(void);
+// #1844 (slice of #1746): OoT grass and Market Guard House GS short names,
+// spoiler names, locationNameToEnum lookup and ParseExcludedLocationsJson (SoH
+// 7899b6a04). Body in games/oot/soh/oot_grass_names_1746_test.cpp. Return 0 on pass.
+int OoT_GrassNames1746Test_Run(void);
 // #1556: MM's CustomMessage::AddLineBreaks places its newlines and box breaks where
 // the font widths say. Body in games/mm/2s2h/mm_custom_message_line_breaks_test.cpp.
 // Return 0 on pass.
@@ -1166,6 +1170,12 @@ extern "C" int MM_VolumeLiveApply_RunHeadless(void);
 // OoT's SkeletonPatcher through C-linkage seams and both games' SkelAnime size
 // exports, and registers through the production ResourceMgr_LoadSkeletonByName.
 #include "tests/test_skeleton_patcher_layout.c"
+
+// #1846 (SoH 6e4c010ff) OoT custom equipment fallback source lock. FILE SCOPE
+// (compiled as C++): reads games/oot/soh/Enhancements/customequipment.cpp
+// through RSBS_SOURCE_DIR and verifies the ported fallback, sword lookup,
+// child hand DL, and dummy-player checks.
+#include "tests/test_oot_custom_equipment_fallback.c"
 
 // #987 ArchiveManager::AddArchive de-duplication lock. FILE SCOPE (compiled as
 // C++): the ROM-free row drives the C++-linkage ArchiveManager over two
@@ -1944,6 +1954,19 @@ static TestResult Test_OoTMinigameHookify(void) {
     return OoT_MinigameHookify_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// Backport #1847 (slice of #1751; SoH 1c58bcc3e, 65ffd5445): IvanCoop.cpp
+// ShipInit hooks, immediate kill on toggle-off, and ShouldActorUpdate distance
+// patch/clamp. Body in games/oot/soh/oot_ivan_coop_test.cpp; return 0 on pass.
+extern "C" int OoT_IvanCoop_RunHeadless(void);
+static TestResult Test_OoTIvanCoop(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_IvanCoop_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // SoH c93b6188c (#1748): the swim-void respawn takes the entrance's room. Body in
 // games/oot/soh/oot_upstream_small_fixes_test.cpp; pure helper, no Context needed.
 extern "C" int OoT_SwimVoidRespawnRoom_RunHeadless(void);
@@ -2015,6 +2038,12 @@ static TestResult Test_OoTBowBodyCosmetic(void) {
         return TEST_FAIL;
     }
     return OoT_BowBodyCosmetic_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// SoH 6e4c010ff (#1846): OoT custom equipment fallback source lock. Body in
+// src/common/tests/test_oot_custom_equipment_fallback.c; display-free and ROM-free, no Context needed.
+static TestResult Test_OoTCustomEquipmentFallback(void) {
+    return OoTCustomEquipmentFallback_Run();
 }
 
 // SoH 847e3cd32 (#1747): Lake Hylia's minimap follows the raised-water flag. Body in
@@ -2122,6 +2151,13 @@ static TestResult Test_OoTQolOptions1747(void) {
         return TEST_FAIL;
     }
     return OoT_QolOptions1747_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// #1747 (SoH ad7d0a66d, upstream PR 7235): CutsceneTime_SimulateScript clock stepping. Body in
+// games/oot/soh/oot_cutscene_time_test.cpp; return 0 on pass. Display-free, ROM-free, no Context bring-up.
+extern "C" int OoT_CutsceneTime_RunHeadless(void);
+static TestResult Test_OoTCutsceneTime(void) {
+    return OoT_CutsceneTime_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
 // #1755: five small MM options (display-free shared Context bring-up for ShipInit CVar reads/writes).
@@ -4177,6 +4213,26 @@ TestResult Test_OoTTrickText1746(void) {
 
     int rc = OoT_TrickText1746Test_Run();
     printf("[TEST] %s: oot trick text 1746 rc=%d\n", rc == 0 ? "PASS" : "FAIL", rc);
+    return rc == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// #1844 (slice of #1746): OoT grass and Market Guard House GS short names,
+// spoiler names, locationNameToEnum lookup and ParseExcludedLocationsJson (SoH
+// 7899b6a04). Same bring-up as Test_OoTTrickText1746. Assertions in
+// games/oot/soh/oot_grass_names_1746_test.cpp.
+TestResult Test_OoTGrassNames1746(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+
+    static char arg0[] = "redship";
+    static char* fakeArgv[] = { arg0, nullptr };
+    InitOTRForMMFirstBoot(1, fakeArgv);
+
+    int rc = OoT_GrassNames1746Test_Run();
+    printf("[TEST] %s: oot grass names 1746 rc=%d\n", rc == 0 ? "PASS" : "FAIL", rc);
     return rc == 0 ? TEST_PASS : TEST_FAIL;
 }
 
@@ -7369,9 +7425,30 @@ static TestResult Test_PresetsSkipNonJson(void) {
     return Soh_PresetsSkipNonJson_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// games/oot/soh/soh_preset_migrations_test.cpp (#1842): ConfigVersion
+// migrations for presets and dropped configs, shipped preset stamps, and
+// DeletePreset through its scratch-folder seam (legs 1-5), plus source
+// call-site checks (leg 6). ROM-free and display-free; needs the shared
+// Context bring-up for the live CVar store.
+extern "C" int Soh_PresetMigrations_RunHeadless(const char* sourceDir);
+
+static TestResult Test_OoTPresetMigrations(void) {
+#ifndef RSBS_SOURCE_DIR
+    printf("[TEST] FAIL (oot-preset-migrations): RSBS_SOURCE_DIR is undefined\n");
+    return TEST_FAIL;
+#else
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return Soh_PresetMigrations_RunHeadless(RSBS_SOURCE_DIR) == 0 ? TEST_PASS : TEST_FAIL;
+#endif
+}
+
 // games/oot/soh/soh_write_file_safely_test.cpp (#1467 item 2):
-// SaveManager::WriteFileSafely, Presets_WriteFile and
-// Plandomizer_WriteSpoilerFile write atomically via <target>.tmp and leave the
+// SaveManager::WriteFileSafely, Presets_WriteFile, Plandomizer_WriteSpoilerFile
+// and TimeSplits_WriteFile write atomically via <target>.tmp and leave the
 // target intact when the temp path cannot be opened. No bring-up: the helpers
 // read no CVars or Ship::Context.
 extern "C" int Soh_WriteFileSafelyWriters_RunHeadless(void);
@@ -12002,8 +12079,11 @@ const TestDescriptor gTests[] = {
       Test_OoTMenuRobustness },
     { "presets-skip-non-json", "A non-JSON file in presets/ is skipped with one log line, not thrown (#1210)",
       Test_PresetsSkipNonJson },
+    { "oot-preset-migrations",
+      "Preset/drop ConfigVersion migrations, shipped preset stamps, and custom-preset delete seam (#1842)",
+      Test_OoTPresetMigrations },
     { "write-file-safely-writers",
-      "WriteFileSafely, Presets and Plandomizer write via temp+rename and keep target on failure (#1467)",
+      "WriteFileSafely, Presets, Plandomizer and Time Splits write via temp+rename, keep target on failure (#1467)",
       Test_WriteFileSafelyWriters },
     { "rando-presets-follow-defaults",
       "The shipped Standard and Beginner presets pin no option whose default the D wave moved to OoTMM's, and "
@@ -12104,6 +12184,12 @@ const TestDescriptor gTests[] = {
       "vanilla with the options off, and each of the ten moved behaviours holds with its option on (SoH #6968, #6969, "
       "#6972)",
       Test_OoTMinigameHookify },
+    // Backport #1847 (slice of #1751): display-free and ROM-free; restores
+    // IvanCoopModeEnabled, OoT_gPlayState, the hooks and the current game.
+    { "oot-ivan-coop",
+      "IvanCoop.cpp registers under '*' and IvanCoopModeEnabled, kills Ivan on toggle-off, and patches/clamps "
+      "ShouldActorUpdate distances for far pots and crates (SoH 1c58bcc3e, 65ffd5445)",
+      Test_OoTIvanCoop },
     // SoH c93b6188c: display-free, ROM-free, no global state.
     { "oot-swim-void-respawn-room",
       "A swim void without Swim respawns in the entrance's room when the entrance is in the current scene, and "
@@ -12139,6 +12225,11 @@ const TestDescriptor gTests[] = {
       "Editing Bow Body keeps the picked colour and derives Bow Tips and Bow Handle from it, not from a cached "
       "default (SoH 11fd0e0e7)",
       Test_OoTBowBodyCosmetic },
+    // #1846: display-free and ROM-free source lock; reads customequipment.cpp via RSBS_SOURCE_DIR.
+    { "oot-custom-equipment-fallback",
+      "OoT custom equipment resolves custom-only DLs, follows the equipped sword, uses child fist for BGS, and checks "
+      "IsDummyPlayer (SoH 6e4c010ff)",
+      Test_OoTCustomEquipmentFallback },
     // SoH 847e3cd32: display-free, ROM-free; restores the gSaveContext fields it writes.
     { "oot-lake-hylia-minimap",
       "In a randomizer file Lake Hylia's minimap shows the lowered-water map exactly when the raised-water flag is "
@@ -12199,6 +12290,11 @@ const TestDescriptor gTests[] = {
       "Goron Pot spin, heat haze, Saria's gesture, dropping throw-only actors, roll chaining and roll steering follow "
       "their options and are vanilla with them off (SoH #6138, #6663, #6569, #7023, #6604)",
       Test_OoTQolOptions1747 },
+    // #1747 (SoH ad7d0a66d, upstream PR 7235): display-free, ROM-free, no global state.
+    { "oot-cutscene-time",
+      "CutsceneTime_SimulateScript simulates day/night speed, fadeInFrames, textbox pauses, CS_CMD_SETTIME, "
+      "CS_MISC_FREEZE_TIME and null scripts (SoH ad7d0a66d, upstream PR 7235)",
+      Test_OoTCutsceneTime },
     // #1755: five small MM options (display-free and ROM-free; restores gSaveContext, CVars, play state, hooks).
     { "mm-small-options-1755", "MM five small enhancement options (2Ship #1558/#1594/#1905/#1938/#1944/#1947)",
       Test_MMSmallOptions1755 },
@@ -12712,6 +12808,10 @@ const TestDescriptor gTests[] = {
       "OoT trick display names, Hard Ground Jumps description, cross-referenced trick description, and spoiler-log "
       "enabledTricks lookup match SoH c021a0e8a and 692ef416e (#1746)",
       Test_OoTTrickText1746 },
+    { "oot-grass-names-1746",
+      "OoT Market/Graveyard/LH grass and Market Guard House GS short names, spoiler names, locationNameToEnum lookup, "
+      "and ParseExcludedLocationsJson match SoH 7899b6a04 (#1844)",
+      Test_OoTGrassNames1746 },
     { "mm-custom-message-line-breaks",
       "MM's AddLineBreaks wraps at spaces, makes every fourth wrap a box break, restarts the count at an explicit "
       "one, adds no width for an overflowing space, and loses no letter (#1556)",
@@ -13593,6 +13693,7 @@ int TestRunner_Run(const char* testName) {
                 strcmp(gTests[i].name, "map-compass-text") == 0 || strcmp(gTests[i].name, "bombchu-drop-rule") == 0 ||
                 strcmp(gTests[i].name, "master-sword-respawn") == 0 ||
                 strcmp(gTests[i].name, "oot-trick-text-1746") == 0 ||
+                strcmp(gTests[i].name, "oot-grass-names-1746") == 0 ||
                 strcmp(gTests[i].name, "rando-warp-arrival") == 0 || strcmp(gTests[i].name, "rando-grotto-void") == 0 ||
                 strcmp(gTests[i].name, "shuffled-fairy-no-heal") == 0 ||
                 strcmp(gTests[i].name, "shuffled-fairy-bottle-guard") == 0 ||
