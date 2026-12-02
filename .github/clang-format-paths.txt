@@ -118,6 +118,7 @@ games/mm/2s2h/mm_save_manager_stubs.c
 games/mm/2s2h/mm_shipinit_driver_test.cpp
 games/mm/2s2h/MmDevToolsSingleExe.cpp
 games/mm/2s2h/mm_spoiler_identity_test.cpp
+games/mm/2s2h/mm_spoiler_drop_toast_test.cpp
 games/mm/2s2h/mm_rando_polish_test.cpp
 games/mm/2s2h/mm_trackers_gui_test.cpp
 games/mm/2s2h/TimersGuiSingleExe.cpp
@@ -178,6 +179,7 @@ games/oot/soh/oot_netplay_fixes_test.cpp
 games/oot/soh/oot_check_receive_effects_test.cpp
 games/oot/soh/oot_file_select_refusal_test.cpp
 games/oot/soh/oot_log_noise_test.cpp
+games/oot/soh/oot_warnings_cleanup_1746_test.cpp
 games/oot/soh/oot_autosave_load_clock_test.cpp
 games/oot/soh/oot_older_save_meta_test.cpp
 games/oot/soh/oot_file_select_identity_shot.cpp
@@ -205,6 +207,7 @@ games/oot/soh/oot_two_handed_idle_test.cpp
 games/oot/soh/oot_ocarina_note_mapping_cleanup_test.cpp
 games/oot/soh/oot_room_bg_cam_guard_test.cpp
 games/oot/soh/oot_minigame_options_test.cpp
+games/oot/soh/oot_hazard_timer_min_test.cpp
 games/oot/soh/oot_ivan_coop_test.cpp
 games/oot/soh/oot_xml_skeleton_empty_limb_test.cpp
 games/oot/soh/oot_custom_message_text_test.cpp
@@ -286,6 +289,7 @@ games/oot/soh/oot_shared_bombchu_test.cpp
 games/mm/2s2h/mm_shared_bottles_test.cpp
 games/oot/soh/oot_shared_bottles_test.cpp
 games/oot/soh/oot_shared_wallet_test.cpp
+games/oot/soh/oot_debug_save_flags_test.cpp
 games/oot/soh/oot_load_reconcile_test.cpp
 games/mm/2s2h/mm_shared_tier_test.cpp
 games/oot/soh/oot_shared_tier_test.cpp
@@ -395,6 +399,7 @@ games/oot/soh/oot_wonder_items_paired_test.cpp
 games/oot/soh/oot_shuffle_ice_test.cpp
 games/mm/2s2h/mm_text_mods_test.cpp
 games/mm/2s2h/mm_small_options_1755_test.cpp
+games/mm/2s2h/mm_treasure_chest_shop_maze_test.cpp
 games/oot/soh/oot_ice_paired_test.cpp
 games/oot/soh/oot_rocks_paired_test.cpp
 games/oot/soh/oot_chest_silver_confinement_test.cpp
@@ -403,5 +408,6 @@ games/oot/soh/oot_save_editor_name_input_test.cpp
 games/oot/soh/oot_dev_tools_1752_test.cpp
 games/oot/soh/oot_vanilla_magic_boundary_test.cpp
 games/oot/soh/oot_qol_options_1747_test.cpp
+games/oot/soh/oot_items_text_hookify_test.cpp
 games/oot/soh/oot_cutscene_time_test.cpp
 games/oot/soh/oot_minigame_hookify_test.cpp

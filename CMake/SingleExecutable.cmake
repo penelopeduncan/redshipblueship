@@ -1050,6 +1050,14 @@ if(BUILD_TESTING)
         LABEL rando
         TIMEOUT 180
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1879 (SoH 7459f6b90, upstream PR 7311): SetDebugRandoAbilities, InitDebugSave,
+    # and InitFileMaxed via Save_InitFile(1) across attract, mode 0, mode 1, and maxed mode 2.
+    # Rando tier: Save_InitFile reads OTRGlobals and SaveManager::Instance.
+    # games/oot/soh/oot_debug_save_flags_test.cpp.
+    redship_add_test(NAME OoTDebugSaveFlags COMMAND redship --test oot-debug-save-flags
+        LABEL rando
+        TIMEOUT 180
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     # The unified Item Tracker overlay (#458 U2): the ADR 0008 inertness
     # tripwire again (no ImGui context, so an ungated draw aborts the process),
     # the ShowOnlyPaused gate, the model reads its draw makes over authored
@@ -1107,6 +1115,9 @@ if(BUILD_TESTING)
     # for the same reasons as the two rows above — the spoiler writer/loader and
     # the placement table need no fill, no display, and no ROM.
     redship_add_test(NAME MMSpoilerIdentity COMMAND redship --test mm-spoiler-identity)
+    # MM spoiler-drop toast (#1887, #1755, upstream PR 1732). HandleFileDropped
+    # emits unmuted toasts to the shared overlay on load and copy failure.
+    redship_add_test(NAME MMSpoilerDropToast1755 COMMAND redship --test mm-spoiler-drop-toast-1755)
     # 2Ship backport M4 (#1775, #1478): the Check Tracker and the Combo Tracker's
     # MM pane head five scenes with their plain names, and a spoiler naming an
     # item no MM item answers to is refused while a cross-game host's
@@ -2194,6 +2205,14 @@ if(BUILD_TESTING)
     # distance patch/clamp for far pots and crates. Display-free and ROM-free.
     redship_add_test(NAME OoTIvanCoop COMMAND redship --test oot-ivan-coop)
 
+    # Backport #1753 (SoH e628cf057, upstream PR 7209; d9ebce9f9, upstream PR
+    # 6278; 412b60a02, upstream PR 6520; b81d47d79, upstream PR 6881): Blue
+    # Fire Arrows damage-flag melt check, Bow/Boomerang additional reticles hook
+    # with Player* arg, Text Speed / Slow Text Speed crawl + quicktext +
+    # softlock hooks, and Better Owl hook. Runs the four registrars out of
+    # ShipInit's map and drives GameInteractor_Should. Display-free and ROM-free.
+    redship_add_test(NAME OoTItemsTextHookify COMMAND redship --test oot-items-text-hookify)
+
     # SoH c93b6188c (#1748): a swim void without Swim moves the respawn to the
     # entrance's position and now also to the entrance's room. The row drives
     # Randomizer_SwimVoidRespawnRoom (hook_handlers.cpp) with a fake entrance
@@ -2340,6 +2359,10 @@ if(BUILD_TESTING)
     # AlwaysFindRockSirloin, FishermanJumpingGame). Display-free and ROM-free; restores all state.
     redship_add_test(NAME MMSmallOptions1755 COMMAND redship --test mm-small-options-1755)
 
+    # #1884 (tracker #1755): Treasure Chest Shop maze enhancement (Off, Full Height, Tiered; 2Ship upstream PR 1830).
+    # Display-free and ROM-free; restores CVar, timer state, and wall arrays.
+    redship_add_test(NAME MMTreasureChestShopMaze1755 COMMAND redship --test mm-treasure-chest-shop-maze-1755)
+
     # #682: the curated MM enhancement toggles, in two halves that fail
     # differently on purpose.
     #
@@ -2388,6 +2411,11 @@ if(BUILD_TESTING)
     # Drives IngoRaceOnce.cpp, HorsebackArchery.cpp, DivingGameTimer.cpp, and RupeeDash.cpp
     # registrars and real GameInteractor_Should / OnPlayerUpdate dispatch. Display-free, ROM-free.
     redship_add_test(NAME OoTMinigameOptions COMMAND redship --test oot-minigame-options)
+
+    # #1747: Minimum heat/water timer backport (upstream PR 7373, commit a93fec263).
+    # Drives HazardTimerMin.cpp registrars and real GameInteractor_ExecuteOnGameFrameUpdate
+    # dispatch across save-load and timer-state legs. Display-free, ROM-free.
+    redship_add_test(NAME OoTHazardTimerMin COMMAND redship --test oot-hazard-timer-min)
 
     # Every --test row in one process, so its time grows with the table. On the hosted
     # Windows runner it took 50 s and then timed out at the 60 s default (2026-11-11).
@@ -4872,6 +4900,10 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # session), and the item queue logged every offer of a give the player could
     # not take yet. Display-free and ROM-free. games/oot/soh/oot_log_noise_test.cpp.
     redship_add_test(NAME OoTLogNoise COMMAND redship --test oot-log-noise)
+    # #1878 (SoH 490e13616, upstream PR 7051): GbiWrap std::bit_cast encoding,
+    # SohUtils id-0 bounds, and ResolutionEditor unshadowed integer scale bounds.
+    # Display-free and ROM-free. games/oot/soh/oot_warnings_cleanup_1746_test.cpp.
+    redship_add_test(NAME OoTWarningsCleanup1746 COMMAND redship --test oot-warnings-cleanup-1746)
     # #1735 (SoH d46bfd971, upstream PR 6298): Autosave registers an option-gated
     # OnLoadGame hook that resets lastSaveTimestamp to GetUnixTimestamp().
     # Display-free and ROM-free. games/oot/soh/oot_autosave_load_clock_test.cpp.

@@ -581,6 +581,7 @@ int MM_TrickBindings_RunHeadless(void);
 // Rando::Spoiler::LoadFromFile/ApplyToSaveContext and
 // Rando::Foreign::RecordForeignPickup. Return 0 on pass.
 int MM_SpoilerIdentity_RunHeadless(void);
+int MM_SpoilerDropToast1755_RunHeadless(void);
 int MM_ForeignPickupGate_RunHeadless(void);
 // games/mm/2s2h/mm_rando_polish_test.cpp (2Ship backport M4): the Check
 // Tracker's plain scene names and the spoiler-load unknown-item refusal.
@@ -695,6 +696,9 @@ int OoT_VanillaMagicBoundary_RunHeadless(const char* sourceDir);
 // #1755: five small MM options (PictoBoxOnCUp, AlwaysShowShrineFeathers, DashAfterRoll, AlwaysFindRockSirloin,
 // FishermanJumpingGame). Display-free and ROM-free; body in games/mm/2s2h/mm_small_options_1755_test.cpp.
 int MM_SmallOptions1755_RunHeadless(void);
+// #1884 (tracker #1755): Treasure Chest Shop maze enhancement (Off, Full Height, Tiered; 2Ship upstream PR 1830).
+// Display-free and ROM-free; body in games/mm/2s2h/mm_treasure_chest_shop_maze_test.cpp.
+int MM_TreasureChestShopMaze1755_RunHeadless(void);
 // #702: the per-area exclude-location groups reach OoT's settings fingerprint at
 // their shipped sizes, whichever archives are mounted. Body in
 // games/oot/soh/oot_settings_fold_test.cpp. Runs a real generation, so it needs
@@ -1986,6 +1990,19 @@ static TestResult Test_OoTMinigameHookify(void) {
     return OoT_MinigameHookify_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// Backport #1753 (SoH e628cf057, d9ebce9f9, 412b60a02, b81d47d79): Blue Fire Arrows, Additional Reticles, Text
+// Speed, and Better Owl hooks. Body in games/oot/soh/oot_items_text_hookify_test.cpp; return 0 on pass. The
+// display-free shared bring-up, because the row writes and clears the six option CVars.
+extern "C" int OoT_ItemsTextHookify_RunHeadless(void);
+static TestResult Test_OoTItemsTextHookify(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_ItemsTextHookify_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // Backport #1847 (slice of #1751; SoH 1c58bcc3e, 65ffd5445): IvanCoop.cpp
 // ShipInit hooks, immediate kill on toggle-off, and ShouldActorUpdate distance
 // patch/clamp. Body in games/oot/soh/oot_ivan_coop_test.cpp; return 0 on pass.
@@ -2145,6 +2162,17 @@ static TestResult Test_OoTMinigameOptions(void) {
     return OoT_MinigameOptions_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// #1747 (upstream PR 7373): OoT minimum heat/water timer (HazardTimerMin.cpp).
+extern "C" int OoT_HazardTimerMin_RunHeadless(void);
+static TestResult Test_OoTHazardTimerMin(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_HazardTimerMin_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // #1420 (see the extern decl beside oot-price-range-minimum). The display-free shared bring-up, because leg 1 writes
 // and clears the randomizer's Triforce Hunt and Ganon's Boss Key keys and the [Both Games] goal (in memory only).
 static TestResult Test_OoTTrackerSohFixes(void) {
@@ -2200,6 +2228,16 @@ static TestResult Test_MMSmallOptions1755(void) {
         return TEST_FAIL;
     }
     return MM_SmallOptions1755_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// #1884 (tracker #1755): Treasure Chest Shop maze enhancement (display-free shared Context bring-up).
+static TestResult Test_MMTreasureChestShopMaze1755(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return MM_TreasureChestShopMaze1755_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
 // MM new-save session guard (#564 V21; see the extern decl above). The display-free shared bring-up, because leg 7
@@ -8912,6 +8950,22 @@ TestResult Test_ComboItemViewNewFile(void) {
     return Combo_ItemView_NewFileRunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// games/oot/soh/oot_debug_save_flags_test.cpp (#1879, SoH 7459f6b90, upstream PR 7311):
+// SetDebugRandoAbilities / InitDebugSave / InitFileMaxed over Save_InitFile(1).
+extern "C" int OoT_DebugSaveFlags_RunHeadless(void);
+
+TestResult Test_OoTDebugSaveFlags(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    static char dsfArg0[] = "redship";
+    static char* dsfArgv[] = { dsfArg0, nullptr };
+    InitOTRForMMFirstBoot(1, dsfArgv);
+    return OoT_DebugSaveFlags_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // Unified Item Tracker overlay (#458 U2). The Gui bridges' bring-up (GuiWindow
 // ctors read ConsoleVariables off the Ship::Context singleton).
 TestResult Test_ComboItemTrackerWindow(void) {
@@ -9162,6 +9216,21 @@ TestResult Test_MMSpoilerIdentity(void) {
     }
 
     return MM_SpoilerIdentity_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// MM spoiler-drop toast (#1887, upstream PR 1732): HandleFileDropped emits
+// unmuted toasts through the shared notification overlay; mute the player-level
+// setting here so OoT's Audio_PlaySoundGeneral stays out of a display-free row.
+TestResult Test_MMSpoilerDropToast1755(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    CVarSetInteger("gSettings.Notifications.Mute", 1);
+    const TestResult result = MM_SpoilerDropToast1755_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+    CVarClear("gSettings.Notifications.Mute");
+    return result;
 }
 
 // 2Ship backport M4 (#1775, #1478): the Check Tracker heads five scenes with
@@ -11019,6 +11088,19 @@ static TestResult Test_OoTLogNoise(void) {
     return OoT_LogNoise_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// games/oot/soh/oot_warnings_cleanup_1746_test.cpp (#1878, SoH 490e13616):
+// GbiWrap bit_cast encoding, SohUtils id-0 bounds, ResolutionEditor unshadowed bounds.
+extern "C" int OoT_WarningsCleanup1746_RunHeadless(const char* sourceDir);
+
+static TestResult Test_OoTWarningsCleanup1746(void) {
+#ifdef RSBS_SOURCE_DIR
+    const std::string sourceDir = RSBS_SOURCE_DIR;
+#else
+    const std::string sourceDir;
+#endif
+    return OoT_WarningsCleanup1746_RunHeadless(sourceDir.c_str()) == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // games/oot/soh/oot_autosave_load_clock_test.cpp (#1735, SoH d46bfd971): the
 // interval autosave registers an option-gated OnLoadGame hook that resets its
 // clock. Display-free shared bring-up because the row reads, writes and clears
@@ -11622,6 +11704,10 @@ const TestDescriptor gTests[] = {
       "The OoT item adapter and the .redsave slot panel read the save Ship of Harkinian's own new-file path authors "
       "(Save_InitFile, no 'ZELDAZ') as a save, live and as the shadow; the title's attract save stays no data (#873)",
       Test_ComboItemViewNewFile },
+    { "oot-debug-save-flags",
+      "Debug saves (attract, mode 1, maxed mode 2) set rando ability flags and bean souls while mode 0 stays "
+      "normal (upstream PR 7311, #1879)",
+      Test_OoTDebugSaveFlags },
     { "combo-item-tracker-window",
       "Item Tracker overlay registers de-collided; inert under every game and while unpaused; draws the view (#458)",
       Test_ComboItemTrackerWindow },
@@ -11659,6 +11745,8 @@ const TestDescriptor gTests[] = {
     // the live pairing; divergence refuses through the #533 surface.
     { "mm-spoiler-identity", "A spoiler's foreign section commits only when its identity names the live pairing (#610)",
       Test_MMSpoilerIdentity },
+    { "mm-spoiler-drop-toast-1755", "MM's spoiler drop toasts reach the shared overlay (2Ship upstream PR 1732)",
+      Test_MMSpoilerDropToast1755 },
     { "mm-rando-polish",
       "Plain Check Tracker scene names in both trackers and a refused unknown spoiler item (2Ship #1775, #1478)",
       Test_MMRandoPolish },
@@ -12305,6 +12393,14 @@ const TestDescriptor gTests[] = {
       "vanilla with the options off, and each of the ten moved behaviours holds with its option on (SoH #6968, #6969, "
       "#6972)",
       Test_OoTMinigameHookify },
+    // Backport #1753: display-free and ROM-free; restores the six option CVars
+    // (cleared, never stored, when unset), OoT_gPlayState, quest.id, the hooks
+    // and the current game.
+    { "oot-items-text-hookify",
+      "Blue Fire Arrows checks dmgFlags, AdditionalReticles tracks its CVars and Player*, and TextSpeed/BetterOwl "
+      "hooks handle text crawl, quicktext, softlock fix, and owl choice (SoH e628cf057, d9ebce9f9, 412b60a02, "
+      "b81d47d79)",
+      Test_OoTItemsTextHookify },
     // Backport #1847 (slice of #1751): display-free and ROM-free; restores
     // IvanCoopModeEnabled, OoT_gPlayState, the hooks and the current game.
     { "oot-ivan-coop",
@@ -12384,6 +12480,11 @@ const TestDescriptor gTests[] = {
     { "oot-minigame-options",
       "OoT minigame options registrars and VB/OnPlayerUpdate dispatch match setting toggles (#1747)",
       Test_OoTMinigameOptions },
+    // #1747 (upstream PR 7373): display-free and ROM-free; restores CVar, gSaveContext, OoT_gPlayState, game, hooks.
+    { "oot-hazard-timer-min",
+      "HazardTimerMin registrar and OnGameFrameUpdate hook clamp timerSeconds in PREVIEW when a save is loaded "
+      "(upstream PR 7373)",
+      Test_OoTHazardTimerMin },
     // #1336: display-free and ROM-free: func_80096A74 short-circuits via
     // VB_SHOULD_LOAD_BG_IMAGE when camDataIdx == -1, loads normally when
     // camDataIdx >= 0, and Goron.cpp registers RegisterGoronMessages.
@@ -12419,6 +12520,10 @@ const TestDescriptor gTests[] = {
     // #1755: five small MM options (display-free and ROM-free; restores gSaveContext, CVars, play state, hooks).
     { "mm-small-options-1755", "MM five small enhancement options (2Ship #1558/#1594/#1905/#1938/#1944/#1947)",
       Test_MMSmallOptions1755 },
+    // #1884 (tracker #1755): Treasure Chest Shop maze enhancement (display-free, ROM-free; restores state).
+    { "mm-treasure-chest-shop-maze-1755",
+      "MM Treasure Chest Shop maze: Off, Full Height and Tiered (2Ship upstream PR 1830)",
+      Test_MMTreasureChestShopMaze1755 },
     // #682's two halves. Both display-free and ROM-free, and both order-free:
     // menu-mm-enhancement-rows builds its own SohMenu probes and touches only
     // their private registries, and mm-enhancement-toggles leaves every key at 0,
@@ -13384,6 +13489,10 @@ const TestDescriptor gTests[] = {
       "The interval autosave's slot probe never asks for the 0xFF sentinel and logs a slot's existence once per "
       "change; a give the player cannot take yet logs one attempt and one count, not one line per frame (#1204)",
       Test_OoTLogNoise },
+    { "oot-warnings-cleanup-1746",
+      "GbiWrap std::bit_cast encoding, SohUtils id-0 bounds, and ResolutionEditor unshadowed integer scale bounds "
+      "(#1878)",
+      Test_OoTWarningsCleanup1746 },
     { "oot-autosave-load-clock",
       "Autosave registers an option-gated OnLoadGame hook that resets lastSaveTimestamp to GetUnixTimestamp() "
       "(#1735, SoH d46bfd971)",
@@ -13823,6 +13932,7 @@ int TestRunner_Run(const char* testName) {
                 strcmp(gTests[i].name, "mm-placement-anywhere-world") == 0 ||
                 strcmp(gTests[i].name, "combo-crossing-views-world") == 0 ||
                 strcmp(gTests[i].name, "combo-item-view-new-file") == 0 ||
+                strcmp(gTests[i].name, "oot-debug-save-flags") == 0 ||
                 strcmp(gTests[i].name, "mm-creation-new-file-world") == 0 ||
                 // Also skipped for a second reason: it is a diagnostic whose
                 // intended outcome on a bad id is a process abort, so it must never

@@ -647,7 +647,7 @@ default (off).
 | `Minigames.BoatArcheryScore` | 1 | (O). Slider "Boat Archery Score" (1-50, default 20), same block; `Archery.cpp`. Default kept at 20, which `Timesavers/SwampBoatSkip.cpp` also reads |
 | `Minigames.BoatArcheryHealth` | 1 | (O). Slider "Koume's Health" (1-30, default 10; disabled while "Invincible Koume" is on), same block; `Archery.cpp` |
 | `Minigames.BoatArcheryInvincible` | 1 | (O). Row "Invincible Koume", same block; `Archery.cpp` |
-| `Minigames.TreasureChestShopShowFullMaze` | 1 | (O). Row "Treasure Shop Full Maze", same block; `Minigames/TreasureChestShopFullMaze.cpp` linked |
+| `Minigames.TreasureChestShopShowFullMaze` | 1 | (O). Combobox "Treasure Shop Maze" (Off, Full Height, Tiered; 1 is the old checkbox's on), same block; `Minigames/TreasureChestShopFullMaze.cpp` linked. Tiered since 2Ship upstream PR 1830 (backported from 2Ship 462c7f044) |
 | `DifficultyOptions` | 15 | ⚠️ minus `HyperEnemies` → (S); rest MM-only (Takkuri, Frog Choir, Gibdo trade…). Eight classified per key since W6-MODES-DIFF (#1236, below): seven rows and Delete File on Death (INTENTIONAL, no row). #1412 added three: `NoHeartDrops` and `NoDropDespawning` → (S) (§5.3), and `NoRandomDrops` → (P), held apart with its own row in the W6-MODES-DIFF table below |
 | `PlayerActions` | 3 | Arrow cycle (MM now reads SoH's `gEnhancements.BowArrowCycle`), instant recall (classified per key: Instant Fin Boomerangs Recall, W6-PLAYER below), remote Bombchu (classified per key: Remote Bombchu Control, §4 W6-CAM-GYRO) |
 | `Restorations` | 10 | ⚠️ minus `PauseBufferWindow` and `N64WeirdFrames` → (S), minus `TatlISG` → (P); the other seven are MM/OoT-behaviour restorations, classified per key in W6-FIXES below |
