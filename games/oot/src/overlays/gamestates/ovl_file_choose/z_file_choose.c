@@ -3224,3 +3224,10 @@ void FileChoose_Init(GameState* thisx) {
     Audio_QueueSeqCmd(0xF << 28 | SEQ_PLAYER_BGM_MAIN << 24 | 0xA);
     func_800F5E18(SEQ_PLAYER_BGM_MAIN, NA_BGM_FILE_SELECT, 0, 7, 1);
 }
+
+#ifdef RSBS_SINGLE_EXECUTABLE
+// RSBS (#1907): exposes NextVisibleQuest for the OoTFileSelectHideQuests headless test row.
+s8 OoT_FileChoose_NextVisibleQuestForTest(s8 quest, s8 dir) {
+    return NextVisibleQuest(quest, dir);
+}
+#endif

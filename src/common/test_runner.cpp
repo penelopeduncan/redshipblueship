@@ -8966,6 +8966,23 @@ TestResult Test_OoTDebugSaveFlags(void) {
     return OoT_DebugSaveFlags_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// games/oot/soh/oot_file_select_hide_quests_test.cpp (#1907, upstream PR 7093 +
+// upstream PR 7210): File Select quest visibility, NextVisibleQuest seam,
+// ConfigVersion 12 migration, and FileSelect.* ShipInit registrars.
+extern "C" int OoT_FileSelectHideQuests_RunHeadless(void);
+
+TestResult Test_OoTFileSelectHideQuests(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    static char fshqArg0[] = "redship";
+    static char* fshqArgv[] = { fshqArg0, nullptr };
+    InitOTRForMMFirstBoot(1, fshqArgv);
+    return OoT_FileSelectHideQuests_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // Unified Item Tracker overlay (#458 U2). The Gui bridges' bring-up (GuiWindow
 // ctors read ConsoleVariables off the Ship::Context singleton).
 TestResult Test_ComboItemTrackerWindow(void) {
@@ -11708,6 +11725,9 @@ const TestDescriptor gTests[] = {
       "Debug saves (attract, mode 1, maxed mode 2) set rando ability flags and bean souls while mode 0 stays "
       "normal (upstream PR 7311, #1879)",
       Test_OoTDebugSaveFlags },
+    { "oot-file-select-hide-quests",
+      "File Select quest visibility, NextVisibleQuest seam, version 12 migration, and registrars (#1907)",
+      Test_OoTFileSelectHideQuests },
     { "combo-item-tracker-window",
       "Item Tracker overlay registers de-collided; inert under every game and while unpaused; draws the view (#458)",
       Test_ComboItemTrackerWindow },
@@ -13933,6 +13953,7 @@ int TestRunner_Run(const char* testName) {
                 strcmp(gTests[i].name, "combo-crossing-views-world") == 0 ||
                 strcmp(gTests[i].name, "combo-item-view-new-file") == 0 ||
                 strcmp(gTests[i].name, "oot-debug-save-flags") == 0 ||
+                strcmp(gTests[i].name, "oot-file-select-hide-quests") == 0 ||
                 strcmp(gTests[i].name, "mm-creation-new-file-world") == 0 ||
                 // Also skipped for a second reason: it is a diagnostic whose
                 // intended outcome on a bad id is a process abort, so it must never

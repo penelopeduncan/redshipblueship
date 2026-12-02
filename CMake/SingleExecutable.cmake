@@ -1058,6 +1058,15 @@ if(BUILD_TESTING)
         LABEL rando
         TIMEOUT 180
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1907 (upstream PR 7093 `2dd51f128` + upstream PR 7210 `01a4f3693`, tracker #1747):
+    # SohFileSelect_IsQuestHidden, SohFileSelect_CountVisibleQuests, NextVisibleQuest
+    # via OoT_FileChoose_NextVisibleQuestForTest, RSBS config version 12 migration,
+    # and FileSelect.MoreInfo / FileSelect.TimeFlow ShipInit registrars.
+    # games/oot/soh/oot_file_select_hide_quests_test.cpp.
+    redship_add_test(NAME OoTFileSelectHideQuests COMMAND redship --test oot-file-select-hide-quests
+        LABEL rando
+        TIMEOUT 180
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     # The unified Item Tracker overlay (#458 U2): the ADR 0008 inertness
     # tripwire again (no ImGui context, so an ungated draw aborts the process),
     # the ShowOnlyPaused gate, the model reads its draw makes over authored
@@ -2051,7 +2060,7 @@ if(BUILD_TESTING)
     redship_add_test(NAME PresetsSkipNonJson COMMAND redship --test presets-skip-non-json)
     # #1842 (backport #1733): ConfigVersion migrations on presets and dropped
     # configs (upstream PR 7312) and custom preset DeletePreset (upstream PR
-    # 5994). Checks GetConfigVersion, GetLatestConfigVersion == 11,
+    # 5994). Checks GetConfigVersion, GetLatestConfigVersion == 12,
     # RunVersionUpdatesFrom (v11 SkipChildZelda -> StartingZeldasLetter +
     # ShuffleWeirdEgg), the nine shipped built-in preset stamps, DeletePreset
     # via its seam, and source call sites. Display-free and ROM-free.
