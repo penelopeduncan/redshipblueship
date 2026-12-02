@@ -770,6 +770,14 @@ if(SINGLE_EXECUTABLE_BUILD)
         # RegisterOcarinaDive in games/oot. MMOcarinaDive attributes it by registry content.
         "2s2h/Enhancements/Restorations/OcarinaDive.cpp"
         "2s2h/Enhancements/Graphics/DisableGrottoRotation.cpp"
+        # #1843 (2Ship upstream PR 1606 (5436bfe6a), upstream PR 1623 (4243fd92f), Fierce Deity Sheaths): always-on
+        # modding hook that swaps Fierce Deity Link's sheathDLists when a mod pack ships the custom display lists. It
+        # has no CVar and no menu row: it registers through a file-scope RegisterShipInitFunc on "*" only and rides
+        # OnActorUpdate[ACTOR_PLAYER] through the #395 MM shim, dispatched by MM_GameHooks_ExecuteOnActorUpdate from
+        # Actor_UpdateActor (z_actor.c). The body reads only the Player actor and ResourceMgr helpers, so it needs no
+        # MM_gPlayState guard. No stub in mm_stubs.c; no twin of RegisterCustomFDSheath in games/oot.
+        # MMFierceDeitySheaths attributes it by registry content.
+        "2s2h/Enhancements/GfxPatcher/FierceDeitySheaths.cpp"
         # 2Ship #1989 (Hot Water Never Cools), drawn by an MM row in the Majora's Mask block of SoH's Enhancements >
         # Items > Equipment (SohGui/HostedMm/SohMenuHostedMmPlayer.cpp). Registers only through a file-scope
         # RegisterShipInitFunc on its own MM key and rides VB_COOL_HOT_WATER, appended to GIVanillaBehavior and

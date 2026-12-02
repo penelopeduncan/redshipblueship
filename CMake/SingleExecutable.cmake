@@ -1963,6 +1963,12 @@ if(BUILD_TESTING)
     # one; Faster Song Playback leaves a falling song's timer alone. Pure (no
     # display, no ROM).
     redship_add_test(NAME MMOcarinaDive COMMAND redship --test mm-ocarina-dive)
+    # #1843 (2Ship upstream PR 1606, upstream PR 1623): the always-on Fierce Deity
+    # sheaths registrant (GfxPatcher/FierceDeitySheaths.cpp, attributed by registry
+    # content) is present once on OnActorUpdate[ACTOR_PLAYER]; leaves human Link
+    # alone and leaves Fierce Deity sheathDLists unchanged when no mod ships the
+    # custom display lists. Pure (no display, no ROM).
+    redship_add_test(NAME MMFierceDeitySheaths COMMAND redship --test mm-fierce-deity-sheaths)
     # The entrance -> region cache's registration boundary (#659).
     # Rando::Logic::Regions is filled by eighteen independent ShipInit
     # registrars whose order is link order, and the cache inside
