@@ -1183,7 +1183,9 @@ int Playthrough_Init(uint32_t seed, std::set<RandomizerCheck> excludedLocations,
             &comboSettings, ctx->GetOption(RSK_SHUFFLE_CHILD_WALLET).IsNot(RO_GENERIC_OFF),
             ctx->GetOption(RSK_BOMBCHU_BAG).IsNot(RO_BOMBCHU_BAG_NONE));
         // #1169 XW2: the second rules word freezes in the same act. The gate above
-        // refused any word it names, so this holds no bit of RSBS_XITEM2_HIDDEN: it
+        // refused any word it names, so this holds no bit of RSBS_XITEM2_HIDDEN. It
+        // also carries the creation's split bits (#1702 C6): 0x00060000 by default,
+        // 0 only with Shared Bomb Bags and Shared Bombchu both on. With both on it
         // is 0, and the freeze and its fingerprint exactly the Ex form's, unless a
         // Cross-Game Songs row (XW12) or a Shared Sun's / Saria's Song row (#1587
         // stage C) is on.

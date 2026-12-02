@@ -417,7 +417,8 @@ int RunLeg(const char* name, const char* seed, bool extensions, bool sharedMinue
         return 0;
     }
     const uint32_t wantWord = (extensions ? kAllExtensions : 0u) | (sharedMinuet ? kSharedMinuet : 0u);
-    WsCheck(frozen == wantWord, "the creation froze a second rules word other than the leg's keys");
+    WsCheck((frozen & ~(uint32_t)RSBS_XITEM2_SPLIT_RULES) == wantWord,
+            "the creation froze a second rules word other than the leg's keys");
     rc = MM_Rando_HeadlessPairedHalf();
     if (rc != 0) {
         printf("[TEST] FAIL: %s: MM's creation-time half did not produce a rando world (rc=%d)\n", name, rc);

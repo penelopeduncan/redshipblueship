@@ -1822,12 +1822,18 @@ int Combo_ComboSettingsHashGeneratorVersionEx2(const ComboSettingsRecord* rec, c
  *     Majora's Mask's own Sun's Song or Saria's Song option, which the paired
  *     profile used to reset, now adds Majora's Mask's own copy of that song
  *     while its Shared rule is off (#1587 stage D, PR #1858), so a paired
- *     world created with one of those two options on can move. DEFAULT worlds
- *     do not move: the one default starting item (Ganon's Boss Key) is in no
- *     shared family, both Plentiful options are off, both of those song
- *     options are off, and every Shared rule is off except Shared Swim, which
- *     freezes only where swim is shuffled and takes no Plentiful spare; no
- *     golden turns one on.
+ *     world created with one of those two options on can move. Those changes
+ *     alone move no DEFAULT world: the one default starting item (Ganon's Boss
+ *     Key) is in no shared family, both Plentiful options are off, both of
+ *     those song options are off, and every Shared rule is off except Shared
+ *     Swim, which freezes only where swim is shuffled and takes no Plentiful
+ *     spare; no golden turns one on.
+ *     Also on 8 (#1702 C6): a paired world freezes the two inverted split bits
+ *     (RSBS_XITEM2_SPLIT_RULES) unless Shared Bomb Bags and Shared Bombchu are
+ *     both on, and then each game keeps its own bomb bags, bombs and Bombchus.
+ *     Both rows ship off, so DEFAULT paired worlds move (every golden is
+ *     re-pinned); a paired world created with both rows on does not, and solo
+ *     worlds never do.
  */
 #define RSBS_GENERATOR_VERSION 8u
 

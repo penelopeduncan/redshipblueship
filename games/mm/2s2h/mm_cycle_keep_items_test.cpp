@@ -2,7 +2,7 @@
  * @file mm_cycle_keep_items_test.cpp
  * Majora's Mask's "Keep Items on Cycle Reset" (#1175; OoTMM's keepItemsReset).
  *
- *   mm-cycle-keep-items (redship tier, ROM-free). Three legs.
+ *   mm-cycle-keep-items (redship tier, ROM-free). Five legs.
  *     (0) THE #1175 REPRO: a Powder Keg found in Hyrule is redeemed in Termina
  *         the way every crossing is (Combo_RecordSharedItemCrossing, MM's real
  *         arrival consumer MM_ConsumeSharedItems, the real first-frame drain
@@ -17,6 +17,10 @@
  *         "lost" flag clear.
  *     (2) Option OFF (vanilla): the keg's slot stays and its count is 0, the
  *         beans are 0; the shared counts and rupees are kept as in (1).
+ *     (3)/(4) #1702 C6: a world frozen with Shared Bomb Bags and Shared Bombchu
+ *         off. Option off: MM's own bombs and Bombchus are wiped and the
+ *         lost-bombs notice stands; the arrows, sticks, nuts and rupees are kept.
+ *         Option on: every count is kept, every notice clear.
  *
  *   mm-keep-items-reset-frozen (redship tier, ROM-free; needs the CVar store).
  *     (1) Identity: the key off adds nothing to MM's profile stamp (no golden
@@ -82,6 +86,7 @@ extern "C" int MM_CycleRazorSword_Run(void) {
 #include "2s2h/ShipInit.hpp"
 #include "combo_mm_options_view.h"
 #include "context.h"
+#include "foreign_items.h" // #1702 C6: the split word and its predicates
 #include "save.h"
 #include "seed_package.h"
 #include "shared_items.h"
@@ -289,6 +294,49 @@ extern "C" int MM_CycleKeepItems_Run(void) {
     KIR_ASSERT(AMMO(ITEM_MAGIC_BEANS) == 0, "(2) with the option off the reset must take the beans, as vanilla does");
     if (CheckSharedKept("(2) option off") != 0) {
         return 1;
+    }
+
+    // ---- (3)/(4) #1702 C6: a world that splits its bombs ---------------------
+    // Frozen with both split bits (the default of a new paired world), MM's bombs
+    // and Bombchus are its own: with the option off the reset takes them as
+    // vanilla does and the lost-bombs notice stands; the arrows, sticks and nuts
+    // (shared in every world) and the rupees are kept. With the option on every
+    // count is kept and every notice is clear. Catches the bracket restoring an
+    // unshared count (Combo_SharedResourceCycleKeepsCount ignored: bombs 10 after
+    // (3)), the notice cleared for wiped bombs (flag clear after (3)), and the
+    // option no longer keeping a split count (bombs 0 after (4)).
+    for (int keep = 0; keep < 2; keep++) {
+        const char* const leg = keep != 0 ? "(4) split bombs, option on" : "(3) split bombs, option off";
+        ComboContext_Init();
+        gComboCtx.sourceIsRando = true;
+        gComboCtx.sharedRandoSeed = 0x1702C6C1u;
+        gComboCtx.sharedRandoSettingsHash = 0x1702C6C2u;
+        gComboCtx.mmProfileDigest = 0x1702C6C3u;
+        ComboSettingsRecord rec;
+        Combo_ComboSettingsDefaults(&rec);
+        Combo_FreezeComboSettingsEx2(&rec, NULL, (uint32_t)RSBS_XITEM2_SPLIT_RULES);
+        gComboCtx.mmKeepItemsReset = (uint8_t)keep;
+        KIR_ASSERT(!Combo_ComboBombBagsShared() && !Combo_ComboBombchuShared(),
+                   "(3) the frozen split word does not split the bombs (vacuity guard)");
+        ArmCycleInventory();
+        PlaySongOfTime();
+        PrintCounts(leg);
+        if (keep != 0) {
+            KIR_ASSERT(AMMO(ITEM_POWDER_KEG) == kKeg, "(4) the option is on and the reset took the Powder Keg");
+            if (CheckSharedKept(leg) != 0) {
+                return 1;
+            }
+        } else {
+            KIR_ASSERT(AMMO(ITEM_BOMB) == 0 && AMMO(ITEM_BOMBCHU) == 0,
+                       "(3) SPLIT BOMBS SURVIVED THE SONG OF TIME: MM's own bombs or Bombchus were restored with the "
+                       "option off");
+            KIR_ASSERT(AMMO(ITEM_BOW) == kArrows && AMMO(ITEM_DEKU_STICK) == kSticks && AMMO(ITEM_DEKU_NUT) == kNuts &&
+                           gSaveContext.save.saveInfo.playerData.rupees == kRupees,
+                       "(3) a count the world still shares did not survive the reset");
+            KIR_ASSERT(CHECK_EVENTINF(EVENTINF_THREEDAYRESET_LOST_BOMB_AMMO) &&
+                           !CHECK_EVENTINF(EVENTINF_THREEDAYRESET_LOST_ARROW_AMMO),
+                       "(3) the lost-bombs notice was cleared for bombs the reset took, or the arrows' was left");
+        }
     }
 
     ComboContext_Init();

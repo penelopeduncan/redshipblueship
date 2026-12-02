@@ -922,6 +922,15 @@ TestResult Test_SharedResources(void) {
             SR_ASSERT(Combo_SharedResourceKindArmed(kSrBag) == bagsShared);
             SR_ASSERT(Combo_SharedResourceKindArmed(kSrBombs) == bagsShared);
             SR_ASSERT(Combo_SharedResourceKindArmed(kSrChus) == chusShared);
+            // MM's Song of Time keeps a count the world shares, and a split one only
+            // under Keep Items on Cycle Reset; the arrows are shared in every world.
+            // Catches the helper ignoring the arming (split bombs kept with Keep
+            // Items off) or ignoring the option (split bombs wiped with it on).
+            SR_ASSERT(Combo_SharedResourceCycleKeepsCount(kSrBombs, false) == bagsShared);
+            SR_ASSERT(Combo_SharedResourceCycleKeepsCount(kSrChus, false) == chusShared);
+            SR_ASSERT(Combo_SharedResourceCycleKeepsCount((uint8_t)RSBS_SHARED_RES_ARROW_COUNT, false));
+            SR_ASSERT(Combo_SharedResourceCycleKeepsCount(kSrBombs, true) &&
+                      Combo_SharedResourceCycleKeepsCount(kSrChus, true));
             // Every writer: a slot exactly where the kind is armed.
             Combo_HarvestSharedResource(GAME_OOT, kSrBag, 2);
             Combo_HarvestSharedResource(GAME_MM, kSrBombs, 20);

@@ -277,6 +277,10 @@ bool Combo_SharedResourceKindArmed(uint8_t kind) {
     return true;
 }
 
+bool Combo_SharedResourceCycleKeepsCount(uint8_t countKind, bool keepItemsReset) {
+    return keepItemsReset || Combo_SharedResourceKindArmed(countKind);
+}
+
 bool Combo_SharedBombchuBagTierArmed(void) {
     // [RSBS #1702 C7] The frozen record's bit only, never a live option: armed
     // by C8's creation writer, which does not exist yet.

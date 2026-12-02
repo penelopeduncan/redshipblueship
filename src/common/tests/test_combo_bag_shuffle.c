@@ -1188,6 +1188,39 @@ TestResult ComboBagShuffleFrozen_Run(void) {
         CBS_CHECK(!body.empty() && callAt != std::string::npos && refused,
                   "(11) the seed package's Validate does not refuse an unallocated combo flag as a FORMAT error");
     }
+    // ---- (14) #1702 C6: MM'S SONG OF TIME KEEPS ONLY A SHARED (OR KEPT) COUNT
+    // From source, searched INSIDE MM_RegisterSharedResourceCycleHooks: Before
+    // decides each row with Combo_SharedResourceCycleKeepsCount after reading the
+    // frozen Keep Items option, and After restores a row only when it was kept and
+    // clears the lost-bombs notice only when the bombs were kept. Catches the
+    // restore made unconditional again (split bombs surviving the Song of Time),
+    // the decision taken before the option is read, and the notice cleared for
+    // bombs that were wiped. The helper's truth table is SharedResources leg (8).
+    {
+        const std::string mm = CbsReadSource("games/mm/2s2h/GameExports_SingleExe.cpp");
+        const size_t fnBegin = mm.find("extern \"C\" void MM_RegisterSharedResourceCycleHooks(void) {");
+        const size_t fnEnd =
+            (fnBegin == std::string::npos) ? std::string::npos : mm.find("sComboSongOfTimeCsHookId", fnBegin);
+        const std::string body = (fnBegin != std::string::npos && fnEnd != std::string::npos)
+                                     ? CbsSqueeze(mm.substr(fnBegin, fnEnd - fnBegin))
+                                     : std::string();
+        const size_t optionAt = body.find("sPreCycleKeepItems=MM_Rando_FrozenKeepItemsReset()!=0;");
+        const size_t decideAt =
+            body.find("sPreCycleKeepAmmo[i]=Combo_SharedResourceCycleKeepsCount(kMMSharedAmmo[i].countKind,"
+                      "sPreCycleKeepItems);");
+        const size_t restoreAt = body.find("if(sPreCycleKeepAmmo[i]){AMMO(kMMSharedAmmo[i].item)=sPreCycleAmmo[i];");
+        const size_t bareRestore = body.find("){AMMO(kMMSharedAmmo[i].item)=sPreCycleAmmo[i];");
+        const size_t noticeAt = body.find("if(keptBombs){CLEAR_EVENTINF(EVENTINF_THREEDAYRESET_LOST_BOMB_AMMO);}");
+        const size_t noticeAny = body.find("CLEAR_EVENTINF(EVENTINF_THREEDAYRESET_LOST_BOMB_AMMO);");
+        printf("[TEST] (14) MM cycle bracket: option at %zu, decision at %zu, restore at %zu (first %zu), bomb notice "
+               "at %zu (first %zu)\n",
+               optionAt, decideAt, restoreAt, bareRestore, noticeAt, noticeAny);
+        CBS_CHECK(!body.empty() && optionAt != std::string::npos && decideAt != std::string::npos &&
+                      optionAt < decideAt && restoreAt != std::string::npos && decideAt < restoreAt &&
+                      bareRestore == restoreAt + std::string("if(sPreCycleKeepAmmo[i]").size() &&
+                      noticeAt != std::string::npos && noticeAny == noticeAt + std::string("if(keptBombs){").size(),
+                  "(14) MM's Song of Time bracket does not keep only the shared (or Keep Items) bomb counts");
+    }
 #endif
 
     CbsClearKeys();
