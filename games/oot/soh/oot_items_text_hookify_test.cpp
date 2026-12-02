@@ -19,8 +19,9 @@
  *       true; old CheckAC pointer with null acHitInfo -> false; DMG_ARROW_FIRE
  *       -> false.
  *   (2) Reticles: VB_DRAW_ADDITIONAL_RETICLES hook count tracks BowReticle and
- *       BoomerangReticle; Hookshot held -> true; Bow with null heldActor ->
- *       false; Boomerang with BoomerangReticle off -> false.
+ *       BoomerangReticle; Hookshot held (true), Bow with null heldActor (false),
+ *       and Boomerang with BoomerangReticle off (false) confirm the hook never
+ *       overrides the result.
  *   (3) Text Speed 3: fast crawl (normal & clamped), slow crawl, quicktext,
  *       softlock fix.
  *   (4) Text Speed 6: instant crawl sets textDrawPos = decodedTextLen + 1.
@@ -259,14 +260,17 @@ int RunLegs() {
     ResetFixtures();
     sPlayer.heldActor = NULL;
 
+    // The hook never overrides the result (*should stays unchanged).
     sPlayer.heldItemAction = PLAYER_IA_HOOKSHOT;
     ITH_ASSERT(GameInteractor_Should(VB_DRAW_ADDITIONAL_RETICLES, true, &sPlayer),
                "(2): Hookshot held did not keep true");
 
+    // The hook never overrides the result (*should stays unchanged).
     sPlayer.heldItemAction = PLAYER_IA_BOW;
     ITH_ASSERT(!GameInteractor_Should(VB_DRAW_ADDITIONAL_RETICLES, false, &sPlayer),
                "(2): Bow with null heldActor changed false");
 
+    // The hook never overrides the result (*should stays unchanged).
     sPlayer.heldItemAction = PLAYER_IA_BOOMERANG;
     ITH_ASSERT(!GameInteractor_Should(VB_DRAW_ADDITIONAL_RETICLES, false, &sPlayer),
                "(2): Boomerang with BoomerangReticle off changed false");
