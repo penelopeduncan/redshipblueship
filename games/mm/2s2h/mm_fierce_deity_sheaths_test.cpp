@@ -12,13 +12,14 @@
  * Legs:
  *   (1) After MM_Rando_Init (S2H::ShipInit::InitAll), OnActorUpdate[ACTOR_PLAYER] holds exactly one registrant whose
  *       fn.target_type().name() contains "RegisterCustomFDSheath".
- *   (2) On a zeroed stand-in Player with transformation == PLAYER_FORM_HUMAN and sheathDLists pointing at a sentinel,
- *       calling the registrant leaves sheathDLists equal to the sentinel (non-vacuity).
+ *   (2) No-crash, no-write smoke check: on a zeroed stand-in Player with transformation == PLAYER_FORM_HUMAN and
+ *       sheathDLists pointing at a sentinel, calling the registrant leaves sheathDLists equal to the sentinel.
  *   (3) ResourceMgr_FileExists returns 0 for both custom display list paths in a ROM-free bring-up. With
  *       transformation == PLAYER_FORM_FIERCE_DEITY, calling the registrant with modelGroup ==
  *       PLAYER_MODELGROUP_TWO_HAND_SWORD and with modelGroup == 0 leaves sheathDLists equal to the sentinel and does
  *       not crash.
- * Restores the stand-in's fields on exit.
+ * Note: the transformation gate, the TWO_HAND_SWORD choice, and the alt-asset recheck are NOT locked while no mod pack
+ * is loaded. Restores the stand-in's fields on exit.
  */
 
 #ifndef RSBS_SINGLE_EXECUTABLE
@@ -99,7 +100,7 @@ int Run() {
     const auto& sheathHook = matches.front();
     printf("[TEST] mm-fierce-deity-sheaths: leg 1: one RegisterCustomFDSheath registrant\n");
 
-    // ---- Leg 2: other forms are left alone (non-vacuity) --------------------------------------------------------
+    // ---- Leg 2: no-crash, no-write smoke check (other forms) ----------------------------------------------------
     static Player player;
     static Gfx* sentinel[2] = { nullptr, nullptr };
     memset(&player, 0, sizeof(player));
@@ -110,7 +111,7 @@ int Run() {
 
     sheathHook(&player.actor);
     FDS_ASSERT(player.sheathDLists == sentinel, 2, "human form sheathDLists must remain unchanged");
-    printf("[TEST] mm-fierce-deity-sheaths: leg 2: other forms left alone\n");
+    printf("[TEST] mm-fierce-deity-sheaths: leg 2: smoke check (no-crash, no-write)\n");
 
     // ---- Leg 3: no mod, no change -------------------------------------------------------------------------------
     FDS_ASSERT(ResourceMgr_FileExists("__OTR__objects/object_link_boy/gLinkFierceDeitySwordInSheathDL") == 0, 3,
