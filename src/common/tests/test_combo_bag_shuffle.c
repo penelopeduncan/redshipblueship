@@ -1115,13 +1115,15 @@ TestResult ComboBagShuffleFrozen_Run(void) {
                   "Playthrough_Init does not write the wallet / bombchu bag bits from RSK_SHUFFLE_CHILD_WALLET and "
                   "RSK_BOMBCHU_BAG (not None), once, before the freeze");
         // (9) from source (#1702 C2): Generate asks the hidden-rules question over the
-        // keyed word it freezes (#1702 C3 ORs only the derived marker in, as
-        // rsbsFrozenRules2), inside Playthrough_Init, and returns before the
-        // freeze when it is refused, so a hand-set Shared Child's Wallet key never
-        // freezes a world. Catches the gate moved after the freeze, asked of another
-        // word, or no longer returning.
-        // #1702 C6: the frozen word is the resolver's word with the creation's split
-        // rules ORed in (catches the OR dropped, or taken from another option).
+        // keyed word, inside Playthrough_Init, and returns before the freeze when it is
+        // refused, so a hand-set Shared Child's Wallet key never freezes a world.
+        // #1702 C6: that word is the resolver's word with the creation's split rules
+        // ORed in (catches the OR dropped, or taken from another option). #1702 C3: the
+        // word frozen is that very word with only the derived marker ORed in
+        // (rsbsFrozenRules2), the marker decided from OoT's and MM's own Child's Wallet
+        // shuffles. Catches the gate moved after the freeze, asked of another word, no
+        // longer returning, and the frozen word built from anything but the gate's word,
+        // or with either game's Child's Wallet option dropped or replaced.
         const size_t resolveAt = body.find(
             "const uint32_t rsbsItemRules2 = Combo_ResolveComboItemRules2() | "
             "Combo_ComboItemRules2SplitAuthored(ctx->GetOption(RSK_BOMBCHU_BAG).IsNot(RO_BOMBCHU_BAG_NONE));");
@@ -1140,10 +1142,23 @@ TestResult ComboBagShuffleFrozen_Run(void) {
         const size_t afterNote = (noteAt == std::string::npos)
                                      ? std::string::npos
                                      : body.find_first_not_of(" \t\r\n", noteAt + kCbsHiddenNoteLen);
+        const size_t frozenAt = (returnAt == std::string::npos)
+                                    ? std::string::npos
+                                    : body.find("const uint32_t rsbsFrozenRules2 =", returnAt);
+        const size_t frozenEnd = (frozenAt == std::string::npos) ? std::string::npos : body.find(';', frozenAt);
+        const std::string frozenText =
+            (frozenEnd != std::string::npos) ? CbsSqueeze(body.substr(frozenAt, frozenEnd - frozenAt)) : std::string();
+        static const char kCbsFrozenWord[] =
+            "constuint32_trsbsFrozenRules2=rsbsItemRules2|Combo_OwnChildWalletsMarkerFor(rsbsItemRules2,ctx->"
+            "GetOption(RSK_SHUFFLE_CHILD_WALLET).IsNot(RO_GENERIC_OFF),MM_Rando_ResolveOwnChildWalletShuffle(/"
+            "*fromSave=*/0)!=0)";
+        const bool frozenFromGate = frozenAt != std::string::npos && frozenAt < freeze && frozenText == kCbsFrozenWord;
+        printf("[TEST] (9) Playthrough_Init: frozen word built at %zu, text '%s'\n", frozenAt, frozenText.c_str());
         CBS_CHECK(resolveAt != std::string::npos && gateAt != std::string::npos && noteAt != std::string::npos &&
                       returnAt != std::string::npos && returnAt == afterNote && freeze != std::string::npos &&
-                      returnAt < freeze,
-                  "Playthrough_Init does not refuse a hidden second-word rule over the frozen word before the freeze");
+                      returnAt < freeze && frozenFromGate,
+                  "Playthrough_Init does not refuse a hidden second-word rule over the keyed word before the freeze, "
+                  "or freezes a word other than the gate's with the own-child-wallets marker");
     }
 #endif
 
