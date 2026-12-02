@@ -1102,6 +1102,9 @@ if(BUILD_TESTING)
     # for the same reasons as the two rows above — the spoiler writer/loader and
     # the placement table need no fill, no display, and no ROM.
     redship_add_test(NAME MMSpoilerIdentity COMMAND redship --test mm-spoiler-identity)
+    # MM spoiler-drop toast (#1887, #1755, upstream PR 1732). HandleFileDropped
+    # emits unmuted toasts to the shared overlay on load and copy failure.
+    redship_add_test(NAME MMSpoilerDropToast1755 COMMAND redship --test mm-spoiler-drop-toast-1755)
     # 2Ship backport M4 (#1775, #1478): the Check Tracker and the Combo Tracker's
     # MM pane head five scenes with their plain names, and a spoiler naming an
     # item no MM item answers to is refused while a cross-game host's

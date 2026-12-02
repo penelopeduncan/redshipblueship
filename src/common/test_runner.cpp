@@ -581,6 +581,7 @@ int MM_TrickBindings_RunHeadless(void);
 // Rando::Spoiler::LoadFromFile/ApplyToSaveContext and
 // Rando::Foreign::RecordForeignPickup. Return 0 on pass.
 int MM_SpoilerIdentity_RunHeadless(void);
+int MM_SpoilerDropToast1755_RunHeadless(void);
 int MM_ForeignPickupGate_RunHeadless(void);
 // games/mm/2s2h/mm_rando_polish_test.cpp (2Ship backport M4): the Check
 // Tracker's plain scene names and the spoiler-load unknown-item refusal.
@@ -9184,6 +9185,21 @@ TestResult Test_MMSpoilerIdentity(void) {
     return MM_SpoilerIdentity_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// MM spoiler-drop toast (#1887, upstream PR 1732): HandleFileDropped emits
+// unmuted toasts through the shared notification overlay; mute the player-level
+// setting here so OoT's Audio_PlaySoundGeneral stays out of a display-free row.
+TestResult Test_MMSpoilerDropToast1755(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    CVarSetInteger("gSettings.Notifications.Mute", 1);
+    const TestResult result = MM_SpoilerDropToast1755_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+    CVarClear("gSettings.Notifications.Mute");
+    return result;
+}
+
 // 2Ship backport M4 (#1775, #1478): the Check Tracker heads five scenes with
 // their plain names and the Combo Tracker's MM pane says the same words, and
 // ApplyToSaveContext refuses a spoiler naming an unknown item but keeps a
@@ -11647,6 +11663,8 @@ const TestDescriptor gTests[] = {
     // the live pairing; divergence refuses through the #533 surface.
     { "mm-spoiler-identity", "A spoiler's foreign section commits only when its identity names the live pairing (#610)",
       Test_MMSpoilerIdentity },
+    { "mm-spoiler-drop-toast-1755", "MM's spoiler drop toasts reach the shared overlay (2Ship upstream PR 1732)",
+      Test_MMSpoilerDropToast1755 },
     { "mm-rando-polish",
       "Plain Check Tracker scene names in both trackers and a refused unknown spoiler item (2Ship #1775, #1478)",
       Test_MMRandoPolish },
