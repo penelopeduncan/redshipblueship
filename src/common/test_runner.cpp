@@ -2213,6 +2213,18 @@ static TestResult Test_OoTQolOptions1747(void) {
     return OoT_QolOptions1747_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// #1909 (upstream PR 6305): Kokiri fade hookify (VB_FADE_KOKIRI). Body in games/oot/soh/oot_kokiri_fade_test.cpp;
+// return 0 on pass. Display-free shared Context bring-up (writes/clears DisableKokiriDrawDistance in memory only).
+extern "C" int OoT_KokiriFade_RunHeadless(void);
+static TestResult Test_OoTKokiriFade(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_KokiriFade_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // #1747 (SoH ad7d0a66d, upstream PR 7235): CutsceneTime_SimulateScript clock stepping. Body in
 // games/oot/soh/oot_cutscene_time_test.cpp; return 0 on pass. Display-free, ROM-free, no Context bring-up.
 extern "C" int OoT_CutsceneTime_RunHeadless(void);
@@ -12512,6 +12524,12 @@ const TestDescriptor gTests[] = {
       "Goron Pot spin, heat haze, Saria's gesture, dropping throw-only actors, roll chaining and roll steering follow "
       "their options and are vanilla with them off (SoH #6138, #6663, #6569, #7023, #6604)",
       Test_OoTQolOptions1747 },
+    // #1909 (upstream PR 6305): display-free and ROM-free; restores DisableKokiriDrawDistance (cleared, never stored,
+    // when unset), registrar state, OoT_gPlayState, gDbgCamEnabled and the current game.
+    { "oot-kokiri-fade",
+      "Kokiri, Mido and Saria fade follow Disable Kokiri Fade and the Kokiri table radius with it off "
+      "(upstream PR 6305)",
+      Test_OoTKokiriFade },
     // #1747 (SoH ad7d0a66d, upstream PR 7235): display-free, ROM-free, no global state.
     { "oot-cutscene-time",
       "CutsceneTime_SimulateScript simulates day/night speed, fadeInFrames, textbox pauses, CS_CMD_SETTIME, "
