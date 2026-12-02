@@ -12091,7 +12091,7 @@ const TestDescriptor gTests[] = {
       "labels read Gerudo Thief (SoH #7054, #7272)",
       Test_OoTDarkLinkFixes },
     // Backport #1852: display-free and ROM-free; restores RandomizedEnemies,
-    // BetterDebugWarpScreenMQMode, OoT_gPlayState, ZeldaArena, ActorDB and current game.
+    // BetterDebugWarpScreenMQMode, OoT_gPlayState, gGameInfo, ZeldaArena, ActorDB and game.
     { "oot-enemy-rando-cleanup",
       "Enemy rando GameInteractor_Should hooks replace canRandomize, discard Lost Woods Octorok, and rewrite Spirit "
       "Temple pot params without mutating ActorEntry (SoH b35883e1f, upstream PR 6327; ccdd8e63f, upstream PR 6395)",

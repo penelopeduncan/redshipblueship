@@ -18,6 +18,7 @@
 
 // At file scope, not inside an extern "C" block: z64.h includes <memory> under C++.
 #include <z64.h>
+#include "variables.h"
 
 #include <cstdio>
 #include <cstring>
@@ -130,12 +131,13 @@ struct ErcStateGuard {
     ErcSavedCvar enemyRando;
     ErcSavedCvar mqWarpMode;
     PlayState* prevPlayState;
+    GameInfo* prevGameInfo;
     bool ownsActorDB = false;
     bool ownsArena = false;
 
     ErcStateGuard()
         : prevGame(Context_GetCurrentGame()), enemyRando(ErcSaveCvar(kErcEnemyRandoKey)),
-          mqWarpMode(ErcSaveCvar(kErcMqWarpModeKey)), prevPlayState(OoT_gPlayState) {
+          mqWarpMode(ErcSaveCvar(kErcMqWarpModeKey)), prevPlayState(OoT_gPlayState), prevGameInfo(gGameInfo) {
         if (ActorDB::Instance == nullptr) {
             ActorDB::Instance = new ActorDB();
             ownsActorDB = true;
@@ -147,6 +149,7 @@ struct ErcStateGuard {
     }
 
     ~ErcStateGuard() {
+        gGameInfo = prevGameInfo;
         OoT_gPlayState = prevPlayState;
         if (ownsArena) {
             OoT_ZeldaArena_Cleanup();
@@ -225,6 +228,10 @@ int ErcRunTests() {
     std::memset(&play, 0, sizeof(play));
     play.sceneNum = SCENE_LOST_WOODS;
     OoT_gPlayState = &play;
+
+    static GameInfo gameInfo;
+    std::memset(&gameInfo, 0, sizeof(gameInfo));
+    gGameInfo = &gameInfo;
 
     static EnBlkobj blkobj;
     std::memset(&blkobj, 0, sizeof(blkobj));
