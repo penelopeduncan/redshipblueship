@@ -11031,6 +11031,19 @@ static TestResult Test_OoTLogNoise(void) {
     return OoT_LogNoise_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// games/oot/soh/oot_warnings_cleanup_1746_test.cpp (#1878, SoH 490e13616):
+// GbiWrap bit_cast encoding, SohUtils id-0 bounds, ResolutionEditor unshadowed bounds.
+extern "C" int OoT_WarningsCleanup1746_RunHeadless(const char* sourceDir);
+
+static TestResult Test_OoTWarningsCleanup1746(void) {
+#ifdef RSBS_SOURCE_DIR
+    const std::string sourceDir = RSBS_SOURCE_DIR;
+#else
+    const std::string sourceDir;
+#endif
+    return OoT_WarningsCleanup1746_RunHeadless(sourceDir.c_str()) == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // games/oot/soh/oot_autosave_load_clock_test.cpp (#1735, SoH d46bfd971): the
 // interval autosave registers an option-gated OnLoadGame hook that resets its
 // clock. Display-free shared bring-up because the row reads, writes and clears
@@ -13389,6 +13402,10 @@ const TestDescriptor gTests[] = {
       "The interval autosave's slot probe never asks for the 0xFF sentinel and logs a slot's existence once per "
       "change; a give the player cannot take yet logs one attempt and one count, not one line per frame (#1204)",
       Test_OoTLogNoise },
+    { "oot-warnings-cleanup-1746",
+      "GbiWrap std::bit_cast encoding, SohUtils id-0 bounds, and ResolutionEditor unshadowed integer scale bounds "
+      "(#1878)",
+      Test_OoTWarningsCleanup1746 },
     { "oot-autosave-load-clock",
       "Autosave registers an option-gated OnLoadGame hook that resets lastSaveTimestamp to GetUnixTimestamp() "
       "(#1735, SoH d46bfd971)",

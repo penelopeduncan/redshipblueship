@@ -4864,6 +4864,10 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # session), and the item queue logged every offer of a give the player could
     # not take yet. Display-free and ROM-free. games/oot/soh/oot_log_noise_test.cpp.
     redship_add_test(NAME OoTLogNoise COMMAND redship --test oot-log-noise)
+    # #1878 (SoH 490e13616, upstream PR 7051): GbiWrap std::bit_cast encoding,
+    # SohUtils id-0 bounds, and ResolutionEditor unshadowed integer scale bounds.
+    # Display-free and ROM-free. games/oot/soh/oot_warnings_cleanup_1746_test.cpp.
+    redship_add_test(NAME OoTWarningsCleanup1746 COMMAND redship --test oot-warnings-cleanup-1746)
     # #1735 (SoH d46bfd971, upstream PR 6298): Autosave registers an option-gated
     # OnLoadGame hook that resets lastSaveTimestamp to GetUnixTimestamp().
     # Display-free and ROM-free. games/oot/soh/oot_autosave_load_clock_test.cpp.
