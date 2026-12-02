@@ -2291,6 +2291,12 @@ if(BUILD_TESTING)
     # Display-free and ROM-free.
     redship_add_test(NAME OoTQolOptions1747 COMMAND redship --test oot-qol-options-1747)
 
+    # #1747 (SoH ad7d0a66d, upstream PR 7235): CutsceneTime_SimulateScript steps
+    # dayTime through empty day/night scripts, fadeInFrames, CS_CMD_TEXTBOX
+    # (real and 0xFFFF), CS_CMD_SETTIME, CS_CMD_MISC freeze time, and null.
+    # Display-free and ROM-free.
+    redship_add_test(NAME OoTCutsceneTime COMMAND redship --test oot-cutscene-time)
+
     # #1755: five small MM options (PictoBoxOnCUp, AlwaysShowShrineFeathers, DashAfterRoll,
     # AlwaysFindRockSirloin, FishermanJumpingGame). Display-free and ROM-free; restores all state.
     redship_add_test(NAME MMSmallOptions1755 COMMAND redship --test mm-small-options-1755)

@@ -2126,6 +2126,13 @@ static TestResult Test_OoTQolOptions1747(void) {
     return OoT_QolOptions1747_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// #1747 (SoH ad7d0a66d, upstream PR 7235): CutsceneTime_SimulateScript clock stepping. Body in
+// games/oot/soh/oot_cutscene_time_test.cpp; return 0 on pass. Display-free, ROM-free, no Context bring-up.
+extern "C" int OoT_CutsceneTime_RunHeadless(void);
+static TestResult Test_OoTCutsceneTime(void) {
+    return OoT_CutsceneTime_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // #1755: five small MM options (display-free shared Context bring-up for ShipInit CVar reads/writes).
 static TestResult Test_MMSmallOptions1755(void) {
     auto ctx = CreateHarnessStyleContext();
@@ -12200,6 +12207,11 @@ const TestDescriptor gTests[] = {
       "Goron Pot spin, heat haze, Saria's gesture, dropping throw-only actors, roll chaining and roll steering follow "
       "their options and are vanilla with them off (SoH #6138, #6663, #6569, #7023, #6604)",
       Test_OoTQolOptions1747 },
+    // #1747 (SoH ad7d0a66d, upstream PR 7235): display-free, ROM-free, no global state.
+    { "oot-cutscene-time",
+      "CutsceneTime_SimulateScript simulates day/night speed, fadeInFrames, textbox pauses, CS_CMD_SETTIME, "
+      "CS_MISC_FREEZE_TIME and null scripts (SoH ad7d0a66d, upstream PR 7235)",
+      Test_OoTCutsceneTime },
     // #1755: five small MM options (display-free and ROM-free; restores gSaveContext, CVars, play state, hooks).
     { "mm-small-options-1755", "MM five small enhancement options (2Ship #1558/#1594/#1905/#1938/#1944/#1947)",
       Test_MMSmallOptions1755 },
