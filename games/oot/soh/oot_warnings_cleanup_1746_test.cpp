@@ -15,6 +15,7 @@
 #ifdef RSBS_SINGLE_EXECUTABLE
 
 #include "soh/util.h"
+#include "z64.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -23,10 +24,7 @@
 #include <sstream>
 #include <string>
 
-extern "C" {
-#include "z64.h"
-void gDPSetTileSizeInterp(Gfx* pkt, int t, float uls, float ult, float lrs, float lrt);
-}
+extern "C" void gDPSetTileSizeInterp(Gfx* pkt, int t, float uls, float ult, float lrs, float lrt);
 
 namespace {
 
