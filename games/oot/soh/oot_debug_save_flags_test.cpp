@@ -37,14 +37,14 @@ extern "C" s32 Flags_GetRandomizerInf(RandomizerInf flag);
 
 namespace {
 
-#define DSF_ASSERT(cond, ...)                              \
-    do {                                                   \
-        if (!(cond)) {                                     \
+#define DSF_ASSERT(cond, ...)                               \
+    do {                                                    \
+        if (!(cond)) {                                      \
             printf("[TEST] FAIL (oot-debug-save-flags): "); \
-            printf(__VA_ARGS__);                           \
-            printf(" (%s:%d)\n", __FILE__, __LINE__);      \
-            failures++;                                    \
-        }                                                  \
+            printf(__VA_ARGS__);                            \
+            printf(" (%s:%d)\n", __FILE__, __LINE__);       \
+            failures++;                                     \
+        }                                                   \
     } while (0)
 
 struct DsfArchiveVersionAccess : Ship::ArchiveManager {
@@ -141,8 +141,7 @@ extern "C" int OoT_DebugSaveFlags_RunHeadless(void) {
             DSF_ASSERT(s.healthCapacity == MAX_HEALTH, "leg (d): healthCapacity = 0x%x (want 0x%x)", s.healthCapacity,
                        MAX_HEALTH);
             DSF_ASSERT(s.magicLevel == 2, "leg (d): magicLevel = %d (want 2)", s.magicLevel);
-            DSF_ASSERT(s.magic == MAGIC_DOUBLE_METER, "leg (d): magic = 0x%x (want 0x%x)", s.magic,
-                       MAGIC_DOUBLE_METER);
+            DSF_ASSERT(s.magic == MAGIC_DOUBLE_METER, "leg (d): magic = 0x%x (want 0x%x)", s.magic, MAGIC_DOUBLE_METER);
             DSF_ASSERT(s.rupees == 500, "leg (d): rupees = %d (want 500)", s.rupees);
             DSF_ASSERT(s.isMagicAcquired == 1, "leg (d): isMagicAcquired = %d (want 1)", s.isMagicAcquired);
             DSF_ASSERT(s.swordHealth == 8, "leg (d): swordHealth = %d (want 8)", s.swordHealth);
