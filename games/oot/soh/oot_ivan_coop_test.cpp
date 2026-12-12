@@ -60,6 +60,21 @@ void IvanCoopNoopUpdate(Actor* actor, PlayState* play) {
     (void)play;
 }
 
+// Counts spawn attempts on Ivan's ActorDB entry: with an empty objectCtx, OoT_Actor_Spawn
+// returns early through OoT_Actor_FreeOverlay, which calls the entry's reset while numLoaded == 0.
+int sIvanSpawnAttempts = 0;
+
+void CountIvanSpawnAttempt(void) {
+    sIvanSpawnAttempts++;
+}
+
+void SetIvanSpawnCounter(bool on) {
+    if (sIvanId >= 0 && ActorDB::Instance != nullptr) {
+        ActorDB::Instance->RetrieveEntry(sIvanId).entry.reset = on ? CountIvanSpawnAttempt : nullptr;
+    }
+    sIvanSpawnAttempts = 0;
+}
+
 bool EndsWith(const std::string& s, const char* suffix) {
     const size_t n = strlen(suffix);
     return s.size() >= n && s.compare(s.size() - n, n, suffix) == 0;
@@ -116,6 +131,8 @@ int RunLegs(void) {
     printf("[TEST] (0) registrars present under \"*\" and key\n");
 
     // (R1) Lazy, not eager: En_Partner is absent before Ivan's first spawn and kill path does not add it.
+    // R1 and R2 need a process-fresh ivanActorId (file-static in IvanCoop.cpp, never reset), so this
+    // row must stay the first and only Ivan spawn in its process.
     ResetFixtures();
     sPlay.actorCtx.actorLists[ACTORCAT_ITEMACTION].head = nullptr;
     sPlay.actorCtx.actorLists[ACTORCAT_ITEMACTION].length = 0;
@@ -137,15 +154,20 @@ int RunLegs(void) {
     IC_ASSERT(sPlay.actorCtx.actorLists[ACTORCAT_ITEMACTION].head == nullptr,
               "(R2): unexpected actor spawned with empty objectCtx");
     const int entryCountAfterR2 = ActorDB::Instance->GetEntryCount();
+    sIvanId = static_cast<s16>(registeredId);
     printf("[TEST] (R2) lazy ActorDB registration id=%d count=%d\n", registeredId, entryCountAfterR2);
 
-    // (R3) Registered once: re-arming again leaves entry count and En_Partner id unchanged.
+    // (R3) Registered once: re-arming again leaves entry count and En_Partner id unchanged, and the
+    // spawn uses Ivan's registered id (one spawn attempt counted on Ivan's entry).
+    SetIvanSpawnCounter(true);
     RunIvanSites(kIvanKey);
+    const int r3SpawnAttempts = sIvanSpawnAttempts;
+    SetIvanSpawnCounter(false);
+    IC_ASSERT(r3SpawnAttempts == 1, "(R3): SpawnIvan did not spawn exactly once with Ivan's registered id");
     IC_ASSERT(ActorDB::Instance->GetEntryCount() == entryCountAfterR2,
               "(R3): ActorDB entry count changed on second spawn");
     IC_ASSERT(ActorDB::Instance->RetrieveId("En_Partner") == registeredId,
               "(R3): En_Partner id changed on second spawn");
-    sIvanId = static_cast<s16>(registeredId);
     printf("[TEST] (R3) registered once (id=%d, count=%d)\n", registeredId, entryCountAfterR2);
 
     // (1) Off removes Ivan at once (1c58bcc3e).
@@ -161,7 +183,11 @@ int RunLegs(void) {
     // (2) On keeps existing Ivan without re-spawning.
     ResetFixtures();
     CVarSetInteger(kIvanKey, 1);
+    SetIvanSpawnCounter(true);
     RunIvanSites(kIvanKey);
+    const int leg2SpawnAttempts = sIvanSpawnAttempts;
+    SetIvanSpawnCounter(false);
+    IC_ASSERT(leg2SpawnAttempts == 0, "(2): Ivan re-spawned while an Ivan was already present");
     IC_ASSERT(sIvan.update == IvanCoopNoopUpdate, "(2): Ivan update changed when key is on");
     printf("[TEST] (2) on keeps Ivan\n");
 
@@ -255,6 +281,7 @@ extern "C" int OoT_IvanCoop_RunHeadless(void) {
 
     OoT_gPlayState = &sPlay;
     const int rc = RunLegs();
+    SetIvanSpawnCounter(false);
 
     if (savedKey == kUnset) {
         CVarClear(kIvanKey);
