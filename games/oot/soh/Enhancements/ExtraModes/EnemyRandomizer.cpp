@@ -333,6 +333,18 @@ void GetSelectedEnemies() {
     }
 }
 
+#ifdef RSBS_SINGLE_EXECUTABLE
+// RSBS: test hook for OoTEnemyRandoCleanup leg (i). Runs the real GetSelectedEnemies and returns the selected count,
+// then puts the previous selectedEnemyList back so no later code sees a list built from the test's CVars.
+int OoT_EnemyRandomizer_TestSelectedCount() {
+    const std::vector<EnemyEntry> saved = selectedEnemyList;
+    GetSelectedEnemies();
+    const int count = static_cast<int>(selectedEnemyList.size());
+    selectedEnemyList = saved;
+    return count;
+}
+#endif
+
 EnemyEntry GetRandomizedEnemyEntry(uint32_t seed, PlayState* play) {
     std::vector<EnemyEntry> filteredEnemyList = {};
     if (selectedEnemyList.size() == 0) {

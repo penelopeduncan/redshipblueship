@@ -15,6 +15,9 @@
  * - Leg (h) checks the folded EnemyEntry spawn table (`OoT_EnemyRandomizer_TestListSize` == 60, Anubis / live
  *   Flare Dancer / Withered Deku Baba labels, and commented-out Leever returning nullptr; SoH 4e82ea192,
  *   upstream PR 6365).
+ * - Leg (i) runs the real GetSelectedEnemies through OoT_EnemyRandomizer_TestSelectedCount and checks that turning
+ *   one RandomizedEnemyList key off drops exactly one row (the per-enemy key read; the menu rows that set these keys
+ *   are not exercised headless).
  */
 
 #ifdef RSBS_SINGLE_EXECUTABLE
@@ -54,6 +57,7 @@ extern int gMapLoading;
 // Test hooks in games/oot/soh/Enhancements/ExtraModes/EnemyRandomizer.cpp (SoH 4e82ea192, upstream PR 6365).
 const char* OoT_EnemyRandomizer_TestListLabel(const char* listCVar);
 int OoT_EnemyRandomizer_TestListSize();
+int OoT_EnemyRandomizer_TestSelectedCount();
 
 #define ERC_ASSERT(cond, msg)                                             \
     do {                                                                  \
@@ -67,6 +71,9 @@ namespace {
 
 constexpr const char* kErcEnemyRandoKey = CVAR_ENHANCEMENT("RandomizedEnemies");
 constexpr const char* kErcMqWarpModeKey = CVAR_GENERAL("BetterDebugWarpScreenMQMode");
+constexpr const char* kErcEnemyListAllKey = CVAR_ENHANCEMENT("RandomizedEnemyList.All");
+constexpr const char* kErcEnemyListFlareDancerKey = CVAR_ENHANCEMENT("RandomizedEnemyList.FlareDancer");
+constexpr const char* kErcEnemyListWitheredBabaKey = CVAR_ENHANCEMENT("RandomizedEnemyList.WitheredBaba");
 
 struct ErcSavedCvar {
     const char* key;
@@ -330,8 +337,8 @@ int ErcRunTests() {
                "VB_SPAWN_ACTOR_ENTRY must return true again after disabling RandomizedEnemies");
     ERC_ASSERT(ret == nullptr, "VB_SPAWN_ACTOR_ENTRY must leave ret nullptr after disabling RandomizedEnemies");
 
-    // (h) Enemy list table (SoH 4e82ea192, upstream PR 6365): 60 live entries, live Flare Dancer, Gerudo Thief,
-    // and commented-out Leever returns nullptr.
+    // (h) Enemy list table (SoH 4e82ea192, upstream PR 6365): 60 live entries, Anubis / live Flare Dancer / Withered
+    // Deku Baba labels, and commented-out Leever returns nullptr (Gerudo Thief is OoTDarkLinkFixes leg (f)).
     ERC_ASSERT(OoT_EnemyRandomizer_TestListSize() == 60, "(h): expected 60 live entries in randomizedEnemySpawnTable");
     const char* anubisLabel = OoT_EnemyRandomizer_TestListLabel(CVAR_ENHANCEMENT("RandomizedEnemyList.Anubis"));
     ERC_ASSERT(anubisLabel != nullptr && std::strcmp(anubisLabel, "Anubis") == 0,
@@ -346,6 +353,29 @@ int ErcRunTests() {
                "(h): RandomizedEnemyList.WitheredBaba label must be Withered Deku Baba");
     ERC_ASSERT(OoT_EnemyRandomizer_TestListLabel(CVAR_ENHANCEMENT("RandomizedEnemyList.Leever")) == nullptr,
                "(h): commented-out RandomizedEnemyList.Leever must return nullptr");
+
+    // (i) GetSelectedEnemies reads each row's per-enemy key (EnemyEntry.cvar): with All off and two rows forced on,
+    // turning one of them off drops the selected count by exactly one. Every CVar touched is put back as it was.
+    {
+        const ErcSavedCvar allSaved = ErcSaveCvar(kErcEnemyListAllKey);
+        const ErcSavedCvar flareSaved = ErcSaveCvar(kErcEnemyListFlareDancerKey);
+        const ErcSavedCvar babaSaved = ErcSaveCvar(kErcEnemyListWitheredBabaKey);
+        CVarClear(kErcEnemyListAllKey);
+        CVarSetInteger(kErcEnemyListFlareDancerKey, 1);
+        CVarSetInteger(kErcEnemyListWitheredBabaKey, 1);
+        const int baseline = OoT_EnemyRandomizer_TestSelectedCount();
+        CVarSetInteger(kErcEnemyListFlareDancerKey, 0);
+        const int withoutFlareDancer = OoT_EnemyRandomizer_TestSelectedCount();
+        ErcRestoreCvar(babaSaved);
+        ErcRestoreCvar(flareSaved);
+        ErcRestoreCvar(allSaved);
+        if (withoutFlareDancer != baseline - 1) {
+            printf("[TEST] (i): baseline %d, with RandomizedEnemyList.FlareDancer off %d\n", baseline,
+                   withoutFlareDancer);
+        }
+        ERC_ASSERT(withoutFlareDancer == baseline - 1,
+                   "(i): GetSelectedEnemies must drop exactly the row whose RandomizedEnemyList key is 0");
+    }
 
     return 0;
 }
