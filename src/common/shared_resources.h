@@ -872,6 +872,21 @@ bool Combo_SharedWalletTierImpliesPossession(uint16_t tier);
  *  crosses. False for anything that is not one armed possession slot. */
 bool Combo_SharedPossessionPickupAdmitted(GameId running, uint32_t slot);
 
+/**
+ * #1702 C5, THE FAR COPY THAT OWNS THE PAIR'S CHILD'S WALLET: under the frozen
+ * Shared Child's Wallet rule, a wallet-tier copy from the other game (@p item's
+ * originGame is not @p running) that finds the pair with no wallet
+ * (Combo_SharedPossessionPickupAdmitted on RSBS_XFAMILY_SLOT_CHILD_WALLET) is the
+ * pair's Child's Wallet, not a tier step (OoTMM: the first shared wallet sets
+ * both games' child-wallet flag, item_add.c). Marks the slot owned and returns
+ * true; the caller (each game's credit-at-pickup shim) then gives its own game's
+ * Child's Wallet ONCE and neither steps nor crosses the copy. False, touching
+ * nothing, for any other item or kind, an own-game copy, an owned or
+ * pool-implied or live-held slot, and in every world frozen without the rule
+ * (the slot is unarmed), every released file included. Gives nothing itself.
+ */
+bool Combo_SharedPossessionCreditAtPickup(GameId running, const SharedItem* item, uint8_t kind);
+
 /*
  * ---------------------------------------------------------------------------
  * THE SECOND FAMILY WORD (#1169 lane XW10; scoping decision 6)

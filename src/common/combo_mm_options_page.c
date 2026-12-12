@@ -14,7 +14,7 @@
 #include "combo_settings_view.h"     // COMBO_LOGIC_SET_BY_COMBO_REASON (#1367)
 #include "combo_song_pool.h"         // #1587 stage A: Combo_SharedSongForcesMMRow
 #include "context.h"                 // Context_GetCurrentGame, for the suspended note
-#include "foreign_items.h"           // #1587 stage A: RSBS_XITEM2_SHARED_SONG_SUN / _SARIAS
+#include "foreign_items.h"           // #1587 stage A: RSBS_XITEM2_SHARED_SONG_SUN / _SARIAS; #1702 C5
 #include "triforce_hunt.h"           // #1389: the split MM's Triforce Hunt rows show under the hunt goal
 
 #include <stdio.h>
@@ -114,6 +114,14 @@ static bool OptionIsForcedSharedSongRow(const ComboMMOptionDesc* desc) {
     return bit != 0u && Combo_SharedSongForcesMMRow(bit);
 }
 
+/** Is @p desc MM's Shuffle Child's Wallet row while the Shared Child's Wallet rule
+ *  forces it on (#1702 C5; only while the rule is offered,
+ *  Combo_SharedChildWalletForcesRows)? */
+static bool OptionIsForcedChildWalletRow(const ComboMMOptionDesc* desc) {
+    return desc != NULL && desc->name != NULL && strcmp(desc->name, COMBO_MM_OPTION_NAME_SHUFFLE_CHILD_WALLET) == 0 &&
+           Combo_SharedChildWalletForcesRows();
+}
+
 bool Combo_MMOptionsPage_OptionSetByCombo(const ComboMMOptionDesc* desc) {
     if (desc == NULL || desc->name == NULL) {
         return false;
@@ -127,6 +135,11 @@ bool Combo_MMOptionsPage_OptionSetByCombo(const ComboMMOptionDesc* desc) {
     // Saria's Song turns MM's own row on (Foreign.cpp's paired resolution, step 2d),
     // so it is read-only, ticked, with the rule as its reason.
     if (OptionIsForcedSharedSongRow(desc)) {
+        return true;
+    }
+    // #1702 C5 (ruling 2.3 of #1785): the Shared Child's Wallet rule turns MM's own
+    // Shuffle Child's Wallet on (Foreign.cpp's paired resolution, step 2e).
+    if (OptionIsForcedChildWalletRow(desc)) {
         return true;
     }
     // #1389: under the triforce-hunt goal MM's half of the hunt is the split of
@@ -146,6 +159,9 @@ const char* Combo_MMOptionsPage_OptionSetByComboReason(const ComboMMOptionDesc* 
         return OptionSharedSongRuleBit(desc) == (uint32_t)RSBS_XITEM2_SHARED_SONG_SUN
                    ? COMBO_SHARED_SUN_SET_BY_RULE_REASON
                    : COMBO_SHARED_SARIA_SET_BY_RULE_REASON;
+    }
+    if (OptionIsForcedChildWalletRow(desc)) {
+        return COMBO_SHARED_CHILD_WALLET_SET_BY_RULE_REASON;
     }
     return OptionIsTriforceRow(desc) ? COMBO_TRIFORCE_SET_BY_COMBO_REASON : COMBO_LOGIC_SET_BY_COMBO_REASON;
 }
@@ -182,6 +198,11 @@ int32_t Combo_MMOptionsPage_OptionShownValue(const ComboMMOptionDesc* desc) {
     // (the value Foreign.cpp's step 2d resolves). Before the generic branch below,
     // which would show the paired Logic.
     if (OptionIsForcedSharedSongRow(desc)) {
+        return 1;
+    }
+    // #1702 C5: likewise MM's Shuffle Child's Wallet under the Shared Child's
+    // Wallet rule (step 2e).
+    if (OptionIsForcedChildWalletRow(desc)) {
         return 1;
     }
     // #1367: MM's Logic follows the pair's [Both Games] Logic, so the row shows

@@ -933,6 +933,20 @@ int Playthrough_Init(uint32_t seed, std::set<RandomizerCheck> excludedLocations,
             ctx->GetOption(RSK_SHUFFLE_OCARINA_BUTTONS).Set(RO_GENERIC_ON);
         }
     }
+    // #1702 C5 (operator ruling 2026-11-19): the Shared Child's Wallet rule makes one
+    // Child's Wallet for the pair and turns BOTH games' Shuffle Child's Wallet on
+    // (MM's through Foreign.cpp's step 2e). OoT's here, before the settings string
+    // is hashed, for #768's reason. FinalizeSettings already ran, and it is the only
+    // place that zeroes the starting wallet under the shuffle (settings.cpp), so the
+    // start is zeroed here too: otherwise a starting tier would make the pool's
+    // wallet tier 1 at creation and the pair's wallet owned before anything is found.
+    if (Combo_SharedChildWalletForcesRows() && ctx->GetOption(RSK_SHUFFLE_CHILD_WALLET).Is(RO_GENERIC_OFF)) {
+        SPDLOG_WARN("Paired world: OoT's Shuffle Child's Wallet is generated on: the Shared Child's Wallet rule "
+                    "turns both games' Shuffle Child's Wallet on (#1702 C5)");
+        fprintf(stderr, "[OoT] Shuffle Child's Wallet: generated on, for the pair's Shared Child's Wallet (#1702 C5)\n");
+        ctx->GetOption(RSK_SHUFFLE_CHILD_WALLET).Set(RO_GENERIC_ON);
+        ctx->GetOption(RSK_STARTING_WALLET).Set(0);
+    }
 #endif
     // once the settings have been finalized turn them into a string for hashing
     std::string settingsStr = FoldSettingsString(ctx);

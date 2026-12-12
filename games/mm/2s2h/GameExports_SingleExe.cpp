@@ -7408,6 +7408,12 @@ extern "C" int MM_CreditSharedPickup(const SharedItem* item) {
     if (item == nullptr || !Combo_SharedPickupCreditOf(*item, &kind, &units) || !MM_SaveIsLiveFile()) {
         return 0;
     }
+    // #1702 C5: under the Shared Child's Wallet rule OoT's wallet copy that finds the
+    // pair with no wallet is the pair's Child's Wallet: given once, no tier step.
+    if (Combo_SharedPossessionCreditAtPickup(GAME_MM, item, kind)) {
+        MM_Combo_GiveChildWallet();
+        return 1;
+    }
     if (Combo_SharedResourceStepsAtPickup(kind)) {
         return MM_StepSharedTierAtPickup(item, kind, units);
     }

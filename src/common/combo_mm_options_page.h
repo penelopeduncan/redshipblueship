@@ -176,6 +176,10 @@ typedef enum {
 #define COMBO_MM_OPTION_NAME_SHUFFLE_SONG_SUN "RO_SHUFFLE_SONG_SUN"
 #define COMBO_MM_OPTION_NAME_SHUFFLE_SONG_SARIA "RO_SHUFFLE_SONG_SARIA"
 
+/** MM's own Shuffle Child's Wallet row (#1702 C3), which the Shared Child's Wallet
+ *  rule forces on while offered (#1702 C5), by its StaticData name. */
+#define COMBO_MM_OPTION_NAME_SHUFFLE_CHILD_WALLET "RO_SHUFFLE_CHILD_WALLET"
+
 /** True for the option row a [Both Games] rule decides (#1367: MM's Logic;
  *  #1389: MM's three Triforce Hunt rows, while the goal the rows show is the
  *  triforce hunt, Combo_ComboSettingsTriforceHuntShown; #1542: MM's Shuffle

@@ -313,9 +313,9 @@
 /* #1702 C2: the Shared Child's Wallet (operator ruling 2026-11-19: "shared child
  * should be an option"), one more bit of the SECOND rules word
  * (RSBS_XITEM2_SHARED_CHILD_WALLET): one Child's Wallet for the pair. Boolean
- * (0/1), DEFAULT 0, folded into comboSettingsHash only when on. Inside
- * RSBS_XITEM2_HIDDEN until #1702 stage C5 draws its row: no row is drawn and
- * Generate refuses a world with it on. */
+ * (0/1), DEFAULT 0, folded into comboSettingsHash only when on. Offered since
+ * #1702 stage C5 (the row sits under Randomizer > Cross-Game > Shared Items); on,
+ * it turns both games' Shuffle Child's Wallet on. */
 #define RSBS_CVAR_COMBO_RANDO_SHARED_CHILD_WALLET "gCombo.Rando.SharedChildWallet"
 /* #1702 C6: OoTMM's sharedBombBags and sharedBombchu ("Shared Bomb Bags", "Shared
  * Bombchu"; operator rulings 2026-11-19 and 2026-12-01). Boolean (0/1), DEFAULT 0

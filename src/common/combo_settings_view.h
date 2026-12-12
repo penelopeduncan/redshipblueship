@@ -414,6 +414,18 @@ uint8_t Combo_ComboSettingsLogicRungShown(void);
  */
 #define COMBO_SHARED_SUN_SET_BY_RULE_REASON "Set by Shared Sun's Song (Cross-Game)"
 #define COMBO_SHARED_SARIA_SET_BY_RULE_REASON "Set by Shared Saria's Song (Cross-Game)"
+/** #1702 C5: the reason MM's Shuffle Child's Wallet row shows while the Shared
+ *  Child's Wallet rule forces it on (ruling 2.3 of #1785), in the Sun's Song
+ *  reason's shape. */
+#define COMBO_SHARED_CHILD_WALLET_SET_BY_RULE_REASON "Set by Shared Child's Wallet (Cross-Game)"
+/** #1702 C5: the same, for Ocarina of Time's Shuffle Child's Wallet row, in the
+ *  disabled-tooltip shape of SoH's own rows (#1367's Logic rows). */
+#define RSBS_SHARED_CHILD_WALLET_FORCES_OOT_ROW_REASON \
+    "This option is disabled because Shared Child's Wallet on Randomizer > Cross-Game turns it on."
+/** #1702 C5: why Ocarina of Time's Starting Items wallet tile is greyed while only
+ *  the Shared Child's Wallet rule (not OoT's own option) turns the shuffle on. */
+#define RSBS_SHARED_CHILD_WALLET_LOCKS_START_REASON \
+    "Disabled because Shared Child's Wallet on Randomizer > Cross-Game turns on Shuffle Child's Wallet."
 
 /** Is the goal the next world freezes, or the resident world's frozen goal,
  *  the triforce hunt? What the per-game Triforce Hunt rows' read-only state

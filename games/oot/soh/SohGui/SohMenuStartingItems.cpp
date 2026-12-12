@@ -6,6 +6,9 @@
 #include "soh/cvar_prefixes.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Enhancements/randomizer/settings.h"
+#ifdef RSBS_SINGLE_EXECUTABLE
+#include "foreign_items.h" // src/common — #1702 C5: Combo_OoTStartingWalletLocked
+#endif
 
 #include <vector>
 #include <libultraship/libultraship.h>
@@ -216,11 +219,21 @@ void DrawStartingItemsMenu(WidgetInfo& info) {
     bool childsWalletShuffled =
         CVarGetInteger(Rando::Settings::GetInstance()->GetOption(RSK_SHUFFLE_CHILD_WALLET).GetCVarName().c_str(), 0) !=
         0;
+#ifdef RSBS_SINGLE_EXECUTABLE
+    // RedShipBlueShip #1702 C5: also locked while the Shared Child's Wallet rule turns
+    // the shuffle on (its generation zeroes the start); the CVar is never written.
+    const char* childsWalletReason = "";
+    childsWalletShuffled = Combo_OoTStartingWalletLocked(childsWalletShuffled, &childsWalletReason);
+#endif
     ImGui::BeginDisabled(childsWalletShuffled);
     StartingItemTiered(RSK_STARTING_WALLET, { ITEM_WALLET_ADULT, ITEM_WALLET_GIANT });
     ImGui::EndDisabled();
     if (childsWalletShuffled && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+#ifdef RSBS_SINGLE_EXECUTABLE
+        ImGui::SetTooltip("%s", childsWalletReason);
+#else
         ImGui::SetTooltip("Disabled because Shuffle Child's Wallet is on.");
+#endif
     }
 
     ImGui::SeparatorText("Items");

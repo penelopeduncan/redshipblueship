@@ -162,6 +162,27 @@ bool Option::IsDisabled() const {
 const std::string& Option::GetDisabledText() const {
     return disabledText;
 }
+
+void Option::RsbsSetForcedOn(bool (*forcedOn)(void), std::string text) {
+    rsbsForcedOn = forcedOn;
+    rsbsForcedText = std::move(text);
+}
+
+bool Option::RsbsApplyForcedDisplay(WidgetInfo& info) {
+    if (rsbsForcedOn == nullptr) {
+        return false;
+    }
+    if (!rsbsForcedOn()) {
+        info.type = widgetType;
+        return false;
+    }
+    rsbsForcedShown = true;
+    info.type = WIDGET_CHECKBOX;
+    info.valuePointer = &rsbsForcedShown;
+    info.options->disabled = true;
+    info.options->disabledTooltip = rsbsForcedText.c_str();
+    return true;
+}
 #endif
 
 bool Option::IsCategory(const OptionCategory category) const {
@@ -343,6 +364,10 @@ void Option::AddWidget(WidgetPath& path) {
                               }
                               sliderOpts->Format(this->GetOptionText(this->GetOptionIndex()).c_str());
                           }
+#ifdef RSBS_SINGLE_EXECUTABLE
+                          // RedShipBlueShip #1702 C5: a row a cross-game rule forces on.
+                          this->RsbsApplyForcedDisplay(info);
+#endif
                       })
                       .CVar(cvarName.c_str())
                       .Options(widgetOptions)

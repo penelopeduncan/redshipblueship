@@ -529,6 +529,22 @@ typedef struct {
     uint16_t remainderOf;
 } SharedRowDef;
 
+/**
+ * Is shared row @p def held at @p count? heldAtZero rows always are. #1702 C5: the
+ * Wallet row while the frozen Shared Child's Wallet rule arms the pair's
+ * possession slot only once the pair owns it (the owned bit, or either live game's
+ * member: an own-game Child's Wallet found since the last harvest is held only
+ * there) or a wallet tier is held. Every world frozen without the rule (every
+ * released file) keeps heldAtZero.
+ */
+static bool ComboItemViewSharedRowHeld(const SharedRowDef* def, int count) {
+    if (def->countKind == (uint8_t)RSBS_SHARED_RES_WALLET_TIER &&
+        (Combo_SharedPossessionArmed() & (uint32_t)RSBS_XFAMILY_SLOT_CHILD_WALLET) != 0u) {
+        return (Combo_SharedFamiliesHeldNow() & (uint32_t)RSBS_XFAMILY_SLOT_CHILD_WALLET) != 0u || count > 0;
+    }
+    return def->heldAtZero || count > 0;
+}
+
 static const SharedRowDef kSharedRows[] = {
     { "Rupees", "rupees", RSBS_SHARED_RES_RUPEES, RSBS_SHARED_RES_NONE, NULL, 0, 1, false, false, 0 },
     // The tier shows with each game's own ceiling (both tier 3s hold 999 since
@@ -537,7 +553,10 @@ static const SharedRowDef kSharedRows[] = {
     // at every tier (count = the tier, 0..3), agreeing with OoT's own wallet
     // row outside wallet shuffle. The pool carries no "no wallet yet" state
     // (wallet shuffle's flag is per game, not pooled), so under wallet shuffle
-    // the per-game row is the authority for whether a wallet is held.
+    // the per-game row is the authority for whether a wallet is held. #1702 C5:
+    // under the frozen Shared Child's Wallet rule the PAIR has that state, its
+    // possession slot, so the row reads "no wallet" until the slot is owned or a
+    // live game holds its member (ComboItemViewSharedRowHeld).
     { "Wallet", "wallet", RSBS_SHARED_RES_WALLET_TIER, RSBS_SHARED_RES_NONE, NULL, 3, 1, true, true, 0 },
     // Whole hearts (5 hearts and 2 pieces reads 5); the row after it carries
     // the pieces.
@@ -882,7 +901,7 @@ bool Combo_ItemSharedRowAtWithIcons(int index, uint8_t iconGame, ComboItemRow* o
             out->count = (int)ReadSharedTier(def->countKind).tier;
             iconTier = (uint16_t)out->count;
         }
-        out->have = def->heldAtZero || out->count > 0;
+        out->have = ComboItemViewSharedRowHeld(def, out->count);
         out->max = (int)def->fixedMax;
         // #1143: SoH's Hookshot Identifier names the tier ("H", "L"); the pieces count against the frozen
         // hunt's requirement and total (0 with no hunt armed).
@@ -1077,7 +1096,7 @@ bool Combo_ItemSharedCatalogRowAt(int catalogIndex, uint8_t iconGame, ComboItemR
                     out->count = (int)ReadSharedTier(def->countKind).tier;
                     iconTier = (uint16_t)out->count;
                 }
-                out->have = def->heldAtZero || out->count > 0;
+                out->have = ComboItemViewSharedRowHeld(def, out->count);
                 out->max = (int)def->fixedMax;
                 if (def->countKind == (uint8_t)RSBS_SHARED_RES_HOOKSHOT_TIER && out->count > 0) {
                     out->identifier = out->count >= 2 ? 'L' : 'H';
