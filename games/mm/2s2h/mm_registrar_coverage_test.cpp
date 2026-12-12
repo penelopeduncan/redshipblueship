@@ -906,7 +906,7 @@ const std::vector<SkipKeyProbe>& W6MinigameProbes() {
           { { "VB_KOUME_TAKE_DAMAGE (Minigames/Archery.cpp, Invincible)", W6_MINIGAME_VB_COUNT(VB_KOUME_TAKE_DAMAGE),
               1 } } },
         { "gEnhancements.Minigames.TreasureChestShopShowFullMaze",
-          "Treasure Shop Full Maze",
+          "Treasure Shop Maze",
           { { "OnActorUpdate[OBJ_TAKARAYA_WALL] (Minigames/TreasureChestShopFullMaze.cpp)",
               []() { return W6MinigameCount<GameInteractor::OnActorUpdate>(ACTOR_OBJ_TAKARAYA_WALL); }, 1 } } },
         { "gEnhancements.Minigames.MarkShootingGalleryOctoroks",

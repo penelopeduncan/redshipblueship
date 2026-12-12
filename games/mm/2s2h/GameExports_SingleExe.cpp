@@ -7794,9 +7794,9 @@ extern "C" void MM_RegisterSharedResourceCycleHooks(void) {
                 AMMO(kMMCycleKeptLocalAmmo[i]) = sPreCycleLocalAmmo[i];
             }
         }
-        // Same reasoning as the rupee notice: four of the five shared counts
-        // have a "you lost it" flag that the cycle stamps before wiping, and
-        // leaving them set makes the game report a loss that no longer
+        // Same reasoning as the rupee notice: the arrows, bombs, sticks and nuts
+        // each have a "you lost it" flag that the cycle stamps before wiping,
+        // and leaving them set makes the game report a loss that no longer
         // happened. Bombchus have no such flag in vanilla. The bomb notice stays
         // when the bombs really were lost (#1702 C6).
         CLEAR_EVENTINF(EVENTINF_THREEDAYRESET_LOST_ARROW_AMMO);

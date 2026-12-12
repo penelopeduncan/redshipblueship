@@ -12,10 +12,12 @@ extern "C" {
 #define CVAR_NAME_CONSUME "gEnhancements.Cycle.DoNotResetConsumables"
 #ifdef RSBS_SINGLE_EXECUTABLE
 // W6-CYCLE-CHEATS (#1236): these two restores are held off in the combo, and no shared-menu row writes their keys.
-// The combo keeps the shared rupees and the five shared ammo counts through every cycle reset
-// (MM_RegisterSharedResourceCycleHooks, GameExports_SingleExe.cpp), and the Powder Keg and the Magic Beans follow the
-// world's FROZEN Keep Items on Cycle Reset (#1175). A live per-player switch may not overrule a setting frozen at file
-// creation (one-game semantics), and a hand-set key must not restore a second, unsettled rupee count over the combo's.
+// The combo keeps the shared rupees and every ammo count the file shares through every cycle reset
+// (MM_RegisterSharedResourceCycleHooks, GameExports_SingleExe.cpp; since #1702 C6 the bombs and the Bombchus are shared
+// only when the file froze Shared Bomb Bags / Shared Bombchu on), and the Powder Keg, the Magic Beans and an unshared
+// bomb or Bombchu count follow the world's FROZEN Keep Items on Cycle Reset (#1175). A live per-player switch may not
+// overrule a setting frozen at file creation (one-game semantics), and a hand-set key must not restore a second,
+// unsettled rupee count over the combo's.
 #define CVAR_RUPEES false
 #define CVAR_CONSUME false
 #else

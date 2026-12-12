@@ -15,10 +15,11 @@
  *  - Quality of Life > Time of Day, a "Majora's Mask" block: the Time Cycle rows 2Ship keeps under Gameplay.
  *
  * Do Not Reset Rupees and Do Not Reset Consumables have NO row, on purpose. The combo already keeps the shared rupees
- * and the five shared ammo counts through every Song of Time (MM_RegisterSharedResourceCycleHooks), and the Powder
- * Keg and the Magic Beans follow the world's frozen Keep Items on Cycle Reset (#1175). Under one-game semantics a
- * combo-level decision freezes at file creation, so a live per-player switch may not overrule it; Cycle/EndOfCycle.cpp
- * holds those two restores off in the single exe.
+ * and every ammo count the file shares through every Song of Time (MM_RegisterSharedResourceCycleHooks; since #1702
+ * C6 the bombs and the Bombchus are shared only when the file froze Shared Bomb Bags / Shared Bombchu on), and the
+ * Powder Keg, the Magic Beans and an unshared bomb or Bombchu count follow the world's frozen Keep Items on Cycle
+ * Reset (#1175). Under one-game semantics a combo-level decision freezes at file creation, so a live per-player switch
+ * may not overrule it; Cycle/EndOfCycle.cpp holds those two restores off in the single exe.
  *
  * Every row keeps 2Ship's wording, in SoH's Title Case, and its tooltip ends "Majora's Mask only."
  */
