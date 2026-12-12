@@ -12527,8 +12527,8 @@ const TestDescriptor gTests[] = {
     // #1909 (upstream PR 6305): display-free and ROM-free; restores DisableKokiriDrawDistance (cleared, never stored,
     // when unset), registrar state, OoT_gPlayState, gDbgCamEnabled and the current game.
     { "oot-kokiri-fade",
-      "Kokiri, Mido and Saria fade follow Disable Kokiri Fade and the Kokiri table radius with it off "
-      "(upstream PR 6305)",
+      "Kokiri and Mido fade follow Disable Kokiri Fade and the Kokiri table radius with it off "
+      "(Saria in-game only; upstream PR 6305)",
       Test_OoTKokiriFade },
     // #1747 (SoH ad7d0a66d, upstream PR 7235): display-free, ROM-free, no global state.
     { "oot-cutscene-time",

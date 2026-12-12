@@ -1,7 +1,8 @@
 /**
  * @file oot_kokiri_fade_test.cpp
- * ROM-free, display-free lock for #1909 (Kokiri fade hookify, upstream PR 6305,
- * and clang-cl attribute guard, upstream PR 7186). CTest label "redship", row
+ * ROM-free, display-free lock for #1909 (Kokiri fade hookify, upstream PR 6305;
+ * the clang-cl attribute guard, upstream PR 7186, is not exercised here: no CI
+ * compiler can tell the two guards apart). CTest label "redship", row
  * OoTKokiriFade in CMake/SingleExecutable.cmake, dispatch "oot-kokiri-fade" in
  * src/common/test_runner.cpp.
  *
