@@ -585,8 +585,11 @@ uint32_t Combo_ResolveComboItemRules2(void) {
 uint32_t Combo_ComboItemRules2LiveForFile(uint32_t frozenRules2) {
     // #1702 C6: the split rules as the file decided them (the shape of #1369's
     // Combo_ComboItemRulesLiveForFile). No key resolves them, so the session holds
-    // none of its own; the fingerprint still binds the file's.
-    return (Combo_ResolveComboItemRules2() & ~(uint32_t)RSBS_XITEM2_SPLIT_RULES) |
+    // none of its own; the fingerprint still binds the file's. #1702 C3: likewise
+    // the derived bits (RSBS_XITEM2_DERIVED), which the creation decided and no key
+    // authors; the resolver never produces one (ComboBagShuffleFrozen (10)).
+    const uint32_t derived = frozenRules2 & (uint32_t)RSBS_XITEM2_DERIVED;
+    return (Combo_ResolveComboItemRules2() & ~(uint32_t)RSBS_XITEM2_SPLIT_RULES) | derived |
            (frozenRules2 & (uint32_t)RSBS_XITEM2_SPLIT_RULES);
 }
 
@@ -630,8 +633,15 @@ bool Combo_ComboCrossItemRule2(uint32_t bit) {
 }
 
 bool Combo_ComboOwnChildWallets(void) {
-    // #1702 C2, reserved: the frozen derived marker (stage C3 writes and reads it).
+    // #1702 C3: the frozen derived marker (Combo_OwnChildWalletsMarkerFor writes it).
     return Combo_ComboCrossItemRule2(RSBS_XITEM2_OWN_CHILD_WALLETS);
+}
+
+uint32_t Combo_OwnChildWalletsMarkerFor(uint32_t rules2, bool ootShufflesChildWallet, bool mmShufflesChildWallet) {
+    if ((rules2 & (uint32_t)RSBS_XITEM2_SHARED_CHILD_WALLET) != 0u) {
+        return 0u; // one Child's Wallet for the pair: R2 holds both ways (stage C5)
+    }
+    return (ootShufflesChildWallet || mmShufflesChildWallet) ? (uint32_t)RSBS_XITEM2_OWN_CHILD_WALLETS : 0u;
 }
 
 bool Combo_ComboBombchuBagShared(void) {
@@ -651,8 +661,8 @@ uint8_t Combo_ComboFlagsUnallocated(uint8_t comboFlags) {
 
 // TEST ONLY (Combo_ComboItemRules2RevealForTest): RSBS_XITEM2_REVEAL_ALL empties
 // the hidden mask and RSBS_XITEM2_REVEAL_MM_SONGS takes the six MM extensions out
-// of it. The mask holds no MM extension (since #1587 stage C only #1702 C2's two
-// bits), so RSBS_XITEM2_REVEAL_MM_SONGS reads the production mask.
+// of it. The mask holds no MM extension (since #1702 C3 only the Shared Child's
+// Wallet rule), so RSBS_XITEM2_REVEAL_MM_SONGS reads the production mask.
 // RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN reads the mask before #1587 stage C (the
 // Shared Sun's Song and Shared Saria's Song hidden again). Never set in
 // production.
@@ -1418,8 +1428,10 @@ uint32_t Combo_ComboSettingsDivergenceForEx2(const ComboSettingsRecord* frozen, 
         // (one-game semantics refuses a file whose rules this session would not
         // freeze, unless a key restores them at load). Under the shared bitset
         // bit; with no second-word key set and a file from before the carve,
-        // both sides are 0 and nothing is added. #1702 C6: the split rules as the
-        // file decided them (no key resolves one).
+        // both sides are 0 and nothing is added. #1702 C6 and C3: the bits the file
+        // decided and no key resolves (the split rules, the derived marker) are the
+        // file's (Combo_ComboItemRules2LiveForFile); the keyed rules beside them are
+        // compared as before.
         bits |= Combo_ComboItemRules2DivergenceBetween(frozenRules2, Combo_ComboItemRules2LiveForFile(frozenRules2));
         // And a frozen word this build refuses (Combo_ComboItemRules2Refused: a
         // bit it does not allocate, or one inside RSBS_XITEM2_HIDDEN) diverges even when the session's
