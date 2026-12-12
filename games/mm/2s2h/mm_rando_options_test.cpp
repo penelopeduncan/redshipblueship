@@ -597,6 +597,7 @@ extern "C" int MM_RandoOptions_RunHeadless(void) {
             { RO_SHUFFLE_SWIM, "Additional Items" },
             { RO_SHUFFLE_OCARINA, "Additional Items" },
             { RO_SHUFFLE_OCARINA_BUTTONS, "Additional Items" },
+            { RO_SHUFFLE_CHILD_WALLET, "Additional Items" }, // #1702 C3
             { RO_SHUFFLE_SKELETON_KEY, "Additional Items" },
             { RO_SHUFFLE_SONG_DOUBLE_TIME, "Additional Items" },
             { RO_SHUFFLE_SONG_INVERTED_TIME, "Additional Items" },
@@ -686,6 +687,22 @@ extern "C" int MM_RandoOptions_RunHeadless(void) {
             Combo_MMOptionAt(shuffleOcarinaAt + 1)->id != (uint16_t)RO_SHUFFLE_OCARINA_BUTTONS) {
             return Fail(82, "Shuffle Ocarina (row %d) is not the row directly before Shuffle Ocarina Buttons (#1671)",
                         shuffleOcarinaAt);
+        }
+        // #1702 C3: Shuffle Child's Wallet is a LIVE checkbox, default off (0 in its
+        // descriptor and its StaticData row), labelled as SoH labels its own, in
+        // Additional Items directly after Shuffle Ocarina Buttons. Catches the row
+        // missing, gated, defaulted on, or moved between the two ocarina rows.
+        const ComboMMOptionDesc* childWallet = Combo_MMOptionById((uint16_t)RO_SHUFFLE_CHILD_WALLET);
+        if (childWallet == NULL || childWallet->defaultValue != 0 ||
+            Rando::StaticData::Options.at(RO_SHUFFLE_CHILD_WALLET).defaultValue != RO_GENERIC_OFF ||
+            childWallet->widget != (uint8_t)COMBO_MM_WIDGET_CHECKBOX ||
+            childWallet->group != (uint8_t)COMBO_MM_GROUP_ADDITIONAL_ITEMS ||
+            strcmp(childWallet->label, "Shuffle Child's Wallet") != 0 ||
+            childWallet->liveness != (uint8_t)COMBO_MM_LIVENESS_LIVE ||
+            Combo_MMOptionAt(shuffleOcarinaAt + 2) == NULL ||
+            Combo_MMOptionAt(shuffleOcarinaAt + 2)->id != (uint16_t)RO_SHUFFLE_CHILD_WALLET) {
+            return Fail(326, "RO_SHUFFLE_CHILD_WALLET is not a LIVE 'Shuffle Child's Wallet' checkbox, default 0, in "
+                             "Additional Items directly after Shuffle Ocarina Buttons (#1702 C3)");
         }
     }
 
@@ -1690,6 +1707,10 @@ extern "C" int MM_PairedProfile_RunHeadless(void) {
 //      puts the key back to 0, naming the row; a stage D world made with the key on
 //      never matches with it off, and a pre-stage-D Shared Sun's Song file keeps its
 //      forced row only at its own rules word. RED if the era leaves kOlderProfileEras.
+//  (k) LoadOldFileKeepsChildWallet (#1702 C3): the same routes for MM's own Shuffle
+//      Child's Wallet key at 1 over a file made before C3 (row 0): matched through
+//      ProfileEra::PreMMChildWallet, restored to 0 from its half; a C3 world made with
+//      the key on never matches with it off. RED if the era leaves kOlderProfileEras.
 namespace {
 
 struct SsrcSong {
@@ -2115,6 +2136,99 @@ int SsrcRunLegs() {
         }
         if (!SsrcMMKeysUnset()) {
             return Fail(325, "(j) MM's own row keys were left set");
+        }
+    }
+
+    // ---- (k) LoadOldFileKeepsChildWallet (#1702 C3) --------------------------
+    // No build before C3 had MM's own Shuffle Child's Wallet, so every older world
+    // resolved it 0 (its stamp is the default one). Loaded or arriving with that key
+    // now at 1, the arrival compare, the no-half probe and a no-half generation match
+    // through ProfileEra::PreMMChildWallet and keep the row 0, and the .redsave
+    // restore from the half writes 0 back into the key. RED if
+    // ProfileEra::PreMMChildWallet leaves kOlderProfileEras: PreUnsharedMMSongs then
+    // changes no row of its own (both song rows are already off) and is discarded,
+    // and every older era's candidate also moves the placement rows (and, from
+    // PreHintsOn, the hint rows), so none reproduces the frozen digest and the file
+    // is refused (Fail 328). A C3 world made with the key at 1 never matches with it off.
+    {
+        const char* const cwKey = Rando::StaticData::Options[RO_SHUFFLE_CHILD_WALLET].cvar;
+        SsrcSetKeys(false, false);
+        CVarClear(cwKey);
+        SsrcCarrier();
+        memset(&gSaveContext, 0, sizeof(gSaveContext));
+        gSaveContext.save.shipSaveInfo.saveType = SAVETYPE_RANDO;
+        const uint32_t frozen = SsrcResolve(&sun, &saria);
+        const uint32_t frozenRow = RANDO_SAVE_OPTIONS[RO_SHUFFLE_CHILD_WALLET];
+        std::vector<uint8_t> half(sizeof(SaveContext));
+        memcpy(half.data(), &gSaveContext, sizeof(SaveContext));
+        if (frozen != defaultDigest || frozenRow != 0) {
+            return Fail(327, "(k) the pre-C3 stamp is not the default one (%08X vs %08X, row %u)", (unsigned)frozen,
+                        (unsigned)defaultDigest, (unsigned)frozenRow);
+        }
+
+        CVarSetInteger(cwKey, RO_GENERIC_YES);
+        SsrcCarrier();
+        const int arrival = MM_Rando_ProfileStampMatches(frozen);               // the arrival compare
+        const int probe = MM_Rando_ClassifyProfileForLoad(nullptr, 0, frozen); // the no-half probe
+        gComboCtx.mmProfileDigest = frozen;                                    // a no-half generation
+        memset(&gSaveContext, 0, sizeof(gSaveContext));
+        gSaveContext.save.shipSaveInfo.saveType = SAVETYPE_RANDO;
+        const uint32_t generated = SsrcResolve(&sun, &saria);
+        const uint32_t generatedRow = RANDO_SAVE_OPTIONS[RO_SHUFFLE_CHILD_WALLET];
+        printf("[TEST] mm-shared-song-row-coupled (k) pre-C3 file, MM's Shuffle Child's Wallet key 1: arrival %d, "
+               "probe %d, generation %08X with row %u (frozen %08X)\n",
+               arrival, probe, (unsigned)generated, (unsigned)generatedRow, (unsigned)frozen);
+        if (arrival != 1 || probe != RSBS_MM_PROFILE_LOAD_MATCHES) {
+            CVarClear(cwKey);
+            return Fail(328,
+                        "(k) a file made before C3 with MM's Shuffle Child's Wallet key 1 is refused: the arrival "
+                        "compare answered %d and the no-half probe %d (want 1 and MATCHES): "
+                        "ProfileEra::PreMMChildWallet is not a candidate",
+                        arrival, probe);
+        }
+        if (generated != frozen || generatedRow != 0) {
+            CVarClear(cwKey);
+            return Fail(329,
+                        "(k) a pair with no half generated %08X with row %u for the frozen %08X (want the frozen "
+                        "digest, row 0)",
+                        (unsigned)generated, (unsigned)generatedRow, (unsigned)frozen);
+        }
+
+        // A cold-boot .redsave load with its half restores the key to 0.
+        ComboContext_Init();
+        char names[256] = { 0 };
+        int count = -1;
+        const int restored =
+            MM_Rando_RestoreProfileForLoad(half.data(), half.size(), frozen, names, sizeof(names), &count);
+        const bool keyZero = Combo_CVarIsExplicitInt(cwKey) && CVarGetInteger(cwKey, 1) == 0;
+        printf("[TEST] mm-shared-song-row-coupled (k) the same file's .redsave restore: %d (%d key(s): %s)\n", restored,
+               count, names);
+        CVarClear(cwKey);
+        const bool named =
+            strstr(names, "Child's Wallet") != nullptr || strstr(names, "RO_SHUFFLE_CHILD_WALLET") != nullptr;
+        if (restored != RSBS_MM_PROFILE_LOAD_RESTORED || count < 1 || !named || !keyZero) {
+            return Fail(330,
+                        "(k) the restore of a pre-C3 half answered %d, wrote %d key(s) ('%s'), key 0 %d (want "
+                        "RESTORED, naming the Child's Wallet row, the key 0)",
+                        restored, count, names, keyZero ? 1 : 0);
+        }
+
+        // A C3 world made with the key at 1 is not an old file.
+        CVarSetInteger(cwKey, RO_GENERIC_YES);
+        SsrcCarrier();
+        memset(&gSaveContext, 0, sizeof(gSaveContext));
+        gSaveContext.save.shipSaveInfo.saveType = SAVETYPE_RANDO;
+        const uint32_t made = SsrcResolve(&sun, &saria);
+        const uint32_t madeRow = RANDO_SAVE_OPTIONS[RO_SHUFFLE_CHILD_WALLET];
+        CVarClear(cwKey);
+        const int madeArrival = MM_Rando_ProfileStampMatches(made);
+        const int madeProbe = MM_Rando_ClassifyProfileForLoad(nullptr, 0, made);
+        if (made == frozen || madeRow != (uint32_t)RO_GENERIC_YES || madeArrival != 0 ||
+            madeProbe != RSBS_MM_PROFILE_LOAD_UNRESTORABLE) {
+            return Fail(331,
+                        "(k) a C3 world made with MM's Shuffle Child's Wallet on (%08X, row %u) matched with the key "
+                        "off: arrival %d, probe %d (want a moved digest, row 1, 0 and UNRESTORABLE)",
+                        (unsigned)made, (unsigned)madeRow, madeArrival, madeProbe);
         }
     }
     return 0;

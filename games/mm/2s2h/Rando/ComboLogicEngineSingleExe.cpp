@@ -288,6 +288,7 @@
 #include "Rando/Types.h"
 #include "Rando/Foreign.h"         // Rando::Foreign::ResolvePairedProfile — measurement bridge only
 #include "Rando/StickNutBagGate.h" // #1652 A1: MM_Combo_ApplyPairedBagBirth for the measured profile
+#include "Rando/WalletChuGate.h"   // #1702 C3: MM_Combo_ApplyChildWalletBirth for the measured profile
 #include "Rando/StaticData/StaticData.h"
 #include "Rando/Logic/Logic.h"
 #include "Rando/Logic/ResetTimeGuard.h" // ADR 0010 answer O2: the reset-time guard `expand` applies (A8)
@@ -2383,6 +2384,7 @@ extern "C" int MM_ComboLogic_ApplyShippedProfile(void) {
     MM_Combo_ApplyPairedBagBirth(); // #1652 A1: the production birth (OnFileCreate.cpp), from the same helper
     gSaveContext.save.shipSaveInfo.saveType = SAVETYPE_RANDO;
     Rando::Foreign::ResolvePairedProfile(false);
+    MM_Combo_ApplyChildWalletBirth(); // #1702 C3: the production birth (OnFileCreate.cpp), after the options
     auto startingItems = Rando::Foreign::PairedStartingItemsForWorld(); // #1069: the frozen rules' start
     Rando::SetStartingItemsInSave(gSaveContext.save.shipSaveInfo.rando, startingItems);
     Rando::GrantStartingItems();

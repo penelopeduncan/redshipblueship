@@ -13,6 +13,7 @@
 #include "foreign_items.h" // src/common — Combo_ClearForeignPlacements
 #include "gen_budget.h"    // src/common — the #582 fill budget + progress surface
 #include "Rando/StickNutBagGate.h" // #1652 A1: the paired half's birth without the bag
+#include "Rando/WalletChuGate.h"   // #1702 C3: the half's birth without the Child's Wallet
 #endif
 
 extern "C" {
@@ -142,6 +143,12 @@ void Rando::MiscBehavior::OnFileCreate(s16 fileNum) {
                     Rando::Foreign::NotePairedGenerationOutcome(0, false);
                 }
                 Rando::Foreign::ResolvePairedProfile(rsbsPaired);
+                // #1702 C3: under MM's own frozen Shuffle Child's Wallet (or the
+                // pair's Shared rule) the file is born without the wallet, paired
+                // and solo alike. After the options reach the save (the gate reads
+                // them), before the starting grant (a started Child's Wallet opens
+                // it) and before the ladder's snapshot.
+                MM_Combo_ApplyChildWalletBirth();
 #else
                 for (auto& [randoOptionId, randoStaticOption] : Rando::StaticData::Options) {
                     RANDO_SAVE_OPTIONS[randoOptionId] =

@@ -467,7 +467,8 @@ TestResult ComboItemRulesSecondWord_Run(void) {
 #ifdef RSBS_SOURCE_DIR
         const std::string gen = Xw2ReadSource("games/oot/soh/Enhancements/randomizer/3drando/playthrough.cpp");
         const size_t gate = gen.find("Combo_ComboItemRules2Refused(rsbsItemRules2");
-        const size_t freeze = gen.find("Combo_FreezeComboSettingsEx2(&comboSettings, &comboItemRules, rsbsItemRules2)");
+        const size_t freeze =
+            gen.find("Combo_FreezeComboSettingsEx2(&comboSettings, &comboItemRules, rsbsFrozenRules2)");
         const size_t progress = gen.find("Combo_GenProgress_Begin();");
         XW2_CHECK(!gen.empty() && gate != std::string::npos && freeze != std::string::npos &&
                       progress != std::string::npos && gate < progress && progress < freeze,
@@ -1105,7 +1106,33 @@ TestResult Test_RulesOffGoldensUnchanged(void) {
                   (unsigned)stamp);
     }
 
-    // ---- (5) #1702 C6: the two rows ship OFF, so a NEW default world splits ----------
+    // ---- (5) #1702 C3: the creation's marker decision ships off ------------------
+    // Combo_OwnChildWalletsMarkerFor is what playthrough.cpp ORs into the frozen
+    // word (MMChildWalletGate anchors the call). Catches a marker written with
+    // neither game shuffling its Child's Wallet (every default world's fingerprint
+    // would move), one missing when either game shuffles it (R2 would run in a
+    // split file), and one written under the Shared Child's Wallet rule.
+    {
+        const uint32_t kMarker = (uint32_t)RSBS_XITEM2_OWN_CHILD_WALLETS;
+        const uint32_t kRule = (uint32_t)RSBS_XITEM2_SHARED_CHILD_WALLET;
+        const uint32_t neither = Combo_OwnChildWalletsMarkerFor(0u, false, false);
+        const uint32_t ootOnly = Combo_OwnChildWalletsMarkerFor(0u, true, false);
+        const uint32_t mmOnly = Combo_OwnChildWalletsMarkerFor(0u, false, true);
+        const uint32_t both = Combo_OwnChildWalletsMarkerFor(0u, true, true);
+        const uint32_t shared = Combo_OwnChildWalletsMarkerFor(kRule, true, true);
+        const uint32_t songs = Combo_OwnChildWalletsMarkerFor((uint32_t)RSBS_XITEM2_SHARED_SONG_SUN, false, false);
+        printf("[TEST] (5) marker: neither %08X, OoT %08X, MM %08X, both %08X, shared rule %08X, a song rule only "
+               "%08X\n",
+               (unsigned)neither, (unsigned)ootOnly, (unsigned)mmOnly, (unsigned)both, (unsigned)shared,
+               (unsigned)songs);
+        XW2_CHECK(
+            neither == 0u && songs == 0u && ootOnly == kMarker && mmOnly == kMarker && both == kMarker && shared == 0u,
+            "#1702 C3: the own-child-wallets marker decision is wrong (neither %08X, OoT %08X, MM %08X, both "
+            "%08X, shared %08X, songs %08X)",
+            (unsigned)neither, (unsigned)ootOnly, (unsigned)mmOnly, (unsigned)both, (unsigned)shared, (unsigned)songs);
+    }
+
+    // ---- (6) #1702 C6: the two rows ship OFF, so a NEW default world splits ----------
     // The one leg of this row whose world is NOT main's (operator ruling 2026-12-01).
     // With no key set the creation's split word is both bits, whether or not OoT has
     // a Bombchu Bag (the Shared Bombchu key is off either way); the resolver stays
@@ -1119,13 +1146,13 @@ TestResult Test_RulesOffGoldensUnchanged(void) {
         const uint32_t splitBag = Combo_ComboItemRules2SplitAuthored(true);
         XW2_CHECK(splitNoBag == (uint32_t)RSBS_XITEM2_SPLIT_RULES && splitBag == (uint32_t)RSBS_XITEM2_SPLIT_RULES &&
                       (Combo_ResolveComboItemRules2() & (uint32_t)RSBS_XITEM2_SPLIT_RULES) == 0u,
-                  "(5) with no key set the creation splits %08X / %08X (want 00060000 both) and the resolver holds "
+                  "(6) with no key set the creation splits %08X / %08X (want 00060000 both) and the resolver holds "
                   "%08X of the split bits (want 0)",
                   (unsigned)splitNoBag, (unsigned)splitBag,
                   (unsigned)(Combo_ResolveComboItemRules2() & (uint32_t)RSBS_XITEM2_SPLIT_RULES));
         XW2_CHECK(!Combo_ComboBombchuSharingOffered(false, false) && Combo_ComboBombchuSharingOffered(true, false) &&
                       Combo_ComboBombchuSharingOffered(false, true) && Combo_ComboBombchuSharingOffered(true, true),
-                  "(5) Shared Bombchu must be offered exactly when Shared Bomb Bags is on or OoT has a Bombchu Bag");
+                  "(6) Shared Bombchu must be offered exactly when Shared Bomb Bags is on or OoT has a Bombchu Bag");
         ComboSettingsRecord shipped;
         Combo_ComboSettingsDefaults(&shipped);
         // Computed outside the build with main's formula (FNV-1a over the canonical
@@ -1136,7 +1163,7 @@ TestResult Test_RulesOffGoldensUnchanged(void) {
         const uint32_t splitV8 = Combo_ComputeComboSettingsHashForGeneratorEx2(
             &shipped, NULL, (uint32_t)RSBS_XITEM2_SPLIT_RULES, kXw2SettingsHash, kXw2ProfileDigest, 8u);
         XW2_CHECK(splitV0 == 0xD7C93A3Cu && splitV8 == 0x2CAAD51Au,
-                  "(5) the split default world stamps %08X (v0) / %08X (v8); expected D7C93A3C / 2CAAD51A",
+                  "(6) the split default world stamps %08X (v0) / %08X (v8); expected D7C93A3C / 2CAAD51A",
                   (unsigned)splitV0, (unsigned)splitV8);
         static const uint8_t kXw2BombKinds[3] = { (uint8_t)RSBS_SHARED_RES_BOMB_BAG_TIER,
                                                   (uint8_t)RSBS_SHARED_RES_BOMB_COUNT,
@@ -1152,8 +1179,39 @@ TestResult Test_RulesOffGoldensUnchanged(void) {
             armedSplit += Combo_SharedResourceKindArmed(kind) ? 1 : 0;
         }
         XW2_CHECK(armedReleased == 3 && armedSplit == 0,
-                  "(5) a word-0 file arms %d of the three bomb kinds (want 3), a split file %d (want 0)", armedReleased,
+                  "(6) a word-0 file arms %d of the three bomb kinds (want 3), a split file %d (want 0)", armedReleased,
                   armedSplit);
+    }
+
+    // ---- (7) #1702 C3 + C6: the four second words a creation can freeze ---------
+    // Neither, marker only (a Child's Wallet shuffled with both bomb rows on), split
+    // only (the new default) and both. Catches a fold that drops the marker or the
+    // split bits (two of the four worlds would stamp alike), word 0 moving off main's
+    // CEA3786B, the split default moving off leg (6)'s D7C93A3C, and either kind of
+    // bit refused (hidden or unallocated again), which would refuse that world.
+    {
+        ComboSettingsRecord shipped;
+        Combo_ComboSettingsDefaults(&shipped);
+        const uint32_t kMarker = (uint32_t)RSBS_XITEM2_OWN_CHILD_WALLETS;
+        const uint32_t kSplit = (uint32_t)RSBS_XITEM2_SPLIT_RULES;
+        const uint32_t words[4] = { 0u, kMarker, kSplit, kMarker | kSplit };
+        uint32_t stamps[4];
+        bool refusedAny = false;
+        for (int i = 0; i < 4; i++) {
+            stamps[i] = Combo_ComputeComboSettingsHashForGeneratorEx2(&shipped, NULL, words[i], kXw2SettingsHash,
+                                                                      kXw2ProfileDigest, 0u);
+            refusedAny = refusedAny || Combo_ComboItemRules2Refused(words[i], NULL, 0) != 0u;
+        }
+        bool distinct = true;
+        for (int i = 0; i < 4; i++) {
+            for (int j = i + 1; j < 4; j++) {
+                distinct = distinct && stamps[i] != stamps[j];
+            }
+        }
+        XW2_CHECK(stamps[0] == 0xCEA3786Bu && stamps[2] == 0xD7C93A3Cu && distinct && !refusedAny,
+                  "(7) the four words stamp %08X %08X %08X %08X (want CEA3786B, -, D7C93A3C, -, all distinct, none "
+                  "refused)",
+                  (unsigned)stamps[0], (unsigned)stamps[1], (unsigned)stamps[2], (unsigned)stamps[3]);
     }
 
     ComboContext_Init();

@@ -63,6 +63,14 @@ std::vector<RandoItemId> PairedStartingItemsForWorld();
  *  resolution of the profile), with no Vanilla-logic exception. */
 bool ShuffleOcarinaForWorld(const uint32_t* options);
 
+/** SHUFFLE CHILD'S WALLET (#1702 C3): does this MM world put its own Child's Wallet
+ *  (RI_WALLET_CHILD) in the item pool and start with no wallet? Its own frozen
+ *  RO_SHUFFLE_CHILD_WALLET in @p options, except under Vanilla logic, which places
+ *  nothing from the pool and has no vanilla Child's Wallet check. Read by the pool
+ *  (GeneratePools.cpp), the gate (MM_Combo_ChildWalletShuffled) and the creation's
+ *  marker (MM_Rando_ResolveOwnChildWalletShuffle), so the three cannot drift. */
+bool ShuffleChildWalletForWorld(const uint32_t* options);
+
 /** ONE SHUFFLE FOR THE PAIR (#1369; operator ruling 2026-11-02): does this MM world
  *  shuffle the swim ability? Its own frozen RO_SHUFFLE_SWIM, or the frozen Shared
  *  Swim rule (Combo_ComboSharedShuffleCoupled), which freezes only while a game

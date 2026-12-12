@@ -399,6 +399,14 @@ void GeneratePools(RandoSaveInfo& saveInfo, std::vector<RandoCheckId>& checkPool
     if (rsbsShuffleSwim) {
         itemPool.push_back(RI_ABILITY_SWIM);
     }
+#ifdef RSBS_SINGLE_EXECUTABLE
+    // RedShipBlueShip #1702 C3: Majora's Mask's own Child's Wallet under its own
+    // Shuffle Child's Wallet (never under Vanilla logic). Off by default, so a world
+    // without it builds the pool it always did.
+    if (Rando::Foreign::ShuffleChildWalletForWorld(saveInfo.randoSaveOptions)) {
+        itemPool.push_back(RI_WALLET_CHILD);
+    }
+#endif
 
     // Ocarina Buttons
     if (rsbsShuffleButtons) {
