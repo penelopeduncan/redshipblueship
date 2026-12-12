@@ -235,3 +235,21 @@ extern "C" int RandoTest_SettingsFoldExcludes(void) {
     }
     return 0;
 }
+
+// #1702 C5: what the last generation made of OoT's Shuffle Child's Wallet (1 on, 0 off)
+// and Start with Wallet Upgrade (its index, through @p startingWallet), and the
+// starting wallet's CVar name, for SharedChildWalletWorld
+// (src/common/tests/test_child_wallet_gate_mm.c).
+extern "C" int OoT_Rando_TestGeneratedChildWalletOptions(int* startingWallet) {
+    auto ctx = Rando::Context::GetInstance();
+    if (startingWallet != nullptr) {
+        *startingWallet = (int)ctx->GetOption(RSK_STARTING_WALLET).Get();
+    }
+    return ctx->GetOption(RSK_SHUFFLE_CHILD_WALLET).Is(RO_GENERIC_ON) ? 1 : 0;
+}
+
+extern "C" const char* OoT_Rando_TestStartingWalletCVar(void) {
+    static std::string sStartingWalletCVar;
+    sStartingWalletCVar = Rando::Settings::GetInstance()->GetOption(RSK_STARTING_WALLET).GetCVarName();
+    return sStartingWalletCVar.c_str();
+}

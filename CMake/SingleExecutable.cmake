@@ -4143,6 +4143,15 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
         LABEL rando
         TIMEOUT 600
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1702 C5: one paired generation under the Shared Child's Wallet rule (both games'
+    # own options off): OoT's Shuffle Child's Wallet generated on with the start zeroed
+    # (its CVar kept), the rule frozen with 0x20 and no split marker, the possession slot
+    # armed, MM's own option frozen on and its half born gated, the goal proven, and MM's
+    # own Child's Wallet never placed. MMChildWalletWorld's cost and timeout.
+    redship_add_test(NAME SharedChildWalletWorld COMMAND redship --test shared-child-wallet-world
+        LABEL rando
+        TIMEOUT 600
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     redship_add_test(NAME SharedWarpSongsEdges COMMAND redship --test shared-warp-songs-edges
         LABEL rando
         TIMEOUT 1200
