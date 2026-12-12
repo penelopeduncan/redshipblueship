@@ -16,10 +16,11 @@
  *
  * Do Not Reset Rupees and Do Not Reset Consumables have NO row, on purpose. The combo already keeps the shared rupees
  * and every ammo count the file shares through every Song of Time (MM_RegisterSharedResourceCycleHooks; since #1702
- * C6 the bombs and the Bombchus are shared only when the file froze Shared Bomb Bags / Shared Bombchu on), and the
- * Powder Keg, the Magic Beans and an unshared bomb or Bombchu count follow the world's frozen Keep Items on Cycle
- * Reset (#1175). Under one-game semantics a combo-level decision freezes at file creation, so a live per-player switch
- * may not overrule it; Cycle/EndOfCycle.cpp holds those two restores off in the single exe.
+ * C6 a file frozen with its bombs or Bombchus split, Shared Bomb Bags off or Shared Bombchu off or unlicensed at
+ * creation, keeps them as MM's own, and a file made before C6 shares them), and the Powder Keg, the Magic Beans and
+ * an unshared bomb or Bombchu count follow the world's frozen Keep Items on Cycle Reset (#1175). Under one-game
+ * semantics a combo-level decision freezes at file creation, so a live per-player switch may not overrule it;
+ * Cycle/EndOfCycle.cpp holds those two restores off in the single exe.
  *
  * Every row keeps 2Ship's wording, in SoH's Title Case, and its tooltip ends "Majora's Mask only."
  */
