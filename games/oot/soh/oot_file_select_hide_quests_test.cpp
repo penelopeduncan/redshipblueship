@@ -10,6 +10,8 @@
  *       NextVisibleQuest(QUEST_RANDOMIZER, 1) wraps to MIN_QUEST.
  *   (d) HideNormalQuest = 1 and HideMasterQuest = 1: both hidden regardless of
  *       archives, count == 2, NextVisibleQuest cycles Randomizer <-> Boss Rush.
+ *       Without an archive the quest is hidden by the archive half alone, so
+ *       the matching Hide key is not exercised; a NOTE line names it.
  *   (e) All four Hide keys = 1: count == 0 and NextVisibleQuest returns bounded.
  *   (m) ConfigVersion12Updater migrates FileSelectMoreInfo / TimeFlowFileSelect
  *       to FileSelect.MoreInfo / FileSelect.TimeFlow on 11 -> 12, not 12 -> 12.
@@ -148,6 +150,15 @@ extern "C" int OoT_FileSelectHideQuests_RunHeadless(void) {
     // Leg (d): HideNormalQuest = 1 and HideMasterQuest = 1.
     CVarSetInteger(CVAR_ENHANCEMENT("FileSelect.HideNormalQuest"), 1);
     CVarSetInteger(CVAR_ENHANCEMENT("FileSelect.HideMasterQuest"), 1);
+    // Without an archive the quest is already hidden by the archive half, so the Hide key half is not exercised.
+    if (O == 0) {
+        printf(
+            "[TEST] oot-file-select-hide-quests: NOTE leg (d): no Original archive, HideNormalQuest not exercised\n");
+    }
+    if (M == 0) {
+        printf("[TEST] oot-file-select-hide-quests: NOTE leg (d): no Master Quest archive, HideMasterQuest not "
+               "exercised\n");
+    }
     FSHQ_ASSERT(SohFileSelect_IsQuestHidden((u8)QUEST_NORMAL), "leg (d): QUEST_NORMAL must be hidden");
     FSHQ_ASSERT(SohFileSelect_IsQuestHidden((u8)QUEST_MASTER), "leg (d): QUEST_MASTER must be hidden");
     FSHQ_ASSERT((int)SohFileSelect_CountVisibleQuests() == 2, "leg (d): expected 2 visible quests, got %d",
