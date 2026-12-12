@@ -879,9 +879,12 @@ uint32_t Combo_ItemClassArmedFromFrozen(uint8_t originGame);
 // 2 / 1 — for these the same numbers the shared carrier's shims clamp with
 // (GameExports_SingleExe.cpp) — and the wallet 2 / 2, which is NOT the carrier's
 // number (OOT_/MM_MAX_WALLET_TIER are 3; both progressive-wallet gives stop at the
-// giant's wallet). OoT's progressive wallet reaches its third tier (the tycoon's
-// wallet) only when its pool carries that copy, so a game's ceiling is raised to
-// its own pool count where the pool holds more.
+// giant's wallet unless the game's own Tycoon option is on). Each game's progressive
+// wallet reaches its third tier (the tycoon's wallet) only when its pool carries
+// that copy (OoT's Include Tycoon Wallet, MM's own RO_SHUFFLE_TYCOON_WALLET since
+// #1702 C4), so a game's ceiling is raised to its own pool count where the pool
+// holds more; the compose guard (Combo_KeepWalletTierFor) keeps the family whole
+// when only MM's reaches it.
 //
 // UNEQUAL CEILINGS ARE KEPT WHOLE, and this is a correctness rule, not caution.
 // A copy's give is an INCREMENT in its own game (`CurrentUpgrade + 1`, clamped at
@@ -992,6 +995,21 @@ int Combo_SharedQuantityHealthBudget(uint16_t startingHealth, int piecesAvailabl
  * whole: its budget is the larger count capped by `fixedCap`.
  */
 int Combo_SharedQuantityTierBudget(const ComboSharedQuantityPolicy* policy, int ootCopies, int mmCopies);
+
+/**
+ * #1702 C4: THE COMPOSE GUARD's decision, a pure function: should the composer keep
+ * every wallet-tier copy whole and credit none (RSBS_COMBO_QUANTITY_KEEP_WALLET_TIER,
+ * combo_logic.h)? True exactly when Majora's Mask pools its own Tycoon's Wallet
+ * (@p mmTycoon, RO_SHUFFLE_TYCOON_WALLET under non-Vanilla logic) while Ocarina of
+ * Time's top wallet tier (@p ootWalletTopTier, logic.cpp's ComboLogicProgressiveTopTier)
+ * is not 3: the two families count as one only when both games' wallets reach the
+ * Tycoon's. With OoT's Infinite Upgrades on and its own Tycoon off, OoT's third copy
+ * is the infinite wallet, not tier 3, yet the counts are 3 against 3, which the
+ * ceilings alone would trim and credit both ways. With @p mmTycoon false it is
+ * always false, so a world without MM's Tycoon composes as before.
+ * combo_single_bag.c ORs its answer into the request's quantityFlags.
+ */
+bool Combo_KeepWalletTierFor(uint8_t ootWalletTopTier, bool mmTycoon);
 
 /**
  * THE SPREAD: split @p budget kept copies between the two games in proportion to

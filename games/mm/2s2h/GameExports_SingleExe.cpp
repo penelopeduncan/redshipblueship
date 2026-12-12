@@ -303,8 +303,8 @@ static_assert(RI_SKELETON_KEY == RI_SONG_PRELUDE + 1 && RI_SONG_DOUBLE_TIME == R
               "MM's #1403 items follow the #1485 warp songs: saved checks store RandoItemId");
 static_assert(RI_DEKU_STICK_BAG == RI_MAX_TRAP + 1 && RI_DEKU_NUT_BAG == RI_MAX_TRAP + 2,
               "#1652 A2: two logic-only credit stand-ins follow the draw-only sentinel");
-static_assert(RI_WALLET_CHILD == RI_MAX_TRAP + 3 && RI_MAX == RI_MAX_TRAP + 4,
-              "#1702 C3: Majora's Mask's own Child's Wallet follows the two credit stand-ins");
+static_assert(RI_WALLET_CHILD == RI_MAX_TRAP + 3 && RI_WALLET_TYCOON == RI_MAX_TRAP + 4 && RI_MAX == RI_MAX_TRAP + 5,
+              "#1702 C3/C4: Majora's Mask's own Child's and Tycoon's Wallets follow the two credit stand-ins");
 static_assert(RANDO_INF_OBTAINED_SONG_DOUBLE_TIME == 78 && RANDO_INF_OBTAINED_SONG_INVERTED_TIME == 79,
               "MM's #1403 randomizer-inf flags are 78 and 79, after RANDO_INF_OBTAINED_OCARINA_BUTTON_C_UP");
 static_assert(RANDO_INF_OBTAINED_CHILD_WALLET == 80 && RANDO_INF_OBTAINED_BOMBCHU_BAG == 81,
@@ -325,8 +325,11 @@ static_assert(RO_HOOKSHOT_ANYWHERE == 65 && RO_SHUFFLE_OCARINA == 66,
 static_assert(RO_HINTS_SONG_OF_SOARING == 67 && RO_HINTS_BANK_SIGN == 68,
               "MM's #1754 hint options are ids 67 and 68, after RO_SHUFFLE_OCARINA");
 // #1702 C3: Majora's Mask's own Shuffle Child's Wallet is id 69, after RO_HINTS_BANK_SIGN.
-static_assert(RO_SHUFFLE_CHILD_WALLET == 69 && RO_MAX == 70,
+static_assert(RO_SHUFFLE_CHILD_WALLET == 69 && RO_MAX == 71,
               "MM's #1702 C3 Shuffle Child's Wallet option is id 69, after RO_HINTS_BANK_SIGN");
+// #1702 C4: Majora's Mask's own Tycoon's Wallet is id 70, after RO_SHUFFLE_CHILD_WALLET.
+static_assert(RO_SHUFFLE_TYCOON_WALLET == 70 && RO_MAX == 71,
+              "MM's #1702 C4 Tycoon's Wallet option is id 70, after RO_SHUFFLE_CHILD_WALLET");
 // THE LAYOUT PINS (src/common/save_layout_pins.h): 0 until measured, then exact.
 RSBS_LAYOUT_PIN_ASSERT(RSBS_PIN_MM_SAVE_CONTEXT_SIZEOF, sizeof(SaveContext));
 RSBS_LAYOUT_PIN_ASSERT(RSBS_PIN_MM_RANDO_SAVE_INFO_SIZEOF, sizeof(RandoSaveInfo));
@@ -7314,6 +7317,30 @@ extern "C" void MM_Combo_GiveChildWallet(void) {
     const s32 fill = (s32)CUR_CAPACITY(UPG_WALLET) - (s32)gSaveContext.save.saveInfo.playerData.rupees;
     if (fill > 0) {
         gSaveContext.rupeeAccumulator = (s16)fill;
+    }
+}
+
+/**
+ * THE GIVE OF MM'S OWN TYCOON'S WALLET (#1702 C4; WalletChuGate.h), the third step
+ * of MM's Progressive Wallet under RO_SHUFFLE_TYCOON_WALLET (upstream 6eda20817's
+ * RI_WALLET_TYCOON give). The tier steps to 3 (999 Rupees; the tier is shared, so
+ * the next harvest carries it to the pool, as the Adult's and Giant's gives do).
+ * The fill follows OoT's own Tycoon (randomizer.cpp, only under Full Wallets) and
+ * OoTMM (CFG_FILL_WALLETS), not upstream's unconditional fill: never while MM holds
+ * no wallet (C3's gate), in a paired file only under the pair's Fill Wallets rule,
+ * and always in a solo file.
+ */
+extern "C" void MM_Combo_GiveTycoonWallet(void) {
+    MM_Inventory_ChangeUpgrade(UPG_WALLET, 3);
+    if (MM_Combo_WalletGated() != 0) {
+        return; // #1702 C4: a gated Tycoon steps the tier and fills nothing
+    }
+    if (Combo_ComboSettingsFrozen() && !Combo_SharedWalletFillRule()) {
+        return; // #1702 C4: a paired Tycoon fills only under the Fill Wallets rule
+    }
+    const s32 tycoonFill = (s32)CUR_CAPACITY(UPG_WALLET) - (s32)gSaveContext.save.saveInfo.playerData.rupees;
+    if (tycoonFill > 0) {
+        gSaveContext.rupeeAccumulator = (s16)tycoonFill;
     }
 }
 

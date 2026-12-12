@@ -23,6 +23,7 @@ extern "C" {
 #include "objects/object_st/object_st.h"
 
 #include "assets/overlays/ovl_Arrow_Ice/ovl_Arrow_Ice.h"
+#include "assets/objects/object_gi_purse/object_gi_purse.h" // #1702 C4: the Tycoon's Wallet model
 
 Gfx* ResourceMgr_LoadGfxByName(const char* path);
 uint8_t ResourceMgr_FileExists(const char* filePath); // #1172
@@ -660,6 +661,34 @@ void DrawSparkles(RandoItemId randoItemId, Actor* actor) {
     EffectSsKirakira_SpawnDispersed(MM_gPlayState, &newPos, &MM_sVelocity, &MM_sAccel, &sPrimColor, &sEnvColor, 2000, 16);
 }
 
+#ifdef RSBS_SINGLE_EXECUTABLE
+// #1702 C4: upstream 6eda20817's Tycoon's Wallet, the Giant's Wallet with a purple
+// body (as OoTMM's MM Wallet 4). Ocarina of Time's own Tycoon stays untinted.
+static void DrawTycoonWallet() {
+    OPEN_DISPS(MM_gPlayState->state.gfxCtx);
+
+    Gfx_SetupDL25_Opa(MM_gPlayState->state.gfxCtx);
+
+    MATRIX_FINALIZE_AND_LOAD(POLY_OPA_DISP++, MM_gPlayState->state.gfxCtx);
+
+    // Wallet body - use Giant's color DL for render state, then override to purple
+    MM_gSPDisplayList(POLY_OPA_DISP++, (Gfx*)gGiGiantsWalletColorDL);
+    gDPSetPrimColor(POLY_OPA_DISP++, 0, 0x80, 150, 0, 200, 255);
+    gDPSetEnvColor(POLY_OPA_DISP++, 80, 0, 120, 255);
+    MM_gSPDisplayList(POLY_OPA_DISP++, (Gfx*)gGiWalletDL);
+
+    // Rupee outer, string and rupee inner - keep Giant's Wallet default colors
+    MM_gSPDisplayList(POLY_OPA_DISP++, (Gfx*)gGiGiantsWalletRupeeOuterColorDL);
+    MM_gSPDisplayList(POLY_OPA_DISP++, (Gfx*)gGiWalletRupeeOuterDL);
+    MM_gSPDisplayList(POLY_OPA_DISP++, (Gfx*)gGiGiantsWalletStringColorDL);
+    MM_gSPDisplayList(POLY_OPA_DISP++, (Gfx*)gGiWalletStringDL);
+    MM_gSPDisplayList(POLY_OPA_DISP++, (Gfx*)gGiGiantsWalletRupeeInnerColorDL);
+    MM_gSPDisplayList(POLY_OPA_DISP++, (Gfx*)gGiWalletRupeeInnerDL);
+
+    CLOSE_DISPS(MM_gPlayState->state.gfxCtx);
+}
+#endif
+
 void Rando::DrawItem(RandoItemId randoItemId, Actor* actor) {
     // Apply hilites with actor world pos before drawing
     if (actor != NULL) {
@@ -738,6 +767,11 @@ void Rando::DrawItem(RandoItemId randoItemId, Actor* actor) {
         case RI_TIME_PROGRESSIVE:
             DrawClock(randoItemId, actor);
             break;
+#ifdef RSBS_SINGLE_EXECUTABLE
+        case RI_WALLET_TYCOON: // #1702 C4
+            DrawTycoonWallet();
+            break;
+#endif
         case RI_PROGRESSIVE_LULLABY:
         case RI_PROGRESSIVE_MAGIC:
         case RI_PROGRESSIVE_BOW:

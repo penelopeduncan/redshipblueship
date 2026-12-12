@@ -623,11 +623,16 @@ int Combo_SingleBag_Run(const uint16_t* mmItems, const uint16_t* mmFlags, const 
         creq.composeFlags = RSBS_COMBO_COMPOSE_ADMIT_CONFINED_HOME;
         // THE SHARED-QUANTITY TRIM (combo_logic.h): ON, never KEEP_ALL. Both
         // starting bars come from the frozen settings; the composer refuses a
-        // zero rather than guessing one.
+        // zero rather than guessing one. #1702 C4: the wallet tier is kept whole
+        // when only Majora's Mask's wallet reaches the Tycoon's (the compose guard,
+        // Combo_KeepWalletTierFor); 0 with MM's Tycoon off, so no such world moves.
         creq.trimSeed = Combo_SingleBag_TrimSeed();
         creq.startingHealthOoT = OoT_ComboLogic_StartingHealth();
         creq.startingHealthMM = MM_ComboLogic_StartingHealth();
-        creq.quantityFlags = 0u;
+        creq.quantityFlags =
+            Combo_KeepWalletTierFor(OoT_ComboLogic_WalletTopTier(), MM_ComboLogic_IncludesTycoonWallet() != 0)
+                ? (uint16_t)RSBS_COMBO_QUANTITY_KEEP_WALLET_TIER
+                : (uint16_t)0u;
         // THE SHARED PAIR (ABI 7, #976): empty unless a frozen rule arms one.
         static ComboLogicSharedPair sPairs[RSBS_XFAMILY_SLOT_COUNT];
         const int pairCount = SingleBagSharedPairs(sPairs, (int)RSBS_XFAMILY_SLOT_COUNT);

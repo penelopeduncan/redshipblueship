@@ -71,6 +71,14 @@ bool ShuffleOcarinaForWorld(const uint32_t* options);
  *  marker (MM_Rando_ResolveOwnChildWalletShuffle), so the three cannot drift. */
 bool ShuffleChildWalletForWorld(const uint32_t* options);
 
+/** TYCOON'S WALLET (#1702 C4): does this MM world put one more Progressive Wallet in
+ *  its pool, whose third step is the Tycoon's Wallet (999 Rupees, the shared tier)?
+ *  Its own frozen RO_SHUFFLE_TYCOON_WALLET in @p options, except under Vanilla logic,
+ *  which places nothing from the pool. Read by the pool (GeneratePools.cpp), the
+ *  ladder (ConvertItem.cpp), the prices (ShopPrices.cpp) and the compose guard
+ *  (MM_ComboLogic_IncludesTycoonWallet), so they cannot drift. */
+bool IncludeTycoonWalletForWorld(const uint32_t* options);
+
 /** ONE SHUFFLE FOR THE PAIR (#1369; operator ruling 2026-11-02): does this MM world
  *  shuffle the swim ability? Its own frozen RO_SHUFFLE_SWIM, or the frozen Shared
  *  Swim rule (Combo_ComboSharedShuffleCoupled), which freezes only while a game

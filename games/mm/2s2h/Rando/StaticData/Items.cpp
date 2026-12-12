@@ -286,6 +286,9 @@ std::map<RandoItemId, RandoStaticItem> Items = {
     // RedShipBlueShip #1702 C3: Majora's Mask's own Child's Wallet under its Shuffle Child's Wallet. No MM ItemId or
     // get-item row (MM has no Child's Wallet item): GiveItem.cpp sets its flag; it draws the Adult's Wallet model.
     RI(RI_WALLET_CHILD,               "the",  "Child's Wallet",             RITYPE_MAJOR,           ITEM_NONE,                       GI_NONE,                     GID_WALLET_ADULT),
+    // RedShipBlueShip #1702 C4: 2Ship's Tycoon's Wallet row (upstream 6eda20817), the third step of the Progressive
+    // Wallet under RO_SHUFFLE_TYCOON_WALLET. No MM ItemId: GiveItem.cpp steps the wallet; it draws a tinted Giant's.
+    RI(RI_WALLET_TYCOON,              "the",  "Tycoon's Wallet",            RITYPE_LESSER,          ITEM_NONE,                       GI_NONE,                     GID_WALLET_GIANT),
 #endif
 };
 
@@ -557,6 +560,9 @@ const char* GetIconTexturePath(RandoItemId randoItemId) {
         // #1702 C3: Majora's Mask's own Child's Wallet shows the Adult's Wallet icon, as SoH's does.
         case RI_WALLET_CHILD:
             return (const char*)MM_gItemIcons[ITEM_WALLET_ADULT];
+        // #1702 C4: the Tycoon's Wallet shows the Giant's Wallet icon, as upstream's does.
+        case RI_WALLET_TYCOON:
+            return (const char*)MM_gItemIcons[ITEM_WALLET_GIANT];
 #endif
         default:
             break;

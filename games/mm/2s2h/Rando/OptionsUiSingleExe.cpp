@@ -679,6 +679,15 @@ const OptionUi kOptionUi[] = {
       "Adds the Child's Wallet to the item pool; Majora's Mask otherwise starts with it. No rupees can be carried "
       "until it is found. No effect under Vanilla logic.",
       0, 0, nullptr, 0, COMBO_MM_LIVENESS_LIVE, "" },
+    // #1702 C4: 2Ship's Tycoon's Wallet row (upstream 6eda20817), labelled and told
+    // like SoH's Include Tycoon Wallet beside it in this menu. Frozen per file in
+    // randoSaveOptions and read from the half in play, so LIVE for paired and solo
+    // files. Directly after Shuffle Child's Wallet.
+    { RO_SHUFFLE_TYCOON_WALLET, COMBO_MM_GROUP_ADDITIONAL_ITEMS, COMBO_MM_WIDGET_CHECKBOX,
+      "Include Tycoon Wallet",
+      "Adds an extra Progressive Wallet to the pool and a new 999 capacity tier after the Giant's Wallet; random "
+      "prices can reach 995. In a paired file the tier is shared. No effect under Vanilla logic.",
+      0, 0, nullptr, 0, COMBO_MM_LIVENESS_LIVE, "" },
     { RO_SHUFFLE_SKELETON_KEY, COMBO_MM_GROUP_ADDITIONAL_ITEMS, COMBO_MM_WIDGET_CHECKBOX,
       "Skeleton Key",
       "Adds the Skeleton Key to the item pool. Collecting it immediately grants the maximum number of Small Keys for "

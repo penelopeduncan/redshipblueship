@@ -141,6 +141,13 @@ void Rando::RemoveItem(RandoItemId randoItemId) {
             MM_Inventory_ChangeUpgrade(UPG_WALLET, 1);
             break;
         case RI_PROGRESSIVE_WALLET:
+#ifdef RSBS_SINGLE_EXECUTABLE
+            // #1702 C4: the Tycoon's Wallet first (upstream 6eda20817).
+            if (CUR_UPG_VALUE(UPG_WALLET) >= 3) {
+                RemoveItem(RI_WALLET_TYCOON);
+                break;
+            }
+#endif
             if (CUR_UPG_VALUE(UPG_WALLET) >= 2) {
                 RemoveItem(RI_WALLET_GIANT);
             } else if (CUR_UPG_VALUE(UPG_WALLET) >= 1) {
@@ -473,6 +480,10 @@ void Rando::RemoveItem(RandoItemId randoItemId) {
         // #1702 C3: Majora's Mask's own Child's Wallet is its possession flag.
         case RI_WALLET_CHILD:
             Flags_ClearRandoInf(RANDO_INF_OBTAINED_CHILD_WALLET);
+            break;
+        // #1702 C4: the Tycoon's Wallet steps the wallet back to the Giant's.
+        case RI_WALLET_TYCOON:
+            MM_Inventory_ChangeUpgrade(UPG_WALLET, 2);
             break;
 #endif
         // Ignore Ammo
