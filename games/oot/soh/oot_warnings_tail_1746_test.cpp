@@ -4,8 +4,10 @@
  *   WT1 (logic.cpp): RG_PROGRESSIVE_OCARINA counts in int32_t so undoing from an
  *       empty slot keeps ITEM_NONE rather than wrapping uint8_t to ITEM_OCARINA_TIME.
  *   WT2 (logic.cpp): RG_FIRE_ARROWS clears to ITEM_NONE with (uint16_t) cast.
- *   WT3 (debugconsole.cpp): StateSlotSelectHandler (set_slot) reads an int32_t
- *       slot and checks (slot < 0 || slot > 2) before SetCurrentSlot(slot).
+ *   WT3 (debugconsole.cpp): source-text check only (the handler is file-static and
+ *       its error path needs the GUI, so it is not called): StateSlotSelectHandler
+ *       (set_slot) declares an int32_t slot and checks (slot < 0 || slot > 2)
+ *       before SetCurrentSlot(slot).
  * CTest label "rando", row OoTWarningsTail1746 in CMake/SingleExecutable.cmake,
  * dispatch "oot-warnings-tail-1746" in src/common/test_runner.cpp.
  */
@@ -157,7 +159,7 @@ extern "C" int OoT_WarningsTail1746_RunHeadless(const char* sourceDir) {
                        "removing RG_FIRE_ARROWS sets ITEM_NONE");
     }
 
-    // WT3: debugconsole.cpp set_slot handler reads int32_t and checks 0..2 bounds.
+    // WT3: source text of the debugconsole.cpp set_slot handler declares int32_t and checks 0..2 bounds.
     {
         if (sourceDir == nullptr || sourceDir[0] == '\0') {
             Wt1746CheckBool("WT3", false, "sourceDir is empty");

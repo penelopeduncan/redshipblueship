@@ -730,7 +730,8 @@ int OoT_TrickText1746Test_Run(void);
 // 7899b6a04). Body in games/oot/soh/oot_grass_names_1746_test.cpp. Return 0 on pass.
 int OoT_GrassNames1746Test_Run(void);
 // #1906 (slice of #1746): Progressive Ocarina int32_t count, Fire Arrows clear
-// cast, and debugconsole set_slot 0..2 bounds (SoH 490e13616 / upstream PR 7051).
+// cast, and a source-text check that debugconsole set_slot carries the 0..2
+// bounds check (SoH 490e13616 / upstream PR 7051).
 // Body in games/oot/soh/oot_warnings_tail_1746_test.cpp. Return 0 on pass.
 int OoT_WarningsTail1746_RunHeadless(const char* sourceDir);
 // #1556: MM's CustomMessage::AddLineBreaks places its newlines and box breaks where
@@ -4325,8 +4326,9 @@ TestResult Test_OoTGrassNames1746(void) {
     return rc == 0 ? TEST_PASS : TEST_FAIL;
 }
 
-// Progressive Ocarina int32_t count, Fire Arrows clear cast, and debugconsole
-// set_slot 0..2 bounds (SoH 490e13616 / upstream PR 7051). Same bring-up as
+// Progressive Ocarina int32_t count, Fire Arrows clear cast, and a source-text
+// check that debugconsole set_slot carries the 0..2 bounds check (the handler is
+// not called; SoH 490e13616 / upstream PR 7051). Same bring-up as
 // Test_OoTTrickText1746. Assertions in games/oot/soh/oot_warnings_tail_1746_test.cpp.
 TestResult Test_OoTWarningsTail1746(void) {
     auto ctx = CreateHarnessStyleContext();
@@ -13077,8 +13079,8 @@ const TestDescriptor gTests[] = {
       "and ParseExcludedLocationsJson match SoH 7899b6a04 (#1844)",
       Test_OoTGrassNames1746 },
     { "oot-warnings-tail-1746",
-      "OoT Progressive Ocarina int32_t count, Fire Arrows clear cast, and debugconsole set_slot 0..2 bounds match "
-      "SoH 490e13616 (#1906)",
+      "OoT Progressive Ocarina int32_t count and Fire Arrows clear cast match SoH 490e13616, and debugconsole "
+      "set_slot source carries the 0..2 bounds check (#1906)",
       Test_OoTWarningsTail1746 },
     { "mm-custom-message-line-breaks",
       "MM's AddLineBreaks wraps at spaces, makes every fourth wrap a box break, restarts the count at an explicit "
