@@ -7,6 +7,7 @@
 #include <libultraship/bridge/consolevariablebridge.h>
 #ifdef RSBS_SINGLE_EXECUTABLE
 #include "Foreign.h" // #1369: ShuffleSwimForWorld / ShuffleOcarinaButtonsForWorld
+#include "WalletChuGate.h" // #1702 C3: no starting rupees without a wallet
 #endif
 
 // Starting items is a dynamically sized list of strings, so we can't store it with the other options because it can't
@@ -157,7 +158,13 @@ void GrantStartingItems() {
         AMMO(ITEM_DEKU_NUT) = CUR_CAPACITY(UPG_DEKU_NUTS);
     }
 
+#ifdef RSBS_SINGLE_EXECUTABLE
+    // #1702 C3: Majora's Mask holds no rupees until its Child's Wallet (a started one
+    // is already given above, so it opens this).
+    if (RANDO_SAVE_OPTIONS[RO_STARTING_RUPEES] && !MM_Combo_WalletGated()) {
+#else
     if (RANDO_SAVE_OPTIONS[RO_STARTING_RUPEES]) {
+#endif
         gSaveContext.save.saveInfo.playerData.rupees = CUR_CAPACITY(UPG_WALLET);
         // Clear any accumulator from starting wallet items since rupees are set directly.
         gSaveContext.rupeeAccumulator = 0;
