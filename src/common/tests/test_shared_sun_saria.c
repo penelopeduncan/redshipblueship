@@ -397,25 +397,28 @@ TestResult SharedSunSariaRule_Run(void) {
         ComboContext_Init();
     }
 
-    // ---- (5) OFFERED since #1587 stage C; #1702's hidden bits stay hidden -------------
+    // ---- (5) OFFERED since #1587 stage C; #1702's Shared Child's Wallet since C5 -----
     // Catches: (5a) the two bits put back into RSBS_XITEM2_HIDDEN (no row drawn,
-    // Generate refusing them, MM's own row not forced); (5b) the Shared Child's
-    // Wallet rule (#1702 C2) leaving the mask with them, the own-child-wallets
-    // marker offered or (since #1702 C3, which writes it) refused, or an
-    // unallocated bit offered; (5c) the test level that keeps the old
-    // answers, and so the two Offered gates, covered losing its two bits, losing
-    // the Shared Child's Wallet rule, or refusing the marker again; (5d) the
-    // full reveal not offering both.
+    // Generate refusing them, MM's own row not forced), or anything left in the
+    // mask since #1702 C5; (5b) the Shared Child's Wallet rule (#1702 C2) hidden
+    // again on the production mask, the own-child-wallets marker offered or (since
+    // #1702 C3, which writes it) refused, or an unallocated bit offered; (5c) the
+    // test level that keeps the old song answers, and so the two Offered gates,
+    // covered losing its two bits, hiding the child wallet too, or refusing the
+    // marker again; (5d) the full reveal not offering them; (5e) the test level
+    // before #1702 C5 losing the child wallet, which keeps the Shared Child's
+    // Wallet row's isHidden and Combo_SharedChildWalletForcesRowsIn's Offered
+    // clause covered.
     {
         char names[192];
-        const uint32_t kSsrChildWallet = 0x00010000u;     // #1702 C2 sharedChildWallet, hidden until C5
+        const uint32_t kSsrChildWallet = 0x00010000u;     // #1702 C2 sharedChildWallet, offered since C5
         const uint32_t kSsrOwnChildWallets = 0x00080000u; // #1702 ownChildWallets, derived, never offered
 
         // (5a) The production mask: both offered, neither refused, each forcing its
         // own MM row only.
-        SSR_CHECK((RSBS_XITEM2_HIDDEN & kSsrBoth) == 0u && RSBS_XITEM2_HIDDEN == kSsrChildWallet,
-                  "(5a) the hidden mask is %08X, want 00010000: neither 0000C000 song inside it since #1587 stage C, "
-                  "only #1702 C2's Shared Child's Wallet still inside (the marker left at C3)",
+        SSR_CHECK((RSBS_XITEM2_HIDDEN & kSsrBoth) == 0u && RSBS_XITEM2_HIDDEN == 0u,
+                  "(5a) the hidden mask is %08X, want 0: neither 0000C000 song inside it since #1587 stage C, and "
+                  "#1702 C2's Shared Child's Wallet offered since C5 (the marker left at C3)",
                   (unsigned)RSBS_XITEM2_HIDDEN);
         for (int song = 0; song < 2; song++) {
             const SsrSong& s = kSsrSongs[song];
@@ -454,24 +457,28 @@ TestResult SharedSunSariaRule_Run(void) {
                       kSsrSongs[song].rule);
         }
 
-        // (5b) The other hidden bit stays hidden, on the production mask and on the
-        // MM reveal level (which reads the production mask): the Shared Child's
-        // Wallet is neither offered nor taken, the derived marker is never offered
-        // and (since #1702 C3, its first writer) no longer refused, and no
-        // unallocated bit is offered.
+        // (5b) On the production mask and on the MM reveal level (which reads the
+        // production mask): the Shared Child's Wallet is offered and taken since
+        // #1702 C5, the derived marker is never offered and (since #1702 C3, its
+        // first writer) not refused, and no unallocated bit is offered.
         for (int level : { RSBS_XITEM2_REVEAL_NONE, RSBS_XITEM2_REVEAL_MM_SONGS }) {
             Combo_ComboItemRules2RevealForTest(level);
             SSR_CHECK(Combo_ComboItemRule2Offered(kSsrSongs[0].bit) && Combo_ComboItemRule2Offered(kSsrSongs[1].bit),
                       "(5b) level %d: the two songs are not offered", level);
-            SSR_CHECK(!Combo_ComboItemRule2Offered(kSsrChildWallet) &&
-                          !Combo_ComboItemRule2Offered(kSsrOwnChildWallets),
-                      "(5b) level %d: #1702's Shared Child's Wallet (%d) or own-child-wallets marker (%d) is offered",
+            SSR_CHECK(Combo_ComboItemRule2Offered(kSsrChildWallet) && !Combo_ComboItemRule2Offered(kSsrOwnChildWallets),
+                      "(5b) level %d: #1702's Shared Child's Wallet is not offered (%d, want 1 since C5) or the "
+                      "own-child-wallets marker is (%d)",
                       level, Combo_ComboItemRule2Offered(kSsrChildWallet) ? 1 : 0,
                       Combo_ComboItemRule2Offered(kSsrOwnChildWallets) ? 1 : 0);
             uint32_t refused = Combo_ComboItemRules2Refused(kSsrBoth | kSsrChildWallet, names, sizeof(names));
-            SSR_CHECK(refused == kSsrChildWallet && strcmp(names, "sharedChildWallet") == 0,
-                      "(5b) level %d: songs + child wallet refused %08X ('%s'), want 00010000 'sharedChildWallet'",
-                      level, (unsigned)refused, names);
+            SSR_CHECK(refused == 0u && names[0] == '\0',
+                      "(5b) level %d: songs + child wallet refused %08X ('%s'), want 0 since #1702 C5", level,
+                      (unsigned)refused, names);
+            SSR_CHECK(Combo_SharedChildWalletForcesRowsIn(kSsrChildWallet) &&
+                          !Combo_SharedChildWalletForcesRowsIn(kSsrBoth),
+                      "(5b) level %d: the Shared Child's Wallet word does not force the Shuffle Child's Wallet rows, "
+                      "or the songs' word does (#1702 C5)",
+                      level);
             refused = Combo_ComboItemRules2Refused(kSsrOwnChildWallets, names, sizeof(names));
             SSR_CHECK(refused == 0u && names[0] == '\0',
                       "(5b) level %d: the own-child-wallets marker refused %08X ('%s'), want 0: #1702 C3 writes it",
@@ -505,15 +512,29 @@ TestResult SharedSunSariaRule_Run(void) {
         SSR_CHECK(Combo_ComboItemRules2Refused(kSsrBoth, names, sizeof(names)) == kSsrBoth &&
                       strcmp(names, "sharedSongSun, sharedSongSarias") == 0,
                   "(5c) both rules were refused as '%s' at the pre-stage-C level", names);
-        // Since #1702 C3 only the Shared Child's Wallet rule is hidden with them:
-        // the own-child-wallets marker, written by C3, is not refused here either.
-        SSR_CHECK(!Combo_ComboItemRule2Offered(kSsrChildWallet) &&
-                      Combo_ComboItemRules2Refused(kSsrChildWallet | kSsrOwnChildWallets, names, sizeof(names)) ==
-                          kSsrChildWallet &&
-                      strcmp(names, "sharedChildWallet") == 0,
-                  "(5c) the pre-stage-C level does not hide #1702's Shared Child's Wallet too, or refuses the "
-                  "own-child-wallets marker ('%s'; want only 'sharedChildWallet')",
+        // Since #1702 C5 nothing else is hidden with them: the Shared Child's Wallet
+        // (its own level, (5e)) and the own-child-wallets marker are not refused.
+        SSR_CHECK(Combo_ComboItemRule2Offered(kSsrChildWallet) &&
+                      Combo_ComboItemRules2Refused(kSsrChildWallet | kSsrOwnChildWallets, names, sizeof(names)) == 0u &&
+                      names[0] == '\0',
+                  "(5c) the songs' test level hides #1702's Shared Child's Wallet too, or refuses the "
+                  "own-child-wallets marker ('%s'; want nothing since #1702 C5)",
                   names);
+
+        // (5e) The mask before #1702 C5 (TEST ONLY): the Shared Child's Wallet hidden
+        // and refused by name, its forcing predicate off, the two songs offered.
+        Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_CHILD_WALLET_HIDDEN);
+        {
+            const uint32_t refused = Combo_ComboItemRules2Refused(kSsrChildWallet, names, sizeof(names));
+            SSR_CHECK(
+                !Combo_ComboItemRule2Offered(kSsrChildWallet) && refused == kSsrChildWallet &&
+                    strcmp(names, "sharedChildWallet") == 0 && !Combo_SharedChildWalletForcesRowsIn(kSsrChildWallet) &&
+                    Combo_ComboItemRule2Offered(kSsrSongs[0].bit) && Combo_ComboItemRule2Offered(kSsrSongs[1].bit),
+                "(5e) the pre-C5 level: child wallet offered %d, refused %08X ('%s'; want 00010000 "
+                "'sharedChildWallet'), forcing %d (want 0), or a song hidden",
+                Combo_ComboItemRule2Offered(kSsrChildWallet) ? 1 : 0, (unsigned)refused, names,
+                Combo_SharedChildWalletForcesRowsIn(kSsrChildWallet) ? 1 : 0);
+        }
 
         // (5d) The full reveal offers both songs and the Shared Child's Wallet; the
         // derived marker never.

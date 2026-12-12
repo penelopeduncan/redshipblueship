@@ -408,8 +408,8 @@ void GeneratePools(RandoSaveInfo& saveInfo, std::vector<RandoCheckId>& checkPool
     // Wallet (OoTMM's three SHARED_WALLET), so both games name the wallet kind by one
     // id and the trim keeps three for the pair, credited both ways.
     if (Rando::Foreign::ShuffleChildWalletForWorld(saveInfo.randoSaveOptions)) {
-        itemPool.push_back(Combo_ComboCrossItemRule2(RSBS_XITEM2_SHARED_CHILD_WALLET) ? RI_PROGRESSIVE_WALLET
-                                                                                      : RI_WALLET_CHILD);
+        const bool rsbsSharedChildWallet = Combo_ComboCrossItemRule2(RSBS_XITEM2_SHARED_CHILD_WALLET);
+        itemPool.push_back(rsbsSharedChildWallet ? RI_PROGRESSIVE_WALLET : RI_WALLET_CHILD);
     }
 #endif
 

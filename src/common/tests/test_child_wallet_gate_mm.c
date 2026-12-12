@@ -31,7 +31,12 @@
  *   (f) CAN_AFFORD: price 0 free, any other price needs the wallet;
  *   (i) the pickup step: in a split file where OoT shuffles its own Child's
  *       Wallet an OoT wallet found in Termina crosses;
- *   (j) the source anchors, searched inside the function each names.
+ *   (j) the source anchors, searched inside the function each names (#1702 C5
+ *       adds the shared pool's third Progressive Wallet, the first-wallet convert,
+ *       both pickup shims' possession credit and OoT's forced shuffle);
+ *   (k) #1702 C5: under the Shared Child's Wallet rule MM's first Progressive
+ *       Wallet is its Child's Wallet (OoTMM's progressive.c); once held the next is
+ *       the Adult's; a split file and a released file keep the Adult's first.
  *
  * And the rando row mm-child-wallet-world (MMChildWalletWorld_Run, one paired
  * generation, shared-lens-bag's bring-up): with MM's option on the pair is
@@ -479,6 +484,35 @@ TestResult MMChildWalletGate_Run(void) {
                    splitMM ? 1 : 0, mmOnlyOoT ? 1 : 0, releasedOoT ? 1 : 0);
     }
 
+    // ---- (k) #1702 C5: the first wallet under the Shared Child's Wallet rule -------------
+    // Catches: the ConvertItem branch dropped (the rule's first copy reads the Adult's
+    // Wallet: a tier step before the possession), its gate term dropped (the held file's
+    // next copy reads the Child's again), and the branch reading anything but the rule
+    // bit (the split file and the released file read the Child's).
+    {
+        CwgdFreeze(false, kRule);
+        MM_CwgTest_ArmLive(1, 0, 0, 1);
+        const int ruleFirst = MM_CwgTest_Convert(kProgressive);
+        MM_CwgTest_GiveRando(kChild);
+        const int ruleHeld = MM_CwgTest_Held();
+        const int ruleNext = MM_CwgTest_Convert(kProgressive);
+        CwgdFreeze(true, kMarker);
+        MM_CwgTest_ArmLive(1, 1, 0, 1);
+        const int splitFirst = MM_CwgTest_Convert(kProgressive);
+        CwgdFreeze(true, 0u);
+        MM_CwgTest_ArmLive(1, 0, 0, 1);
+        const int releasedFirst = MM_CwgTest_Convert(kProgressive);
+        printf("[TEST] (k) rule: first Progressive Wallet %d (Child's %d), held %d, next %d (Adult's %d); split file "
+               "%d, released file %d\n",
+               ruleFirst, kChild, ruleHeld, ruleNext, kAdult, splitFirst, releasedFirst);
+        CWGD_CHECK(ruleFirst == kChild && ruleHeld == 1 && ruleNext == kAdult,
+                   "(k) under the rule the first wallet is %d (want the Child's %d), held %d, the next %d (want %d)",
+                   ruleFirst, kChild, ruleHeld, ruleNext, kAdult);
+        CWGD_CHECK(splitFirst == kAdult && releasedFirst == kAdult,
+                   "(k) the split file's first wallet %d and the released file's %d must stay the Adult's %d",
+                   splitFirst, releasedFirst, kAdult);
+    }
+
     // ---- (j) The source anchors -----------------------------------------------------------
     // Each call site the ROM-free legs cannot reach, searched inside its own function.
     {
@@ -543,9 +577,40 @@ TestResult MMChildWalletGate_Run(void) {
         CWGD_CHECK(CwgdBefore(CwgdBody(engine, "extern \"C\" int MM_ComboLogic_ApplyShippedProfile(void) {"),
                               "MM_Combo_ApplyChildWalletBirth();", "Rando::GrantStartingItems();"),
                    "the measured profile skips the birth");
-        CWGD_CHECK(CwgdBefore(pools, "Rando::Foreign::ShuffleChildWalletForWorld(saveInfo.randoSaveOptions)",
-                              "itemPool.push_back(RI_WALLET_CHILD);"),
-                   "GeneratePools does not pool MM's Child's Wallet under its predicate");
+        CWGD_CHECK(
+            CwgdBefore(pools, "Rando::Foreign::ShuffleChildWalletForWorld(saveInfo.randoSaveOptions)",
+                       "itemPool.push_back(rsbsSharedChildWallet ? RI_PROGRESSIVE_WALLET : RI_WALLET_CHILD);") &&
+                CwgdBefore(pools,
+                           "const bool rsbsSharedChildWallet = "
+                           "Combo_ComboCrossItemRule2(RSBS_XITEM2_SHARED_CHILD_WALLET);",
+                           "itemPool.push_back(rsbsSharedChildWallet ? RI_PROGRESSIVE_WALLET : RI_WALLET_CHILD);"),
+            "GeneratePools does not pool MM's Child's Wallet under its predicate (a third Progressive Wallet "
+            "under the Shared Child's Wallet rule, #1702 C5)");
+        // #1702 C5: the first-wallet convert, both shims' possession credit, OoT's forced shuffle.
+        const std::string convert = CwgdReadSource("games/mm/2s2h/Rando/ConvertItem.cpp");
+        const std::string ootExports = CwgdReadSource("games/oot/soh/GameExports_SingleExe.cpp");
+        CWGD_CHECK(
+            CwgdBefore(CwgdBetween(convert, "case RI_PROGRESSIVE_WALLET:", "return RI_WALLET_ADULT;"),
+                       "if (Combo_ComboCrossItemRule2(RSBS_XITEM2_SHARED_CHILD_WALLET) && MM_Combo_WalletGated()) {",
+                       "return RI_WALLET_CHILD;"),
+            "ConvertItem does not make the rule's first Progressive Wallet the Child's Wallet");
+        CWGD_CHECK(CwgdBefore(CwgdBody(exports, "extern \"C\" int MM_CreditSharedPickup(const SharedItem* item) {"),
+                              "if (Combo_SharedPossessionCreditAtPickup(GAME_MM, item, kind)) {",
+                              "MM_Combo_GiveChildWallet();"),
+                   "MM_CreditSharedPickup does not give the pair's Child's Wallet at the possession pickup");
+        CWGD_CHECK(CwgdBefore(CwgdBody(ootExports, "extern \"C\" int OoT_CreditSharedPickup(const SharedItem* item) {"),
+                              "if (Combo_SharedPossessionCreditAtPickup(GAME_OOT, item, kind)) {",
+                              "OoT_GiveSharedChildWalletPossession();"),
+                   "OoT_CreditSharedPickup does not give the pair's Child's Wallet at the possession pickup");
+        const std::string initC5 = CwgdBetween(gen, "int Playthrough_Init(", "int Playthrough_Repeat(");
+        CWGD_CHECK(CwgdBefore(initC5,
+                              "if (Combo_SharedChildWalletForcesRows() && "
+                              "ctx->GetOption(RSK_SHUFFLE_CHILD_WALLET).Is(RO_GENERIC_OFF)) {",
+                              "ctx->GetOption(RSK_STARTING_WALLET).Set(0);") &&
+                       CwgdBefore(initC5, "ctx->GetOption(RSK_STARTING_WALLET).Set(0);",
+                                  "std::string settingsStr = FoldSettingsString(ctx);"),
+                   "Playthrough_Init does not force OoT's Shuffle Child's Wallet on (start zeroed) before the "
+                   "settings string under the Shared Child's Wallet rule");
         const std::string init = CwgdBetween(gen, "int Playthrough_Init(", "int Playthrough_Repeat(");
         CWGD_CHECK(CwgdBefore(init, "Combo_OwnChildWalletsMarkerFor(rsbsItemRules2,",
                               "Combo_FreezeComboSettingsEx2(&comboSettings, &comboItemRules, rsbsFrozenRules2);"),
