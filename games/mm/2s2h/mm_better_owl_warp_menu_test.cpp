@@ -13,6 +13,8 @@
  *   3. VB_OWL_WARP_MENU_USE_LINEAR_CURSOR hook over calloc'd stand-in PlayState: off leaves true and cursor untouched;
  *      on flips true -> false, moves cursor to ZORA_CAPE, updates cursorSlot/cursorColorSet/cursorShrinkRate; on with
  *      false keeps false and cursor untouched; on with null MM_gPlayState keeps true (guard).
+ *   4. KaleidoScope_UpdateWorldMapCursor in PAUSE_STATE_OWL_WARP_SELECT (the z_kaleido_map.c VB wrap): key off takes
+ *      the linear branch (Clock Town left -> Snowhead); key on routes through the hook (Clock Town left -> Zora Cape).
  *   Note: HandleBetterOwlWarpMenuNavigation calls Audio_PlaySfx(NA_SE_SY_CURSOR), which only queues a request in a
  *   256-entry static ring (games/mm/src/audio/sfx.c:36, :126-149), so it is safe in a ROM-free row.
  */
@@ -258,6 +260,44 @@ int BowRunLeg3(PlayState* play) {
     return 0;
 }
 
+// Leg 4: drive the real call site, KaleidoScope_UpdateWorldMapCursor (z_kaleido_map.c), in
+// PAUSE_STATE_OWL_WARP_SELECT. With Mirrored World off and state != PAUSE_STATE_MAIN the first branch short-circuits
+// before PauseOwlWarp_IsOwlWarpEnabled, so control reaches the VB_OWL_WARP_MENU_USE_LINEAR_CURSOR wrap. Key off: the
+// linear branch walks left from Clock Town to the next unlocked point, Snowhead. Key on: the hook moves the cursor to
+// Zora Cape and the linear branch is skipped. Neither path calls MM_KaleidoScope_MoveCursorToSpecialPos.
+int BowRunLeg4(PlayState* play) {
+    CVarClear(kBowMirrorCVar);
+    MM_gPlayState = play;
+    PauseContext* pauseCtx = &play->pauseCtx;
+    BowSetLeg1Points(pauseCtx, false);
+    pauseCtx->state = PAUSE_STATE_OWL_WARP_SELECT;
+    pauseCtx->pageIndex = PAUSE_MAP;
+    pauseCtx->cursorSpecialPos = 0;
+
+    BowClearHookKey();
+    pauseCtx->cursorPoint[PAUSE_WORLD_MAP] = OWL_WARP_CLOCK_TOWN;
+    pauseCtx->stickAdjX = -31;
+    pauseCtx->stickAdjY = 0;
+    KaleidoScope_UpdateWorldMapCursor(play);
+    BOW_ASSERT(pauseCtx->cursorPoint[PAUSE_WORLD_MAP] == OWL_WARP_SNOWHEAD, 50,
+               "Leg 4 key off: linear owl-warp cursor did not step left from Clock Town to Snowhead");
+    BOW_ASSERT(pauseCtx->cursorSlot[PAUSE_MAP] == 31 + OWL_WARP_SNOWHEAD, 51,
+               "Leg 4 key off: cursorSlot[PAUSE_MAP] not updated by the linear branch");
+
+    BowDriveHookKey(1);
+    pauseCtx->cursorPoint[PAUSE_WORLD_MAP] = OWL_WARP_CLOCK_TOWN;
+    pauseCtx->stickAdjX = -31;
+    pauseCtx->stickAdjY = 0;
+    KaleidoScope_UpdateWorldMapCursor(play);
+    BOW_ASSERT(pauseCtx->cursorPoint[PAUSE_WORLD_MAP] == OWL_WARP_ZORA_CAPE, 52,
+               "Leg 4 key on: UpdateWorldMapCursor did not route through the Better Owl Warp hook to Zora Cape");
+    BOW_ASSERT(pauseCtx->cursorSlot[PAUSE_MAP] == 31 + OWL_WARP_ZORA_CAPE, 53,
+               "Leg 4 key on: cursorSlot[PAUSE_MAP] not Zora Cape's");
+
+    pauseCtx->state = PAUSE_STATE_OFF;
+    return 0;
+}
+
 } // namespace
 
 extern "C" int MM_BetterOwlWarpMenu_RunHeadless(void) {
@@ -280,6 +320,9 @@ extern "C" int MM_BetterOwlWarpMenu_RunHeadless(void) {
         }
         if (rc == 0) {
             rc = BowRunLeg3(play);
+        }
+        if (rc == 0) {
+            rc = BowRunLeg4(play);
         }
     } else {
         printf("[TEST] FAIL(1): mm-better-owl-warp-menu: could not allocate stand-in PlayState\n");
