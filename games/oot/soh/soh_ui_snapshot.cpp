@@ -2818,8 +2818,14 @@ void Session::BuildPageList() {
                 // name in the first state, as the lens.
                 // shared-sun, shared-saria: #1587 stage C's Shared Sun's Song and
                 // Shared Saria's Song checkboxes and their tooltips, by row name.
-                p.hovers = { "direction", "goal", "kokiri-sword", "shields",      "lens",       "ocarina-buttons",
-                             "bottles",   "swim", "shared-sun",   "shared-saria", "frozen-goal" };
+                // bomb-bags, bombchu: #1702 C6's Shared Bomb Bags and Shared Bombchu
+                // checkboxes and their tooltips, by row name (unpaired, Shared Bombchu
+                // shows its disabled reason).
+                p.hovers = { "direction",       "goal",    "kokiri-sword", "shields",    "lens",
+                             "ocarina-buttons", "bottles", "swim",         "shared-sun", "shared-saria",
+                             "bomb-bags",       "bombchu", "frozen-goal" };
+                p.hoverRows["bomb-bags"] = std::string(Combo_ComboSettingSharedMarker()) + " Shared Bomb Bags";
+                p.hoverRows["bombchu"] = std::string(Combo_ComboSettingSharedMarker()) + " Shared Bombchu";
                 p.hoverRows["lens"] = std::string(Combo_ComboSettingSharedMarker()) + " Shared Lens of Truth";
                 p.hoverRows["swim"] = std::string(Combo_ComboSettingSharedMarker()) + " Shared Swim";
                 p.hoverRows["shared-sun"] = std::string(Combo_ComboSettingSharedMarker()) + " Shared Sun's Song";
@@ -2918,9 +2924,11 @@ void Session::BuildPageList() {
                         continue;
                     }
                     const std::string name = d->name;
-                    const char* hover = name == "RO_SHUFFLE_OCARINA" ? "shuffle-ocarina-row"
-                                        : name == "MOON_CRASH"       ? "moon-crash-row"
-                                                                     : nullptr;
+                    // #1702 C3: Shuffle Child's Wallet, the row below Shuffle Ocarina Buttons.
+                    const char* hover = name == "RO_SHUFFLE_OCARINA"        ? "shuffle-ocarina-row"
+                                        : name == "RO_SHUFFLE_CHILD_WALLET" ? "shuffle-child-wallet-row"
+                                        : name == "MOON_CRASH"              ? "moon-crash-row"
+                                                                            : nullptr;
                     if (hover != nullptr) {
                         p.hovers.push_back(hover);
                         p.hoverRows[hover] = rowName(d);

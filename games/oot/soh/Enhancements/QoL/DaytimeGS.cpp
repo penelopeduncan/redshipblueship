@@ -55,8 +55,7 @@ static void OnSpawnNighttimeGoldSkulltula() {
             dayTimeGS.room == OoT_gPlayState->roomCtx.curRoom.num) {
             for (const auto& actorEntry : dayTimeGS.actorEntries) {
                 OoT_Actor_Spawn(&OoT_gPlayState->actorCtx, OoT_gPlayState, actorEntry.id, actorEntry.pos.x, actorEntry.pos.y,
-                            actorEntry.pos.z, actorEntry.rot.x, actorEntry.rot.y, actorEntry.rot.z, actorEntry.params,
-                            false);
+                            actorEntry.pos.z, actorEntry.rot.x, actorEntry.rot.y, actorEntry.rot.z, actorEntry.params);
             }
         }
     }

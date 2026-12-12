@@ -37,7 +37,9 @@
  * calls z_message.c makes).
  *  Shared (the record frozen with RSBS_XITEM2_SHARED_SONG_SARIAS):
  *   1. the fanfare fix holds: sOcarinaSongFanfares[OCARINA_SONG_SARIAS] is
- *      NA_BGM_SARIAS_SONG (2Ship's fix, kept; #1587 question 2 is open);
+ *      NA_BGM_SARIAS_SONG (2Ship's table entry, kept; under the rule stage S's
+ *      z_message.c guard skips the fanfare itself, which the
+ *      mm-saria-song-played-text row anchors);
  *   2. VB_SONG_AVAILABLE_TO_PLAY for Saria's Song answers true;
  *   3. VB_MSG_CAPTURE_MSGMODE_TEXT_DONE in OCARINA_MODE_PROCESS_RESTRICTED_SONG
  *      answers false and leaves ocarinaMode alone. RED when its early return is
@@ -46,7 +48,13 @@
  *   4. VB_MSG_CAPTURE_MSGMODE_TEXT_CLOSING_OCARINA_ACTION after Saria's Song
  *      answers false and leaves ocarinaMode alone. RED when its early return is
  *      removed: the hook then starts 0x1B95 on the stand-in state, which can fault
- *      instead of failing cleanly (the only way to reach that line);
+ *      instead of failing cleanly (the only way to reach that line). Stage S's
+ *      music: through a recording sink (MM_SariasSongMM_SetSubBgmSinkForTest, so
+ *      the real Audio_PlaySubBgm never runs here), exactly one sub-BGM call, with
+ *      NA_BGM_SARIAS_SONG (0x3E; OoTMM mm/ocarina.c:506-507). RED when the
+ *      [RSBS #1587 S] call is removed or plays another sequence;
+ *   4b. the same hook under the rule after another song (the Sonata) answers false
+ *      and makes no sub-BGM call. RED when the call loses its Saria's Song guard;
  *   5. 0x1B95 opened after leg 2 (2Ship's state 1) keeps the ROM text: load stays
  *      true and no message is written. RED when the OnOpenText early return is
  *      removed (2Ship's prompt loads);
@@ -57,7 +65,8 @@
  *  paths are never driven: they call the message code.
  *
  * CLEANUP (pass and fail): the SaveContext image, gComboCtx, MM_gPlayState,
- * MM_sLastPlayedSong and sOcarinaSongFanfares[OCARINA_SONG_SARIAS] are put back and
+ * MM_sLastPlayedSong and sOcarinaSongFanfares[OCARINA_SONG_SARIAS] are put back, the
+ * sub-BGM sink is disarmed (back to Audio_PlaySubBgm), and
  * SariasSongHint() is re-run under the restored save, so the row is order-free but
  * for registering hooks while it runs (it sits after mm-registrar-coverage).
  */
@@ -103,9 +112,19 @@ extern "C" {
 #include <z64ocarina.h>
 extern s16 sOcarinaSongFanfares[17];
 extern s16 MM_sLastPlayedSong;
+// games/mm/2s2h/Rando/MiscBehavior/SariasSongHint.cpp (#1587 S): NULL restores Audio_PlaySubBgm.
+void MM_SariasSongMM_SetSubBgmSinkForTest(void (*sink)(u16));
 }
 
 namespace {
+
+// #1587 S: the sub-BGM calls SariasSongHint's TEXT_CLOSING hook made (leg 4, 4b).
+int sMssSubBgmCalls;
+u16 sMssSubBgmLast;
+void MssSubBgmSink(u16 id) {
+    sMssSubBgmCalls++;
+    sMssSubBgmLast = id;
+}
 
 int MssFail(const char* row, int code, const char* msg) {
     printf("[TEST] FAIL(%d): %s: %s\n", code, row, msg);
@@ -211,11 +230,30 @@ int MssRunSariaLegs(PlayState* play) {
     }
     MM_sLastPlayedSong = OCARINA_SONG_SARIAS;
     play->msgCtx.ocarinaMode = OCARINA_MODE_EVENT;
+    sMssSubBgmCalls = 0;
+    sMssSubBgmLast = 0;
+    MM_SariasSongMM_SetSubBgmSinkForTest(MssSubBgmSink);
     if (MM_GameHooks_ExecuteVBShould(VB_MSG_CAPTURE_MSGMODE_TEXT_CLOSING_OCARINA_ACTION, false) ||
         play->msgCtx.ocarinaMode != OCARINA_MODE_EVENT) {
         return MssFail(kRow, 24,
                        "(4) closing a shared Saria's Song was redirected to 2Ship's prompt (its [RSBS #1587] early "
                        "return is missing)");
+    }
+    if (sMssSubBgmCalls != 1 || sMssSubBgmLast != NA_BGM_SARIAS_SONG) {
+        printf("[TEST] mm-shared-saria-hooks (4) sub-BGM calls %d, last 0x%04X (want 1, 0x%04X)\n", sMssSubBgmCalls,
+               (unsigned)sMssSubBgmLast, (unsigned)NA_BGM_SARIAS_SONG);
+        return MssFail(kRow, 29,
+                       "(4) closing a shared Saria's Song's text did not start its tune as sub-BGM exactly once (the "
+                       "[RSBS #1587 S] call in SariasSongHint.cpp is missing or plays another sequence)");
+    }
+    MM_sLastPlayedSong = OCARINA_SONG_SONATA;
+    play->msgCtx.ocarinaMode = OCARINA_MODE_EVENT;
+    sMssSubBgmCalls = 0;
+    if (MM_GameHooks_ExecuteVBShould(VB_MSG_CAPTURE_MSGMODE_TEXT_CLOSING_OCARINA_ACTION, false) ||
+        play->msgCtx.ocarinaMode != OCARINA_MODE_EVENT || sMssSubBgmCalls != 0) {
+        return MssFail(kRow, 30,
+                       "(4b) under the shared rule, closing another song's text was captured or started Saria's "
+                       "tune (the [RSBS #1587 S] call lost its MM_sLastPlayedSong guard)");
     }
     play->msgCtx.msgLength = 0;
     u16 textId = 0x1B95;
@@ -299,6 +337,8 @@ extern "C" int MM_SharedSariaHooks_RunHeadless(void) {
     // ---- cleanup (pass and fail) ------------------------------------------------
     memcpy(&gSaveContext, saved.get(), sizeof(gSaveContext));
     memcpy(&gComboCtx, savedCombo.get(), sizeof(ComboContext));
+    // #1587 S: the sub-BGM sink back to Audio_PlaySubBgm.
+    MM_SariasSongMM_SetSubBgmSinkForTest(nullptr);
     Rando::MiscBehavior::SariasSongHint(); // re-armed (or disarmed) under the restored save
     sOcarinaSongFanfares[OCARINA_SONG_SARIAS] = savedFanfare;
     MM_sLastPlayedSong = savedLastSong;
@@ -307,8 +347,8 @@ extern "C" int MM_SharedSariaHooks_RunHeadless(void) {
     if (rc != 0) {
         return rc;
     }
-    printf("[TEST] mm-shared-saria-hooks: PASS (shared: fanfare fix, playable, no prompt, no redirect, ROM text, "
-           "kept; unshared: 2Ship's prompt)\n");
+    printf("[TEST] mm-shared-saria-hooks: PASS (shared: fanfare fix, playable, no prompt, no redirect, music, ROM "
+           "text, kept; unshared: 2Ship's prompt)\n");
     return 0;
 }
 

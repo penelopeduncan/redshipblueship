@@ -133,6 +133,9 @@ extern "C" int MM_ItemAdapter_TestAuthorSave(void* buf, size_t size, int variant
 // 2 on in a file that is not a randomizer file; heldMask bit i = the i-th
 // button of A, C-Down, C-Right, C-Left, C-Up).
 extern "C" int MM_ItemAdapter_TestAuthorOcarinaButtons(void* buf, size_t size, int mode, unsigned heldMask);
+// #1702 C3: a randomizer save under MM's own Shuffle Child's Wallet, no wallet
+// tier, the Child's Wallet `found` or not (see the seam).
+extern "C" int MM_ItemAdapter_TestAuthorChildWallet(void* buf, size_t size, int found);
 // #1140: the variant-0 MM save with tokens, stray fairies, keys, dungeon items,
 // heart pieces, souls, owls, half-days and swim authored (see the seam), as a
 // randomizer file (`rando` 1) or a vanilla one; `options` bits 0-5 switch the
@@ -443,6 +446,26 @@ static int CivMMLegs(const ComboItemOps* ops, const ComboItemOps* ootOps) {
     // The alignof contract: a misaligned image is refused, never read.
     CIV_ASSERT(!ops->rowAt(shadow.data() + 1, 0, &row));
     CIV_ASSERT(!ops->hasSave(shadow.data() + 1));
+
+    // #1702 C3: the wallet row under MM's own Shuffle Child's Wallet is derived
+    // from the shadow handed to it, never from the global save (which holds OoT's
+    // bytes while OoT runs, or nothing like this file in this tier). Gated: the
+    // Child's Wallet, not held, a capacity of 0; found: held, 99. A row that read
+    // the global (option off there) names the Adult's Wallet with a capacity of 99.
+    {
+        std::vector<uint8_t> cwShadow((size_t)MM_SAVE_CONTEXT_SIZE, 0);
+        for (int found = 0; found < 2; found++) {
+            CIV_ASSERT(MM_ItemAdapter_TestAuthorChildWallet(cwShadow.data(), cwShadow.size(), found) == 1);
+            Context_UpdateShadowCopy(GAME_MM, cwShadow.data(), cwShadow.size());
+            const bool named = CivFindRow((uint8_t)GAME_MM, "Child's Wallet", &row);
+            printf("[TEST] combo-item-view: MM shadow under its own Shuffle Child's Wallet, found %d: Child's Wallet "
+                   "row %d have=%d max=%d\n",
+                   found, named ? 1 : 0, named ? (int)row.have : -1, named ? row.max : -1);
+            CIV_ASSERT(named);
+            CIV_ASSERT(row.have == (found != 0) && row.max == (found != 0 ? 99 : 0));
+        }
+        Context_UpdateShadowCopy(GAME_MM, shadowAuthored.data(), shadowAuthored.size());
+    }
 
     // Under GAME_MM with the PRODUCTION live source: no MM play state in this
     // tier, so it answers NULL and the view shows the shadow, STALE.
@@ -1631,14 +1654,26 @@ static int CivSharedGrantBlockedLegs(const ComboItemOps* ootOps, const ComboItem
     // registrar, and it asks about OoT's save only while OoT is the running game.
     const ComboItemGrantBlockedFn production = Combo_Item_GetGrantBlocked((uint8_t)GAME_OOT);
     CIV_ASSERT(production != NULL);
-    CIV_ASSERT(Combo_Item_GetGrantBlocked((uint8_t)GAME_MM) == NULL);
+    // #1702 C3: MM registers its own answer too (the rupees while its Child's Wallet
+    // gate holds; MMChildWalletGate (d') pins it). It never answers for sticks, nor
+    // for the rupees while OoT runs. The body below models OoT's gate alone, so
+    // MM's answer is un-registered for it and put back after.
+    const ComboItemGrantBlockedFn mmProduction = Combo_Item_GetGrantBlocked((uint8_t)GAME_MM);
+    CIV_ASSERT(mmProduction != NULL);
     const GameId priorGame = Context_GetCurrentGame();
     Context_SetCurrentGame(GAME_MM);
     const bool productionBlocked = production((uint8_t)RSBS_SHARED_RES_STICK_COUNT);
+    const bool mmSticksBlocked = mmProduction((uint8_t)RSBS_SHARED_RES_STICK_COUNT);
+    Context_SetCurrentGame(GAME_OOT);
+    const bool mmRupeesUnderOoT = mmProduction((uint8_t)RSBS_SHARED_RES_RUPEES);
     Context_SetCurrentGame(priorGame);
     CIV_ASSERT(!productionBlocked);
+    CIV_ASSERT(!mmSticksBlocked);
+    CIV_ASSERT(!mmRupeesUnderOoT);
 
+    Combo_Item_RegisterGrantBlocked((uint8_t)GAME_MM, NULL);
     int result = CivSharedGrantBlockedLegsBody(ootOps, mmOps);
+    Combo_Item_RegisterGrantBlocked((uint8_t)GAME_MM, mmProduction);
     Combo_Item_RegisterGrantBlocked((uint8_t)GAME_OOT, production);
     // #1702 C0: OoT's production rupee answer over its real save, the save put
     // back on every exit before anything else is restored.

@@ -166,6 +166,7 @@ const RandoOptionId kAppendedOptions[] = {
     RO_HOOKSHOT_ANYWHERE,
     RO_HINTS_SONG_OF_SOARING,
     RO_HINTS_BANK_SIGN,
+    RO_SHUFFLE_CHILD_WALLET, // #1702 C3
 };
 
 /** The five options and MM's host pool (with its cached groups) as the row found
@@ -600,16 +601,17 @@ extern "C" int MM_PlacementConfinement_RunHeadless(void) {
         // world hashes the strings it hashed before the option existed (the
         // positional part never sees an appended option, checked above), so its
         // digest is the base's. Both strings at 0 are the all-zero ones verbatim.
-        {
-            const char* name = Rando::StaticData::Options[RO_SHUFFLE_OCARINA].name;
+        // #1702 C3: RO_SHUFFLE_CHILD_WALLET the same way.
+        for (const RandoOptionId yesNo : { RO_SHUFFLE_OCARINA, RO_SHUFFLE_CHILD_WALLET }) {
+            const char* name = Rando::StaticData::Options[yesNo].name;
             std::vector<uint32_t> off(RO_MAX, 0u);
-            off[RO_SHUFFLE_OCARINA] = RO_GENERIC_NO;
+            off[yesNo] = RO_GENERIC_NO;
             MPC_CHECK(Rando::Foreign::TestFoldOptionsString(off.data()) == base &&
                           Rando::Foreign::TestFoldIdentityString(off.data()) == baseIdentity &&
                           baseIdentity.find(name) == std::string::npos,
                       "(e) %s=0 changed a fold string: every option-off world's identity would move", name);
             std::vector<uint32_t> on(RO_MAX, 0u);
-            on[RO_SHUFFLE_OCARINA] = RO_GENERIC_YES;
+            on[yesNo] = RO_GENERIC_YES;
             const std::string term = std::string("|") + name + ":1";
             const std::string seed = Rando::Foreign::TestFoldOptionsString(on.data());
             const std::string identity = Rando::Foreign::TestFoldIdentityString(on.data());

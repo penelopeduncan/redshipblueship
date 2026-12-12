@@ -24,7 +24,7 @@ static void SpawnIvan() {
 
     PosRot& world = player->actor.world;
     OoT_Actor_Spawn(&OoT_gPlayState->actorCtx, OoT_gPlayState, gEnPartnerId, world.pos.x,
-                    world.pos.y + OoT_Player_GetHeight(player) + 5.0f, world.pos.z, 0, world.rot.y, 0, 1, true);
+                    world.pos.y + OoT_Player_GetHeight(player) + 5.0f, world.pos.z, 0, world.rot.y, 0, 1);
 }
 
 static void KillIvan() {

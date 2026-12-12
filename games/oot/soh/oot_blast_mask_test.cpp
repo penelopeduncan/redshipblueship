@@ -520,12 +520,12 @@ static bool Bm1615ActorInCat(PlayState* play, int cat, const Actor* target) {
 }
 
 static EnKusa* Bm1615SpawnKusa(f32 x, f32 y, f32 z, s16 params) {
-    return (EnKusa*)OoT_Actor_Spawn(&sBm1615Play.actorCtx, &sBm1615Play, ACTOR_EN_KUSA, x, y, z, 0, 0, 0, params, 0);
+    return (EnKusa*)OoT_Actor_Spawn(&sBm1615Play.actorCtx, &sBm1615Play, ACTOR_EN_KUSA, x, y, z, 0, 0, 0, params);
 }
 
 static ObjTsubo* Bm1615SpawnPot(f32 x, f32 y, f32 z) {
     ActorContext* ctx = &sBm1615Play.actorCtx;
-    return (ObjTsubo*)OoT_Actor_Spawn(ctx, &sBm1615Play, ACTOR_OBJ_TSUBO, x, y, z, 0, 0, 0, 0x001F, 0);
+    return (ObjTsubo*)OoT_Actor_Spawn(ctx, &sBm1615Play, ACTOR_OBJ_TSUBO, x, y, z, 0, 0, 0, 0x001F);
 }
 
 static void Bm1615RunShrubLeg(std::vector<uint8_t>& thaBuf) {

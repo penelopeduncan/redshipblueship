@@ -201,6 +201,16 @@ RSBS_CTX_STATIC_ASSERT(RSBS_SHARED_RES_KIND_COUNT - 2u <= RSBS_SHARED_RESOURCE_T
 bool Combo_SharedResourceKindArmed(uint8_t kind);
 
 /**
+ * Whether Majora's Mask's Song of Time keeps the count of @p countKind
+ * (#1702 C6). A count the world shares (its kind armed) is kept, as the shared
+ * counts always were; a count each game keeps for itself (Shared Bomb Bags or
+ * Shared Bombchu off) is MM's own and is wiped as vanilla and OoTMM wipe it
+ * (OoTMM packages/generator/src/mm/save.c:70-84), unless the world's frozen
+ * Keep Items on Cycle Reset (@p keepItemsReset, #1175) keeps it.
+ */
+bool Combo_SharedResourceCycleKeepsCount(uint8_t countKind, bool keepItemsReset);
+
+/**
  * Canonical heart quantity ceiling, in health units (0x10 per heart, 4 per
  * quarter — so a heart PIECE is worth 4 and `RSBS_SHARED_RES_HEALTH_QUARTERS`
  * is `healthCapacity + pieces * 4`). 320 == 20 hearts.

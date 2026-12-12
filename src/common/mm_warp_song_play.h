@@ -315,6 +315,22 @@ bool Combo_MMSunsSong_IsPlayedState(unsigned state);
  *  length, or -1 for a NULL or too-small buffer (out is then ""). */
 int Combo_MMSunsSong_PlayedText(char* out, size_t len);
 
+/* ---- #1587 stage S: a shared Saria's Song's own "You played" text ----------- */
+
+/** MM's song state for Saria's Song (OCARINA_SONG_SARIAS, z64ocarina.h;
+ *  WarpSongsMM.cpp static-asserts it). Vanilla opens 0x1B72 + 5 = 0x1B77 for it,
+ *  an empty entry in MM's English table, so the box shows no text. */
+#define RSBS_MMSARIA_SONG_STATE 5u
+/** Is @p state Saria's Song played under the frozen Shared Saria's Song rule
+ *  (@p frozenShared: Combo_SharedSongFrozenShared(RSBS_XITEM2_SHARED_SONG_SARIAS))?
+ *  The operator's rulings Q1 and Q2 on #1587 (2026-12-01) name the SHARED song
+ *  only: an unshared or solo MM Saria's Song keeps 2Ship's text and fanfare. */
+bool Combo_MMSariasSong_IsPlayedState(unsigned state, bool frozenShared);
+/** "You played %gSaria's Song%w!" (OoTMM mm/ocarina.c sCustomSongPlayedText: no
+ *  "the", the song name in green), in 2Ship's CustomMessage colour codes. Returns
+ *  the length, or -1 for a NULL or too-small buffer (out is then ""). */
+int Combo_MMSariasSong_PlayedText(char* out, size_t len);
+
 /* ---- The one-shot latches (RAM only) ----------------------------------------- */
 
 /** The prompt's pending song: set on OFFER, taken by Player's OCARINA_MODE_WARP arm,

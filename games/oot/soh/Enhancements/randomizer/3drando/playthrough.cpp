@@ -1074,7 +1074,10 @@ int Playthrough_Init(uint32_t seed, std::set<RandomizerCheck> excludedLocations,
     // extension is off (OoTMM's `cond`), so once every allocated rule is offered
     // this gate is a BACKSTOP no resolved word reaches. The player hears it as "Not
     // generated: a rule needs a later build." (D4).
-    const uint32_t rsbsItemRules2 = Combo_ResolveComboItemRules2();
+    // #1702 C6: the two INVERTED split rules (Shared Bomb Bags, Shared Bombchu; off
+    // by default) join the resolver's word here, at creation only, from the keys and
+    // OoT's own Bombchu Bag option (the same one the 0x40 bit below freezes).
+    const uint32_t rsbsItemRules2 = Combo_ResolveComboItemRules2() | Combo_ComboItemRules2SplitAuthored(ctx->GetOption(RSK_BOMBCHU_BAG).IsNot(RO_BOMBCHU_BAG_NONE));
     {
         char rsbsRefusedRules[160];
         if (Combo_ComboItemRules2Refused(rsbsItemRules2, rsbsRefusedRules, sizeof(rsbsRefusedRules)) != 0u) {
@@ -1180,11 +1183,22 @@ int Playthrough_Init(uint32_t seed, std::set<RandomizerCheck> excludedLocations,
             &comboSettings, ctx->GetOption(RSK_SHUFFLE_CHILD_WALLET).IsNot(RO_GENERIC_OFF),
             ctx->GetOption(RSK_BOMBCHU_BAG).IsNot(RO_BOMBCHU_BAG_NONE));
         // #1169 XW2: the second rules word freezes in the same act. The gate above
-        // refused any word it names, so this holds no bit of RSBS_XITEM2_HIDDEN: it
+        // refused any word it names, so this holds no bit of RSBS_XITEM2_HIDDEN. It
+        // also carries the creation's split bits (#1702 C6): 0x00060000 by default,
+        // 0 only with Shared Bomb Bags and Shared Bombchu both on. With both on it
         // is 0, and the freeze and its fingerprint exactly the Ex form's, unless a
         // Cross-Game Songs row (XW12) or a Shared Sun's / Saria's Song row (#1587
         // stage C) is on.
-        Combo_FreezeComboSettingsEx2(&comboSettings, &comboItemRules, rsbsItemRules2);
+        // #1702 C3 (ruling 2026-12-01, question 9): the derived own-child-wallets
+        // marker, ORed in after the gate above (which reads the keyed word only),
+        // when either game shuffles its own Child's Wallet and the Shared Child's
+        // Wallet rule is off. A world neither game shuffles it in freezes exactly
+        // what it did before.
+        const uint32_t rsbsFrozenRules2 =
+            rsbsItemRules2 | Combo_OwnChildWalletsMarkerFor(rsbsItemRules2,
+                                                            ctx->GetOption(RSK_SHUFFLE_CHILD_WALLET).IsNot(RO_GENERIC_OFF),
+                                                            MM_Rando_ResolveOwnChildWalletShuffle(/*fromSave=*/0) != 0);
+        Combo_FreezeComboSettingsEx2(&comboSettings, &comboItemRules, rsbsFrozenRules2);
         // #1369: publish MM's give capabilities again, now that the record they
         // read the pair's one shuffle from is this world's (the publish above may
         // have read the last file's record).

@@ -1550,7 +1550,7 @@ extern "C" int OoT_CheckTracker_TestExitSaveOrder(void) {
 }
 #endif
 
-void SaveTrackerData(SaveContext* saveContext, int sectionID, bool fullSave) {
+void SaveTrackerData(const SaveContext& saveContext, int sectionID, bool fullSave) {
     bool updateOrdering = false;
     std::vector<RandomizerCheck> checkCount;
     for (int i = RC_UNKNOWN_CHECK; i < RC_MAX; i++) {
@@ -1587,7 +1587,7 @@ void SaveTrackerData(SaveContext* saveContext, int sectionID, bool fullSave) {
     }
 }
 
-void SaveFile(SaveContext* saveContext, int sectionID, bool fullSave) {
+void SaveFile(const SaveContext& saveContext, int sectionID, bool fullSave) {
     SaveTrackerData(saveContext, sectionID, fullSave);
     if (fullSave) {
         recalculateAvailable = true;
@@ -2291,9 +2291,6 @@ void LoadSettings() {
 
 bool IsCheckShuffled(RandomizerCheck rc) {
     Rando::Location* loc = Rando::StaticData::GetLocation(rc);
-    if (loc->GetRCType() == RCTYPE_SHOP) {
-        auto identity = OTRGlobals::Instance->gRandomizer->IdentifyShopItem(loc->GetScene(), loc->GetActorParams() + 1);
-    }
     if (IS_RANDO) {
         return (loc->GetArea() != RCAREA_INVALID) &&        // don't show Invalid locations
                (loc->GetRCType() != RCTYPE_GOSSIP_STONE) && // TODO: Don't show hints until tracker supports them
@@ -2416,7 +2413,7 @@ void UpdateAllAreas() {
 
 void UpdateAreas(RandomizerCheckArea area) {
     if (checksByArea.contains(area)) {
-        areasFullyChecked[area] = areaChecksGotten[area] == checksByArea.find(area)->second.size();
+        areasFullyChecked[area] = static_cast<size_t>(areaChecksGotten[area]) == checksByArea.find(area)->second.size();
     }
 }
 
@@ -2524,8 +2521,8 @@ bool IsMysteryShopItem(RandomizerCheck rc) {
 }
 
 void DrawLocation(RandomizerCheck rc) {
-    Color_RGBA8 mainColor;
-    Color_RGBA8 extraColor;
+    Color_RGBA8 mainColor = Color_Unchecked_Main;
+    Color_RGBA8 extraColor = Color_Unchecked_Extra;
     std::string txt;
     Rando::Location* loc = Rando::StaticData::GetLocation(rc);
     Rando::ItemLocation* itemLoc = OTRGlobals::Instance->gRandoContext->GetItemLocation(rc);
@@ -2661,6 +2658,8 @@ void DrawLocation(RandomizerCheck rc) {
 
     if (status != RCSHOW_UNCHECKED) {
         switch (status) {
+            case RCSHOW_UNCHECKED:
+                break;
             case RCSHOW_SAVED:
             case RCSHOW_COLLECTED:
             case RCSHOW_SCUMMED:

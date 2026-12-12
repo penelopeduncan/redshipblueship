@@ -470,6 +470,10 @@ void Rando::RemoveItem(RandoItemId randoItemId) {
         case RI_MASK_SPOOKY:
             MM_OoTMask_Take(randoItemId);
             break;
+        // #1702 C3: Majora's Mask's own Child's Wallet is its possession flag.
+        case RI_WALLET_CHILD:
+            Flags_ClearRandoInf(RANDO_INF_OBTAINED_CHILD_WALLET);
+            break;
 #endif
         // Ignore Ammo
         case RI_BOMBCHU:

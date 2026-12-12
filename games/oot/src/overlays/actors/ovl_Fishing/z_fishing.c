@@ -984,7 +984,7 @@ void Fishing_Init(Actor* thisx, PlayState* play2) {
         Fishing_InitPondProps(this, play);
         OoT_Actor_SpawnAsChild(&play->actorCtx, thisx, play, ACTOR_EN_KANBAN, 53.0f, -17.0f, 982.0f, 0, 0, 0,
                            ENKANBAN_FISHING);
-        OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_FISHING, 0.0f, 0.0f, 0.0f, 0, 0, 0, 200, true);
+        OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_FISHING, 0.0f, 0.0f, 0.0f, 0, 0, 0, 200);
 
         // Loach(es) will spawn every fourth game, or if "Loaches Always Appear" is enabled
         if (getShouldSpawnLoaches()) {
@@ -1000,7 +1000,7 @@ void Fishing_Init(Actor* thisx, PlayState* play2) {
 
         for (i = 0; i < fishCount; i++) {
             OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_FISHING, OoT_sFishInits[i].pos.x, OoT_sFishInits[i].pos.y,
-                        OoT_sFishInits[i].pos.z, 0, OoT_Rand_ZeroFloat(0x10000), 0, 100 + i, true);
+                        OoT_sFishInits[i].pos.z, 0, OoT_Rand_ZeroFloat(0x10000), 0, 100 + i);
         }
     } else {
         if ((thisx->params < (EN_FISH_PARAM + 15) && !AllHyruleLoaches()) || (thisx->params == EN_FISH_AQUARIUM)) {

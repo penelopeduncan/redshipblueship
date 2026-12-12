@@ -493,6 +493,24 @@ int Combo_MMSunsSong_PlayedText(char* out, size_t len) {
     return written;
 }
 
+/* ---- #1587 stage S: a shared Saria's Song's played text ----------------------- */
+
+bool Combo_MMSariasSong_IsPlayedState(unsigned state, bool frozenShared) {
+    return frozenShared && state == RSBS_MMSARIA_SONG_STATE;
+}
+
+int Combo_MMSariasSong_PlayedText(char* out, size_t len) {
+    if (out == NULL || len == 0) {
+        return -1;
+    }
+    const int written = snprintf(out, len, "%s", "You played %gSaria's Song%w!");
+    if (written < 0 || (size_t)written >= len) {
+        out[0] = '\0';
+        return -1;
+    }
+    return written;
+}
+
 /* ---- The latches -------------------------------------------------------------- */
 
 static int8_t sMmWpPendingSong = -1;

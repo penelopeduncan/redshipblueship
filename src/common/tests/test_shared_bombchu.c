@@ -347,6 +347,55 @@ TestResult Test_SharedBombchuPickup(void) {
                  described != NULL ? described : "(null)");
     }
 
+    // ---- (S) #1702 C6: Shared Bombchu off, each game keeps its own bombchus -----
+    // A world frozen with the Bombchu split bit (every new default world): MM's pack
+    // picked up in Hyrule records ONE crossing to MM, the pool has no bombchu slot,
+    // and OoT's own count does not move; the twin in Termina records one crossing
+    // to OoT. Catches the bombchu count armed in a split world (mutation `return
+    // Combo_ComboBombchuShared();` -> `return true;`: the pack is credited, the
+    // pool reads 30 and no crossing is recorded).
+    {
+        ComboContext_Init();
+        Combo_ResetSharedResourceWatermarks();
+        Combo_ClearSharedItemOutbox();
+        MM_ForeignItem_TestResetPending();
+        gComboCtx.sourceIsRando = true;
+        gComboCtx.sharedRandoSeed = 0x1702C6F0u;
+        gComboCtx.sharedRandoSettingsHash = 0x1061CA5Eu;
+        gComboCtx.mmProfileDigest = 0x1061D16Eu;
+        ComboSettingsRecord rec;
+        Combo_ComboSettingsDefaults(&rec);
+        Combo_FreezeComboSettingsEx2(&rec, NULL, (uint32_t)RSBS_XITEM2_SPLIT_BOMBCHU);
+        SB_CHECK(Combo_SetForeignPlacementOoT(kSbOoTHostCheck, mmPack) >= 0 &&
+                     Combo_SetForeignPlacement(mmHostCheck, ootPack) >= 0,
+                 "(S) could not place the two packs in the split world");
+        OoT_SharedBombchuTest_ArmLive(20);
+        OoT_HarvestSharedResources();
+        OoT_ApplySharedResources();
+        const int splitRecorded = OoT_Rando_Foreign_RecordPickup(kSbOoTHostCheck);
+        const int splitPool = SbPool();
+        const int splitOoT = OoT_SharedBombchuTest_Count();
+        const int splitToMM = Combo_CountSharedItems(GAME_MM, /*includeRedeemed=*/true);
+        OoT_HarvestSharedResources();
+        MM_SharedBombchuTest_ArmLive(2, 30);
+        MM_HarvestSharedResources();
+        MM_ApplySharedResources();
+        const int splitMMRecorded = MM_Rando_Foreign_RecordPickup(mmHostCheck);
+        const int splitMM = MM_SharedBombchuTest_Count();
+        const int splitToOoT = Combo_CountSharedItems(GAME_OOT, /*includeRedeemed=*/true);
+        printf("[TEST] (S) Shared Bombchu off: Hyrule pickup %d, pool %d, OoT %d, MM crossings %d; Termina pickup %d, "
+               "MM %d, OoT crossings %d, pool %d (expected 1, -1, 20, 1; 1, 30, 1, -1)\n",
+               splitRecorded, splitPool, splitOoT, splitToMM, splitMMRecorded, splitMM, splitToOoT, SbPool());
+        SB_CHECK(splitRecorded == 1 && splitPool == -1 && splitOoT == 20 && splitToMM == 1,
+                 "(S) with Shared Bombchu off MM's pack in Hyrule must cross to MM (pickup %d, pool %d, OoT %d, MM "
+                 "crossings %d)",
+                 splitRecorded, splitPool, splitOoT, splitToMM);
+        SB_CHECK(splitMMRecorded == 1 && splitMM == 30 && splitToOoT == 1 && SbPool() == -1,
+                 "(S) with Shared Bombchu off OoT's pack in Termina must cross to OoT (pickup %d, MM %d, OoT crossings "
+                 "%d, pool %d)",
+                 splitMMRecorded, splitMM, splitToOoT, SbPool());
+    }
+
     MM_ForeignItem_TestResetPending();
     Combo_ClearSharedItemOutbox();
     ComboContext_Init();

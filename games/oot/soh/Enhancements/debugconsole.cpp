@@ -166,7 +166,7 @@ static bool ActorSpawnHandler(std::shared_ptr<Ship::Console> Console, const std:
     }
 
     if (OoT_Actor_Spawn(&OoT_gPlayState->actorCtx, OoT_gPlayState, actorId, spawnPoint.pos.x, spawnPoint.pos.y, spawnPoint.pos.z,
-                    spawnPoint.rot.x, spawnPoint.rot.y, spawnPoint.rot.z, params, 0) == NULL) {
+                    spawnPoint.rot.x, spawnPoint.rot.y, spawnPoint.rot.z, params) == NULL) {
         ERROR_MESSAGE("Failed to spawn actor. OoT_Actor_Spawn returned NULL");
         return 1;
     }

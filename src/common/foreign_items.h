@@ -941,8 +941,8 @@ bool Combo_ComboItemRulesClear(const ComboItemRulesRecord* rec);
 // OoTMM's `songSunMm` / `songSariasMm` are Majora's Mask's own song-shuffle rows
 // here (RO_SHUFFLE_SONG_SUN / _SARIA), which the shared rule turns on, so they
 // take no bit in this word. #1702 C2 took bit 16 (the Shared Child's Wallet rule)
-// and bit 19 (a derived marker), leaving bits 17-18 to its stage C6 and bit 20 to
-// its stage C7. The other bits above 15 are free, which leaves room for OoTMM's
+// and bit 19 (a derived marker); its stage C6 took bits 17-18 (the two INVERTED
+// split rules); its stage C7 took no bit. The other bits above 15 are free, which leaves room for OoTMM's
 // seven remaining extensions (`elegyOot`, `songHealingOot`, `songAwakeningOot`,
 // `songGoronOot`, `songZoraOot`, `songOrderOot`, `songZeldaLullabyMm`) and their
 // seven `sharedSong*` rows (the shared Epona's Song, Song of Storms and Song of
@@ -1010,14 +1010,24 @@ bool Combo_ComboItemRulesClear(const ComboItemRulesRecord* rec);
 // RSBS_XITEM2_HIDDEN until stage C5 draws its row and plays it; stage C3 is the
 // first to read it in a consumer (MM_Combo_ChildWalletShuffled).
 #define RSBS_XITEM2_SHARED_CHILD_WALLET 0x00010000u // ours: "sharedChildWallet"
-// 0x00020000 and 0x00040000 are left for #1702 stage C6's two keyed split rules.
-// #1702 C2 (open question 9, reserved only): THE OWN CHILD'S WALLETS marker, a
+// #1702 C6 (operator rulings 2026-11-19 and 2026-12-01): OoTMM's sharedBombBags and
+// sharedBombchu (data.ts:3000, :3605), stored INVERTED as SPLIT rules, so the
+// all-clear word is the world every file before C6 froze: bomb bags, bombs and
+// Bombchus shared. Keyed by the "Shared Bomb Bags" and "Shared Bombchu" rows (on =
+// the bit CLEAR), but never resolved from the keys (Combo_ResolveComboItemRules2
+// stays positive-only): the creation ORs Combo_ComboItemRules2SplitAuthored in, and
+// every compare takes them from the file (Combo_ComboItemRules2LiveForFile).
+// Requires no second-word bit; never a family.
+#define RSBS_XITEM2_SPLIT_BOMB_BAGS 0x00020000u // ours: "splitBombBags", the inverse of OoTMM sharedBombBags
+#define RSBS_XITEM2_SPLIT_BOMBCHU 0x00040000u   // ours: "splitBombchu", the inverse of OoTMM sharedBombchu
+// #1702 C2/C3 (question 9, ruled 2026-12-01): THE OWN CHILD'S WALLETS marker, a
 // DERIVED bit no key authors (RSBS_XITEM2_DERIVED): "each game has its own Child's
 // Wallet, so ruling R2 (a pool wallet tier of 1 or more is a wallet) does not
-// hold". Stage C3 is its first writer and reader (the creation ORs it in after
-// the hidden-rules gate; OoT's wallet-tier apply gates R2 on it). No writer and no
-// reader before C3, and inside RSBS_XITEM2_HIDDEN until then, so a file holding
-// it is refused by name rather than played with R2 on.
+// hold". Since C3 the creation writes it (Combo_OwnChildWalletsMarkerFor, after
+// the hidden-rules gate) when a game shuffles its own Child's Wallet and the
+// Shared Child's Wallet rule is off; OoT's wallet-tier apply gates R2 on it, the
+// wallet tier's trim keeps every copy under it, and the session compares take it
+// from the file. A C2 build refuses it by name (it was inside its hidden mask).
 #define RSBS_XITEM2_OWN_CHILD_WALLETS 0x00080000u // ours: "ownChildWallets", derived
 
 /** The seven warp-song extensions, and the seven shared songs over them. */
@@ -1033,21 +1043,26 @@ bool Combo_ComboItemRulesClear(const ComboItemRulesRecord* rec);
  *  comboFlags byte is full). Never a row (Combo_ComboItemRule2Offered) and never
  *  resolved from the keys (Combo_ResolveComboItemRules2). A frozen one has no key
  *  to restore it, so until its stage takes the session's copy from the file (C3:
- *  `live2 |= frozenRules2 & RSBS_XITEM2_DERIVED` in the two compares) a file
- *  holding one diverges; every bit here is also inside RSBS_XITEM2_HIDDEN until
- *  that stage lands. Stage C7 adds 0x00100000. */
+ *  Combo_ComboItemRules2LiveForFile, which both compares read) a file
+ *  holding one diverges; every bit here was also inside RSBS_XITEM2_HIDDEN until
+ *  that stage landed (C3 for the own-child-wallets marker). Stage C7 took no bit
+ *  (the shared levels are 20/30/50). */
 #define RSBS_XITEM2_DERIVED RSBS_XITEM2_OWN_CHILD_WALLETS
+/** #1702 C6: the two INVERTED split rules. Keyed, never resolved: the creation
+ *  derives them (Combo_ComboItemRules2SplitAuthored) and every compare reads them
+ *  as the file holds them (Combo_ComboItemRules2LiveForFile). */
+#define RSBS_XITEM2_SPLIT_RULES (RSBS_XITEM2_SPLIT_BOMB_BAGS | RSBS_XITEM2_SPLIT_BOMBCHU)
 /** Every RSBS_XITEM2_* bit ALLOCATED by this build. A frozen word holding any
  *  other bit was written by a later build. */
 #define RSBS_XITEM2_ALL_V1                                                                           \
     (RSBS_XITEM2_WARP_SONG_EXTENSIONS | RSBS_XITEM2_SHARED_SONGS | RSBS_XITEM2_SHARED_CHILD_WALLET | \
-     RSBS_XITEM2_DERIVED)
+     RSBS_XITEM2_SPLIT_RULES | RSBS_XITEM2_DERIVED)
 /** The six Majora's Mask extensions (songMinuetMm .. songPreludeMm). */
 #define RSBS_XITEM2_MM_WARP_SONG_EXTENSIONS 0x0000007Eu
 /** The allocated bits no world of this build may hold yet (operator ruling
  *  2026-11-04, decision 7, above): #1702 C2's Shared Child's Wallet rule (until
- *  stage C5) and the own-child-wallets marker (until stage C3, its first writer
- *  and reader). XW12 exposed the Song of Soaring (OoT), XW13 the six Majora's Mask
+ *  stage C5). The own-child-wallets marker left it at stage C3, its first writer
+ *  and reader. XW12 exposed the Song of Soaring (OoT), XW13 the six Majora's Mask
  *  extensions once IntMMWarpSongMinuet played the Minuet in Majora's Mask and
  *  arrived in Ocarina of Time as a child, XW14 the seven shared warp songs once
  *  IntMMWarpSongMinuetShared played a Minuet learnt only in Ocarina of Time in
@@ -1055,7 +1070,7 @@ bool Combo_ComboItemRulesClear(const ComboItemRulesRecord* rec);
  *  Song and the Shared Saria's Song once IntMMSharedSunSaria played both in
  *  Majora's Mask. A rule allocated later and not yet playable goes here until its
  *  own proof is written. */
-#define RSBS_XITEM2_HIDDEN (RSBS_XITEM2_SHARED_CHILD_WALLET | RSBS_XITEM2_OWN_CHILD_WALLETS)
+#define RSBS_XITEM2_HIDDEN RSBS_XITEM2_SHARED_CHILD_WALLET
 /** The second-word bits that are SHARED-PAIR FAMILIES (#1169 XW10): the bit is
  *  both the rule and the family's bit in gComboCtx.sharedFamilyOwned2. PINNED,
  *  APPEND-ONLY: a family bit is .redsave format. Never an extension bit. Every
@@ -1077,7 +1092,7 @@ RSBS_CTX_STATIC_ASSERT(
         RSBS_XITEM2_SHARED_SONG_SOARING == 0x80u && RSBS_XITEM2_SHARED_SONG_PRELUDE == 0x2000u &&
         RSBS_XITEM2_SHARED_SONG_SUN == 0x4000u && RSBS_XITEM2_SHARED_SONG_SARIAS == 0x8000u &&
         RSBS_XITEM2_SHARED_SONGS == 0x0000FF80u &&
-        (RSBS_XITEM2_SHARED_SONGS & RSBS_XITEM2_WARP_SONG_EXTENSIONS) == 0u && RSBS_XITEM2_ALL_V1 == 0x0009FFFFu &&
+        (RSBS_XITEM2_SHARED_SONGS & RSBS_XITEM2_WARP_SONG_EXTENSIONS) == 0u && RSBS_XITEM2_ALL_V1 == 0x000FFFFFu &&
         (RSBS_XITEM2_WARP_SONG_EXTENSIONS << RSBS_XITEM2_WARP_SONG_SHARED_SHIFT) == RSBS_XITEM2_WARP_SONG_SHARED &&
         RSBS_XITEM2_MM_WARP_SONG_EXTENSIONS == (RSBS_XITEM2_WARP_SONG_EXTENSIONS & ~RSBS_XITEM2_SONG_SOARING_OOT) &&
         (RSBS_XITEM2_HIDDEN & ~RSBS_XITEM2_ALL_V1) == 0u && RSBS_XITEM2_DEFAULTS == 0u,
@@ -1093,13 +1108,20 @@ RSBS_CTX_STATIC_ASSERT(RSBS_XITEM2_FAMILY_MASK == 0x0000FF80u &&
                        "append-only, never an extension rule (#1169 XW10)");
 RSBS_CTX_STATIC_ASSERT(RSBS_XITEM2_SHARED_CHILD_WALLET == 0x00010000u && RSBS_XITEM2_OWN_CHILD_WALLETS == 0x00080000u &&
                            RSBS_XITEM2_DERIVED == 0x00080000u && (RSBS_XITEM2_DERIVED & ~RSBS_XITEM2_ALL_V1) == 0u &&
-                           (RSBS_XITEM2_DERIVED & RSBS_XITEM2_HIDDEN) == RSBS_XITEM2_DERIVED &&
+                           (RSBS_XITEM2_DERIVED & RSBS_XITEM2_HIDDEN) == 0u &&
                            (RSBS_XITEM2_SHARED_CHILD_WALLET & RSBS_XITEM2_HIDDEN) == RSBS_XITEM2_SHARED_CHILD_WALLET &&
                            ((RSBS_XITEM2_DERIVED | RSBS_XITEM2_SHARED_CHILD_WALLET) & RSBS_XITEM2_FAMILY_MASK) == 0u &&
-                           RSBS_XITEM2_HIDDEN == 0x00090000u,
-                       "#1702 C2: the Shared Child's Wallet rule (0x10000) and the derived own-child-wallets marker "
-                       "(0x80000) are .redsave and seed-package format, allocated, hidden (the rule until C5, the "
-                       "marker until C3), and never a second-word family");
+                           RSBS_XITEM2_HIDDEN == 0x00010000u,
+                       "#1702 C2/C3: the Shared Child's Wallet rule (0x10000) and the derived own-child-wallets marker "
+                       "(0x80000) are .redsave and seed-package format and allocated, never a second-word family; the "
+                       "rule is hidden until C5, the marker is written and read since C3");
+RSBS_CTX_STATIC_ASSERT(RSBS_XITEM2_SPLIT_BOMB_BAGS == 0x00020000u && RSBS_XITEM2_SPLIT_BOMBCHU == 0x00040000u &&
+                           (RSBS_XITEM2_SPLIT_RULES &
+                            (RSBS_XITEM2_HIDDEN | RSBS_XITEM2_DERIVED | RSBS_XITEM2_FAMILY_MASK)) == 0u &&
+                           (RSBS_XITEM2_SPLIT_RULES & ~RSBS_XITEM2_ALL_V1) == 0u && RSBS_XITEM2_DEFAULTS == 0u,
+                       "#1702 C6: the two split rules (0x20000, 0x40000) are .redsave and seed-package format, "
+                       "allocated, offered, never derived or a family; the defaults stay 0, so the all-clear word is "
+                       "every released file's world (bomb items shared)");
 RSBS_CTX_STATIC_ASSERT(RSBS_XFAMILY_SLOT_COUNT == RSBS_XITEM_BIT_COUNT + RSBS_XITEM2_BIT_COUNT,
                        "a shared-pair buffer holds one pair per family slot of both words, so it is at least "
                        "popcount(RSBS_XFAMILY_SLOTS_ALL) + popcount(RSBS_XITEM2_FAMILY_MASK) (#1169 XW10)");
@@ -1146,6 +1168,43 @@ bool Combo_ComboItemRules2Valid(uint32_t word);
  */
 uint32_t Combo_ResolveComboItemRules2(void);
 
+/**
+ * #1702 C6: the session's second word as a FILE holding @p frozenRules2 is
+ * compared against it: the resolver's word with the two split rules
+ * (RSBS_XITEM2_SPLIT_RULES) and the derived bits (RSBS_XITEM2_DERIVED, #1702 C3)
+ * taken from the file. No key resolves either, so without this every file created
+ * with a row off, or with the own-child-wallets marker, would diverge at load and at
+ * Majora's Mask's arrival; the fingerprint still binds the bits. The load and
+ * arrival compare and the load probe read this one function.
+ */
+uint32_t Combo_ComboItemRules2LiveForFile(uint32_t frozenRules2);
+
+/**
+ * #1702 C6, plan question 3 (adapted from OoTMM's `cond`, data.ts:3613): is
+ * "Shared Bombchu" OFFERED? When the bomb bags are shared (one licence then
+ * governs the shared count), or when Ocarina of Time has a Bombchu Bag
+ * (RSK_BOMBCHU_BAG not None). Pure.
+ */
+bool Combo_ComboBombchuSharingOffered(bool bombBagsShared, bool ootBombchuBag);
+
+/**
+ * #1702 C6: the SPLIT bits a creation freezes now, from the "Shared Bomb Bags" and
+ * "Shared Bombchu" keys (default off: both split) and @p ootBombchuBag (OoT's
+ * RSK_BOMBCHU_BAG is not None). Shared Bombchu ticked but not offered
+ * (Combo_ComboBombchuSharingOffered) freezes split. ORed into the resolver's word
+ * at creation only (playthrough.cpp); never part of Combo_ResolveComboItemRules2.
+ */
+uint32_t Combo_ComboItemRules2SplitAuthored(bool ootBombchuBag);
+
+/** #1702 C6: are the bomb bags (and the bomb count) SHARED in this file? The
+ *  frozen RSBS_XITEM2_SPLIT_BOMB_BAGS bit, inverted: true while nothing is frozen
+ *  and on every file made before C6 (word 0). Never a CVar. */
+bool Combo_ComboBombBagsShared(void);
+
+/** #1702 C6: is the Bombchu count SHARED in this file? The frozen
+ *  RSBS_XITEM2_SPLIT_BOMBCHU bit, inverted, as Combo_ComboBombBagsShared. */
+bool Combo_ComboBombchuShared(void);
+
 /** The FROZEN second word, or 0 while nothing is frozen. Never a CVar. */
 uint32_t Combo_ComboCrossItemFlags2(void);
 
@@ -1153,13 +1212,23 @@ uint32_t Combo_ComboCrossItemFlags2(void);
 bool Combo_ComboCrossItemRule2(uint32_t bit);
 
 /**
- * #1702 C2: does this file give EACH GAME ITS OWN Child's Wallet (the frozen
+ * #1702 C2/C3: does this file give EACH GAME ITS OWN Child's Wallet (the frozen
  * derived marker RSBS_XITEM2_OWN_CHILD_WALLETS)? False while nothing is frozen,
- * and false on every file a C2 build loads (nothing writes the marker, and a file
- * holding it is refused while it is inside RSBS_XITEM2_HIDDEN). Read by nothing
- * yet: stage C3 gates ruling R2 (OoT's wallet-tier apply) on it.
+ * and false on every file created before C3 (no earlier build wrote the marker,
+ * and a C2 build refused it by name). Ruling R2 (OoT's wallet-tier apply), the
+ * wallet tier's trim policy and the pickup step read it.
  */
 bool Combo_ComboOwnChildWallets(void);
+
+/**
+ * #1702 C3: THE CREATION'S MARKER DECISION, a pure function: the bits to OR into
+ * the frozen second word @p rules2 (the keyed word the creation resolved) for the
+ * two games' own Child's Wallet shuffles. RSBS_XITEM2_OWN_CHILD_WALLETS when the
+ * Shared Child's Wallet rule is off in @p rules2 and either game shuffles its own
+ * Child's Wallet; 0 otherwise (neither shuffles, or the pair shares one).
+ * playthrough.cpp calls it before Combo_FreezeComboSettingsEx2.
+ */
+uint32_t Combo_OwnChildWalletsMarkerFor(uint32_t rules2, bool ootShufflesChildWallet, bool mmShufflesChildWallet);
 
 /**
  * #1702 C2: does this file share ONE Bombchu Bag between the two games (the
@@ -1214,7 +1283,8 @@ bool Combo_ComboItemRule2Offered(uint32_t bit);
 // reads exactly the production mask: an alias of RSBS_XITEM2_REVEAL_NONE, kept
 // so a row that names it still compiles and means what it meant. It takes the
 // six MM extensions out of RSBS_XITEM2_HIDDEN, none of which is in it, so since
-// #1587 stage C it reads HIDDEN & ~0x7E = 0x00090000, the production mask.
+// #1587 stage C it reads HIDDEN & ~0x7E = 0x00010000 (since #1702 C3), the
+// production mask.
 #define RSBS_XITEM2_REVEAL_MM_SONGS 2 // reads the production mask
 // TEST ONLY: the mask before #1587 stage C (production | 0xC000), so a row keeps
 // covering the two Offered gates the Sun's and Saria's rules pass in production
@@ -1766,12 +1836,18 @@ int Combo_ComboSettingsHashGeneratorVersionEx2(const ComboSettingsRecord* rec, c
  *     Majora's Mask's own Sun's Song or Saria's Song option, which the paired
  *     profile used to reset, now adds Majora's Mask's own copy of that song
  *     while its Shared rule is off (#1587 stage D, PR #1858), so a paired
- *     world created with one of those two options on can move. DEFAULT worlds
- *     do not move: the one default starting item (Ganon's Boss Key) is in no
- *     shared family, both Plentiful options are off, both of those song
- *     options are off, and every Shared rule is off except Shared Swim, which
- *     freezes only where swim is shuffled and takes no Plentiful spare; no
- *     golden turns one on.
+ *     world created with one of those two options on can move. Those changes
+ *     alone move no DEFAULT world: the one default starting item (Ganon's Boss
+ *     Key) is in no shared family, both Plentiful options are off, both of
+ *     those song options are off, and every Shared rule is off except Shared
+ *     Swim, which freezes only where swim is shuffled and takes no Plentiful
+ *     spare; no golden turns one on.
+ *     Also on 8 (#1702 C6): a paired world freezes the two inverted split bits
+ *     (RSBS_XITEM2_SPLIT_RULES) unless Shared Bomb Bags and Shared Bombchu are
+ *     both on, and then each game keeps its own bomb bags, bombs and Bombchus.
+ *     Both rows ship off, so DEFAULT paired worlds move (every golden is
+ *     re-pinned); a paired world created with both rows on does not, and solo
+ *     worlds never do.
  */
 #define RSBS_GENERATOR_VERSION 8u
 

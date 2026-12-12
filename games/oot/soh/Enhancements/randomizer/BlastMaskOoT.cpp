@@ -199,7 +199,7 @@ bool PlayerFreeToBlast(PlayState* play, Player* player) {
  *  its explosion sphere centered at spawn (MM_EnBom_Init parity, #1615). */
 void SpawnBlast(PlayState* play, const ComboBlastMaskSpawn& s) {
     ActorContext* ctx = &play->actorCtx;
-    EnBom* bomb = (EnBom*)OoT_Actor_Spawn(ctx, play, ACTOR_EN_BOM, s.x, s.y, s.z, 0, 0, 0, BOMB_BODY, true);
+    EnBom* bomb = (EnBom*)OoT_Actor_Spawn(ctx, play, ACTOR_EN_BOM, s.x, s.y, s.z, 0, 0, 0, BOMB_BODY);
     if (bomb != nullptr) {
         bomb->timer = 0;
         bomb->explosionCollider.elements[0].dim.worldSphere.center.x = s.centerX;

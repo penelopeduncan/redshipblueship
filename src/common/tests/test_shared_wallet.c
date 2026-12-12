@@ -39,7 +39,11 @@
  *       (Combo_SharedWalletTierImpliesPossession), so MM's arrival gets its
  *       possession flag too; a pool without a tier owns nothing; with the rule off
  *       R2 is today's flag and the family word stays 0, including in a released
- *       file holding stage C0's 0x20 (R2 never depended on arming).
+ *       file holding stage C0's 0x20 (R2 never depended on arming);
+ *   (8) #1702 C3 (ruling 2026-12-01, question 9): in a SPLIT file (the frozen
+ *       own-child-wallets marker beside 0x20) a pool tier of 1 does not give OoT
+ *       its wallet: only OoT's own Child's Wallet does. The same world without the
+ *       marker (every released 0x20 file) keeps R2.
  */
 
 #include <stdio.h>
@@ -117,6 +121,21 @@ static void SwFreezeWorldWallet(bool rule, bool wallet) {
     Combo_ComboSettingsDefaults(&rec);
     Combo_ComboSettingsApplyCreationWalletChuShuffles(&rec, wallet, false);
     Combo_FreezeComboSettingsEx2(&rec, NULL, rule ? (uint32_t)RSBS_XITEM2_SHARED_CHILD_WALLET : 0u);
+}
+
+/** #1702 C3: SwFreezeWorldWallet(false, @p wallet) with the derived own-child-wallets
+ *  marker in the second word, as the creation writes it for a split file. */
+static void SwFreezeWorldSplit(bool wallet) {
+    ComboContext_Init();
+    Combo_ResetSharedResourceWatermarks();
+    gComboCtx.sourceIsRando = true;
+    gComboCtx.sharedRandoSeed = 0x1702C3F1u;
+    gComboCtx.sharedRandoSettingsHash = 0x0991CA5Eu;
+    gComboCtx.mmProfileDigest = 0x0991D16Eu;
+    ComboSettingsRecord rec;
+    Combo_ComboSettingsDefaults(&rec);
+    Combo_ComboSettingsApplyCreationWalletChuShuffles(&rec, wallet, false);
+    Combo_FreezeComboSettingsEx2(&rec, NULL, (uint32_t)RSBS_XITEM2_OWN_CHILD_WALLETS);
 }
 
 TestResult Test_SharedWallet(void) {
@@ -359,6 +378,35 @@ TestResult Test_SharedWallet(void) {
                  "flags %d (want 0: the slot is armed only by the rule)",
                  flagReleased, (unsigned)ownedReleasedOoT, (unsigned)ownedReleased, mmFlagsReleased);
         MM_SharedSwordTest_ArmLive();
+    }
+
+    // ---- (8) #1702 C3: no R2 in a split file ----------------------------------
+    // Catches the `!Combo_ComboOwnChildWallets()` term dropped from OoT's apply
+    // (OoT's flag 1 in the split file) and the term reading anything but the
+    // frozen marker (the released twin's flag 0).
+    {
+        SwFreezeWorldSplit(true);
+        Combo_HarvestSharedResource(GAME_MM, RSBS_SHARED_RES_WALLET_TIER, 1);
+        Combo_HarvestSharedResource(GAME_MM, RSBS_SHARED_RES_RUPEES, 50);
+        OoT_SharedWalletTest_ArmLive(0, 0, 0);
+        OoT_ApplySharedResources();
+        const int flagSplit = OoT_SharedWalletTest_HasWalletFlag();
+        const int tierSplit = OoT_SharedWalletTest_Tier();
+        const int rupeesSplit = OoT_SharedWalletTest_Rupees();
+        const int poolSplit = SwPool(RSBS_SHARED_RES_RUPEES);
+        SwFreezeWorldWallet(false, true);
+        Combo_HarvestSharedResource(GAME_MM, RSBS_SHARED_RES_WALLET_TIER, 1);
+        OoT_SharedWalletTest_ArmLive(0, 0, 0);
+        OoT_ApplySharedResources();
+        const int flagReleased = OoT_SharedWalletTest_HasWalletFlag();
+        printf("[TEST] (8) split file (marker + 0x20), pool tier 1 + 50: OoT flag %d, tier %d, rupees %d, pool %d; "
+               "released twin flag %d (expected 0, 1, 0, 50; 1)\n",
+               flagSplit, tierSplit, rupeesSplit, poolSplit, flagReleased);
+        SW_CHECK(flagSplit == 0 && tierSplit == 1 && rupeesSplit == 0 && poolSplit == 50,
+                 "a split file at pool tier 1: OoT flag %d (want 0: no R2, ruling 9), tier %d (want 1), rupees %d "
+                 "(want 0: no wallet), pool %d (want 50 kept)",
+                 flagSplit, tierSplit, rupeesSplit, poolSplit);
+        SW_CHECK(flagReleased == 1, "the released twin (0x20, no marker) lost R2: OoT flag %d", flagReleased);
     }
 
     ComboContext_Init();

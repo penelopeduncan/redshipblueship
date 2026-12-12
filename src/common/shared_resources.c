@@ -221,8 +221,8 @@ bool Combo_SaveIsLiveFile(GameId game, int32_t gameMode) {
 }
 
 bool Combo_SharedResourceKindArmed(uint8_t kind) {
-    // ONE conditional kind, and the condition is the FROZEN world rule, not a
-    // live preference. Everything else #525 decided for every world, except
+    // The conditional kinds below, each decided by the FROZEN world rule, never
+    // a live preference. Everything else #525 decided for every world, except
     // the retired ocarina below.
     //
     // Deliberately a positive allowlist of the conditional kinds rather than a
@@ -264,7 +264,21 @@ bool Combo_SharedResourceKindArmed(uint8_t kind) {
     if (kind == (uint8_t)RSBS_SHARED_RES_BOMBCHU_BAG_TIER) {
         return Combo_SharedBombchuBagTierArmed();
     }
+    // #1702 C6: Shared Bomb Bags and Shared Bombchu, read from the FROZEN split
+    // bits (inverted: a word without them, every file before C6, shares). Unarmed,
+    // each game keeps its own bag, bombs or Bombchus: no slot, no apply, no
+    // pickup credit or step (a far copy crosses), and the trim keeps both pools.
+    if (kind == (uint8_t)RSBS_SHARED_RES_BOMB_BAG_TIER || kind == (uint8_t)RSBS_SHARED_RES_BOMB_COUNT) {
+        return Combo_ComboBombBagsShared();
+    }
+    if (kind == (uint8_t)RSBS_SHARED_RES_BOMBCHU_COUNT) {
+        return Combo_ComboBombchuShared();
+    }
     return true;
+}
+
+bool Combo_SharedResourceCycleKeepsCount(uint8_t countKind, bool keepItemsReset) {
+    return keepItemsReset || Combo_SharedResourceKindArmed(countKind);
 }
 
 bool Combo_SharedBombchuBagTierArmed(void) {
@@ -550,6 +564,15 @@ bool Combo_SharedPickupStepAdmitted(SharedItem item, uint8_t kind) {
         // (level++, or Single's bombchu pack); OoT's next harvest raises the pool.
         uint16_t held = 0u;
         return !Combo_GetSharedResource(kind, &held) || held == 0u; // #1702 C7: only the bag's own copy
+    }
+    if (kind == (uint8_t)RSBS_SHARED_RES_WALLET_TIER && item.originGame == (uint8_t)GAME_OOT &&
+        Combo_ComboOwnChildWallets() && Combo_ComboChildWalletShuffled()) {
+        // #1702 C3: in a file where each game has its own Child's Wallet and Ocarina
+        // of Time shuffles its own, an OoT wallet found in Majora's Mask may be
+        // OoT's Child's Wallet, which only OoT's own give can tell (item.cpp): it
+        // crosses rather than stepping the shared tier. The trim keeps every copy
+        // there (Combo_SharedQuantityPolicyOf).
+        return false;
     }
     if (kind != (uint8_t)RSBS_SHARED_RES_KOKIRI_SWORD || item.originGame != (uint8_t)GAME_MM) {
         return true;

@@ -9,6 +9,7 @@
 extern "C" int MM_ComboGoal_TriforceHuntEnds(void);
 #include "Rando/OoTMasksMM.h" // #980: the OoT masks' owned bits
 #include "Rando/WarpSongsMM.h" // #1169 XW5: the warp songs' owned bits
+#include "Rando/WalletChuGate.h" // #1702 C3: MM_Combo_GiveChildWallet
 #endif
 
 extern "C" {
@@ -439,6 +440,11 @@ void Rando::GiveItem(RandoItemId randoItemId) {
         case RI_SONG_NOCTURNE:
         case RI_SONG_PRELUDE:
             MM_WarpSongMM_Give(randoItemId);
+            break;
+        // #1702 C3: Majora's Mask's own Child's Wallet: its possession flag, the
+        // shared rupees' settle and the fill (GameExports_SingleExe.cpp).
+        case RI_WALLET_CHILD:
+            MM_Combo_GiveChildWallet();
             break;
 #endif
         case RI_JUNK:

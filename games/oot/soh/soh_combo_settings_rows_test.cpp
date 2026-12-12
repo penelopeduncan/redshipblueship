@@ -393,6 +393,10 @@ extern "C" int OoT_ComboSettingsRows_RunHeadless(void) {
         { COMBO_SETTING_SHARED_ARROW_LIGHT, WIDGET_CHECKBOX, "" },
         // #970's Shared Bottles: the same shape.
         { COMBO_SETTING_SHARED_BOTTLES, WIDGET_CHECKBOX, "" },
+        // #1702 C6: Shared Bomb Bags and Shared Bombchu, the lens's shape over an
+        // inverted bit of the second rules word.
+        { COMBO_SETTING_SHARED_BOMB_BAGS, WIDGET_CHECKBOX, "" },
+        { COMBO_SETTING_SHARED_BOMBCHU, WIDGET_CHECKBOX, "" },
         // #978: the five shared masks, the lens's shape.
         { COMBO_SETTING_SHARED_MASK_GORON, WIDGET_CHECKBOX, "" },
         { COMBO_SETTING_SHARED_MASK_ZORA, WIDGET_CHECKBOX, "" },
@@ -709,25 +713,25 @@ extern "C" int OoT_ComboSettingsRows_RunHeadless(void) {
             ocarinaRows += retired ? 1 : 0;
             checkboxes += pageRow.first->type == WIDGET_CHECKBOX ? 1 : 0;
         }
-        ROWS_CHECK(checkboxes == 43,
-                   "the Cross-Game Rules page has %d checkbox row(s); the forty-three expected are the Shared Kokiri "
+        ROWS_CHECK(checkboxes == 45,
+                   "the Cross-Game Rules page has %d checkbox row(s); the forty-five expected are the Shared Kokiri "
                    "Sword (#886), the Shared Shields (#1068), the Shared Lens of Truth (#1065), Shared Epona's Song "
                    "and Shared Song of Storms (#1066), the Shared Ocarina Buttons (#1067), the Shared Song of Time "
                    "(#1069), the Shared Sun's Song and Shared Saria's Song (#1587), Shared Fire, Ice and Light "
                    "Arrows (#968), the Shared Bottles (#970), the Shared Goron, "
                    "Zora, Keaton and Truth masks and Bunny Hood (#978), the Shared Swim (#1369), the Blast and "
                    "Stone Masks (OoT) and their shared variants (#979), the Gerudo, Skull and Spooky Masks (MM) "
-                   "and their shared variants (#980), and the fourteen Cross-Game Songs rows (#1169), after #879 "
-                   "retired the Shared Ocarina",
+                   "and their shared variants (#980), the fourteen Cross-Game Songs rows (#1169), and Shared Bomb "
+                   "Bags and Shared Bombchu (#1702), after #879 retired the Shared Ocarina",
                    checkboxes);
         // #1169 XW12/XW13/XW14: DRAWN, after each row's PreFunc: all fourteen
         // Cross-Game Songs rows are offered (Combo_ComboItemRule2Offered: the Song of
         // Soaring (OoT) since XW12, the six MM ones since XW13, the seven shared
         // songs since XW14), and the Shared Sun's Song and Shared Saria's Song since
-        // #1587 stage C, so all 43 are drawn on the production mask, at the MM level
+        // #1587 stage C, so all 45 are drawn on the production mask, at the MM level
         // and with every rule revealed. At the TEST ONLY level that hides the two
-        // again (the mask before #1587 stage C) 41 are drawn. Catches any row hidden
-        // again, and the two rows' Offered gate removed (43 at the hiding level).
+        // again (the mask before #1587 stage C) 43 are drawn. Catches any row hidden
+        // again, and the two rows' Offered gate removed (45 at the hiding level).
         auto drawnCheckboxes = [&]() {
             int drawn = 0;
             for (PageRow& pageRow : rows) {
@@ -749,14 +753,16 @@ extern "C" int OoT_ComboSettingsRows_RunHeadless(void) {
         Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN);
         const int drawnSunSariaHidden = drawnCheckboxes();
         Combo_ComboItemRules2RevealForTest(0);
-        ROWS_CHECK(drawn == 43 && drawnMM == 43 && drawnRevealed == 43 && drawnSunSariaHidden == 41,
+        // #1702 C6: Shared Bomb Bags and Shared Bombchu are always drawn (Shared Bombchu greyed, never hidden,
+        // while it is not offered), so each count is two higher.
+        ROWS_CHECK(drawn == 45 && drawnMM == 45 && drawnRevealed == 45 && drawnSunSariaHidden == 43,
                    "%d checkbox row(s) are drawn (%d at the MM reveal level, %d with every rule revealed, %d with the "
-                   "Sun's and Saria's rules hidden); expected 43 at the first three (every Cross-Game Songs row "
-                   "offered since XW14, the Shared Sun's and Saria's Song since #1587 stage C) and 41 at the last",
+                   "Sun's and Saria's rules hidden); expected 45 at the first three (every Cross-Game Songs row "
+                   "offered since XW14, the Shared Sun's and Saria's Song since #1587 stage C) and 43 at the last",
                    drawn, drawnMM, drawnRevealed, drawnSunSariaHidden);
         printf("[TEST] leg 1e: %d \"Shared Ocarina\" row(s) and %d checkbox(es) on the page, %d drawn (%d at the MM "
-               "reveal level, %d revealed, %d with the Sun's and Saria's rules hidden), expected 0, 43, 43, 43, 43 "
-               "and 41 (#879, #886, #1068, #1065, #1066, #1067, #1069, #1587, #968, #970, #978, #1369, #979, #980, "
+               "reveal level, %d revealed, %d with the Sun's and Saria's rules hidden), expected 0, 45, 45, 45, 45 "
+               "and 43 (#879, #886, #1068, #1065, #1066, #1067, #1069, #1587, #968, #970, #978, #1369, #979, #980, "
                "#1169)\n",
                ocarinaRows, checkboxes, drawn, drawnMM, drawnRevealed, drawnSunSariaHidden);
     }
@@ -771,6 +777,8 @@ extern "C" int OoT_ComboSettingsRows_RunHeadless(void) {
     // merges and this leg pins it there.
     {
         static const char* const kOotmmSharedOrder[] = {
+            // #1702 C6: OoTMM's sharedBombBags (data.ts:3000), before sharedMagicArrowFire.
+            "Shared Bomb Bags",
             "Shared Fire Arrows",
             "Shared Ice Arrows",
             "Shared Light Arrows",
@@ -791,6 +799,9 @@ extern "C" int OoT_ComboSettingsRows_RunHeadless(void) {
             "Shared Kokiri Sword",
             "Shared Shields",
             "Shared Ocarina Buttons",
+            // #1702 C6: OoTMM's sharedBombchu (data.ts:3605), after sharedOcarinaButtons
+            // (3565) and before sharedBottles (3775).
+            "Shared Bombchu",
             "Shared Bottles",
             // #1369: OoTMM's sharedScales follows its button and bottle rules.
             "Shared Swim",
@@ -832,8 +843,9 @@ extern "C" int OoT_ComboSettingsRows_RunHeadless(void) {
         // The first rank of OoTMM's Cross-Game Masks section (#979); every rank
         // before it is a Shared Items rule. The first rank of Cross-Game Songs
         // (#1169 XW12) ends the masks: derived from the table, so a mask rule added
-        // before it cannot shift the boundary (29 today, after the ten mask rows).
-        const int kFirstCrossGameMaskRank = 19;
+        // before it cannot shift the boundary (31 today, after the ten mask rows).
+        // #1702 C6's two Shared Items rows move the masks' first rank from 19 to 21.
+        const int kFirstCrossGameMaskRank = 21;
         const int ranks = (int)(sizeof(kOotmmSharedOrder) / sizeof(kOotmmSharedOrder[0]));
         int firstCrossGameSongRank = ranks;
         for (int r = 0; r < ranks; r++) {
@@ -1119,6 +1131,119 @@ extern "C" int OoT_ComboSettingsRows_RunHeadless(void) {
                checked);
     }
 
+    // ---- Leg 1i: Shared Bomb Bags and Shared Bombchu (#1702 C6) ---------------
+    // Both rows exist under Shared Items with a PreFunc and a Callback, ship OFF
+    // (operator ruling 2026-12-01), and their Callbacks write their keys. Shared
+    // Bombchu is offered only with Shared Bomb Bags on or Ocarina of Time's Bombchu
+    // Bag (plan question 3); otherwise it is greyed with both reasons and shows off.
+    // Once frozen each shows the file's split bit INVERTED: word 0 (every file
+    // before C6) ticked, a split bit unticked. Catches: a row dropped, a default on,
+    // the offer gate removed (the row live with both off), a gate on the wrong
+    // option (still greyed with the bag or Shared Bomb Bags on), and a frozen read
+    // that is not inverted.
+    {
+        WidgetInfo* bagsRow = settingRow[COMBO_SETTING_SHARED_BOMB_BAGS];
+        WidgetInfo* chuRow = settingRow[COMBO_SETTING_SHARED_BOMBCHU];
+        const bool haveRows = bagsRow != nullptr && chuRow != nullptr && bagsRow->preFunc != nullptr &&
+                              chuRow->preFunc != nullptr && bagsRow->callback != nullptr && chuRow->callback != nullptr;
+        ROWS_CHECK(haveRows, "no Shared Bomb Bags / Shared Bombchu checkbox with a PreFunc and a Callback");
+        if (haveRows) {
+            const char* const kChuBagKey = CVAR_RANDOMIZER_SETTING("BombchuBag");
+            const int32_t chuBagBefore = CVarGetInteger(kChuBagKey, -1);
+            const std::string kChuOff = "This setting is disabled because: \n\n- Shared Bomb Bags Is Off\n- Bombchu "
+                                        "Bag Is None";
+            ComboContext_Init();
+            Combo_ComboSettingClear(COMBO_SETTING_SHARED_BOMB_BAGS);
+            Combo_ComboSettingClear(COMBO_SETTING_SHARED_BOMBCHU);
+            CVarSetInteger(kChuBagKey, 0); // None
+            ROWS_CHECK(Combo_ComboSettingDefault(COMBO_SETTING_SHARED_BOMB_BAGS) == 0 &&
+                           Combo_ComboSettingDefault(COMBO_SETTING_SHARED_BOMBCHU) == 0,
+                       "Shared Bomb Bags / Shared Bombchu ship %d / %d, expected both off (ruling 2026-12-01)",
+                       (int)Combo_ComboSettingDefault(COMBO_SETTING_SHARED_BOMB_BAGS),
+                       (int)Combo_ComboSettingDefault(COMBO_SETTING_SHARED_BOMBCHU));
+            RunPreFunc(*bagsRow);
+            RunPreFunc(*chuRow);
+            const std::string chuTip =
+                chuRow->options->disabledTooltip != nullptr ? chuRow->options->disabledTooltip : "";
+            ROWS_CHECK(!bagsRow->options->disabled && StagedBool(*bagsRow) == 0 && chuRow->options->disabled &&
+                           StagedBool(*chuRow) == 0 && chuTip == kChuOff,
+                       "unset, Bombchu Bag None: Shared Bomb Bags disabled %d staged %d, Shared Bombchu disabled %d "
+                       "staged %d reason '%s' (expected live off, greyed off '%s')",
+                       bagsRow->options->disabled ? 1 : 0, StagedBool(*bagsRow), chuRow->options->disabled ? 1 : 0,
+                       StagedBool(*chuRow), chuTip.c_str(), kChuOff.c_str());
+            // Shared Bombchu authored on, still not offered: shows off, the creation's value.
+            ROWS_CHECK(Combo_ComboSettingSet(COMBO_SETTING_SHARED_BOMBCHU, 1) == 1,
+                       "the writer refused a pre-creation Shared Bombchu");
+            RunPreFunc(*chuRow);
+            ROWS_CHECK(chuRow->options->disabled && StagedBool(*chuRow) == 0,
+                       "Shared Bombchu authored on but not offered: disabled %d staged %d (expected greyed, off)",
+                       chuRow->options->disabled ? 1 : 0, StagedBool(*chuRow));
+            // Shared Bomb Bags through its Callback: on offers Shared Bombchu.
+            int32_t stored = -1;
+            *std::get<bool*>(bagsRow->valuePointer) = true;
+            bagsRow->callback(*bagsRow);
+            ROWS_CHECK(Combo_ComboSettingReadStore(COMBO_SETTING_SHARED_BOMB_BAGS, &stored) && stored == 1,
+                       "ticking Shared Bomb Bags stored %d, expected 1", (int)stored);
+            RunPreFunc(*bagsRow);
+            RunPreFunc(*chuRow);
+            ROWS_CHECK(StagedBool(*bagsRow) == 1 && !chuRow->options->disabled && StagedBool(*chuRow) == 1,
+                       "Shared Bomb Bags on: staged %d; Shared Bombchu disabled %d staged %d (expected 1, live, 1)",
+                       StagedBool(*bagsRow), chuRow->options->disabled ? 1 : 0, StagedBool(*chuRow));
+            // Shared Bomb Bags off again, OoT's Bombchu Bag Single: offered by the bag.
+            *std::get<bool*>(bagsRow->valuePointer) = false;
+            bagsRow->callback(*bagsRow);
+            stored = -1;
+            ROWS_CHECK(Combo_ComboSettingReadStore(COMBO_SETTING_SHARED_BOMB_BAGS, &stored) && stored == 0,
+                       "unticking Shared Bomb Bags stored %d, expected 0", (int)stored);
+            CVarSetInteger(kChuBagKey, 1); // Single
+            RunPreFunc(*chuRow);
+            ROWS_CHECK(!chuRow->options->disabled && StagedBool(*chuRow) == 1,
+                       "Bombchu Bag Single: Shared Bombchu disabled %d staged %d (expected live, 1)",
+                       chuRow->options->disabled ? 1 : 0, StagedBool(*chuRow));
+            // Shared Bombchu's Callback writes its key.
+            *std::get<bool*>(chuRow->valuePointer) = false;
+            chuRow->callback(*chuRow);
+            stored = -1;
+            ROWS_CHECK(Combo_ComboSettingReadStore(COMBO_SETTING_SHARED_BOMBCHU, &stored) && stored == 0,
+                       "unticking Shared Bombchu stored %d, expected 0", (int)stored);
+            Combo_ComboSettingClear(COMBO_SETTING_SHARED_BOMB_BAGS);
+            Combo_ComboSettingClear(COMBO_SETTING_SHARED_BOMBCHU);
+            CVarSetInteger(kChuBagKey, 0);
+
+            // Frozen: the file's split bits, inverted, greyed with the model's reason.
+            const uint32_t kWords[] = { 0u, RSBS_XITEM2_SPLIT_BOMB_BAGS, RSBS_XITEM2_SPLIT_BOMBCHU,
+                                        RSBS_XITEM2_SPLIT_BOMB_BAGS | RSBS_XITEM2_SPLIT_BOMBCHU };
+            for (uint32_t word : kWords) {
+                ComboContext_Init();
+                gComboCtx.sourceIsRando = true;
+                gComboCtx.sharedRandoSeed = 0xC0FFEE5Cu;
+                gComboCtx.sharedRandoSettingsHash = 0x5EED005Cu;
+                gComboCtx.mmProfileDigest = 0x4D4D005Cu;
+                ComboSettingsRecord rec;
+                Combo_ComboSettingsDefaults(&rec);
+                Combo_FreezeComboSettingsEx2(&rec, nullptr, word);
+                RunPreFunc(*bagsRow);
+                RunPreFunc(*chuRow);
+                const int wantBags = (word & RSBS_XITEM2_SPLIT_BOMB_BAGS) != 0u ? 0 : 1;
+                const int wantChu = (word & RSBS_XITEM2_SPLIT_BOMBCHU) != 0u ? 0 : 1;
+                ROWS_CHECK(StagedBool(*bagsRow) == wantBags && StagedBool(*chuRow) == wantChu,
+                           "frozen with word %08X the rows stage %d / %d, expected %d / %d (the split bits inverted)",
+                           (unsigned)word, StagedBool(*bagsRow), StagedBool(*chuRow), wantBags, wantChu);
+                ExpectDecided(*bagsRow, "the frozen Shared Bomb Bags row");
+                ExpectDecided(*chuRow, "the frozen Shared Bombchu row");
+            }
+            ComboContext_Init();
+            if (chuBagBefore < 0) {
+                CVarClear(kChuBagKey);
+            } else {
+                CVarSetInteger(kChuBagKey, chuBagBefore);
+            }
+            printf("[TEST] leg 1i: Shared Bomb Bags and Shared Bombchu ship off, write their keys, Shared Bombchu is "
+                   "offered only with Shared Bomb Bags or OoT's Bombchu Bag, and frozen rows show the split bits "
+                   "inverted (#1702 C6)\n");
+        }
+    }
+
     // ---- Leg 2: no row is its own writer, and no pop-out is offered ---------
     // The enforcement rule (ADR 0004 §6): the gate is on the src/common writers,
     // so no widget in this section may bind one of the three keys directly -- a
@@ -1250,6 +1375,10 @@ extern "C" int OoT_ComboSettingsRows_RunHeadless(void) {
                    Combo_ComboSettingSet(COMBO_SETTING_SKULL_MASK_MM, 1) == 1 &&
                    Combo_ComboSettingSet(COMBO_SETTING_SPOOKY_MASK_MM, 1) == 1,
                "the writer refused a pre-creation Gerudo, Skull or Spooky Mask (MM)");
+    // #1702 C6: Shared Bomb Bags on offers Shared Bombchu, which is greyed otherwise
+    // (leg 1i) while Ocarina of Time's Bombchu Bag is None.
+    ROWS_CHECK(Combo_ComboSettingSet(COMBO_SETTING_SHARED_BOMB_BAGS, 1) == 1,
+               "the writer refused a pre-creation Shared Bomb Bags");
     // #1065: the lens is authored ON through its own row's Callback (the row's
     // only write path), so the PreFunc below must stage what the writer kept.
     WidgetInfo* lensRow = FindRow(rows, LensRowName());
@@ -1702,6 +1831,11 @@ extern "C" int OoT_ComboSettingsRows_RunHeadless(void) {
         // button clears it too.
         ROWS_CHECK(Combo_ComboSettingSet(COMBO_SETTING_SHARED_CHILD_WALLET, 1) == 1,
                    "the writer refused the Shared Child's Wallet value leg 9 needs");
+        // #1702 C6: Shared Bomb Bags and Shared Bombchu ship OFF, so 1 is the value
+        // that proves Reset clears them.
+        ROWS_CHECK(Combo_ComboSettingSet(COMBO_SETTING_SHARED_BOMB_BAGS, 1) == 1 &&
+                       Combo_ComboSettingSet(COMBO_SETTING_SHARED_BOMBCHU, 1) == 1,
+                   "the writer refused the Shared Bomb Bags or Shared Bombchu value leg 9 needs");
         for (int i = 0; i < (int)COMBO_SETTING_COUNT; i++) {
             ROWS_CHECK(Combo_ComboSettingIsExplicit((ComboSettingId)i),
                        "leg 9 set '%s' but the store holds no explicit value, so the reset check would be vacuous",

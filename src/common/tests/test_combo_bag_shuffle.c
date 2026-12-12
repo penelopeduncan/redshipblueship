@@ -843,15 +843,17 @@ TestResult ComboBagShuffleFrozen_Run(void) {
                           (resolvedAll & kCbsDerived) == 0u && (resolvedAll & kCbsRule) == kCbsRule,
                       "(10) the derived marker is keyed (%08X) or resolved (%08X)", (unsigned)keyedDerived,
                       (unsigned)resolvedAll);
-            // Refused by name, never offered, even revealed. Catches the Offered
-            // exclusion of RSBS_XITEM2_DERIVED dropped, and a refusal naming "bit 19".
+            // #1702 C3 writes the marker, so it is no longer refused; it is still
+            // never offered, even revealed. Catches the Offered exclusion of
+            // RSBS_XITEM2_DERIVED dropped, and the marker put back into the hidden
+            // mask (every C3 file holding it would be refused).
             char names[192];
             const uint32_t refused = Combo_ComboItemRules2Refused(kCbsDerived, names, sizeof(names));
             Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_ALL);
             const bool offeredRevealed = Combo_ComboItemRule2Offered(kCbsDerived);
             Combo_ComboItemRules2RevealForTest(0);
-            CBS_CHECK(refused == kCbsDerived && strcmp(names, "ownChildWallets") == 0 &&
-                          !Combo_ComboItemRule2Offered(kCbsDerived) && !offeredRevealed,
+            CBS_CHECK(refused == 0u && names[0] == '\0' && !Combo_ComboItemRule2Offered(kCbsDerived) &&
+                          !offeredRevealed,
                       "(10) the derived marker was refused as %08X ('%s') or offered (revealed %d)", (unsigned)refused,
                       names, offeredRevealed ? 1 : 0);
             // The common predicate reads the frozen marker. Catches it reading the
@@ -865,9 +867,13 @@ TestResult ComboBagShuffleFrozen_Run(void) {
             CBS_CHECK(ownOn && !ownRule && !ownUnfrozen,
                       "(10) Combo_ComboOwnChildWallets read %d / %d / %d (marker, rule only, unfrozen; want 1 0 0)",
                       ownOn ? 1 : 0, ownRule ? 1 : 0, ownUnfrozen ? 1 : 0);
-            // A .redsave holding the marker is refused, EVEN REVEALED: no key can
-            // restore it until stage C3 takes it from the file. Catches the marker
-            // made restorable (a key, or a live copy) before its reader exists.
+            // A .redsave holding the marker LOADS, plain and revealed, and keeps it:
+            // since #1702 C3 both session compares take the derived bits from the
+            // file. Catches the session compare's derived carry dropped (the load
+            // would diverge on crossItemFlags with no key to restore it). The restore
+            // probe is asked directly (derivedUnrestorable), because the load consults
+            // it only after the session compare diverged: catches the restore probe's
+            // own carry dropped (ItemRulesKeyedDiff), which the load alone never shows.
             RsbsSave_ResetSlotSessionState();
             mgr.DeleteSave(0);
             ComboContext_Init();
@@ -878,6 +884,10 @@ TestResult ComboBagShuffleFrozen_Run(void) {
             RsbsSave_ResetSlotSessionState();
             ComboContext_Init();
             const bool derivedLoaded = mgr.Load(0);
+            const bool derivedKept = Combo_ComboOwnChildWallets();
+            const uint32_t derivedDiverged = Combo_ComboSettingsDivergence();
+            const uint32_t derivedUnrestorable = Combo_ComboSettingsUnrestorableBitsEx2(
+                &gComboCtx.comboItemRules, kCbsDerived, RSBS_COMBO_DIVERGE_CROSS_ITEM_FLAGS);
             Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_ALL);
             RsbsSave_ResetSlotSessionState();
             ComboContext_Init();
@@ -900,18 +910,175 @@ TestResult ComboBagShuffleFrozen_Run(void) {
             ComboContext_Init();
             const bool chuLoaded = mgr.Load(0);
             printf("[TEST] (10) .redsave: derived marker loaded %d (revealed %d), comboFlags 80 in memory shared %d / "
-                   "MM %d, loaded %d, quarantine %d (expected 0, 0, 1, 1, 0)\n",
+                   "MM %d, loaded %d, quarantine %d (expected 1, 1, 1, 1, 0); marker kept %d, divergence %08X, "
+                   "unrestorable %08X\n",
                    derivedLoaded ? 1 : 0, derivedRevealedLoaded ? 1 : 0, chuShared ? 1 : 0, mmChuShared,
-                   chuLoaded ? 1 : 0, RsbsSave_HasQuarantine(0));
-            CBS_CHECK(!derivedLoaded && !derivedRevealedLoaded,
-                      "(10) A FILE HOLDING THE DERIVED OWN-CHILD-WALLETS MARKER LOADED (revealed %d)",
-                      derivedRevealedLoaded ? 1 : 0);
+                   chuLoaded ? 1 : 0, RsbsSave_HasQuarantine(0), derivedKept ? 1 : 0, (unsigned)derivedDiverged,
+                   (unsigned)derivedUnrestorable);
+            CBS_CHECK(derivedLoaded && derivedRevealedLoaded && derivedKept &&
+                          (derivedDiverged & (uint32_t)RSBS_COMBO_DIVERGE_CROSS_ITEM_FLAGS) == 0u &&
+                          derivedUnrestorable == 0u,
+                      "(10) A FILE HOLDING THE DERIVED OWN-CHILD-WALLETS MARKER DID NOT LOAD WITH IT (loaded %d, "
+                      "revealed %d, kept %d, divergence %08X, unrestorable %08X): #1702 C3 takes it from the file",
+                      derivedLoaded ? 1 : 0, derivedRevealedLoaded ? 1 : 0, derivedKept ? 1 : 0,
+                      (unsigned)derivedDiverged, (unsigned)derivedUnrestorable);
             CBS_CHECK(chuShared && mmChuShared == 1,
                       "(10) the predicates did not read a frozen comboFlags 0x80 (common %d, MM %d)", chuShared ? 1 : 0,
                       mmChuShared);
             CBS_CHECK(!chuLoaded && !Combo_ComboBombchuBagShared(),
                       "(10) A FILE WITH comboFlags 0x80 LOADED: the reserved bit must be refused until stage C8");
             ComboContext_Init();
+        }
+
+        // ---- (12) #1702 C6, SPLIT WORDS LOAD AND ARRIVE ------------------------------
+        // No key resolves a split bit, so every compare must take the file's
+        // (Combo_ComboItemRules2LiveForFile). A file holding either split bit (every
+        // new default file holds both) is checked with the two keys unset, both 0 and
+        // both 1: the arrival compare and the load probe find no crossItemFlags
+        // divergence, the .redsave loads with no restore and no refusal, the word
+        // comes back whole, and each bomb kind is armed exactly when its bit is clear.
+        // Catches: the file's split bits dropped from the session's word (every split
+        // file diverges, MM's arrival refuses every default creation, the load is
+        // refused), a key restored over the file, and an arming not reading the bit.
+        // #1702 C3: the fourth word holds the split rules AND the derived
+        // own-child-wallets marker (a default creation that shuffles a Child's
+        // Wallet); it must load, keep both and read the marker back. Catches the
+        // derived carry dropped from either compare where the split carry is kept.
+        {
+            // THE CREATION'S SPLIT WORD from the two keys and OoT's Bombchu Bag. Both
+            // rows on is word 0, so such a world's fingerprint, world hash and bag
+            // seeds are main's (RulesOffGoldensUnchanged legs 1-4 pin word 0); Shared
+            // Bombchu on without Shared Bomb Bags shares only with OoT's bag (plan
+            // question 3). Catches the keys read inverted, a row authoring the other
+            // row's bit, and the offer rule dropped or reversed.
+            ComboContext_Init();
+            CbsClearRule2Keys();
+            const bool keysSet = Combo_ComboSettingSet(COMBO_SETTING_SHARED_BOMB_BAGS, 1) == 1 &&
+                                 Combo_ComboSettingSet(COMBO_SETTING_SHARED_BOMBCHU, 1) == 1;
+            const uint32_t bothOnNoBag = Combo_ComboItemRules2SplitAuthored(false);
+            const uint32_t bothOnBag = Combo_ComboItemRules2SplitAuthored(true);
+            const bool bagsOffSet = Combo_ComboSettingSet(COMBO_SETTING_SHARED_BOMB_BAGS, 0) == 1;
+            const uint32_t chuOnlyNoBag = Combo_ComboItemRules2SplitAuthored(false);
+            const uint32_t chuOnlyBag = Combo_ComboItemRules2SplitAuthored(true);
+            const bool swapSet = Combo_ComboSettingSet(COMBO_SETTING_SHARED_BOMB_BAGS, 1) == 1 &&
+                                 Combo_ComboSettingSet(COMBO_SETTING_SHARED_BOMBCHU, 0) == 1;
+            const uint32_t bagsOnly = Combo_ComboItemRules2SplitAuthored(true);
+            const uint32_t resolvedWithKeys = Combo_ResolveComboItemRules2();
+            CbsClearRule2Keys();
+            printf(
+                "[TEST] (12) split word from the keys: both on %08X / %08X, Shared Bombchu only %08X / %08X (no bag / "
+                "OoT bag), Shared Bomb Bags only %08X, resolver %08X\n",
+                (unsigned)bothOnNoBag, (unsigned)bothOnBag, (unsigned)chuOnlyNoBag, (unsigned)chuOnlyBag,
+                (unsigned)bagsOnly, (unsigned)resolvedWithKeys);
+            CBS_CHECK(keysSet && bagsOffSet && swapSet && bothOnNoBag == 0u && bothOnBag == 0u &&
+                          chuOnlyNoBag == (uint32_t)RSBS_XITEM2_SPLIT_RULES &&
+                          chuOnlyBag == (uint32_t)RSBS_XITEM2_SPLIT_BOMB_BAGS &&
+                          bagsOnly == (uint32_t)RSBS_XITEM2_SPLIT_BOMBCHU &&
+                          (resolvedWithKeys & (uint32_t)RSBS_XITEM2_SPLIT_RULES) == 0u,
+                      "(12) the creation's split word does not follow the two keys and OoT's Bombchu Bag");
+            static const uint32_t kCbsSplitWords[4] = {
+                (uint32_t)RSBS_XITEM2_SPLIT_BOMB_BAGS, (uint32_t)RSBS_XITEM2_SPLIT_BOMBCHU,
+                (uint32_t)RSBS_XITEM2_SPLIT_RULES, (uint32_t)(RSBS_XITEM2_SPLIT_RULES | RSBS_XITEM2_OWN_CHILD_WALLETS)
+            };
+            int splitCases = 0;
+            for (uint32_t w : kCbsSplitWords) {
+                for (int keys = 0; keys < 3; keys++) { // 0 unset, 1 both explicitly 0, 2 both explicitly 1
+                    ComboContext_Init();
+                    CbsClearRule2Keys();
+                    if (keys != 0) {
+                        CBS_CHECK(Combo_ComboSettingSet(COMBO_SETTING_SHARED_BOMB_BAGS, keys - 1) == 1 &&
+                                      Combo_ComboSettingSet(COMBO_SETTING_SHARED_BOMBCHU, keys - 1) == 1,
+                                  "(12) the writer refused the bomb rows' keys %d", keys - 1);
+                    }
+                    RsbsSave_ResetSlotSessionState();
+                    mgr.DeleteSave(0);
+                    CbsSeedShadows(0x69u);
+                    CbsFreezeWorldC2(0u, w);
+                    CbsSeedShadows(0x69u);
+                    const uint32_t arrival = Combo_ComboSettingsDivergence();
+                    const uint32_t probe = Combo_ComboSettingsDivergenceForEx2(
+                        &gComboCtx.comboSettings, &gComboCtx.comboItemRules, w, gComboCtx.comboSettingsHash,
+                        gComboCtx.sharedRandoSettingsHash, gComboCtx.mmProfileDigest);
+                    const uint32_t unrestorable = Combo_ComboSettingsUnrestorableBitsEx2(
+                        &gComboCtx.comboItemRules, w, RSBS_COMBO_DIVERGE_CROSS_ITEM_FLAGS);
+                    CBS_CHECK(mgr.Save(0), "(12) Save(0) failed for split word %08X", (unsigned)w);
+                    RsbsSave_ResetSlotSessionState();
+                    ComboContext_Init();
+                    const bool loaded = mgr.Load(0);
+                    const uint32_t word = Combo_ComboItemRules2Word(&gComboCtx.comboItemRules2);
+                    const bool bagsArmed = Combo_SharedResourceKindArmed((uint8_t)RSBS_SHARED_RES_BOMB_BAG_TIER) &&
+                                           Combo_SharedResourceKindArmed((uint8_t)RSBS_SHARED_RES_BOMB_COUNT);
+                    const bool chuArmed = Combo_SharedResourceKindArmed((uint8_t)RSBS_SHARED_RES_BOMBCHU_COUNT);
+                    const bool keysKept =
+                        keys == 0 ? (!Combo_ComboSettingIsExplicit(COMBO_SETTING_SHARED_BOMB_BAGS) &&
+                                     !Combo_ComboSettingIsExplicit(COMBO_SETTING_SHARED_BOMBCHU))
+                                  : (Combo_ComboSettingResolved(COMBO_SETTING_SHARED_BOMB_BAGS) == keys - 1 &&
+                                     Combo_ComboSettingResolved(COMBO_SETTING_SHARED_BOMBCHU) == keys - 1);
+                    printf("[TEST] (12) split word %08X, keys %d: arrival %08X, probe %08X, unrestorable %08X, loaded "
+                           "%d, word %08X, divergence %08X, bags armed %d, bombchu armed %d, keys kept %d\n",
+                           (unsigned)w, keys, (unsigned)arrival, (unsigned)probe, (unsigned)unrestorable,
+                           loaded ? 1 : 0, (unsigned)word, (unsigned)Combo_ComboSettingsDivergence(), bagsArmed ? 1 : 0,
+                           chuArmed ? 1 : 0, keysKept ? 1 : 0);
+                    CBS_CHECK(arrival == 0u && probe == 0u && unrestorable == 0u,
+                              "(12) A SPLIT FILE %08X DIVERGES (keys %d): arrival %08X, probe %08X, unrestorable %08X",
+                              (unsigned)w, keys, (unsigned)arrival, (unsigned)probe, (unsigned)unrestorable);
+                    const bool markerKept =
+                        Combo_ComboOwnChildWallets() == ((w & (uint32_t)RSBS_XITEM2_OWN_CHILD_WALLETS) != 0u);
+                    CBS_CHECK(loaded && word == w && Combo_ComboSettingsDivergence() == 0u && keysKept &&
+                                  RsbsSave_HasQuarantine(0) == 0 && markerKept,
+                              "(12) the .redsave of split word %08X (keys %d) was refused, lost its word (%08X), "
+                              "restored a key over the file or misread the own-child-wallets marker (%d)",
+                              (unsigned)w, keys, (unsigned)word, Combo_ComboOwnChildWallets() ? 1 : 0);
+                    CBS_CHECK(bagsArmed == ((w & (uint32_t)RSBS_XITEM2_SPLIT_BOMB_BAGS) == 0u) &&
+                                  chuArmed == ((w & (uint32_t)RSBS_XITEM2_SPLIT_BOMBCHU) == 0u),
+                              "(12) split word %08X armed the bags %d and the bombchus %d", (unsigned)w,
+                              bagsArmed ? 1 : 0, chuArmed ? 1 : 0);
+                    splitCases++;
+                }
+            }
+            ComboContext_Init();
+            CbsClearRule2Keys();
+            CBS_CHECK(splitCases == 12, "(12) %d of the twelve split cases ran", splitCases);
+        }
+
+        // ---- (13) #1702 C6, A RELEASED FILE KEEPS SHARING --------------------------
+        // A word-0 file (every v0.5.x file, and every file made before C6) under the
+        // new default keys (both explicitly 0): no divergence, the .redsave loads, and
+        // all three bomb kinds stay armed. A stored bit 17 flipped without a restamp is
+        // fingerprint damage. Catches the arming reading the keys instead of the file
+        // (all three unarmed here), and a split bit the fingerprint does not bind.
+        {
+            ComboContext_Init();
+            CbsClearRule2Keys();
+            CBS_CHECK(Combo_ComboSettingSet(COMBO_SETTING_SHARED_BOMB_BAGS, 0) == 1 &&
+                          Combo_ComboSettingSet(COMBO_SETTING_SHARED_BOMBCHU, 0) == 1,
+                      "(13) the writer refused the bomb rows' keys 0");
+            RsbsSave_ResetSlotSessionState();
+            mgr.DeleteSave(0);
+            CbsSeedShadows(0x6Au);
+            CbsFreezeWorldC2(0u, 0u);
+            CbsSeedShadows(0x6Au);
+            const uint32_t before = Combo_ComboSettingsDivergence();
+            CBS_CHECK(mgr.Save(0), "(13) Save(0) failed for the released file");
+            RsbsSave_ResetSlotSessionState();
+            ComboContext_Init();
+            const bool loaded = mgr.Load(0);
+            const bool allArmed = Combo_SharedResourceKindArmed((uint8_t)RSBS_SHARED_RES_BOMB_BAG_TIER) &&
+                                  Combo_SharedResourceKindArmed((uint8_t)RSBS_SHARED_RES_BOMB_COUNT) &&
+                                  Combo_SharedResourceKindArmed((uint8_t)RSBS_SHARED_RES_BOMBCHU_COUNT) &&
+                                  Combo_ComboBombBagsShared() && Combo_ComboBombchuShared();
+            const uint32_t after = Combo_ComboSettingsDivergence();
+            Combo_ComboItemRules2Store(&gComboCtx.comboItemRules2, (uint32_t)RSBS_XITEM2_SPLIT_BOMB_BAGS);
+            const uint32_t flipped = Combo_ComboSettingsDivergence();
+            printf("[TEST] (13) released word-0 file under keys 0: divergence %08X, loaded %d, after %08X, all armed "
+                   "%d, bit 17 flipped %08X\n",
+                   (unsigned)before, loaded ? 1 : 0, (unsigned)after, allArmed ? 1 : 0, (unsigned)flipped);
+            CBS_CHECK(before == 0u && loaded && after == 0u && allArmed,
+                      "(13) A RELEASED FILE STOPPED SHARING ITS BOMB ITEMS or was refused under the new default keys");
+            CBS_CHECK((flipped & RSBS_COMBO_DIVERGE_FINGERPRINT) != 0u,
+                      "(13) a split bit flipped into a released file without a restamp is not fingerprint damage");
+            ComboContext_Init();
+            CbsClearRule2Keys();
         }
         RsbsSave_ResetSlotSessionState();
         mgr.DeleteSave(0);
@@ -940,7 +1107,7 @@ TestResult ComboBagShuffleFrozen_Run(void) {
                                      "GetOption(RSK_SHUFFLE_CHILD_WALLET).IsNot(RO_GENERIC_OFF),ctx->GetOption(RSK_"
                                      "BOMBCHU_BAG).IsNot(RO_BOMBCHU_BAG_NONE))";
         const size_t freeze =
-            body.find("Combo_FreezeComboSettingsEx2(&comboSettings, &comboItemRules, rsbsItemRules2)");
+            body.find("Combo_FreezeComboSettingsEx2(&comboSettings, &comboItemRules, rsbsFrozenRules2)");
         printf("[TEST] (7) Playthrough_Init: call at %zu (again %zu), freeze at %zu, text '%s'\n", call, again, freeze,
                callText.c_str());
         CBS_CHECK(!body.empty() && call != std::string::npos && again == std::string::npos &&
@@ -948,11 +1115,18 @@ TestResult ComboBagShuffleFrozen_Run(void) {
                   "Playthrough_Init does not write the wallet / bombchu bag bits from RSK_SHUFFLE_CHILD_WALLET and "
                   "RSK_BOMBCHU_BAG (not None), once, before the freeze");
         // (9) from source (#1702 C2): Generate asks the hidden-rules question over the
-        // very word it freezes, inside Playthrough_Init, and returns before the
-        // freeze when it is refused, so a hand-set Shared Child's Wallet key never
-        // freezes a world. Catches the gate moved after the freeze, asked of another
-        // word, or no longer returning.
-        const size_t resolveAt = body.find("const uint32_t rsbsItemRules2 = Combo_ResolveComboItemRules2();");
+        // keyed word, inside Playthrough_Init, and returns before the freeze when it is
+        // refused, so a hand-set Shared Child's Wallet key never freezes a world.
+        // #1702 C6: that word is the resolver's word with the creation's split rules
+        // ORed in (catches the OR dropped, or taken from another option). #1702 C3: the
+        // word frozen is that very word with only the derived marker ORed in
+        // (rsbsFrozenRules2), the marker decided from OoT's and MM's own Child's Wallet
+        // shuffles. Catches the gate moved after the freeze, asked of another word, no
+        // longer returning, and the frozen word built from anything but the gate's word,
+        // or with either game's Child's Wallet option dropped or replaced.
+        const size_t resolveAt = body.find(
+            "const uint32_t rsbsItemRules2 = Combo_ResolveComboItemRules2() | "
+            "Combo_ComboItemRules2SplitAuthored(ctx->GetOption(RSK_BOMBCHU_BAG).IsNot(RO_BOMBCHU_BAG_NONE));");
         const size_t gateAt = (resolveAt == std::string::npos)
                                   ? std::string::npos
                                   : body.find("Combo_ComboItemRules2Refused(rsbsItemRules2,", resolveAt);
@@ -968,10 +1142,23 @@ TestResult ComboBagShuffleFrozen_Run(void) {
         const size_t afterNote = (noteAt == std::string::npos)
                                      ? std::string::npos
                                      : body.find_first_not_of(" \t\r\n", noteAt + kCbsHiddenNoteLen);
+        const size_t frozenAt = (returnAt == std::string::npos)
+                                    ? std::string::npos
+                                    : body.find("const uint32_t rsbsFrozenRules2 =", returnAt);
+        const size_t frozenEnd = (frozenAt == std::string::npos) ? std::string::npos : body.find(';', frozenAt);
+        const std::string frozenText =
+            (frozenEnd != std::string::npos) ? CbsSqueeze(body.substr(frozenAt, frozenEnd - frozenAt)) : std::string();
+        static const char kCbsFrozenWord[] =
+            "constuint32_trsbsFrozenRules2=rsbsItemRules2|Combo_OwnChildWalletsMarkerFor(rsbsItemRules2,ctx->"
+            "GetOption(RSK_SHUFFLE_CHILD_WALLET).IsNot(RO_GENERIC_OFF),MM_Rando_ResolveOwnChildWalletShuffle(/"
+            "*fromSave=*/0)!=0)";
+        const bool frozenFromGate = frozenAt != std::string::npos && frozenAt < freeze && frozenText == kCbsFrozenWord;
+        printf("[TEST] (9) Playthrough_Init: frozen word built at %zu, text '%s'\n", frozenAt, frozenText.c_str());
         CBS_CHECK(resolveAt != std::string::npos && gateAt != std::string::npos && noteAt != std::string::npos &&
                       returnAt != std::string::npos && returnAt == afterNote && freeze != std::string::npos &&
-                      returnAt < freeze,
-                  "Playthrough_Init does not refuse a hidden second-word rule over the frozen word before the freeze");
+                      returnAt < freeze && frozenFromGate,
+                  "Playthrough_Init does not refuse a hidden second-word rule over the keyed word before the freeze, "
+                  "or freezes a word other than the gate's with the own-child-wallets marker");
     }
 #endif
 
@@ -1039,6 +1226,39 @@ TestResult ComboBagShuffleFrozen_Run(void) {
             setModeDefs, setModeWrites, setModeProd);
         CBS_CHECK(!body.empty() && callAt != std::string::npos && refused,
                   "(11) the seed package's Validate does not refuse an unallocated combo flag as a FORMAT error");
+    }
+    // ---- (14) #1702 C6: MM'S SONG OF TIME KEEPS ONLY A SHARED (OR KEPT) COUNT
+    // From source, searched INSIDE MM_RegisterSharedResourceCycleHooks: Before
+    // decides each row with Combo_SharedResourceCycleKeepsCount after reading the
+    // frozen Keep Items option, and After restores a row only when it was kept and
+    // clears the lost-bombs notice only when the bombs were kept. Catches the
+    // restore made unconditional again (split bombs surviving the Song of Time),
+    // the decision taken before the option is read, and the notice cleared for
+    // bombs that were wiped. The helper's truth table is SharedResources leg (8).
+    {
+        const std::string mm = CbsReadSource("games/mm/2s2h/GameExports_SingleExe.cpp");
+        const size_t fnBegin = mm.find("extern \"C\" void MM_RegisterSharedResourceCycleHooks(void) {");
+        const size_t fnEnd =
+            (fnBegin == std::string::npos) ? std::string::npos : mm.find("sComboSongOfTimeCsHookId", fnBegin);
+        const std::string body = (fnBegin != std::string::npos && fnEnd != std::string::npos)
+                                     ? CbsSqueeze(mm.substr(fnBegin, fnEnd - fnBegin))
+                                     : std::string();
+        const size_t optionAt = body.find("sPreCycleKeepItems=MM_Rando_FrozenKeepItemsReset()!=0;");
+        const size_t decideAt =
+            body.find("sPreCycleKeepAmmo[i]=Combo_SharedResourceCycleKeepsCount(kMMSharedAmmo[i].countKind,"
+                      "sPreCycleKeepItems);");
+        const size_t restoreAt = body.find("if(sPreCycleKeepAmmo[i]){AMMO(kMMSharedAmmo[i].item)=sPreCycleAmmo[i];");
+        const size_t bareRestore = body.find("){AMMO(kMMSharedAmmo[i].item)=sPreCycleAmmo[i];");
+        const size_t noticeAt = body.find("if(keptBombs){CLEAR_EVENTINF(EVENTINF_THREEDAYRESET_LOST_BOMB_AMMO);}");
+        const size_t noticeAny = body.find("CLEAR_EVENTINF(EVENTINF_THREEDAYRESET_LOST_BOMB_AMMO);");
+        printf("[TEST] (14) MM cycle bracket: option at %zu, decision at %zu, restore at %zu (first %zu), bomb notice "
+               "at %zu (first %zu)\n",
+               optionAt, decideAt, restoreAt, bareRestore, noticeAt, noticeAny);
+        CBS_CHECK(!body.empty() && optionAt != std::string::npos && decideAt != std::string::npos &&
+                      optionAt < decideAt && restoreAt != std::string::npos && decideAt < restoreAt &&
+                      bareRestore == restoreAt + std::string("if(sPreCycleKeepAmmo[i]").size() &&
+                      noticeAt != std::string::npos && noticeAny == noticeAt + std::string("if(keptBombs){").size(),
+                  "(14) MM's Song of Time bracket does not keep only the shared (or Keep Items) bomb counts");
     }
 #endif
 

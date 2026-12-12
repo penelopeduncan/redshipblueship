@@ -287,7 +287,9 @@ typedef bool (*ComboItemGrantBlockedFn)(uint8_t countKind);
  * while it answers true for a row's count, the row reads as not held with a
  * count of 0, and the running game's own per-game copy of the row's tier in a
  * custom group (Combo_ItemCatalogRowAt) is not lit from the pool's tier. A game
- * with none registered (MM today) blocks nothing.
+ * with none registered blocks nothing. #1702 C3: Majora's Mask registers one for
+ * the rupees alone, true while its own Child's Wallet gate holds
+ * (MM_SharedRupeesGrantBlockedForView in games/mm/2s2h/GameExports_SingleExe.cpp).
  */
 void Combo_Item_RegisterGrantBlocked(uint8_t game, ComboItemGrantBlockedFn fn);
 

@@ -1703,8 +1703,8 @@ TestResult SharedWarpSongsOneCopy_Run(int shuffleSongs) {
     SwsRestoreKeys restore;
     const int gen = SwsGenerate("RSBSXW10ONECOPY", shuffleSongs, 0x7Fu, 0x7Fu, pocket, false);
     SWS_CHECK(gen == 0, "the paired OoT generation failed under Shuffle Songs %s", name);
-    SWS_CHECK(Combo_ComboCrossItemFlags2() == kSwsAll, "the creation froze %08X, not all fourteen rules",
-              (unsigned)Combo_ComboCrossItemFlags2());
+    SWS_CHECK((Combo_ComboCrossItemFlags2() & ~(uint32_t)RSBS_XITEM2_SPLIT_RULES) == kSwsAll,
+              "the creation froze %08X, not all fourteen rules", (unsigned)Combo_ComboCrossItemFlags2());
     const int mmHalf = gen == 0 ? MM_Rando_HeadlessPairedHalf() : -1;
     SWS_CHECK(mmHalf == 0, "MM's creation-time half did not produce a rando world");
     if (gen != 0 || mmHalf != 0) {
@@ -1996,7 +1996,7 @@ TestResult SharedWarpSongsEdges_Run(void) {
             // harvest of its starting Minuet (simulated: a ROM-free process creates no
             // save, so the hook puts the song where the creation's starting inventory
             // does), then MM's apply, under the world's OWN frozen word.
-            const uint32_t frozen2 = Combo_ComboCrossItemFlags2();
+            const uint32_t frozen2 = Combo_ComboCrossItemFlags2() & ~(uint32_t)RSBS_XITEM2_SPLIT_RULES;
             SWS_CHECK(frozen2 == (RSBS_XITEM2_SONG_MINUET_MM | RSBS_XITEM2_SHARED_SONG_MINUET),
                       "(3) G6: the started-Minuet world froze %08X, not the Minuet extension and its shared rule",
                       (unsigned)frozen2);

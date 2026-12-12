@@ -131,7 +131,7 @@ extern "C" bool Combo_HasStartupEntranceForGame(const char* gameId);
 
 extern "C" void CustomLogoTitle_Main(TitleContext* titleContext) {
     static uint8_t logosSeen = 0;
-    uint8_t logoToDraw;
+    uint8_t logoToDraw = LOGO_TO_DRAW_N64;
 
     if (Combo_HasStartupEntranceForGame("oot")) {
         gSaveContext.seqId = (u8)NA_BGM_DISABLED;

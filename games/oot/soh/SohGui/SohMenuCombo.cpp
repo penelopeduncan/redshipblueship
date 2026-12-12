@@ -160,6 +160,8 @@ static bool comboRuleSpookyMaskMM;         // #980: the item rules' RSBS_XITEM_S
 static bool comboRuleSharedMaskGerudo;     // #980: the item rules' RSBS_XITEM_SHARED_GERUDO bit
 static bool comboRuleSharedMaskSkull;      // #980: the item rules' RSBS_XITEM_SHARED_SKULL bit
 static bool comboRuleSharedMaskSpooky;     // #980: the item rules' RSBS_XITEM_SHARED_SPOOKY bit
+static bool comboRuleSharedBombBags;       // #1702 C6: the second word's RSBS_XITEM2_SPLIT_BOMB_BAGS bit, inverted
+static bool comboRuleSharedBombchu;        // #1702 C6: the second word's RSBS_XITEM2_SPLIT_BOMBCHU bit, inverted
 
 /**
  * #1169 XW12: the Cross-Game Songs rows, one table (the shape of
@@ -867,6 +869,27 @@ void AddComboRulesWidgets(SohMenu& menu, WidgetPath& path) {
     // list; ComboSettingsRows leg 1f holds the whole order by name.
     menu.AddWidget(path, "Shared Items", WIDGET_SEPARATOR_TEXT);
 
+    // Shared Bomb Bags (#1702 C6; OoTMM sharedBombBags, off by default, data.ts:3000,
+    // before sharedMagicArrowFire). The lens row's shape, but the frozen value is the
+    // INVERSE of a second-word split bit (Combo_ComboBombBagsShared), so a file made
+    // before the row existed shows it ticked.
+    menu.AddWidget(path, ComboRuleRowName(COMBO_SETTING_SHARED_BOMB_BAGS), WIDGET_CHECKBOX)
+        .ValuePointer(&comboRuleSharedBombBags)
+        .PreFunc([](WidgetInfo& info) {
+            const bool decided = Combo_ComboSettingsFrozen();
+            comboRuleSharedBombBags =
+                decided ? Combo_ComboBombBagsShared() : Combo_ComboSettingResolved(COMBO_SETTING_SHARED_BOMB_BAGS) != 0;
+            ComboRuleApplyDecided(info, decided);
+        })
+        .Callback([](WidgetInfo& info) {
+            Combo_ComboSettingSet(COMBO_SETTING_SHARED_BOMB_BAGS, comboRuleSharedBombBags ? 1 : 0);
+        })
+        .Options(CheckboxOptions().Tooltip(
+            "Makes the Bomb Bags one item across both games, and the bombs one count: a Bomb Bag found in either "
+            "game raises your bag in both, and bombs found or bought in one game are there in the other. Only one "
+            "set of Bomb Bags is shuffled, and both games' logic counts it. Off, each game keeps its own Bomb Bags "
+            "and bombs."));
+
     // Shared Fire, Ice and Light Arrows (#968; OoTMM sharedMagicArrowFire, Ice
     // and Light, off by default): the lens row's shape, one row per arrow as
     // OoTMM has one option per arrow. The bits are the ones #976 reserved.
@@ -1177,6 +1200,38 @@ void AddComboRulesWidgets(SohMenu& menu, WidgetPath& path) {
             "Makes each ocarina button one item across both games: finding the A or a C button in either game gives "
             "it to you in the other. Shuffling the ocarina buttons in either game shuffles them in both. The ocarina "
             "itself stays each game's own."));
+
+    // Shared Bombchu (#1702 C6; OoTMM sharedBombchu, off by default, data.ts:3605,
+    // after sharedOcarinaButtons and before sharedBottles). Offered, as OoTMM's
+    // `cond` adapted (plan question 3), only with Shared Bomb Bags on or with
+    // Ocarina of Time's Bombchu Bag; otherwise the Blast Mask row's greying: shown
+    // off, the value the creation freezes (Combo_ComboItemRules2SplitAuthored), and
+    // the key keeps its value.
+    menu.AddWidget(path, ComboRuleRowName(COMBO_SETTING_SHARED_BOMBCHU), WIDGET_CHECKBOX)
+        .ValuePointer(&comboRuleSharedBombchu)
+        .PreFunc([](WidgetInfo& info) {
+            const bool decided = Combo_ComboSettingsFrozen();
+            comboRuleSharedBombchu =
+                decided ? Combo_ComboBombchuShared() : Combo_ComboSettingResolved(COMBO_SETTING_SHARED_BOMBCHU) != 0;
+            if (!decided &&
+                !Combo_ComboBombchuSharingOffered(Combo_ComboSettingResolved(COMBO_SETTING_SHARED_BOMB_BAGS) != 0,
+                                                  CVarGetInteger(CVAR_RANDOMIZER_SETTING("BombchuBag"),
+                                                                 RO_BOMBCHU_BAG_NONE) != RO_BOMBCHU_BAG_NONE)) {
+                comboRuleSharedBombchu = false;
+                info.options->disabled = true;
+                info.options->disabledTooltip =
+                    "This setting is disabled because: \n\n- Shared Bomb Bags Is Off\n- Bombchu Bag Is None";
+            }
+            ComboRuleApplyDecided(info, decided);
+        })
+        .Callback([](WidgetInfo& info) {
+            Combo_ComboSettingSet(COMBO_SETTING_SHARED_BOMBCHU, comboRuleSharedBombchu ? 1 : 0);
+        })
+        .Options(CheckboxOptions().Tooltip(
+            "Makes the bombchus one count across both games: bombchus found or bought in either game are there in "
+            "the other. Each game still needs its own way to hold them: Majora's Mask its Bomb Bag, Ocarina of Time "
+            "its Bombchu Bag when that setting is on. Needs Shared Bomb Bags, or Ocarina of Time's Bombchu Bag. Off, "
+            "each game keeps its own bombchus."));
 
     // The Shared Bottles (#970, default off; a count up to OoT's four with the
     // contents per game, a deliberate divergence from OoTMM's sharedBottles,

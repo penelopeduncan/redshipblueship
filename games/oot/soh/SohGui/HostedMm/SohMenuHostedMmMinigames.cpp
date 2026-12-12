@@ -78,6 +78,12 @@ void AddMmMinigameRows(SohMenu& menu, WidgetPath& path) {
         { 1, "Double" },
         { 2, "Infinity" },
     };
+    // 2Ship's TreasureChestShopMazeOptions order (Enhancements.h); 1 is the old checkbox's "on".
+    static const std::map<int32_t, const char*> treasureChestShopMazeOptions = {
+        { 0, "Off" },
+        { 1, "Full Height" },
+        { 2, "Tiered" },
+    };
 
     AddHostedMmBlock(menu, path);
     AddHostedMmWidget(menu, path, kHostedMmBlockLabel, "Bombers Hide-and-Seek: %d kids", WIDGET_CVAR_SLIDER_INT)
@@ -204,10 +210,19 @@ void AddMmMinigameRows(SohMenu& menu, WidgetPath& path) {
         .CVar(RSBS_CVAR_MM_MINIGAMES_BOAT_ARCHERY_INVINCIBLE)
         .Options(CheckboxOptions().Tooltip("Keeps Koume's health from dropping when she is hit in boat archery. "
                                            "Majora's Mask only."));
-    AddHostedMmWidget(menu, path, kHostedMmBlockLabel, "Treasure Shop Full Maze", WIDGET_CVAR_CHECKBOX)
+    // 2Ship upstream PR 1830: the full-maze checkbox became a three-way choice; the key and its values 0 and 1 keep
+    // their meaning.
+    AddHostedMmWidget(menu, path, kHostedMmBlockLabel, "Treasure Shop Maze", WIDGET_CVAR_COMBOBOX)
         .CVar(RSBS_CVAR_MM_MINIGAMES_TREASURE_CHEST_SHOP_FULL_MAZE)
-        .Options(CheckboxOptions().Tooltip(
-            "Shows the whole Treasure Chest Shop maze instead of only the walls near Link. Majora's Mask only."));
+        .Options(ComboboxOptions()
+                     .ComboMap(treasureChestShopMazeOptions)
+                     .DefaultIndex(0)
+                     .Tooltip("Shows the whole Treasure Chest Shop maze instead of only the walls near Link:\n"
+                              "- Off: Only tiles near Link are revealed.\n"
+                              "- Full Height: The whole maze is raised to the same height.\n"
+                              "- Tiered: Tiles are raised higher the further back they are, so the front rows "
+                              "don't hide the rest.\n"
+                              "Majora's Mask only."));
 }
 
 } // namespace SohGui

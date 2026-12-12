@@ -70,6 +70,12 @@ enum TorchTimeLimitOptions {
     TORCH_TIME_LIMIT_INFINITY,
 };
 
+enum TreasureChestShopMazeOptions {
+    TREASURE_CHEST_SHOP_MAZE_OFF,
+    TREASURE_CHEST_SHOP_MAZE_FULL_HEIGHT,
+    TREASURE_CHEST_SHOP_MAZE_TIERED,
+};
+
 // Old Entry Point
 void InitEnhancements();
 
