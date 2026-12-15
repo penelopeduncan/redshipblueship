@@ -283,8 +283,8 @@ extern "C" int MM_SnbTest_Give(int item) {
 
 /** MM's RI_* ids by index: 0 RI_DEKU_STICK, 1 RI_DEKU_STICKS_5, 2 RI_DEKU_NUT,
  *  3 RI_DEKU_NUTS_5, 4 RI_DEKU_NUTS_10, 5 RI_JUNK, 6 RI_NONE, 7 RI_UNKNOWN,
- *  8 RI_ARROWS_10 (MM's own ammo-without-capacity row), 9 RI_BOMBCHU_5 (#1702's
- *  shelf, not #1788's); -1 past it. */
+ *  8 RI_ARROWS_10 (MM's own ammo-without-capacity row), 9 RI_BOMBCHU_5 (#1702 C8's
+ *  Bombchu Bag shelf, not #1788's); -1 past it. */
 extern "C" int MM_SnbTest_RandoId(int which) {
     static const int kIds[] = { RI_DEKU_STICK, RI_DEKU_STICKS_5, RI_DEKU_NUT, RI_DEKU_NUTS_5, RI_DEKU_NUTS_10,
                                 RI_JUNK,       RI_NONE,          RI_UNKNOWN,  RI_ARROWS_10,   RI_BOMBCHU_5 };
