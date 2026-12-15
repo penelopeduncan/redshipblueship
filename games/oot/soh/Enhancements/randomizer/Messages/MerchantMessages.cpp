@@ -215,6 +215,9 @@ void BuildCarpetGuyMessage(uint16_t* textId, bool* loadFromMessageTable) {
         BuildMerchantMessage(msg, RC_WASTELAND_BOMBCHU_SALESMAN,
                              RAND_GET_OPTION(RSK_MERCHANT_TEXT_HINT).Is(RO_GENERIC_OFF) ||
                                  CVarGetInteger(CVAR_RANDOMIZER_ENHANCEMENT("MysteriousShuffle"), 0));
+    } else {
+        // SoH b728e671b (upstream PR 6605): his item is bought, so his vanilla Bombchu offer, not a blank box
+        return;
     }
     msg.AutoFormat();
     msg.LoadIntoFont();
