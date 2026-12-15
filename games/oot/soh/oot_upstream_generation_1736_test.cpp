@@ -4,9 +4,10 @@
  *
  * - OoT_PlaythroughParingTest_Run, the rando row `oot-playthrough-paring`
  *   (SoH 31c0d8554, upstream PR 7275): real generations with fill.cpp's test-only
- *   probe armed. After PareDownPlaythrough the probe hides every advancement item
- *   the pared playthrough does not list and asks CheckBeatable: the playthrough a
- *   player reads must beat the seed by itself. Before upstream PR 7275 an item
+ *   probe armed. After PareDownPlaythrough the probe hides the advancement items the
+ *   pared playthrough does not list (except spare copies of a listed buy item and
+ *   spare Skulltula tokens, see the probe) and asks CheckBeatable: the playthrough a
+ *   player reads must beat the seed. Before upstream PR 7275 an item
  *   reached only after the win condition could stand in for a pared one.
  * - OoT_JunkChuRefillsTest_Run, a second half of the rando row `bombchu-drop-rule`
  *   (SoH 44909ab23, upstream PR 6949): the junk list, the junk predicate, the give
@@ -167,7 +168,7 @@ extern "C" int OoT_PlaythroughParingTest_Run(void) {
             Ug1736Check(kept > 0 && hidden > 0, row,
                         "the probe hid something and kept something (it read a real playthrough)");
             Ug1736Check(beatable == 1, row,
-                        "with every advancement item outside the pared playthrough hidden, the seed is still beatable");
+                        "with the advancement items outside the pared playthrough hidden, the seed is still beatable");
             generations++;
             pared += hiddenUnpared;
         }

@@ -104,10 +104,10 @@ void BuildJunkPoolItems() {
     }
 }
 
-// [RSBS #1736] Local rule beside upstream PR 6949: under a Bombchu Bag a Bombchus pack opens nothing in logic
-// (logic.cpp only sets the Bombchu slot for a pack under Bombchu Bag "None"), so every pack in such a world is
-// filler: the paired export keeps it out of the single bag, a leftover song check may take it, Link's Pocket
-// "Advancement" never draws it, and a pack delivered before the bag is a Blue Rupee.
+// [RSBS #1736] Local rule beside upstream PR 6949: under a Bombchu Bag a Bombchus pack never opens the Bombchu slot in
+// logic (logic.cpp does that only under Bombchu Bag "None"; a pack on a shop shelf still counts as a place to buy
+// refills), so every pack in such a world is filler: the paired export keeps it out of the single bag, a leftover song
+// check may take it, Link's Pocket "Advancement" never draws it, and a pack delivered before the bag is a Blue Rupee.
 bool BombchuRefillIsJunk(RandomizerGet item) {
     if (item < RG_BOMBCHU_5 || item > RG_BOMBCHU_20) {
         return false;
