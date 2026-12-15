@@ -11359,6 +11359,27 @@ static TestResult Test_OoTAutosaveLoadClock(void) {
     return OoT_AutosaveLoadClock_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// games/oot/soh/oot_runtime_fixes_1749_test.cpp (#1749): spoken names for the
+// custom pause items, Infinite Ammo bombchus, the time-saver chime and hooks, the
+// credits blue warp and the container item categories. Display-free shared
+// bring-up because the row reads, writes and clears the TimeSavers keys; the
+// source tree for the banks and the source legs.
+extern "C" int OoT_RuntimeFixes1749_RunHeadless(const char* sourceDir);
+
+static TestResult Test_OoTRuntimeFixes1749(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+#ifdef RSBS_SOURCE_DIR
+    const std::string sourceDir = RSBS_SOURCE_DIR;
+#else
+    const std::string sourceDir;
+#endif
+    return OoT_RuntimeFixes1749_RunHeadless(sourceDir.c_str()) == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // games/oot/soh/oot_older_save_meta_test.cpp (SoH #7434): the file select's
 // meta read takes older OoT saves (old magic names, numeric or absent
 // isMasterQuest, no sohStats) instead of throwing.
@@ -13822,6 +13843,11 @@ const TestDescriptor gTests[] = {
       "Autosave registers an option-gated OnLoadGame hook that resets lastSaveTimestamp to GetUnixTimestamp() "
       "(#1735, SoH d46bfd971)",
       Test_OoTAutosaveLoadClock },
+    { "oot-runtime-fixes-1749",
+      "Text to speech speaks Roc's Feather and the Blast and Stone Masks and never throws on a missing key, Infinite "
+      "Ammo holds bombchus at the progressive bag, the time-saver chime counts gameplay frames and resets on scene "
+      "init, the blue-warp skip leaves the credits alone, and containers share one item category adjustment (#1749)",
+      Test_OoTRuntimeFixes1749 },
     { "oot-older-save-meta",
       "The file select reads an older OoT save (magicAcquired/doubleMagic, a numeric or absent isMasterQuest, no "
       "sohStats) instead of throwing and quarantining it (SoH #7434)",

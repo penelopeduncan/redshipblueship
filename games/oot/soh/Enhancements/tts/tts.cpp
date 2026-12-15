@@ -98,27 +98,48 @@ std::string GetParameritizedText(std::string key, TextBank bank, const char* arg
 }
 
 #ifdef RSBS_SINGLE_EXECUTABLE
-// [RSBS] Test bridge for the OoTUpstreamW7Runtime row: loads one bank from a
-// json text (or sets it to null json when text is null) and reads one key
-// through GetParameritizedText. Returns 1 and copies the text on success, 0
-// when the lookup threw. Banks are process globals: the row restores them.
-extern "C" int OoT_Tts_TestSetBank(int bank, const char* jsonText) {
-    nlohmann::json value = jsonText == nullptr ? nlohmann::json(nullptr) : nlohmann::json::parse(jsonText);
+// [RSBS] Test bridges for the OoTRuntimeFixes1749 row. SetBank loads one bank
+// from a json text (null json when the text is null); the first call for a bank
+// keeps its value, and RestoreBanks puts every kept bank back. Lookup reads one
+// key through GetParameritizedText: 1 and the text on success, 0 when it threw.
+static nlohmann::json* OoT_TtsTestBankRef(int bank) {
     switch (bank) {
         case TEXT_BANK_SCENES:
-            sceneMap = value;
-            return 1;
+            return &sceneMap;
         case TEXT_BANK_MISC:
-            miscMap = value;
-            return 1;
+            return &miscMap;
         case TEXT_BANK_KALEIDO:
-            kaleidoMap = value;
-            return 1;
+            return &kaleidoMap;
         case TEXT_BANK_FILECHOOSE:
-            fileChooseMap = value;
-            return 1;
+            return &fileChooseMap;
     }
-    return 0;
+    return nullptr;
+}
+
+static nlohmann::json sOoTTtsTestSaved[4];
+static bool sOoTTtsTestHaveSaved[4] = {};
+
+extern "C" int OoT_Tts_TestSetBank(int bank, const char* jsonText) {
+    nlohmann::json* ref = OoT_TtsTestBankRef(bank);
+    if (ref == nullptr) {
+        return 0;
+    }
+    if (!sOoTTtsTestHaveSaved[bank]) {
+        sOoTTtsTestSaved[bank] = *ref;
+        sOoTTtsTestHaveSaved[bank] = true;
+    }
+    *ref = jsonText == nullptr ? nlohmann::json(nullptr) : nlohmann::json::parse(jsonText, nullptr, false);
+    return ref->is_discarded() ? 0 : 1;
+}
+
+extern "C" void OoT_Tts_TestRestoreBanks(void) {
+    for (int bank = 0; bank < 4; bank++) {
+        if (sOoTTtsTestHaveSaved[bank]) {
+            *OoT_TtsTestBankRef(bank) = sOoTTtsTestSaved[bank];
+            sOoTTtsTestSaved[bank] = nullptr;
+            sOoTTtsTestHaveSaved[bank] = false;
+        }
+    }
 }
 
 extern "C" int OoT_Tts_TestLookup(int bank, const char* key, const char* arg, char* out, size_t cap) {
