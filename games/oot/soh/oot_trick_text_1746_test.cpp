@@ -106,7 +106,7 @@ extern "C" int OoT_TrickText1746Test_Run(void) {
     // TK1: c021a0e8a — King Dodongo Bombchus trick name.
     const std::string kdNewName = "Dodongo's Cavern Dodongo with Only Bombchus";
     const std::string kdOldName = "Dodongo's Cavern Dodongo without Bombchus";
-    Tk1746CheckStr("TK1", settings->GetTrickOption(RT_DC_DODONGO_CHU).GetName(), kdNewName,
+    Tk1746CheckStr("TK1", settings->GetTrickSetting(RT_DC_DODONGO_CHU).GetName(), kdNewName,
                    "RT_DC_DODONGO_CHU GetName matches upstream post-image");
     Tk1746CheckInt("TK1", settings->GetRandomizerTrickByName(kdNewName), RT_DC_DODONGO_CHU,
                    "new KD Bombchus name maps to RT_DC_DODONGO_CHU");
@@ -116,12 +116,12 @@ extern "C" int OoT_TrickText1746Test_Run(void) {
     const std::string expectedHardGroundJumpDesc =
         "Enables ground jumps which require some precision outside of setting up jump,\n"
         "such as needing extra height with jumpslash or jumping while running with hover boots.";
-    Tk1746CheckStr("TK2", settings->GetTrickOption(RT_GROUND_JUMP_HARD).GetDescription(), expectedHardGroundJumpDesc,
+    Tk1746CheckStr("TK2", settings->GetTrickSetting(RT_GROUND_JUMP_HARD).GetDescription(), expectedHardGroundJumpDesc,
                    "RT_GROUND_JUMP_HARD description matches upstream post-image");
 
     // TK3: 692ef416e — all seven "Jump Slash" -> "Jumpslash" trick renames.
     for (const Tk1746RenameRow& row : kTk1746JumpslashRenames) {
-        Tk1746CheckStr("TK3", settings->GetTrickOption(row.trick).GetName(), row.newName, row.newName);
+        Tk1746CheckStr("TK3", settings->GetTrickSetting(row.trick).GetName(), row.newName, row.newName);
         Tk1746CheckInt("TK3", settings->GetRandomizerTrickByName(row.newName), row.trick, row.newName);
         Tk1746CheckInt("TK3", settings->GetRandomizerTrickByName(row.oldName), -1, row.oldName);
     }
@@ -129,7 +129,7 @@ extern "C" int OoT_TrickText1746Test_Run(void) {
     // TK4: 692ef416e — Boomerang hallway trick quotes the updated backdoor trick name, and that quoted name exists.
     const std::string quotedBackdoorName = "Forest Temple Outside Backdoor with Jumpslash";
     const std::string quotedBackdoorToken = "\"" + quotedBackdoorName + "\"";
-    const std::string& rangHallwayDesc = settings->GetTrickOption(RT_FOREST_MQ_RANG_HALLWAY_SWITCH).GetDescription();
+    const std::string& rangHallwayDesc = settings->GetTrickSetting(RT_FOREST_MQ_RANG_HALLWAY_SWITCH).GetDescription();
     Tk1746CheckBool("TK4", rangHallwayDesc.find(quotedBackdoorToken) != std::string::npos,
                     "RT_FOREST_MQ_RANG_HALLWAY_SWITCH description quotes updated backdoor trick name");
     Tk1746CheckInt("TK4", settings->GetRandomizerTrickByName(quotedBackdoorName), RT_FOREST_OUTSIDE_BACKDOOR,
@@ -155,7 +155,7 @@ extern "C" int OoT_TrickText1746Test_Run(void) {
     Tk1746CheckInt("TK5", randoCtx->GetTrickOption(RT_VISIBLE_COLLISION).Get(), 0,
                    "spoiler with new Kakariko Tower GS name leaves trick 0 off");
 
-    settings->GetTrickOption(RT_KAK_TOWER_GS).SetContextIndex(RO_GENERIC_OFF);
+    settings->GetTrickSetting(RT_KAK_TOWER_GS).SetContextIndex(RO_GENERIC_OFF);
     randoCtx->GetTrickOption(RT_VISIBLE_COLLISION).Set(savedVisible);
     randoCtx->GetTrickOption(RT_KAK_TOWER_GS).Set(savedKakTower);
 

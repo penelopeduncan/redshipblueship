@@ -4,9 +4,11 @@
  * @brief One field of a stored randomizer id list, parsed without throwing (#1819).
  *        Game-header-free.
  *
- * OoT's randomizer stores its excluded checks (gRandoSettings.ExcludedLocations),
- * enabled tricks (gRandoSettings.EnabledTricks) and enabled glitches
- * (gRandoSettings.EnabledGlitches) as comma-separated decimal enum values. The
+ * OoT's randomizer stores its excluded checks (gRandoSettings.ExcludedLocations)
+ * and enabled glitches (gRandoSettings.EnabledGlitches) as comma-separated decimal
+ * enum values. Its enabled tricks (gRandoSettings.EnabledTricks) hold name tags and
+ * frozen legacy numbers since #1749 (Rando::Settings::ParseEnabledTricks), and this
+ * function reads the legacy numbers, bounded by the frozen end 274, never RT_MAX. The
  * menu writes them clean ("12,34"; older builds "12,34,"), but a hand-edited
  * config or preset, or one from a build whose ids differ, can hold an empty
  * field, a word, a number too large for an int, or an id the enum does not

@@ -732,6 +732,10 @@ int OoT_ItemTextTest_Run(void);
 // cross-reference and spoiler-log enabledTricks lookup (SoH c021a0e8a,
 // 692ef416e). Body in games/oot/soh/oot_trick_text_1746_test.cpp. Return 0 on pass.
 int OoT_TrickText1746Test_Run(void);
+// #1749: tricks saved by name tag (SoH 4cae79fd8 / upstream PR 6267): the stored
+// list's reader, writer and frozen legacy numbers. Body in
+// games/oot/soh/oot_trick_name_tags_test.cpp. Return 0 on pass.
+int OoT_TrickNameTagsTest_Run(void);
 // #1844 (slice of #1746): OoT grass and Market Guard House GS short names,
 // spoiler names, locationNameToEnum lookup and ParseExcludedLocationsJson (SoH
 // 7899b6a04). Body in games/oot/soh/oot_grass_names_1746_test.cpp. Return 0 on pass.
@@ -4383,6 +4387,26 @@ TestResult Test_OoTTrickText1746(void) {
 
     int rc = OoT_TrickText1746Test_Run();
     printf("[TEST] %s: oot trick text 1746 rc=%d\n", rc == 0 ? "PASS" : "FAIL", rc);
+    return rc == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// #1749: tricks saved by name tag (SoH 4cae79fd8 / upstream PR 6267). Same
+// bring-up as Test_OoTTrickText1746 (CreateOptions registers the tags and reads
+// OTRGlobals::Instance). No generation. Assertions in
+// games/oot/soh/oot_trick_name_tags_test.cpp.
+TestResult Test_OoTTrickNameTags(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+
+    static char arg0[] = "redship";
+    static char* fakeArgv[] = { arg0, nullptr };
+    InitOTRForMMFirstBoot(1, fakeArgv);
+
+    int rc = OoT_TrickNameTagsTest_Run();
+    printf("[TEST] %s: oot trick name tags rc=%d\n", rc == 0 ? "PASS" : "FAIL", rc);
     return rc == 0 ? TEST_PASS : TEST_FAIL;
 }
 
@@ -13359,6 +13383,10 @@ const TestDescriptor gTests[] = {
       "OoT trick display names, Hard Ground Jumps description, cross-referenced trick description, and spoiler-log "
       "enabledTricks lookup match SoH c021a0e8a and 692ef416e (#1746)",
       Test_OoTTrickText1746 },
+    { "oot-trick-name-tags",
+      "OoT tricks are saved by name tag: the stored list's reader and writer take tags and frozen legacy numbers, "
+      "every trick round-trips, and Enable All's list reads back whole (SoH 4cae79fd8, #1749)",
+      Test_OoTTrickNameTags },
     { "oot-grass-names-1746",
       "OoT Market/Graveyard/LH grass and Market Guard House GS short names, spoiler names, locationNameToEnum lookup, "
       "and ParseExcludedLocationsJson match SoH 7899b6a04 (#1844)",
@@ -14280,6 +14308,7 @@ int TestRunner_Run(const char* testName) {
                 strcmp(gTests[i].name, "map-compass-text") == 0 || strcmp(gTests[i].name, "bombchu-drop-rule") == 0 ||
                 strcmp(gTests[i].name, "master-sword-respawn") == 0 ||
                 strcmp(gTests[i].name, "oot-trick-text-1746") == 0 ||
+                strcmp(gTests[i].name, "oot-trick-name-tags") == 0 ||
                 strcmp(gTests[i].name, "oot-grass-names-1746") == 0 ||
                 strcmp(gTests[i].name, "oot-warnings-tail-1746") == 0 ||
                 strcmp(gTests[i].name, "rando-warp-arrival") == 0 || strcmp(gTests[i].name, "rando-grotto-void") == 0 ||

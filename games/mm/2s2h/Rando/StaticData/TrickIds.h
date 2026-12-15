@@ -48,7 +48,7 @@
  * THE SHAPE IS SoH's, NOT OoTMM's
  * ============================================================================
  *
- * OoTMM's row is flat: `{game, name, tooltip, glitch?}`. SoH's `TrickOption`
+ * OoTMM's row is flat: `{game, name, tooltip, glitch?}`. SoH's `TrickSetting`
  * (games/oot/soh/Enhancements/randomizer/option.h) carries a two-axis model —
  * an AREA plus a TAG SET — which is what lets one menu idiom serve both halves
  * of the combo, and which ADR 0010 O9 asks for literally ("an `RT_*`-equivalent
