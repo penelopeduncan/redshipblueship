@@ -51,13 +51,31 @@
  *     at Medigoron, the 10 Skulltula reward and a Lost Woods scrub:
  *       H1 a gossip stone's item hint at Clear is the hookshot's hint text ("a Hookshot"),
  *          not article + item-table name. H2 at Ambiguous: its first ambiguous name.
- *       H3 an ice trap disguised as the Water Temple Boss Key: "the" + trick name at
- *          Clear, the boss key's ambiguous name at Ambiguous, never "Ice".
+ *       H3 an ice trap disguised as the Water Temple Boss Key, named "Zorbkey" (in no
+ *          table, no stored article): the bare trick name at Clear, never after the boss
+ *          key's "the" (SoH 404ec05fc); the boss key's ambiguous name at Ambiguous, never
+ *          "Ice".
  *       H4 Medigoron offers the hint text. H5 his mysterious offer has "a ".
  *       H6 the 10 reward names the hint text without "my" (English and German).
  *       H7 the scrub's offer has no "a " of its own before the hint text.
+ *       H10-H14 ARTICLES OF TRICK NAMES (SoH 404ec05fc, upstream PR 7044): a trap
+ *          disguised as a Deku Shield under the table's "Ordon Shield".
+ *       H10 its stored article: the item hint at Clear reads "an Ordon Shield" (red:
+ *           "a Ordon Shield", the disguise's article), "einen Ordon-Schild", "un
+ *           Bouclier de Toal".
+ *       H11 Medigoron (a sentence merchant) offers "an Ordon Shield" in English, and the
+ *           German and French names with their articles.
+ *       H12 loaded without a stored article: (a) an override with the name only, (b) a
+ *           spoiler document without "trickArticle", both read "an Ordon Shield" (the
+ *           table's article for the stored name; red: the bare name); (c) the same
+ *           document with "trickArticle": "the " reads "the Ordon Shield" (the key is
+ *           read and beats the lookup).
+ *       H13 a Green Rupee disguise named "One Ruby" reads "One Ruby", not "a One Ruby".
+ *       H14 GetIceTrapName keeps an empty article slot empty: "Gilded Sword" (Master
+ *           Sword) has no French article (red: the English "the " filled in).
  *       H8 the same world stamped by generator 7: every text as before (item-table
- *          name, no clarity, "my", the scrub's "a ").
+ *          name, no clarity, "my", the scrub's "a "); a trap with a stored article
+ *          still reads its bare trick name in the item hint and at Medigoron.
  *       H9 then, with that generator 7 stamp resident, a new world is generated: it
  *          reads as this generator (the hideout its own area, the hint text).
  *  G  THE GET-ITEM SKIP'S CATEGORY (SoH 77f288351, upstream PR 6466), a source anchor:
@@ -89,6 +107,7 @@
 #include "soh/Enhancements/randomizer/SeedContext.h"
 #include "soh/Enhancements/randomizer/item_location.h"
 #include "soh/Enhancements/randomizer/item_override.h"
+#include "soh/Enhancements/randomizer/3drando/shops.hpp" // the trick name table (SoH 404ec05fc, H10-H14)
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 #include "soh/Enhancements/custom-message/CustomMessageTypes.h"
@@ -488,19 +507,151 @@ std::string MtfColouredRun(const std::string& text, char code, const std::string
     return std::string();
 }
 
-/** An OoT item hint's English name for check `rc` under Hint Clarity `clarity`, through Hint::GetItemName
+/** An OoT item hint's name for check `rc` under Hint Clarity `clarity`, in `language`, through Hint::GetItemName
  *  (GetItemHintText's gate). The hint is made at Clear, so its name draw takes the first entry of each list. */
-std::string MtfItemHintName(Rando::Context& world, RandomizerCheck rc, uint8_t clarity) {
+std::string MtfItemHintName(Rando::Context& world, RandomizerCheck rc, uint8_t clarity,
+                            uint8_t language = LANGUAGE_ENG) {
     Rando::ItemLocation* loc = world.GetItemLocation(rc);
     const Rando::ItemLocation savedLoc = *loc; // the hint marks the check hinted; put that back
     world.GetOption(RSK_HINT_CLARITY).Set(RO_HINT_CLARITY_CLEAR);
     const Rando::Hint hint(RH_NONE, HINT_TYPE_ITEM, std::vector<RandomizerHintTextKey>{},
                            std::vector<RandomizerCheck>{ rc }, std::vector<RandomizerArea>{ RA_GORON_CITY });
     world.GetOption(RSK_HINT_CLARITY).Set(clarity);
-    const std::string name = hint.GetItemName(0).GetEnglish(MF_CLEAN);
+    const std::string name = hint.GetItemName(0).GetForLanguage(language, MF_CLEAN);
     world.GetOption(RSK_HINT_CLARITY).Set(RO_HINT_CLARITY_CLEAR);
     *loc = savedLoc;
     return name;
+}
+
+/** The trick name table's entry named `english` for a trap that looks like `looksLike` (3drando/shops.cpp), its name
+ *  filled as GetIceTrapName stores it; an empty name when the table has none (the caller fails on that). */
+Rando::Traps::TrickName MtfTableTrickName(RandomizerGet looksLike, const char* english) {
+    for (const Rando::Traps::TrickName& entry : GetIceTrapNames(static_cast<uint16_t>(looksLike))) {
+        if (entry.name.english == english) {
+            Rando::Traps::TrickName found = entry;
+            found.name.FillMissingTranslations();
+            return found;
+        }
+    }
+    return Rando::Traps::TrickName{};
+}
+
+/** Places an ice trap at `rc` that looks like `looksLike`, named `trick`; its article stored only if `withArticle`. */
+void MtfPlaceNamedTrap(Rando::Context& world, RandomizerCheck rc, RandomizerGet looksLike,
+                       const Rando::Traps::TrickName& trick, bool withArticle) {
+    world.GetItemLocation(rc)->SetPlacedItem(RG_ICE_TRAP);
+    world.overrides[rc] = Rando::ItemOverride(rc, looksLike);
+    world.overrides[rc].SetTrickName(trick.name);
+    if (withArticle) {
+        world.overrides[rc].SetTrickArticle(trick.article);
+    }
+}
+
+/** Medigoron's offer in `language`, every line break a space. */
+std::string MtfMedigoronText(PlayState* play, u8 language) {
+    return MtfRun(BuildMedigoronMessage, TEXT_MEDIGORON, play, language).text;
+}
+
+/** `text` without spaces, line and box breaks, and colour codes: AutoFormat may break a line after the hyphen of
+ *  "Ordon-Schild" (inserting a break, not replacing a space), and a box break re-opens the colour. */
+std::string MtfSqueezed(const std::string& text) {
+    std::string out;
+    for (size_t i = 0; i < text.size(); i++) {
+        if (text[i] == '\x05') {
+            i++; // and its colour byte
+        } else if (text[i] != ' ' && text[i] != '\x01' && text[i] != '\x04') {
+            out += text[i];
+        }
+    }
+    return out;
+}
+
+/** Whether `want` is in `text`, both squeezed (MtfSqueezed). */
+bool MtfHasSqueezed(const std::string& text, const std::string& want) {
+    return MtfHas(MtfSqueezed(text), MtfSqueezed(want));
+}
+
+/** H10-H14: a trap's trick name reads with its own article (SoH 404ec05fc, upstream PR 7044). Generator 8 world,
+ *  Hint Clarity Clear, Merchant Hint Text on (MtfCheckHintClarity sets both); Medigoron's check is put back. */
+void MtfCheckTrickArticles(Rando::Context& world, PlayState* play) {
+    MtfSavedCheck saved(world, RC_GC_MEDIGORON);
+    const Rando::Traps::TrickName ordon = MtfTableTrickName(RG_DEKU_SHIELD, "Ordon Shield");
+    MTF_CHECK(ordon.name.english == "Ordon Shield" && ordon.name.german == "Ordon-Schild" &&
+                  ordon.name.french == "Bouclier de Toal",
+              "H10: the trick name table has no \"Ordon Shield\" / \"Ordon-Schild\" / \"Bouclier de Toal\" for the "
+              "Deku Shield");
+    const struct {
+        u8 language;
+        const char* name;
+        const char* want; // the trap at Clear: the trick name's own article and the name
+    } kOrdon[] = {
+        { LANGUAGE_ENG, "English", "an Ordon Shield" },
+        { LANGUAGE_GER, "German", "einen Ordon-Schild" },
+        { LANGUAGE_FRA, "French", "un Bouclier de Toal" },
+    };
+
+    // H10 / H11: the article stored with the name, as a new world stores it.
+    MtfPlaceNamedTrap(world, RC_GC_MEDIGORON, RG_DEKU_SHIELD, ordon, true);
+    for (const auto& l : kOrdon) {
+        const std::string hint = MtfItemHintName(world, RC_GC_MEDIGORON, RO_HINT_CLARITY_CLEAR, l.language);
+        MTF_CHECK(hint == l.want, "H10 (%s): the trap's item hint at Clear is \"%s\", not \"%s\"", l.name, hint.c_str(),
+                  l.want);
+        const std::string offer = MtfMedigoronText(play, l.language);
+        MTF_CHECK(MtfHasSqueezed(offer, l.want), "H11 (%s): Medigoron does not offer \"%s\" (\"%s\")", l.name, l.want,
+                  offer.c_str());
+    }
+    MTF_CHECK(!MtfHasSqueezed(MtfMedigoronText(play, LANGUAGE_ENG), "a Ordon"),
+              "H11: Medigoron offers \"a Ordon Shield\" (the disguise's article)");
+
+    // H12 (a): a file made before the article was stored: the name only.
+    MtfPlaceNamedTrap(world, RC_GC_MEDIGORON, RG_DEKU_SHIELD, ordon, false);
+    for (const auto& l : kOrdon) {
+        const std::string hint = MtfItemHintName(world, RC_GC_MEDIGORON, RO_HINT_CLARITY_CLEAR, l.language);
+        MTF_CHECK(hint == l.want, "H12a (%s): with no stored article the item hint is \"%s\", not \"%s\"", l.name,
+                  hint.c_str(), l.want);
+    }
+    MTF_CHECK(MtfHasSqueezed(MtfMedigoronText(play, LANGUAGE_ENG), "an Ordon Shield"),
+              "H12a: with no stored article Medigoron does not offer \"an Ordon Shield\"");
+
+    // H12 (b) / (c): a spoiler log, seed package or Plandomizer document, without and with "trickArticle".
+    const std::string location = Rando::StaticData::GetLocation(RC_GC_MEDIGORON)->GetName();
+    nlohmann::json doc;
+    doc["locations"][location]["item"] = Rando::StaticData::RetrieveItem(RG_ICE_TRAP).GetName().GetEnglish();
+    doc["locations"][location]["model"] = Rando::StaticData::RetrieveItem(RG_DEKU_SHIELD).GetName().GetEnglish();
+    doc["locations"][location]["trickName"] = "Ordon Shield";
+    world.ParseItemLocationsJson(doc);
+    const bool parsedArticle = world.overrides[RC_GC_MEDIGORON].HasTrickArticle();
+    const std::string h12b = MtfItemHintName(world, RC_GC_MEDIGORON, RO_HINT_CLARITY_CLEAR);
+    MTF_CHECK(!parsedArticle && h12b == "an Ordon Shield",
+              "H12b: a document without \"trickArticle\" reads \"%s\" (stored article: %d), not \"an Ordon Shield\"",
+              h12b.c_str(), parsedArticle ? 1 : 0);
+    doc["locations"][location]["trickArticle"] = "the ";
+    world.ParseItemLocationsJson(doc);
+    const std::string h12c = MtfItemHintName(world, RC_GC_MEDIGORON, RO_HINT_CLARITY_CLEAR);
+    MTF_CHECK(world.overrides[RC_GC_MEDIGORON].HasTrickArticle() && h12c == "the Ordon Shield",
+              "H12c: a document with \"trickArticle\": \"the \" reads \"%s\", not \"the Ordon Shield\"", h12c.c_str());
+
+    // H13: a name that takes no article stands bare, never after the disguise's "a".
+    const Rando::Traps::TrickName ruby = MtfTableTrickName(RG_GREEN_RUPEE, "One Ruby");
+    MTF_CHECK(ruby.name.english == "One Ruby", "H13: the trick name table has no \"One Ruby\" for the Green Rupee");
+    MtfPlaceNamedTrap(world, RC_GC_MEDIGORON, RG_GREEN_RUPEE, ruby, true);
+    const std::string h13 = MtfItemHintName(world, RC_GC_MEDIGORON, RO_HINT_CLARITY_CLEAR);
+    MTF_CHECK(h13 == "One Ruby", "H13: the trap's item hint at Clear is \"%s\", not \"One Ruby\"", h13.c_str());
+
+    // H14: GetIceTrapName fills the name's missing slots, never the article's: "Gilded Sword" has no French
+    // article ("Excalibur"). Up to 64 draws (each picks one of the Master Sword's three names); generation is over,
+    // and H9 seeds its own.
+    bool drawn = false;
+    for (int i = 0; i < 64 && !drawn; i++) {
+        const Rando::Traps::TrickName trick = GetIceTrapName(static_cast<uint16_t>(RG_MASTER_SWORD));
+        if (trick.name.english == "Gilded Sword") {
+            drawn = true;
+            MTF_CHECK(trick.article.french.empty() && trick.article.english == "the ",
+                      "H14: GetIceTrapName gives \"Gilded Sword\" the articles {\"%s\", \"%s\"}, not {\"the \", \"\"}",
+                      trick.article.english.c_str(), trick.article.french.c_str());
+        }
+    }
+    MTF_CHECK(drawn, "H14: 64 draws never gave the Master Sword's \"Gilded Sword\"");
 }
 
 /** Re-stamp the resident world as generator `version` made it (the stamp every vintage gate reads). */
@@ -551,14 +702,14 @@ void MtfCheckHintClarity(Rando::Context& world, PlayState* play, Actor* talkActo
               h2.c_str(), vagueHookshot.c_str());
     world.GetOption(RSK_HINT_CLARITY).Set(RO_HINT_CLARITY_CLEAR);
 
-    // H3: an ice trap's item hint is its disguise: the trick name after the disguise's article at Clear, the
-    // disguise's own ambiguous name at Ambiguous, never "Ice Trap" (#1950).
+    // H3: an ice trap's item hint is its disguise (#1950): at Clear its trick name after the trick name's OWN article
+    // (SoH 404ec05fc). "Zorbkey" is in no table and stores no article, so it stands bare, never after the boss key's
+    // "the" (red: "the Zorbkey"). At Ambiguous the disguise's own ambiguous name, never "Ice Trap".
     MtfPlaceTrap(world, RC_GC_MEDIGORON, RG_WATER_TEMPLE_BOSS_KEY);
     const Rando::Item& bossKey = Rando::StaticData::RetrieveItem(RG_WATER_TEMPLE_BOSS_KEY);
-    const std::string trapClear = CustomMessage(bossKey.GetArticle()).GetEnglish(MF_CLEAN) + kMtfTrickName;
     const std::string h3 = MtfItemHintName(world, RC_GC_MEDIGORON, RO_HINT_CLARITY_CLEAR);
-    MTF_CHECK(h3 == trapClear, "H3: the trap's item hint at Clear is \"%s\", not \"%s\"", h3.c_str(),
-              trapClear.c_str());
+    MTF_CHECK(h3 == kMtfTrickName, "H3: the trap's item hint at Clear is \"%s\", not the bare \"%s\"", h3.c_str(),
+              kMtfTrickName);
     const std::string h3b = MtfItemHintName(world, RC_GC_MEDIGORON, RO_HINT_CLARITY_AMBIGUOUS);
     const std::string trapVague = bossKey.GetHint().GetAmbiguous(0).GetEnglish(MF_CLEAN);
     MTF_CHECK(h3b == trapVague && h3b.find("Ice") == std::string::npos,
@@ -567,6 +718,9 @@ void MtfCheckHintClarity(Rando::Context& world, PlayState* play, Actor* talkActo
     world.GetOption(RSK_HINT_CLARITY).Set(RO_HINT_CLARITY_CLEAR);
     world.GetItemLocation(RC_GC_MEDIGORON)->SetPlacedItem(RG_PROGRESSIVE_HOOKSHOT);
     world.overrides.erase(RC_GC_MEDIGORON);
+
+    // H10-H14: the trick name's own article (SoH 404ec05fc). Medigoron's check is put back after them.
+    MtfCheckTrickArticles(world, play);
 
     // H4: Medigoron speaks in sentences: the hint text, article included, in the item's green.
     const MtfLoad h4 = MtfRun(BuildMedigoronMessage, TEXT_MEDIGORON, play, LANGUAGE_ENG);
@@ -622,6 +776,23 @@ void MtfCheckHintClarity(Rando::Context& world, PlayState* play, Actor* talkActo
     // The box may break the line right after "a" (it does for "Progressive Hookshot"), so read it as H7 does.
     const std::string h8scrub = MtfSpaced(scrub);
     MTF_CHECK(MtfHas(h8scrub, "sell you a "), "H8: a released world's scrub lost its \"a \" (\"%s\")", h8scrub.c_str());
+    // H8, the trick name's article (SoH 404ec05fc): a released world keeps the bare trick name in its item hint (the
+    // Ice Trap's own article is empty) and at Medigoron, even with an article stored.
+    {
+        MtfSavedCheck savedTrap(world, RC_GC_MEDIGORON);
+        const Rando::Traps::TrickName ordon = MtfTableTrickName(RG_DEKU_SHIELD, "Ordon Shield");
+        MtfPlaceNamedTrap(world, RC_GC_MEDIGORON, RG_DEKU_SHIELD, ordon, true);
+        const std::string legacyTrap =
+            CustomMessage(Rando::StaticData::RetrieveItem(RG_ICE_TRAP).GetArticle()).GetEnglish(MF_CLEAN) +
+            "Ordon Shield";
+        const std::string h8t = MtfItemHintName(world, RC_GC_MEDIGORON, RO_HINT_CLARITY_CLEAR);
+        MTF_CHECK(h8t == legacyTrap && h8t == "Ordon Shield",
+                  "H8: a released world's trap item hint is \"%s\", not \"%s\" as before", h8t.c_str(),
+                  legacyTrap.c_str());
+        const std::string h8o = MtfMedigoronText(play, LANGUAGE_ENG);
+        MTF_CHECK(MtfHasSqueezed(h8o, "Ordon Shield") && !MtfHasSqueezed(h8o, "an Ordon"),
+                  "H8: a released world's Medigoron names the trap with its article (\"%s\")", h8o.c_str());
+    }
     gComboCtx = *savedCombo;
 }
 

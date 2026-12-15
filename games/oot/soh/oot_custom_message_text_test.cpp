@@ -41,6 +41,21 @@
  *   H1. every area and trial name, as the spoiler writes it, reads back through a
  *       fresh translation map (GetAllMessages formats now; its callers ask for
  *       MF_CLEAN).
+ *   TN. THE ICE TRAP TRICK NAME TABLE'S ARTICLES (SoH 404ec05fc, upstream PR 7044), over
+ *       every entry GetIceTrapNames gives (the table itself, not a copy):
+ *       TN1 anti-vacuity: 700+ entries over 200+ items; no name or article slot is
+ *           "TranslateThis".
+ *       TN2 a raw English "a " never stands before a vowel letter and "an " never
+ *           before a consonant letter; exceptions by sound: One, Uni, Hour.
+ *       TN3 every non-empty raw article slot ends with a space or an apostrophe and
+ *           does not begin with a space (no article glued to its name).
+ *       TN4 no name begins with the article it is given ("the The ...").
+ *       TN5 no French article slot holds a German article, nor the reverse.
+ *       TN6 GetIceTrapArticle (a file with no stored article) gives every entry's name
+ *           back that entry's raw article.
+ *       TN7 TrickNameInSentence reads an empty article slot as no article: "Gilded
+ *           Sword" is "the Gilded Sword", "Excalibur" (not "the Excalibur") and "die
+ *           Schmirgelklinge", stored or looked up.
  *   #1749 texts: E1. both Spirit Temple sun fairies have hint text of their own
  *       (719bb87ed). E2. "Hyrule Field", not "Hyrle Field" (1a46d2ec9). E3. Malon's
  *       obstacle-course choice has no blank line on either side of its code, in all
@@ -60,7 +75,9 @@
  * T2 and T3 fail without the getter fallback or the getter-built keys; A1 fails on
  * any swapped article; A2 on the Zora's Sapphire's French " le" or the Deku Tree
  * Map's English "the" (#1793); CC1 on the Water Temple Boss Key's "b"; H1 when a
- * caller of GetAllMessages takes its MF_FORMATTED default.
+ * caller of GetAllMessages takes its MF_FORMATTED default. TN2 fails on upstream's own
+ * "a Ice Cavern Small Keese", "a Eldin Temple Salmon Koi" and "a Onox's Castle Small
+ * Key"; TN7 when any reader of an article goes through GetFrench() / GetGerman().
  */
 
 #include <algorithm>
@@ -82,6 +99,7 @@
 #include "soh/Enhancements/custom-message/CustomMessageTypes.h"
 #include "soh/Enhancements/randomizer/SeedContext.h"
 #include "soh/Enhancements/randomizer/static_data.h"
+#include "soh/Enhancements/randomizer/3drando/shops.hpp" // the ice trap trick name table (SoH 404ec05fc, TN)
 
 extern "C" {
 #include <variables.h>
@@ -496,6 +514,138 @@ extern "C" int OoT_ItemTextTest_Run(void) {
                    (unsigned)lang);
             failures++;
         }
+    }
+
+    // TN. The ice trap trick name table's articles (SoH 404ec05fc, upstream PR 7044), read from the table itself.
+    {
+        const auto oitAsciiLower = [](std::string text) {
+            for (char& c : text) {
+                if (c >= 'A' && c <= 'Z') {
+                    c = static_cast<char>(c - 'A' + 'a');
+                }
+            }
+            return text;
+        };
+        const auto oitSlot = [](const Text& text, int lang) -> const std::string& {
+            return lang == 0 ? text.english : (lang == 1 ? text.french : text.german);
+        };
+        int trickEntries = 0;
+        int trickIds = 0;
+        int tnFailures = 0;
+        for (int id = 0; id < RG_MAX; id++) {
+            const std::vector<Rando::Traps::TrickName>& entries = GetIceTrapNames(static_cast<uint16_t>(id));
+            trickIds += entries.empty() ? 0 : 1;
+            for (const Rando::Traps::TrickName& entry : entries) {
+                trickEntries++;
+                Text filled = entry.name; // as GetIceTrapName stores it
+                filled.FillMissingTranslations();
+                for (int lang = 0; lang < 3; lang++) {
+                    const std::string& article = oitSlot(entry.article, lang);
+                    const std::string& name = oitSlot(filled, lang);
+                    // TN1: no placeholder in a name or an article.
+                    if (article == TODO_TRANSLATE || name == TODO_TRANSLATE) {
+                        printf("[TEST] FAIL TN1: trick name \"%s\" (item %d) has a placeholder in slot %d\n",
+                               entry.name.english.c_str(), id, lang);
+                        tnFailures++;
+                    }
+                    if (article.empty()) {
+                        continue;
+                    }
+                    // TN3: untrimmed, the article ends with a space or an apostrophe and begins with no space.
+                    if (article.front() == ' ' || (article.back() != ' ' && article.back() != '\'')) {
+                        printf("[TEST] FAIL TN3: trick name \"%s\" (item %d) has the article \"%s\" in slot %d\n",
+                               name.c_str(), id, article.c_str(), lang);
+                        tnFailures++;
+                    }
+                    // TN4: the name does not begin with its own article ("the The ...", "l'l'...").
+                    const std::string lowerName = oitAsciiLower(name);
+                    const std::string lowerArticle = oitAsciiLower(article);
+                    const size_t last = lowerArticle.find_last_not_of(' ');
+                    const std::string word = last == std::string::npos ? "" : lowerArticle.substr(0, last + 1);
+                    if (lowerName.rfind(lowerArticle, 0) == 0 ||
+                        (!word.empty() && lowerName.rfind(word + " ", 0) == 0)) {
+                        printf("[TEST] FAIL TN4: trick name \"%s\" (item %d) begins with its article \"%s\"\n",
+                               name.c_str(), id, article.c_str());
+                        tnFailures++;
+                    }
+                }
+                // TN2: English "a " / "an " by the first letter, with the exceptions by sound.
+                const std::string& english = entry.article.english;
+                const std::string lowerEnglish = oitAsciiLower(filled.english);
+                const char first = lowerEnglish.empty() ? '\0' : lowerEnglish[0];
+                if ((english == "a " || english == "an ") && first >= 'a' && first <= 'z') {
+                    const bool vowelLetter =
+                        first == 'a' || first == 'e' || first == 'i' || first == 'o' || first == 'u';
+                    const bool consonantSound =
+                        lowerEnglish.rfind("one", 0) == 0 || lowerEnglish.rfind("uni", 0) == 0; // "a one", "a unicorn"
+                    const bool vowelSound = lowerEnglish.rfind("hour", 0) == 0;                 // "an hour"
+                    const bool startsWithVowelSound = (vowelLetter && !consonantSound) || vowelSound;
+                    if ((english == "a ") == startsWithVowelSound) {
+                        printf("[TEST] FAIL TN2: trick name \"%s\" (item %d) has the English article \"%s\"\n",
+                               filled.english.c_str(), id, english.c_str());
+                        tnFailures++;
+                    }
+                }
+                // TN5: the raw French slot holds no German article and the raw German slot no French one.
+                if (oitTrimmedIn(entry.article.french, kOitGermanArticles, std::size(kOitGermanArticles)) ||
+                    oitTrimmedIn(entry.article.german, kOitFrenchArticles, std::size(kOitFrenchArticles))) {
+                    printf("[TEST] FAIL TN5: trick name \"%s\" (item %d) has the article {\"%s\", \"%s\", \"%s\"}\n",
+                           entry.name.english.c_str(), id, entry.article.english.c_str(), entry.article.french.c_str(),
+                           entry.article.german.c_str());
+                    tnFailures++;
+                }
+                // TN6: a file with no stored article gets this entry's article back from its name.
+                Text lookedUp;
+                const bool found = GetIceTrapArticle(static_cast<uint16_t>(id), filled, &lookedUp);
+                if (!found || lookedUp.english != entry.article.english || lookedUp.french != entry.article.french ||
+                    lookedUp.german != entry.article.german) {
+                    printf("[TEST] FAIL TN6: trick name \"%s\" (item %d) looks up {\"%s\", \"%s\", \"%s\"}, not its "
+                           "own {\"%s\", \"%s\", \"%s\"}\n",
+                           entry.name.english.c_str(), id, lookedUp.english.c_str(), lookedUp.french.c_str(),
+                           lookedUp.german.c_str(), entry.article.english.c_str(), entry.article.french.c_str(),
+                           entry.article.german.c_str());
+                    tnFailures++;
+                }
+            }
+        }
+        printf("[TEST] oot-item-text: %d trick name(s) over %d item(s)\n", trickEntries, trickIds);
+        // TN1: anti-vacuity.
+        if (trickEntries < 700 || trickIds < 200) {
+            printf("[TEST] FAIL TN1: too few trick names to prove anything (need 700 over 200 items)\n");
+            tnFailures++;
+        }
+#ifdef RSBS_SINGLE_EXECUTABLE
+        // TN7: an empty article slot is no article, stored or looked up.
+        bool gildedSeen = false;
+        for (const Rando::Traps::TrickName& entry : GetIceTrapNames(static_cast<uint16_t>(RG_MASTER_SWORD))) {
+            if (entry.name.english != "Gilded Sword") {
+                continue;
+            }
+            Text filled = entry.name;
+            filled.FillMissingTranslations();
+            for (int stored = 0; stored < 2; stored++) {
+                Rando::ItemOverride trap(RC_UNKNOWN_CHECK, RG_MASTER_SWORD);
+                trap.SetTrickName(filled);
+                if (stored == 1) {
+                    trap.SetTrickArticle(entry.article);
+                }
+                const Text sentence = Rando::TrickNameInSentence(trap);
+                if (sentence.english != "the Gilded Sword" || sentence.french != "Excalibur" ||
+                    sentence.german != "die Schmirgelklinge") {
+                    printf("[TEST] FAIL TN7: \"Gilded Sword\" (article %s) reads {\"%s\", \"%s\", \"%s\"}\n",
+                           stored == 1 ? "stored" : "looked up", sentence.english.c_str(), sentence.french.c_str(),
+                           sentence.german.c_str());
+                    tnFailures++;
+                }
+            }
+            gildedSeen = true;
+        }
+        if (!gildedSeen) {
+            printf("[TEST] FAIL TN7: the Master Sword has no trick name \"Gilded Sword\"\n");
+            tnFailures++;
+        }
+#endif
+        failures += tnFailures;
     }
 
     if (failures != 0) {
