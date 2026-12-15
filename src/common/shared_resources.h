@@ -184,7 +184,8 @@ RSBS_CTX_STATIC_ASSERT(RSBS_SHARED_RES_KIND_COUNT - 2u <= RSBS_SHARED_RESOURCE_T
  * RSBS_XITEM_SHARED_BOTTLES bit (Combo_ComboCrossItemRule).
  * RSBS_SHARED_RES_BOMBCHU_BAG_TIER (#1702 C7) is armed only by
  * Combo_SharedBombchuBagTierArmed (below): the FROZEN comboFlags
- * RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG bit, which nothing writes before C8.
+ * RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG bit, which only the creation writer sets
+ * (Combo_ComboBombchuBagSharedFlagFor, #1702 C8).
  *
  * THE GATE LIVES HERE, ONCE, AND BOTH ENTRY POINTS CONSULT IT. A gate written
  * into the four per-game call sites instead would be four chances to gate one
@@ -644,8 +645,9 @@ bool Combo_SharedWalletFillRule(void);
  * either game, opens both (A3: the tier steps at the pickup). Every decision of
  * that is one of these helpers, keyed on the frozen predicate and the capacity
  * tier, so a ROM-free row locks the decision and the games only ask. Each takes
- * the TIER kind (RSBS_SHARED_RES_STICK_TIER or _NUT_TIER) and answers false for
- * any other kind, and false whenever nothing is frozen or the bag is not
+ * the TIER kind (RSBS_SHARED_RES_STICK_TIER or _NUT_TIER; since #1702 C8 also
+ * RSBS_SHARED_RES_BOMBCHU_BAG_TIER, keyed on the frozen 0x80 marker) and answers
+ * false for any other kind, and false whenever nothing is frozen or the bag is not
  * shuffled: with both shuffles off nothing here changes anything.
  */
 
@@ -684,8 +686,9 @@ bool Combo_SharedBagLegacyGrantBlocked(uint8_t tierKind, bool ootBagOptionOn, ui
  * flags. Each game's shim calls these pure helpers, so ROM-free rows lock the
  * encodings and the games only ask.
  *
- * INERT IN C7: the kind is armed only by Combo_SharedBombchuBagTierArmed, which
- * reads the frozen comboFlags bit 0x80, and nothing writes that bit before C8.
+ * ARMED BY C8: the kind is armed only by Combo_SharedBombchuBagTierArmed, which
+ * reads the frozen comboFlags bit 0x80, set at creation by
+ * Combo_ComboBombchuBagSharedFlagFor (#1702 C8).
  * The transport stores a tier either way, so it does not depend on whether the
  * pair's levels end at 50 or 40.
  */
@@ -700,8 +703,9 @@ bool Combo_SharedBagLegacyGrantBlocked(uint8_t tierKind, bool ootBagOptionOn, ui
 
 /** [RSBS #1702 C7] Is the shared Bombchu Bag tier armed? The ONE place that
  *  names the kind's arming: the frozen comboFlags 0x80 bit
- *  (Combo_ComboBombchuBagShared). False while nothing is frozen, and for every
- *  world until C8 adds the creation writer. */
+ *  (Combo_ComboBombchuBagShared), set at creation by
+ *  Combo_ComboBombchuBagSharedFlagFor (#1702 C8). False while nothing is frozen,
+ *  and for every file created before C8. */
 bool Combo_SharedBombchuBagTierArmed(void);
 
 /** The tier Ocarina of Time's live state stands for under its Bombchu Bag
@@ -724,6 +728,15 @@ uint16_t Combo_SharedChuBagTierOfMM(bool f1, bool f2, bool f3);
 /** The thermometer flags for @p tier: bit 0 for tier >= 1, bit 1 for tier >= 2,
  *  bit 2 for tier >= 3. */
 uint8_t Combo_SharedChuBagMMFlagsFor(uint16_t tier);
+
+/** [RSBS #1702 C8] THE BOMBCHU CAPACITY of Majora's Mask, pure, so the live
+ *  game (MM_Combo_BombchuCapacity) and the tracker (over a save that is not the
+ *  live one) ask the same question. @p bagShared is the frozen 0x80 marker
+ *  (Combo_ComboBombchuBagShared): clear, the answer is @p bombBagCapacity, MM's
+ *  own Bomb Bag, exactly as before C8. Set, @p single (the frozen
+ *  RSBS_XITEM2_CHU_BAG_SINGLE) gives 50 from tier 1, else the shared levels
+ *  0 / 20 / 30 / 50 by @p tier (clamped to 3). */
+uint16_t Combo_SharedChuBagCapacityFor(bool bagShared, bool single, uint16_t tier, uint16_t bombBagCapacity);
 
 /**
  * Read the shared pool's value for `kind` (trackers / tests / the cycle-safe

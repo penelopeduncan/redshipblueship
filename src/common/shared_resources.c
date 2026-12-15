@@ -259,8 +259,9 @@ bool Combo_SharedResourceKindArmed(uint8_t kind) {
         return Combo_ComboCrossItemRule((uint32_t)RSBS_XITEM_SHARED_BOTTLES);
     }
     // [RSBS #1702 C7] The shared Bombchu Bag tier: armed only by the frozen
-    // comboFlags 0x80 bit, through its one predicate. Nothing writes the bit
-    // before C8, so the kind is inert: no slot, no apply, no step.
+    // comboFlags 0x80 bit, through its one predicate. Only the creation writer
+    // (Combo_ComboBombchuBagSharedFlagFor, #1702 C8) sets it; unarmed, the kind
+    // is inert: no slot, no apply, no step.
     if (kind == (uint8_t)RSBS_SHARED_RES_BOMBCHU_BAG_TIER) {
         return Combo_SharedBombchuBagTierArmed();
     }
@@ -283,7 +284,8 @@ bool Combo_SharedResourceCycleKeepsCount(uint8_t countKind, bool keepItemsReset)
 
 bool Combo_SharedBombchuBagTierArmed(void) {
     // [RSBS #1702 C7] The frozen record's bit only, never a live option: armed
-    // by C8's creation writer, which does not exist yet.
+    // by the creation writer Combo_ComboBombchuBagSharedFlagFor (playthrough.cpp,
+    // #1702 C8).
     return Combo_ComboBombchuBagShared();
 }
 
@@ -334,6 +336,19 @@ uint16_t Combo_SharedChuBagTierOfMM(bool f1, bool f2, bool f3) {
 
 uint8_t Combo_SharedChuBagMMFlagsFor(uint16_t tier) {
     return (uint8_t)((tier >= 1u ? 0x1u : 0u) | (tier >= 2u ? 0x2u : 0u) | (tier >= 3u ? 0x4u : 0u));
+}
+
+uint16_t Combo_SharedChuBagCapacityFor(bool bagShared, bool single, uint16_t tier, uint16_t bombBagCapacity) {
+    // #1702 C8 (rulings 2026-11-19 and 2026-12-01 question 5): the shared levels
+    // are Ship of Harkinian's 20 / 30 / 50, a Single bag holds 50, no bag holds 0.
+    static const uint16_t kChuLevels[RSBS_SHARED_CHU_BAG_MAX_TIER + 1u] = { 0u, 20u, 30u, 50u };
+    if (!bagShared) {
+        return bombBagCapacity; // #1702 C8: every other file, MM's own Bomb Bag
+    }
+    if (single) {
+        return tier >= 1u ? 50u : 0u; // #1702 C8: the Single bag
+    }
+    return kChuLevels[tier > RSBS_SHARED_CHU_BAG_MAX_TIER ? RSBS_SHARED_CHU_BAG_MAX_TIER : tier];
 }
 
 void Combo_HarvestSharedResource(GameId game, uint8_t kind, uint16_t liveValue) {
@@ -719,6 +734,8 @@ bool Combo_SharedBagShuffled(uint8_t tierKind) {
             return Combo_ComboStickBagShuffled();
         case RSBS_SHARED_RES_NUT_TIER:
             return Combo_ComboNutBagShuffled();
+        case RSBS_SHARED_RES_BOMBCHU_BAG_TIER:
+            return Combo_ComboBombchuBagShared(); // #1702 C8: the pair's one Bombchu Bag
         default:
             return false;
     }

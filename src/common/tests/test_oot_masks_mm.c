@@ -386,14 +386,16 @@ TestResult Test_OoTMasksMMItems(void) {
         // RI_MAX_TRAP is not pinned to the last mask: a later lane appends after it
         // (#1169 XW5's warp songs). #1652 A2 appends two logic-only stand-ins after
         // RI_MAX_TRAP, #1702 C3 Majora's Mask's own Child's Wallet after them and #1702
-        // C4 its Tycoon's Wallet after that, so RI_MAX is five past it and the four
-        // are named.
+        // C4 its Tycoon's Wallet after that, and #1702 C8 the shared Bombchu Bag's
+        // logic-only stand-in after that, so RI_MAX is six past it and the five are
+        // named.
         OMM_CHECK(gerudo == woodfallFairy + 1 && skull == gerudo + 1 && spooky == skull + 1 && maxTrap > spooky &&
                       MM_OoTMasksTest_Id(9) == maxTrap + 1 && MM_OoTMasksTest_Id(10) == maxTrap + 2 &&
                       MM_OoTMasksTest_Id(11) == maxTrap + 3 && MM_OoTMasksTest_Id(12) == maxTrap + 4 &&
-                      riMax == maxTrap + 5,
+                      MM_OoTMasksTest_Id(13) == maxTrap + 5 && riMax == maxTrap + 6,
                   "the three ids are not appended between RI_WOODFALL_STRAY_FAIRY and RI_MAX_TRAP (or #1652 A2's "
-                  "two stand-ins and #1702 C3/C4's Child's and Tycoon's Wallets do not follow RI_MAX_TRAP)");
+                  "two stand-ins, #1702 C3/C4's Child's and Tycoon's Wallets and #1702 C8's Bombchu Bag stand-in do "
+                  "not follow RI_MAX_TRAP)");
         // Saved ids (randoSaveChecks[].randoItemId, the crossing store): pinned at
         // their pre-#980 values, so no existing world or crossing row renumbers.
         OMM_CHECK(MM_OoTMasksTest_Id(3) == 234 && MM_OoTMasksTest_Id(6) == 84 && MM_OoTMasksTest_Id(7) == 1 &&

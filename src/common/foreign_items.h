@@ -435,20 +435,20 @@ static inline bool Combo_LogicRungProves(uint8_t rung) {
 #define RSBS_COMBO_FLAG_SHUFFLED_BOMBCHU_BAG 0x40u
 
 /**
- * THE SHARED BOMBCHU BAG MARKER (#1702 stage C2), RESERVED, NOT ALLOCATED: the
- * last bit of the byte, kept for the creation-derived "this file shares one
- * Bombchu Bag (and its levels) between the two games" that stage C8 writes and
- * reads. Until C8 it is in NEITHER RSBS_COMBO_FLAGS_ALL_V1 NOR
- * RSBS_COMBO_FLAGS_CREATION_DERIVED, on purpose: a frozen 0x80 is then an
- * unallocated bit, which the session compare never copies from the file and
- * reports at RSBS_COMBO_DIVERGE_COMBO_FLAGS (Combo_ComboSettingsDivergenceBetween),
- * so every pre-C8 build refuses a C8 file instead of playing it with the bag
- * split, whatever the release order of C7 and C8. Nothing writes it before C8;
- * Combo_ComboBombchuBagShared reads it (0 on every loadable file until then).
- * C8 moves it into both masks in the same pull request as its writer. With the
- * bit clear the byte, the canonical bytes and the fingerprint are what they were.
- * comboFlags has no other free bit, so every later marker of this kind is a
- * second-word derived bit (RSBS_XITEM2_DERIVED).
+ * THE SHARED BOMBCHU BAG MARKER (#1702 stage C2, allocated in C8): the last bit
+ * of the byte, the creation-derived "this file shares one Bombchu Bag (and its
+ * levels) between the two games". C2 reserved it outside both masks so every
+ * pre-C8 build refuses a frozen 0x80 at RSBS_COMBO_DIVERGE_COMBO_FLAGS (it is an
+ * unallocated bit there, which the session compare never copies from the file)
+ * instead of playing the file with the bag split. Stage C8 allocates it in
+ * RSBS_COMBO_FLAGS_ALL_V1 and RSBS_COMBO_FLAGS_CREATION_DERIVED with its writer
+ * (Combo_ComboBombchuBagSharedFlagFor: OoT's Bombchu Bag not None and Shared
+ * Bombchu on, so it never stands without RSBS_COMBO_FLAG_SHUFFLED_BOMBCHU_BAG,
+ * which Combo_ComboChuBagRecordInconsistent enforces at every compare). Its one
+ * reader is Combo_ComboBombchuBagShared. With the bit clear the byte, the
+ * canonical bytes and the fingerprint are what they were. comboFlags has no
+ * other free bit, so every later marker of this kind is a second-word derived
+ * bit (RSBS_XITEM2_DERIVED).
  */
 #define RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG 0x80u
 
@@ -456,7 +456,8 @@ static inline bool Combo_LogicRungProves(uint8_t rung) {
  *  session compare takes them from the file. */
 #define RSBS_COMBO_FLAGS_CREATION_DERIVED                                                                              \
     (RSBS_COMBO_FLAG_COUPLED_OCARINA_BUTTONS | RSBS_COMBO_FLAG_SHUFFLED_STICK_BAG | RSBS_COMBO_FLAG_SHUFFLED_NUT_BAG | \
-     RSBS_COMBO_FLAG_SHUFFLED_CHILD_WALLET | RSBS_COMBO_FLAG_SHUFFLED_BOMBCHU_BAG)
+     RSBS_COMBO_FLAG_SHUFFLED_CHILD_WALLET | RSBS_COMBO_FLAG_SHUFFLED_BOMBCHU_BAG |                                    \
+     RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG)
 
 /** Every comboFlags bit ALLOCATED at formatVersion 1. The shipped default is 0
  *  — "reproduce today's world exactly" is the binding constraint on every
@@ -464,7 +465,7 @@ static inline bool Combo_LogicRungProves(uint8_t rung) {
 #define RSBS_COMBO_FLAGS_ALL_V1                                                                                       \
     (RSBS_COMBO_FLAG_SHARED_OCARINA | RSBS_COMBO_FLAG_SHARED_KOKIRI_SWORD | RSBS_COMBO_FLAG_COUPLED_OCARINA_BUTTONS | \
      RSBS_COMBO_FLAG_SHUFFLED_STICK_BAG | RSBS_COMBO_FLAG_SHUFFLED_NUT_BAG | RSBS_COMBO_FLAG_SHUFFLED_CHILD_WALLET |  \
-     RSBS_COMBO_FLAG_SHUFFLED_BOMBCHU_BAG)
+     RSBS_COMBO_FLAG_SHUFFLED_BOMBCHU_BAG | RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG)
 
 // The pinning lock. A renumbering is a RED BUILD rather than a silently
 // re-read save — the same shape RSBS_SHARED_RES_* carries, and the reason
@@ -493,17 +494,17 @@ RSBS_CTX_STATIC_ASSERT(RSBS_COMBO_FLAG_SHARED_OCARINA == 0x01u && RSBS_COMBO_FLA
                            RSBS_COMBO_FLAG_COUPLED_OCARINA_BUTTONS == 0x04u &&
                            RSBS_COMBO_FLAG_SHUFFLED_STICK_BAG == 0x08u && RSBS_COMBO_FLAG_SHUFFLED_NUT_BAG == 0x10u &&
                            RSBS_COMBO_FLAG_SHUFFLED_CHILD_WALLET == 0x20u &&
-                           RSBS_COMBO_FLAG_SHUFFLED_BOMBCHU_BAG == 0x40u && RSBS_COMBO_FLAGS_ALL_V1 == 0x7Fu,
+                           RSBS_COMBO_FLAG_SHUFFLED_BOMBCHU_BAG == 0x40u &&
+                           RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG == 0x80u && RSBS_COMBO_FLAGS_ALL_V1 == 0xFFu,
                        "RSBS_COMBO_FLAG_* bit positions are .redsave format: pinned, append-only, "
                        "allocate the next free bit and never re-point an allocated one (ADR 0011 "
                        "decision 1.2.1, amended 2026-09-16 for #668, 2026-10-10 for #886, 2026-11-02 for #1369, "
-                       "2026-11-16 for #1652 and 2026-11-19 for #1702)");
-RSBS_CTX_STATIC_ASSERT(RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG == 0x80u &&
-                           (RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG & RSBS_COMBO_FLAGS_ALL_V1) == 0u &&
-                           (RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG & RSBS_COMBO_FLAGS_CREATION_DERIVED) == 0u,
-                       "comboFlags 0x80 is RESERVED for the Shared Bombchu Bag marker (#1702 C2) and stays "
-                       "unallocated until stage C8 allocates it with its writer, so every pre-C8 build refuses a "
-                       "frozen 0x80 at RSBS_COMBO_DIVERGE_COMBO_FLAGS");
+                       "2026-11-16 for #1652, 2026-11-19 for #1702 and 2026-12-15 for #1702 C8)");
+RSBS_CTX_STATIC_ASSERT((RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG & RSBS_COMBO_FLAGS_ALL_V1) != 0u &&
+                           (RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG & RSBS_COMBO_FLAGS_CREATION_DERIVED) != 0u &&
+                           RSBS_COMBO_FLAGS_CREATION_DERIVED == 0xFCu,
+                       "#1702 C8: comboFlags 0x80, the Shared Bombchu Bag marker, is allocated and creation-derived "
+                       "(no key authors it; every session compare takes it from the file)");
 
 // ============================================================================
 // The cross-game ITEM RULES (#976, epic #975 P1): ComboItemRulesRecord's value
@@ -1030,6 +1031,14 @@ bool Combo_ComboItemRulesClear(const ComboItemRulesRecord* rec);
 // wallet tier's trim keeps every copy under it, and the session compares take it
 // from the file. A C2 build refuses it by name (it was inside its hidden mask).
 #define RSBS_XITEM2_OWN_CHILD_WALLETS 0x00080000u // ours: "ownChildWallets", derived
+// #1702 C8: THE SINGLE BOMBCHU BAG marker, a DERIVED bit no key authors: "this
+// file shares one Bombchu Bag (comboFlags RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG) and
+// Ocarina of Time's Bombchu Bag option is Single", so Majora's Mask, which cannot
+// read OoT's seed options, holds 50 at the bag's first tier
+// (Combo_SharedChuBagCapacityFor). Written by the creation
+// (Combo_ChuBagSingleMarkerFor) only beside 0x80; never without it
+// (Combo_ComboChuBagRecordInconsistent).
+#define RSBS_XITEM2_CHU_BAG_SINGLE 0x00100000u // ours: "chuBagSingle", derived
 
 /** The seven warp-song extensions, and the seven shared songs over them. */
 #define RSBS_XITEM2_WARP_SONG_EXTENSIONS 0x0000007Fu
@@ -1047,8 +1056,9 @@ bool Combo_ComboItemRulesClear(const ComboItemRulesRecord* rec);
  *  Combo_ComboItemRules2LiveForFile, which both compares read) a file
  *  holding one diverges; every bit here was also inside RSBS_XITEM2_HIDDEN until
  *  that stage landed (C3 for the own-child-wallets marker). Stage C7 took no bit
- *  (the shared levels are 20/30/50). */
-#define RSBS_XITEM2_DERIVED RSBS_XITEM2_OWN_CHILD_WALLETS
+ *  (the shared levels are 20/30/50); stage C8 took the Single Bombchu Bag
+ *  marker. */
+#define RSBS_XITEM2_DERIVED (RSBS_XITEM2_OWN_CHILD_WALLETS | RSBS_XITEM2_CHU_BAG_SINGLE)
 /** #1702 C6: the two INVERTED split rules. Keyed, never resolved: the creation
  *  derives them (Combo_ComboItemRules2SplitAuthored) and every compare reads them
  *  as the file holds them (Combo_ComboItemRules2LiveForFile). */
@@ -1093,7 +1103,7 @@ RSBS_CTX_STATIC_ASSERT(
         RSBS_XITEM2_SHARED_SONG_SOARING == 0x80u && RSBS_XITEM2_SHARED_SONG_PRELUDE == 0x2000u &&
         RSBS_XITEM2_SHARED_SONG_SUN == 0x4000u && RSBS_XITEM2_SHARED_SONG_SARIAS == 0x8000u &&
         RSBS_XITEM2_SHARED_SONGS == 0x0000FF80u &&
-        (RSBS_XITEM2_SHARED_SONGS & RSBS_XITEM2_WARP_SONG_EXTENSIONS) == 0u && RSBS_XITEM2_ALL_V1 == 0x000FFFFFu &&
+        (RSBS_XITEM2_SHARED_SONGS & RSBS_XITEM2_WARP_SONG_EXTENSIONS) == 0u && RSBS_XITEM2_ALL_V1 == 0x001FFFFFu &&
         (RSBS_XITEM2_WARP_SONG_EXTENSIONS << RSBS_XITEM2_WARP_SONG_SHARED_SHIFT) == RSBS_XITEM2_WARP_SONG_SHARED &&
         RSBS_XITEM2_MM_WARP_SONG_EXTENSIONS == (RSBS_XITEM2_WARP_SONG_EXTENSIONS & ~RSBS_XITEM2_SONG_SOARING_OOT) &&
         (RSBS_XITEM2_HIDDEN & ~RSBS_XITEM2_ALL_V1) == 0u && RSBS_XITEM2_DEFAULTS == 0u,
@@ -1108,7 +1118,8 @@ RSBS_CTX_STATIC_ASSERT(RSBS_XITEM2_FAMILY_MASK == 0x0000FF80u &&
                        "RSBS_XITEM2_FAMILY_MASK bits are gComboCtx.sharedFamilyOwned2 bits, .redsave format: pinned, "
                        "append-only, never an extension rule (#1169 XW10)");
 RSBS_CTX_STATIC_ASSERT(RSBS_XITEM2_SHARED_CHILD_WALLET == 0x00010000u && RSBS_XITEM2_OWN_CHILD_WALLETS == 0x00080000u &&
-                           RSBS_XITEM2_DERIVED == 0x00080000u && (RSBS_XITEM2_DERIVED & ~RSBS_XITEM2_ALL_V1) == 0u &&
+                           RSBS_XITEM2_CHU_BAG_SINGLE == 0x00100000u && RSBS_XITEM2_DERIVED == 0x00180000u &&
+                           (RSBS_XITEM2_DERIVED & ~RSBS_XITEM2_ALL_V1) == 0u &&
                            (RSBS_XITEM2_DERIVED & RSBS_XITEM2_HIDDEN) == 0u &&
                            (RSBS_XITEM2_SHARED_CHILD_WALLET & RSBS_XITEM2_HIDDEN) == 0u &&
                            ((RSBS_XITEM2_DERIVED | RSBS_XITEM2_SHARED_CHILD_WALLET) & RSBS_XITEM2_FAMILY_MASK) == 0u &&
@@ -1234,17 +1245,46 @@ uint32_t Combo_OwnChildWalletsMarkerFor(uint32_t rules2, bool ootShufflesChildWa
 /**
  * #1702 C2: does this file share ONE Bombchu Bag between the two games (the
  * frozen comboFlags RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG)? Frozen record only, never
- * a CVar. 0x80 is reserved and unallocated until stage C8 (a frozen 0x80 is
- * refused at load and nothing writes it), so this is false on every loadable file
- * until then. Stage C7 arms the shared Bombchu Bag tier from it
- * (Combo_SharedBombchuBagTierArmed, shared_resources.h), and C8 reads it in OoT's
- * Bombchu grant (OoT_SharedAmmoGrantBlocked) and MM's capacity.
+ * a CVar. Reserved by C2, armed the shared Bombchu Bag tier in C7
+ * (Combo_SharedBombchuBagTierArmed, shared_resources.h), written and read since
+ * C8: Majora's Mask's Bombchu licence and capacity (MM_Combo_ChuGated,
+ * MM_Combo_BombchuCapacity), its stand-in credit and its gates. False on every
+ * file created before C8.
  */
 bool Combo_ComboBombchuBagShared(void);
 
 /**
+ * #1702 C8: THE CREATION'S BOMBCHU BAG MARKER DECISION, a pure function: the
+ * comboFlags bit to OR into the record a paired creation freezes.
+ * RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG when @p ootBagNotNone (OoT's RSK_BOMBCHU_BAG
+ * is not None) and the creation's second word @p rules2 does not hold
+ * RSBS_XITEM2_SPLIT_BOMBCHU (Shared Bombchu on); 0 otherwise.
+ */
+uint8_t Combo_ComboBombchuBagSharedFlagFor(uint32_t rules2, bool ootBagNotNone);
+
+/**
+ * #1702 C8: the derived second-word marker RSBS_XITEM2_CHU_BAG_SINGLE when
+ * Combo_ComboBombchuBagSharedFlagFor sets the bit and OoT's Bombchu Bag is Single
+ * (@p ootBagSingle); 0 otherwise. playthrough.cpp ORs it into the frozen word.
+ */
+uint32_t Combo_ChuBagSingleMarkerFor(uint32_t rules2, bool ootBagNotNone, bool ootBagSingle);
+
+/** #1702 C8: the frozen Single Bombchu Bag marker (RSBS_XITEM2_CHU_BAG_SINGLE).
+ *  False while nothing is frozen and in every file without the shared bag. */
+bool Combo_ComboChuBagSingle(void);
+
+/**
+ * #1702 C8: nonzero when @p comboFlags and the second word @p rules2 hold a
+ * Bombchu Bag record no build writes: 0x80 without RSBS_COMBO_FLAG_SHUFFLED_BOMBCHU_BAG,
+ * 0x80 with RSBS_XITEM2_SPLIT_BOMBCHU, or RSBS_XITEM2_CHU_BAG_SINGLE without 0x80.
+ * The session compare (Combo_ComboSettingsDivergenceForEx2) reports it at
+ * RSBS_COMBO_DIVERGE_COMBO_FLAGS and a seed package's Validate refuses it. Pure.
+ */
+uint8_t Combo_ComboChuBagRecordInconsistent(uint8_t comboFlags, uint32_t rules2);
+
+/**
  * #1702 C7: the bits of @p comboFlags this build does not allocate (outside
- * RSBS_COMBO_FLAGS_ALL_V1; today 0x80). A seed package whose world record holds
+ * RSBS_COMBO_FLAGS_ALL_V1; none since C8 allocated 0x80). A seed package whose world record holds
  * any is another build's world and is refused (SeedPackageSingleExe.cpp's
  * Validate), as a .redsave holding one is refused at load. Pure.
  */
@@ -2430,7 +2470,10 @@ int OoT_ForeignItem_Give(uint16_t rgId);
 
 /** #1652 A1: the shared tier kind (RSBS_SHARED_RES_STICK_TIER / _NUT_TIER) whose
  *  bag gate a crossed OoT pack @p rgId is held by, or 0 for every other id
- *  (defined in OoT's ForeignItemsSingleExe.cpp beside the give that asks it). */
+ *  (defined in OoT's ForeignItemsSingleExe.cpp beside the give that asks it).
+ *  #1702 C8: RSBS_SHARED_RES_BOMBCHU_BAG_TIER for OoT's Bombchu packs (RG_BOMBCHU_5
+ *  / _10 / _20, RG_BUY_BOMBCHUS_10 / _20), gated only in a file that shares the
+ *  pair's one Bombchu Bag. */
 uint8_t OoT_ForeignItem_BagGateKind(uint16_t rgId);
 
 /** #1788: the twin for a crossed MM pack @p riId: RSBS_SHARED_RES_STICK_TIER for
@@ -2438,7 +2481,8 @@ uint8_t OoT_ForeignItem_BagGateKind(uint16_t rgId);
  *  _NUTS_10, 0 for every other id (defined in MM's ForeignItemsSingleExe.cpp
  *  beside MM_ForeignItem_RedeemAs, so MM's enum stays out of OoT's TUs). OoT's
  *  shelf asks it (OoT_Rando_ShopShelfForeignLocked) to refuse such a sale before
- *  the pair's bag, as OoTMM does (item_buy.c isItemBuyable). */
+ *  the pair's bag, as OoTMM does (item_buy.c isItemBuyable). #1702 C8:
+ *  RSBS_SHARED_RES_BOMBCHU_BAG_TIER for RI_BOMBCHU / _5 / _10. */
 uint8_t MM_ForeignItem_BagGateKind(uint16_t riId);
 
 /**

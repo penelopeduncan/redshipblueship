@@ -10,6 +10,12 @@
 #include "2s2h/BenGui/HudEditor.h"
 #include "2s2h/GameInteractor/GameInteractor.h"
 #include <libultraship/bridge/consolevariablebridge.h>
+#ifdef RSBS_SINGLE_EXECUTABLE
+#include "2s2h/Rando/WalletChuGate.h" // #1702 C8: MM_Combo_BombchuCapacity
+#define MM_CHU_CAPACITY() MM_Combo_BombchuCapacity()
+#else
+#define MM_CHU_CAPACITY() CUR_CAPACITY(UPG_BOMB_BAG)
+#endif
 
 s16 MM_sEquipState = EQUIP_STATE_MAGIC_ARROW_GROW_ORB;
 
@@ -212,7 +218,7 @@ void MM_KaleidoScope_DrawAmmoCount(PauseContext* pauseCtx, GraphicsContext* gfxC
                    ((item == ITEM_BOW) && (AMMO(item) == CUR_CAPACITY(UPG_QUIVER))) ||
                    ((item == ITEM_DEKU_STICK) && (AMMO(item) == CUR_CAPACITY(UPG_DEKU_STICKS))) ||
                    ((item == ITEM_DEKU_NUT) && (AMMO(item) == CUR_CAPACITY(UPG_DEKU_NUTS))) ||
-                   ((item == ITEM_BOMBCHU) && (AMMO(item) == CUR_CAPACITY(UPG_BOMB_BAG))) ||
+                   ((item == ITEM_BOMBCHU) && (AMMO(item) == MM_CHU_CAPACITY())) || // #1702 C8: pause full
                    ((item == ITEM_POWDER_KEG) && (ammo == 1)) || ((item == ITEM_PICTOGRAPH_BOX) && (ammo == 1)) ||
                    ((item == ITEM_MAGIC_BEANS) && (ammo == 20))) {
             // Ammo at capacity

@@ -2728,7 +2728,7 @@ uint8_t OoTFillClassSharedKind(RandomizerGet rg) {
         case RG_KOKIRI_SWORD:
             return RSBS_SHARED_RES_KOKIRI_SWORD;
         // [RSBS #1702 C7] So a pickup of it steps the shared Bombchu Bag tier,
-        // armed only by the frozen comboFlags 0x80 (nothing writes it before C8).
+        // armed only by the frozen comboFlags 0x80 (written at creation since C8).
         // OoT is the kind's only source and its class stays its own; unarmed the
         // kind is KEEP_ALL and the pickup is not a credit, so the pool, the bag
         // and every crossing stay as they are.
@@ -3252,6 +3252,16 @@ extern "C" int OoT_ComboLogic_StartingInventoryHas(uint16_t rg) {
     return std::find(StartingInventory.begin(), StartingInventory.end(), (RandomizerGet)rg) != StartingInventory.end()
                ? 1
                : 0;
+}
+
+/**
+ * #1702 C8: Ocarina of Time's Bombchu Bag item id (RG_PROGRESSIVE_BOMBCHU_BAG, the
+ * one id both its Single and its Progressive bag use in the pool and the starting
+ * inventory), for the C start credit of the shared Bombchu Bag
+ * (combo_single_bag.c), which cannot see OoT's RG_* ids. A constant: ROM-free.
+ */
+extern "C" uint16_t OoT_ComboLogic_ChuBagItemId(void) {
+    return (uint16_t)RG_PROGRESSIVE_BOMBCHU_BAG; // #1702 C8: the start credit's probe id
 }
 
 /** Does this world hold back any OoT song for the single bag (above)? */

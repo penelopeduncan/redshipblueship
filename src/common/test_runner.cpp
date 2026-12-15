@@ -1060,6 +1060,10 @@ extern "C" {
 // the give, CAN_AFFORD, the removal, the fill class and the compose guard. FILE SCOPE
 // likewise.
 #include "tests/test_tycoon_wallet_mm.c"
+// #1702 C8: the pair's one Bombchu Bag: Majora's Mask's capacity and licence, the
+// give, the shelves, the birth, the Bomb Bag and the pickup step. FILE SCOPE
+// likewise.
+#include "tests/test_chu_bag_mm.c"
 // The Shared Swim rule and the pair's one Shuffle Swim / Shuffle Ocarina Buttons
 // (#1369): the gated freeze, both games' swim as one family, the coupling at MM's
 // sites, and the arrival through both games' real shims. FILE SCOPE likewise.
@@ -10129,6 +10133,20 @@ TestResult Test_MMTycoonWalletWorld(void) {
     return MMTycoonWalletWorld_Run();
 }
 
+// #1702 C8: two paired creations sharing one Bombchu Bag, the same bring-up as
+// shared-child-wallet-world.
+TestResult Test_SharedBombchuBagWorld(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    static char sbbwArg0[] = "redship";
+    static char* sbbwArgv[] = { sbbwArg0, nullptr };
+    InitOTRForMMFirstBoot(1, sbbwArgv);
+    return SharedBombchuBagWorld_Run();
+}
+
 // #1932: one paired creation with OoT's Tycoon's Wallet and a starting Giant's
 // Wallet (MM's Tycoon off), the same bring-up as mm-tycoon-wallet-world.
 TestResult Test_OoTTycoonStartWalletWorld(void) {
@@ -11842,6 +11860,13 @@ const TestDescriptor gTests[] = {
       "Under Majora's Mask's own Tycoon's Wallet its third Progressive Wallet is the Tycoon's (tier 3, 999 Rupees, "
       "the shared tier); with the option off every answer is 2Ship's (#1702)",
       MMTycoonWallet_Run },
+    // #1702 C8: the pair's one Bombchu Bag. ROM-free: MM's real give, obtainability,
+    // conversion, ammo change, removal, gate helpers, shims and pickup core; no CVar,
+    // no OTRGlobals.
+    { "mm-bombchu-bag-gate",
+      "In a file that shares one Bombchu Bag Majora's Mask holds Bombchus only in that bag (20 / 30 / 50, Single 50), "
+      "never in its Bomb Bag, and refuses them before it; every other file answers as before (#1702)",
+      MMBombchuBagGate_Run },
     { "shared-swim-pairs",
       "Both games register their swim as the Shared Swim family, the bag pairs them into one row both solvers credit, "
       "and MM's sites take the pair's one shuffle from the frozen record (#1369)",
@@ -13199,6 +13224,11 @@ const TestDescriptor gTests[] = {
       "A paired world with Majora's Mask's own Tycoon's Wallet on is beatable and places all three of MM's "
       "Progressive Wallets (#1702)",
       Test_MMTycoonWalletWorld },
+    // #1702 C8: two paired creations; skipped by `--test all` below like its siblings.
+    { "shared-bombchu-bag-world",
+      "With Shared Bombchu on and OoT's Bombchu Bag not None a paired world freezes one Bombchu Bag for the pair, is "
+      "beatable, credits every OoT copy to MM's solver, and a started Single bag reaches MM with capacity 50 (#1702)",
+      Test_SharedBombchuBagWorld },
     // #1932: a paired creation; skipped by `--test all` below like its siblings.
     { "oot-tycoon-start-wallet-world",
       "A paired world with Ocarina of Time's Tycoon's Wallet and a starting Giant's Wallet keeps every wallet copy and "
@@ -14154,6 +14184,7 @@ int TestRunner_Run(const char* testName) {
                 strcmp(gTests[i].name, "mm-child-wallet-world") == 0 ||
                 strcmp(gTests[i].name, "shared-child-wallet-world") == 0 ||
                 strcmp(gTests[i].name, "mm-tycoon-wallet-world") == 0 ||
+                strcmp(gTests[i].name, "shared-bombchu-bag-world") == 0 ||
                 strcmp(gTests[i].name, "oot-tycoon-start-wallet-world") == 0 ||
                 strcmp(gTests[i].name, "shared-wallet-tycoon-plentiful-world") == 0 ||
                 strcmp(gTests[i].name, "oot-masks-mm-pool") == 0 ||

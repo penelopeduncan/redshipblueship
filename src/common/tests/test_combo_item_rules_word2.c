@@ -1083,17 +1083,18 @@ TestResult Test_RulesOffGoldensUnchanged(void) {
 
     // ---- (4) #1702 C2's bits ship off, so every world above is still main's --------
     // Catches a default that ships the Shared Child's Wallet rule, the derived
-    // marker or the reserved comboFlags 0x80 on (every new world's fingerprint
-    // would move), the resolver producing either new second-word bit with no key
-    // set, and 0x80 allocated before stage C8.
+    // marker or the Shared Bombchu Bag comboFlags 0x80 on (every new world's
+    // fingerprint would move), and the resolver producing either new second-word
+    // bit with no key set. #1702 C8 allocated 0x80 (flipped from "outside ALL_V1"):
+    // it is inside ALL_V1 now, and the defaults still clear it.
     {
         ComboSettingsRecord shipped;
         Combo_ComboSettingsDefaults(&shipped);
         const uint32_t resolved = Combo_ResolveComboItemRules2();
         XW2_CHECK(RSBS_XITEM2_DEFAULTS == 0u &&
                       (shipped.comboFlags & (uint8_t)RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG) == 0u &&
-                      (RSBS_COMBO_FLAGS_ALL_V1 & RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG) == 0u &&
-                      (resolved & (RSBS_XITEM2_SHARED_CHILD_WALLET | RSBS_XITEM2_OWN_CHILD_WALLETS)) == 0u,
+                      (RSBS_COMBO_FLAGS_ALL_V1 & RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG) != 0u &&
+                      (resolved & (RSBS_XITEM2_SHARED_CHILD_WALLET | RSBS_XITEM2_DERIVED)) == 0u,
                   "#1702 C2's bits do not ship off (defaults %08X, comboFlags %02X, ALL_V1 %02X, resolved %08X)",
                   (unsigned)RSBS_XITEM2_DEFAULTS, (unsigned)shipped.comboFlags, (unsigned)RSBS_COMBO_FLAGS_ALL_V1,
                   (unsigned)resolved);

@@ -110,9 +110,27 @@ extern "C" uint8_t OoT_ForeignItem_BagGateKind(uint16_t rgId) {
         case RG_BUY_DEKU_NUTS_5:
         case RG_BUY_DEKU_NUTS_10:
             return (uint8_t)RSBS_SHARED_RES_NUT_TIER;
+        case RG_BOMBCHU_5:
+        case RG_BOMBCHU_10:
+        case RG_BOMBCHU_20:
+        case RG_BUY_BOMBCHUS_10:
+        case RG_BUY_BOMBCHUS_20:
+            return (uint8_t)RSBS_SHARED_RES_BOMBCHU_BAG_TIER; // #1702 C8: Bombchus wait for the pair's one bag
         default:
             return 0u;
     }
+}
+
+/** #1702 C8: OoT's own tier for a bag-gate kind: its Deku Stick or Nut capacity,
+ *  or, for the pair's one Bombchu Bag, whether OoT holds Bombchus (the bag-tier
+ *  apply keeps OoT's slot equal to "the pair holds the bag" in a file that shares
+ *  it; Combo_SharedBagGateClosed answers false for the kind in every other file). */
+static uint16_t OoTForeignBagGateTier(uint8_t bagKind) {
+    if (bagKind == (uint8_t)RSBS_SHARED_RES_BOMBCHU_BAG_TIER) {
+        return INV_CONTENT(ITEM_BOMBCHU) != ITEM_NONE ? 1u : 0u; // #1702 C8: OoT's chu bag, not its nut tier
+    }
+    return (uint16_t)(bagKind == (uint8_t)RSBS_SHARED_RES_STICK_TIER ? CUR_UPG_VALUE(UPG_STICKS)
+                                                                     : CUR_UPG_VALUE(UPG_NUTS));
 }
 
 extern "C" int OoT_ForeignItem_Give(uint16_t rgId) {
@@ -121,8 +139,7 @@ extern "C" int OoT_ForeignItem_Give(uint16_t rgId) {
     // OoT_Item_Give's refusal would drop. The gate reads the frozen predicate and
     // OoT's own tier only, so it needs no rando context.
     const uint8_t bagKind = OoT_ForeignItem_BagGateKind(rgId);
-    const bool stickBag = bagKind == (uint8_t)RSBS_SHARED_RES_STICK_TIER;
-    const uint16_t bagTier = (uint16_t)(stickBag ? CUR_UPG_VALUE(UPG_STICKS) : CUR_UPG_VALUE(UPG_NUTS));
+    const uint16_t bagTier = OoTForeignBagGateTier(bagKind);
     if (bagKind != 0u && Combo_SharedBagGateClosed(bagKind, bagTier)) {
         GiveLinkRupees(5);
         fprintf(stderr, "[OoT] foreign give: RG id=%u before the pair's bag, given as a blue rupee (#1652)\n",
@@ -480,9 +497,7 @@ extern "C" int OoT_Rando_ShopShelfForeignLocked(uint16_t rc) {
     if (bagKind == 0u) {
         return 0;
     }
-    const bool stickBag = bagKind == (uint8_t)RSBS_SHARED_RES_STICK_TIER;
-    const uint16_t bagTier = (uint16_t)(stickBag ? CUR_UPG_VALUE(UPG_STICKS) : CUR_UPG_VALUE(UPG_NUTS));
-    return Combo_SharedBagGateClosed(bagKind, bagTier) ? 1 : 0;
+    return Combo_SharedBagGateClosed(bagKind, OoTForeignBagGateTier(bagKind)) ? 1 : 0;
 }
 
 /**

@@ -302,6 +302,7 @@ games/oot/soh/Enhancements/randomizer/StickNutBagGate.h
 games/mm/2s2h/mm_stick_nut_bag_test.cpp
 games/mm/2s2h/mm_child_wallet_gate_test.cpp
 games/mm/2s2h/mm_tycoon_wallet_test.cpp
+games/mm/2s2h/mm_chu_bag_test.cpp
 games/mm/2s2h/mm_shared_lens_test.cpp
 games/oot/soh/oot_shared_lens_test.cpp
 games/mm/2s2h/mm_shared_songs_test.cpp

@@ -254,6 +254,9 @@ constexpr uint16_t kSqpStickTierAlt = 12;
 /** #1702 C4's legs T1-T4: one wallet-tier id for both origins (each game's
  *  Progressive Wallet). */
 constexpr uint16_t kSqpWallet = 13;
+/** #1702 C8's leg Q7 (f): OoT's Progressive Bombchu Bag shape (one id, the shared
+ *  Bombchu Bag tier). */
+constexpr uint16_t kSqpChuBagTier = 14;
 
 ComboItemClassRow SqpRow(uint8_t fillClass, uint8_t kind, uint8_t units) {
     ComboItemClassRow row;
@@ -302,6 +305,9 @@ int SqpClassify(uint16_t id, ComboItemClassRow* out) {
             return 1;
         case kSqpWallet:
             *out = SqpRow(P, RSBS_SHARED_RES_WALLET_TIER, 0u);
+            return 1;
+        case kSqpChuBagTier:
+            *out = SqpRow(P, RSBS_SHARED_RES_BOMBCHU_BAG_TIER, 0u);
             return 1;
         default:
             *out = SqpRow((uint8_t)RSBS_FILL_CLASS_NONE, 0u, 0u);
@@ -484,8 +490,9 @@ void SqpFreezeBags(bool stick, bool nut) {
     Combo_FreezeComboSettings(&rec);
 }
 
-/** #1702 C7: freeze a paired record whose only comboFlags bit is the reserved
- *  Shared Bombchu Bag bit (0x80), which only a test can freeze before C8. */
+/** #1702 C7: freeze a paired record whose only comboFlags bit is the Shared
+ *  Bombchu Bag bit (0x80). Raw, through the freeze: since C8 the creation writes it
+ *  beside 0x40, which no reader here needs. */
 void SqpFreezeChuBag() {
     SqpFreeze(false);
     ComboSettingsRecord rec;
@@ -520,9 +527,11 @@ void SqpFreezeRules2(uint32_t rules2) {
 struct SqpStandInGuard {
     uint16_t stick;
     uint16_t nut;
+    uint16_t chu; // #1702 C8: the shared Bombchu Bag's, restored like the other two
     SqpStandInGuard()
         : stick(Combo_SharedCreditStandInRegistered((uint8_t)GAME_MM, RSBS_SHARED_RES_STICK_TIER)),
-          nut(Combo_SharedCreditStandInRegistered((uint8_t)GAME_MM, RSBS_SHARED_RES_NUT_TIER)) {
+          nut(Combo_SharedCreditStandInRegistered((uint8_t)GAME_MM, RSBS_SHARED_RES_NUT_TIER)),
+          chu(Combo_SharedCreditStandInRegistered((uint8_t)GAME_MM, RSBS_SHARED_RES_BOMBCHU_BAG_TIER)) {
     }
     void Restore() const {
         Combo_TestClearSharedCreditStandIns();
@@ -531,6 +540,9 @@ struct SqpStandInGuard {
         }
         if (nut != 0u) {
             (void)Combo_RegisterSharedCreditStandIn((uint8_t)GAME_MM, RSBS_SHARED_RES_NUT_TIER, nut);
+        }
+        if (chu != 0u) {
+            (void)Combo_RegisterSharedCreditStandIn((uint8_t)GAME_MM, RSBS_SHARED_RES_BOMBCHU_BAG_TIER, chu);
         }
     }
     ~SqpStandInGuard() {
@@ -1296,8 +1308,12 @@ TestResult Test_SharedQuantityPolicy(void) {
                (unsigned)nutIn);
         // (a) THE REGISTRY. Catches: the MM registrar dropped or swapped, a kind
         // allowlist that admits another kind, a duplicate accepted.
-        SQP_ASSERT(stickIn != 0u && nutIn != 0u && stickIn != nutIn,
-                   "Q7: MM's engine registrar registered one distinct stand-in per bag kind");
+        // #1702 C8: and the shared Bombchu Bag's. Catches its registration line
+        // dropped and the kind allowlist not admitting it.
+        const uint16_t chuIn = standIns.chu;
+        SQP_ASSERT(stickIn != 0u && nutIn != 0u && chuIn != 0u && stickIn != nutIn && chuIn != stickIn &&
+                       chuIn != nutIn,
+                   "Q7: MM's engine registrar registered one distinct stand-in per bag kind (stick, nut, Bombchu)");
         for (uint8_t k = 0u; k < (uint8_t)RSBS_SHARED_RES_KIND_COUNT; ++k) {
             SQP_ASSERT(Combo_SharedCreditStandInRegistered(O, k) == 0u,
                        "Q7: OoT registers no stand-in (its pool names both bag kinds itself)");
@@ -1334,6 +1350,16 @@ TestResult Test_SharedQuantityPolicy(void) {
         SQP_ASSERT(Combo_SharedCreditStandIn(O, RSBS_SHARED_RES_STICK_TIER) == 0u &&
                        Combo_SharedCreditStandIn(O, RSBS_SHARED_RES_NUT_TIER) == 0u,
                    "Q7: OoT is never handed a stand-in");
+        // #1702 C8: the Bombchu Bag's stand-in is armed by the frozen 0x80 only.
+        // Catches the frozen gate's Bombchu line dropped (never armed) or keyed on
+        // a bag bit (armed in the stick-and-nut world).
+        SQP_ASSERT(Combo_SharedCreditStandIn(M, RSBS_SHARED_RES_BOMBCHU_BAG_TIER) == 0u,
+                   "Q7 (#1702 C8): the Bombchu Bag stand-in is armed in a world frozen without 0x80");
+        SqpFreezeChuBag();
+        SQP_ASSERT(Combo_SharedCreditStandIn(M, RSBS_SHARED_RES_BOMBCHU_BAG_TIER) == chuIn &&
+                       Combo_SharedCreditStandIn(M, RSBS_SHARED_RES_STICK_TIER) == 0u &&
+                       Combo_SharedCreditStandIn(O, RSBS_SHARED_RES_BOMBCHU_BAG_TIER) == 0u,
+                   "Q7 (#1702 C8): the frozen 0x80 does not arm MM's Bombchu Bag stand-in alone");
         {
             // A stand-in that is a FILL ITEM of its game is refused at lookup: it
             // could be pooled, and would then be counted twice. Catches: the
@@ -1437,6 +1463,28 @@ TestResult Test_SharedQuantityPolicy(void) {
                        onRegistered.res.sharedCredits == 7,
                    "Q7 SENSITIVITY: with both bits on the stand-ins change the composed result (so the off half can "
                    "see them)");
+
+        // (f) #1702 C8: THE SHARED BOMBCHU BAG. OoT pools three Bombchu Bag rows and
+        // MM none. Under the frozen 0x80 the kind is a TIER trim whose budget is
+        // OoT's three (nothing trimmed) and every row credits MM's solver with the
+        // Bombchu Bag stand-in; unarmed, nothing is credited. Catches the stand-in
+        // kind not admitted (no credit), the frozen gate's Bombchu line dropped
+        // (no credit armed), and a trim that drops OoT's copies.
+        SqpPool chuBags;
+        chuBags.Add(O, kSqpChuBagTier, 3);
+        SqpFreezeChuBag();
+        const SqpComposed chuOn = SqpCompose(chuBags, 0x1702C8u);
+        SqpFreeze(false);
+        const SqpComposed chuOff = SqpCompose(chuBags, 0x1702C8u);
+        printf("[TEST] shared-quantity-policy: Q7 (f) Bombchu Bag: armed %d credited to %u (%d rows kept), unarmed "
+               "%d credited\n",
+               SqpCredited(chuOn, O, kSqpChuBagTier, chuIn), (unsigned)chuIn, SqpCount(chuOn, O, kSqpChuBagTier),
+               SqpCreditedAny(chuOff));
+        SQP_ASSERT(chuOn.status == RSBS_COMBO_LOGIC_OK && chuOff.status == RSBS_COMBO_LOGIC_OK &&
+                       SqpCredited(chuOn, O, kSqpChuBagTier, chuIn) == 3 && SqpCount(chuOn, O, kSqpChuBagTier) == 3 &&
+                       SqpCreditedAny(chuOff) == 0,
+                   "Q7 (#1702 C8): OoT's three Bombchu Bags do not each credit MM's Bombchu Bag stand-in under 0x80 "
+                   "(or are credited without it)");
         SqpFreeze(false);
     }
 

@@ -3,6 +3,7 @@
 #include "Rando/MiscBehavior/ClockShuffle.h"
 #ifdef RSBS_SINGLE_EXECUTABLE
 #include "Rando/OoTMasksMM.h" // #980 / #1571: the OoT masks' owned bits
+#include "Rando/WalletChuGate.h" // #1702 C8: MM_Combo_ChuBagShared
 #endif
 
 extern "C" {
@@ -117,6 +118,11 @@ void Rando::RemoveItem(RandoItemId randoItemId) {
         case RI_BOMB_BAG_20:
             MM_Inventory_ChangeUpgrade(UPG_BOMB_BAG, 0);
             MM_Inventory_DeleteItem(ITEM_BOMB, SLOT(ITEM_BOMB));
+#ifdef RSBS_SINGLE_EXECUTABLE
+            if (MM_Combo_ChuBagShared() != 0) {
+                break; // #1702 C8: the pair's one Bombchu Bag holds the Bombchus, not the Bomb Bag
+            }
+#endif
             MM_Inventory_DeleteItem(ITEM_BOMBCHU, SLOT(ITEM_BOMBCHU));
             break;
         case RI_BOMB_BAG_30:

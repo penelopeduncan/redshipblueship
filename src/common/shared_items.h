@@ -847,7 +847,7 @@ uint32_t Combo_ItemClassArmedFromFrozen(uint8_t originGame);
 // trimmed; a conditionally shared capacity (armed per world by the frozen combo
 // record: the bottles under #970, the bomb bag tier unless the file froze its
 // bomb bags split (#1702 C6), the Bombchu Bag tier (#1702 C7, armed only by the
-// frozen 0x80 bit, which nothing writes before C8), the ocarina, never armed
+// frozen 0x80 bit, which the creation writes since C8), the ocarina, never armed
 // since #879 retired its rule) is trimmed only when armed, and an unarmed kind
 // keeps both pools (Combo_SharedQuantityPolicyOf); nothing else is. #1702 C3: a
 // file frozen without Shared Child's Wallet in which Ocarina of Time shuffles
@@ -866,7 +866,8 @@ uint32_t Combo_ItemClassArmedFromFrozen(uint8_t originGame);
 //   NUT_, HOOKSHOT_,                           bags split, Shared Bomb Bags off, #1702 C6)
 //   WALLET_TIER
 //   OCARINA_TIER            TRIM when armed    TIER; KEEP_ALL while unarmed, which is always since #879
-//   BOMBCHU_BAG_TIER        TRIM when armed    TIER; KEEP_ALL until #1702 C8 writes the frozen 0x80 bit
+//   BOMBCHU_BAG_TIER        TRIM when armed    TIER; KEEP_ALL in a file frozen without the 0x80 bit
+//                                              (#1702 C8 writes it: Shared Bombchu on, OoT's bag not None)
 //   BOTTLE_COUNT            TRIM when armed    SLOTS, fixed cap 4 (OoT's four slots; #970's Shared Bottles
 //                                              rule), Ruto's Letter a reserve counted against the four;
 //                                              KEEP_ALL while the rule is off

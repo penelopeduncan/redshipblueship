@@ -594,8 +594,15 @@ void ValidateRegionTimeOwnership(RandoRegionId regionId, RandoCheckId checkId, u
       ((RANDO_SAVE_CHECKS[rc].price < 100) ||                                                                         \
        (RANDO_SAVE_CHECKS[rc].price <= 200 && CUR_UPG_VALUE(UPG_WALLET) >= 1) ||                                      \
        (RANDO_SAVE_CHECKS[rc].price <= 500 && CUR_UPG_VALUE(UPG_WALLET) >= 2) || (CUR_UPG_VALUE(UPG_WALLET) >= 3))))
+// RedShipBlueShip #1702 C8: do MM's Bombchus ride in its Bomb Bag (every file but
+// one that shares the pair's one Bombchu Bag)? World identity, frozen at creation,
+// never player state. Honey & Darling's first-day game refuses Link without a Bomb
+// Bag (z_en_fu.c: CUR_UPG_VALUE(UPG_BOMB_BAG) == 0 on days 1 and 2), so Bombchus
+// alone open it only where Bombchus imply the Bomb Bag.
+#define MM_BOMBCHUS_IN_BOMB_BAG (MM_Combo_ChuBagShared() == 0)
 #else
 #define MM_HAS_WALLET true
+#define MM_BOMBCHUS_IN_BOMB_BAG true
 #define CAN_AFFORD(rc)                                                                                                \
     ((RANDO_SAVE_CHECKS[rc].price < 100) || (RANDO_SAVE_CHECKS[rc].price <= 200 && CUR_UPG_VALUE(UPG_WALLET) >= 1) || \
      (CUR_UPG_VALUE(UPG_WALLET) >= 2))

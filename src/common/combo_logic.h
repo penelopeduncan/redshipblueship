@@ -1562,8 +1562,9 @@ int Combo_Logic_FixedCreditDeliveredCount(void);
  *  Diagnostics for the locks; never format. */
 bool Combo_Logic_FixedCreditDeliveredAt(int index);
 
-/** The most start credits in force at once: one per family slot of both words. */
-#define RSBS_COMBO_LOGIC_START_CREDIT_CAP ((int)RSBS_XFAMILY_SLOT_COUNT)
+/** The most start credits in force at once: one per family slot of both words,
+ *  plus the shared Bombchu Bag's stand-in (#1702 C8). */
+#define RSBS_COMBO_LOGIC_START_CREDIT_CAP ((int)RSBS_XFAMILY_SLOT_COUNT + 1)
 
 /**
  * THE STARTED SHARED FAMILY (#1552; assumeOwnItem's source 1b). When Ocarina of Time

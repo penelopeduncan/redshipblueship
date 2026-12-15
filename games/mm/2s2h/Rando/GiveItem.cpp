@@ -184,6 +184,14 @@ void Rando::GiveItem(RandoItemId randoItemId) {
         case RI_BOMB_BAG_30:
         case RI_BOMB_BAG_40:
             MM_Item_Give(MM_gPlayState, Rando::StaticData::Items[randoItemId].itemId);
+#ifdef RSBS_SINGLE_EXECUTABLE
+            if (MM_Combo_ChuBagShared() != 0) {
+                // #1702 C8: the pair's one Bombchu Bag holds MM's Bombchus, not the
+                // Bomb Bag: it fills bombs only.
+                AMMO(ITEM_BOMB) = CUR_CAPACITY(UPG_BOMB_BAG); // #1702 C8: the Bomb Bag opens no Bombchus
+                break;
+            }
+#endif
             INV_CONTENT(ITEM_BOMBCHU) = ITEM_BOMBCHU;
             AMMO(ITEM_BOMB) = AMMO(ITEM_BOMBCHU) = CUR_CAPACITY(UPG_BOMB_BAG);
             break;
