@@ -122,7 +122,8 @@ static uint32_t CRC32TableImpl(unsigned char* data, size_t dataSize) {
 uint32_t CRC32C(unsigned char* data, size_t dataSize) {
 #ifndef NO_CRC_INTRIN
     // Test to make sure the CPU supports the CRC32 intrinsic
-    unsigned int cpuidData[4];
+    // SoH 490e13616 wrote `= {}`; `{ 0 }` is the same and valid in every C standard.
+    unsigned int cpuidData[4] = { 0 };
 #ifdef _WIN32
     __cpuid(cpuidData, 1);
 #elif __APPLE__ || (defined(__aarch64__) && defined(__ARM_FEATURE_CRC32))
