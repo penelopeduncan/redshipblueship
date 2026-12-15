@@ -5073,6 +5073,17 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # OnLoadGame hook that resets lastSaveTimestamp to GetUnixTimestamp().
     # Display-free and ROM-free. games/oot/soh/oot_autosave_load_clock_test.cpp.
     redship_add_test(NAME OoTAutosaveLoadClock COMMAND redship --test oot-autosave-load-clock)
+    # #1749: five small OoT runtime fixes from SoH. Text to speech names Roc's
+    # Feather and the two MM masks on the pause screen and reads "unknown"
+    # instead of throwing (178471bf2, upstream PR 6425); Infinite Ammo holds
+    # bombchus at the Progressive Bombchu Bag's capacity (same commit); the
+    # time-saver success chime counts gameplay frames and is reset on scene
+    # init, and its hooks are registered by ShipInit (f19ad1e75 with 9c321862c,
+    # upstream PRs 6309 and 6512); the blue-warp skip leaves the end credits
+    # alone (3b65eaa4e, upstream PR 6534); containers share one item category
+    # adjustment (4729eef7c, upstream PR 6434). Display-free and ROM-free, no
+    # generation. games/oot/soh/oot_runtime_fixes_1749_test.cpp.
+    redship_add_test(NAME OoTRuntimeFixes1749 COMMAND redship --test oot-runtime-fixes-1749)
     # SoH #7434: the file select's meta read (SaveManager::StartupCheckAndInitMetaImpl)
     # takes an older OoT save, with magicAcquired/doubleMagic, a numeric or absent
     # isMasterQuest, or no sohStats section, instead of throwing a json type_error
