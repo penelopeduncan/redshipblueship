@@ -41,6 +41,10 @@
  *   H1. every area and trial name, as the spoiler writes it, reads back through a
  *       fresh translation map (GetAllMessages formats now; its callers ask for
  *       MF_CLEAN).
+ *   #1749 texts: E1. both Spirit Temple sun fairies have hint text of their own
+ *       (719bb87ed). E2. "Hyrule Field", not "Hyrle Field" (1a46d2ec9). E3. Malon's
+ *       obstacle-course choice has no blank line on either side of its code, in all
+ *       three languages (69ef35d25).
  *
  * ROW MapCompassText (rando tier: it generates for the context BuildMapMessage reads).
  *   M1. a dungeon map's get-item text names the map ("Great Deku Tree Map"), never
@@ -462,6 +466,36 @@ extern "C" int OoT_ItemTextTest_Run(void) {
     if (names < 90) {
         printf("[TEST] FAIL H1: only %d area and trial names checked\n", names);
         failures++;
+    }
+
+    // #1749 texts (SoH 719bb87ed, 1a46d2ec9, 69ef35d25), read raw from the static hint table.
+    const auto oitRaw = [](RandomizerHintTextKey key, uint8_t lang) {
+        return Rando::StaticData::hintTextTable[key].GetClear().GetForLanguage(lang, MF_RAW);
+    };
+    // E1. the two Spirit Temple sun fairies have hint text of their own (upstream PR 6544), in all three languages.
+    if (oitRaw(RHT_SPIRIT_TEMPLE_BOULDER_ROOM_SUN_FAIRY, LANGUAGE_ENG).find("rolling boulders") == std::string::npos ||
+        oitRaw(RHT_SPIRIT_TEMPLE_ARMOS_ROOM_SUN_FAIRY, LANGUAGE_ENG).find("spotlight") == std::string::npos ||
+        oitRaw(RHT_SPIRIT_TEMPLE_BOULDER_ROOM_SUN_FAIRY, LANGUAGE_GER).find("Felsbrocken") == std::string::npos ||
+        oitRaw(RHT_SPIRIT_TEMPLE_ARMOS_ROOM_SUN_FAIRY, LANGUAGE_FRA).find("statues") == std::string::npos) {
+        printf("[TEST] FAIL E1: a Spirit Temple sun fairy has no hint text of its own\n");
+        failures++;
+    }
+    // E2. the Hyrule Field bush is spelled right (upstream PR 6574).
+    const std::string bush = oitRaw(RHT_BUSH_HYRULE_FIELD, LANGUAGE_ENG);
+    if (bush.find("Hyrule Field") == std::string::npos || bush.find("Hyrle") != std::string::npos) {
+        printf("[TEST] FAIL E2: the Hyrule Field bush hint reads \"%s\"\n", bush.c_str());
+        failures++;
+    }
+    // E3. Malon's obstacle course question opens its choice right after the question, with no blank line before
+    // the two-choice code or between it and the first choice (upstream PR 6479), in every language.
+    for (const uint8_t lang : langs) {
+        const std::string malon = oitRaw(RHT_MALON_HINT_OBSTICLE_COURSE, lang);
+        if (malon.find("\x1B#") == std::string::npos || malon.find("&\x1B") != std::string::npos ||
+            malon.find("\x1B&") != std::string::npos) {
+            printf("[TEST] FAIL E3: Malon's obstacle course text (language %u) still breaks around its choice\n",
+                   (unsigned)lang);
+            failures++;
+        }
     }
 
     if (failures != 0) {
