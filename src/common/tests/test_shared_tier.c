@@ -91,6 +91,10 @@
  *            RAND_INF_HAS_WALLET and the owned bit at tier 0; the second steps;
  *       (M3) the rule off (control, every released file): the first copy steps
  *            the tier at once and owns nothing.
+ *       (M4) the arrival: a pair that owns the Child's Wallet at tier 0 with 99
+ *            rupees pooled arrives in each game holding the wallet AND the 99
+ *            (the possession is given before the rupee cap is read); rule off,
+ *            an owned bit gives nothing.
  */
 
 #include <stdio.h>
@@ -1277,6 +1281,46 @@ TestResult Test_SharedTierPickup(void) {
                      ootTier1, ootTier2, (unsigned)ootOwned1);
         }
         ST_CHECK(ootCrossings == 0, "(M) rule %d: an MM wallet in Hyrule recorded %d crossing(s)", rule, ootCrossings);
+    }
+
+    // ---- (M4) #1702 C5: an owned Child's Wallet is given before the rupees land ----
+    // Catches: Combo_SharedPossessionApplyLive dropped from MM's wallet-tier apply
+    // (MM's rupees read 0: MM_Combo_RupeeCapacity is 0 while the flag is clear,
+    // and the family apply gives the flag only after) or from OoT's (OoT's rupees
+    // read 0: OoT_SharedRupeesGrantBlocked), and the helper giving with the rule
+    // off (a flag reads 1).
+    for (int rule = 1; rule >= 0; rule--) {
+        StFreezeChildWalletRuleWorld(rule != 0);
+        gComboCtx.sharedFamilyOwned |= (uint32_t)RSBS_XFAMILY_SLOT_CHILD_WALLET;
+        Combo_HarvestSharedResource(GAME_OOT, RSBS_SHARED_RES_RUPEES, 99); // found and pooled in Hyrule
+        MM_SharedTierTest_ArmLive();
+        MM_SharedTierTest_SetWallet(0, 0);
+        MM_SharedPossessionTest_Set(0, 0);
+        MM_ApplySharedResources();
+        const int mmArriveFlag = MM_SharedPossessionTest_Held() & 1;
+        const int mmArriveRupees = MM_SharedTierTest_Rupees();
+
+        StFreezeChildWalletRuleWorld(rule != 0);
+        gComboCtx.sharedFamilyOwned |= (uint32_t)RSBS_XFAMILY_SLOT_CHILD_WALLET;
+        Combo_HarvestSharedResource(GAME_MM, RSBS_SHARED_RES_RUPEES, 99); // found and pooled in Termina
+        OoT_SharedWalletTest_ArmLive(0, 0, 0); // wipes the live save both games share: MM's reads are above
+        OoT_ApplySharedResources();
+        const int ootArriveFlag = OoT_SharedWalletTest_HasWalletFlag();
+        const int ootArriveRupees = OoT_SharedWalletTest_Rupees();
+        printf("[TEST] (M4) rule %d, the pair owns the Child's Wallet at tier 0 with 99 rupees pooled: MM arrives "
+               "with flag %d, rupees %d; OoT arrives with flag %d, rupees %d (expected rule on 1 99 1 99; off flags "
+               "0 0)\n",
+               rule, mmArriveFlag, mmArriveRupees, ootArriveFlag, ootArriveRupees);
+        if (rule != 0) {
+            ST_CHECK(mmArriveFlag == 1 && mmArriveRupees == 99 && ootArriveFlag == 1 && ootArriveRupees == 99,
+                     "(M4) an arrival under the rule must give the owned Child's Wallet before the pool's rupees "
+                     "(MM flag %d rupees %d, OoT flag %d rupees %d)",
+                     mmArriveFlag, mmArriveRupees, ootArriveFlag, ootArriveRupees);
+        } else {
+            ST_CHECK(mmArriveFlag == 0 && ootArriveFlag == 0,
+                     "(M4) with the rule off an owned bit must give no Child's Wallet (MM flag %d, OoT flag %d)",
+                     mmArriveFlag, ootArriveFlag);
+        }
     }
 
     MM_ForeignItem_TestResetPending();

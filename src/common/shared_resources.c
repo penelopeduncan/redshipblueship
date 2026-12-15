@@ -1150,6 +1150,16 @@ bool Combo_SharedPossessionCreditAtPickup(GameId running, const SharedItem* item
     return true;
 }
 
+int Combo_SharedPossessionApplyLive(GameId game) {
+    const uint32_t armedPossession = Combo_SharedPossessionArmed();
+    if (!IsRealGame(game) || armedPossession == 0u) {
+        return 0; // every world frozen without the rule: nothing is read or written
+    }
+    gComboCtx.sharedFamilyOwned |= PossessionImpliedByPool(armedPossession); // R2, as the family apply does
+    const uint32_t owed = gComboCtx.sharedFamilyOwned & armedPossession & ~FamiliesHeldLive(game, 0, armedPossession);
+    return FamiliesGiveOwed(game, 0, owed);
+}
+
 uint32_t Combo_SharedFamilies2GivenAtLastApply(GameId game) {
     return IsRealGame(game) ? sFamilies2GivenAtLastApply[game] : 0u;
 }

@@ -781,7 +781,7 @@ TestResult SharedChildWalletWorld_Run(void) {
             }
         }
         printf("[TEST] shared-child-wallet-world: MM's option frozen %d (its CVar %d), born gated %d, goal proven %d; "
-               "MM's own Child's Wallet placed %d time(s); %d wallet-tier copies placed (expected 1 -1 1 1; 0)\n",
+               "MM's own Child's Wallet placed %d time(s); %d wallet-tier copies placed (expected 1 -1 1 1; 0 3)\n",
                optionFrozen, mmOptionCVar, bornGated, bag.fill.goalProven ? 1 : 0, childPlaced, walletCopies);
         CWGD_CHECK(bag.status == RSBS_COMBO_LOGIC_OK && bag.fill.goalProven,
                    "the single-bag fill did not prove the GOAL under the Shared Child's Wallet rule");
@@ -792,6 +792,14 @@ TestResult SharedChildWalletWorld_Run(void) {
                    "MM's own Child's Wallet was placed %d time(s): under the rule its pool carries a third Progressive "
                    "Wallet instead",
                    childPlaced);
+        // The trim under the rule: OoT's three Progressive Wallets (the Child's
+        // Wallet first) against MM's three, equal ceilings, trimmed to ONE family of
+        // 3 and credited both ways (Combo_SharedQuantityTierBudget 3 / 3, default
+        // pools: no Tycoon's Wallet, no Plentiful spare). Catches the family kept
+        // whole (6 placed, as unequal ceilings would leave it) and a wallet copy
+        // dropped from or added to either pool.
+        CWGD_CHECK(walletCopies == 3,
+                   "the pair placed %d wallet-tier copies; under the rule the 3 / 3 family trims to 3", walletCopies);
         CWGD_CHECK(OoT_Creation_FinishPairedHalf(0) >= 0, "OoT's side of the creation tail did not finish the pair");
     }
     Combo_ComboSettingClear(COMBO_SETTING_SHARED_CHILD_WALLET);

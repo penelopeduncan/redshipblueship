@@ -250,6 +250,10 @@ extern "C" int OoT_Rando_TestGeneratedChildWalletOptions(int* startingWallet) {
 
 extern "C" const char* OoT_Rando_TestStartingWalletCVar(void) {
     static std::string sStartingWalletCVar;
-    sStartingWalletCVar = Rando::Settings::GetInstance()->GetOption(RSK_STARTING_WALLET).GetCVarName();
+    auto settings = Rando::Settings::GetInstance();
+    // Idempotent, what Rando_HeadlessSeedTest calls first: with no OoT game archive
+    // the GUI layer that creates the options is skipped, and every name is "".
+    settings->CreateOptions();
+    sStartingWalletCVar = settings->GetOption(RSK_STARTING_WALLET).GetCVarName();
     return sStartingWalletCVar.c_str();
 }

@@ -7304,6 +7304,9 @@ static void OoT_ApplySharedKind(uint8_t kind) {
             if (IS_RANDO && !Combo_ComboOwnChildWallets() && Combo_SharedWalletTierImpliesPossession(walletTier)) {
                 Flags_SetRandomizerInf(RAND_INF_HAS_WALLET);
             }
+            // #1702 C5: a Child's Wallet the pair owns (found in Termina at tier 0)
+            // is OoT's before the rupee cap below is read. No-op without the rule.
+            Combo_SharedPossessionApplyLive(GAME_OOT);
 
             // --- Rupees (consumable), clamped to the wallet capacity just applied.
             uint16_t rupees = gSaveContext.rupees < 0 ? 0u : (uint16_t)gSaveContext.rupees;

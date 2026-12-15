@@ -114,7 +114,7 @@
 #include "combo_settings_view.h"
 #include "context.h"
 #include "foreign_items.h"
-#include "soh/Enhancements/randomizer/option.h" // #1702 C5: the forced Shuffle Child's Wallet display
+#include "soh/Enhancements/randomizer/option.h"
 #include "warp_song_items.h" // #1169 XW12: the Song of Soaring (OoT) row's tooltip
 #include "warp_songs_mm.h"   // #1169 XW12: the six MM warp-song rows' tooltips
 
@@ -806,7 +806,8 @@ extern "C" int OoT_ComboSettingsRows_RunHeadless(void) {
             "Shared Bunny Hood",
             "Shared Keaton Mask",
             "Shared Mask of Truth",
-            // #1702 C5: OoTMM's sharedWallets follows its masks.
+            // #1702 C5: OoTMM's sharedWallets (data.ts:3360), after sharedMaskTruth (3160)
+            // and before sharedChildSwords (3473).
             "Shared Child's Wallet",
             "Shared Kokiri Sword",
             "Shared Shields",
@@ -854,19 +855,25 @@ extern "C" int OoT_ComboSettingsRows_RunHeadless(void) {
         };
         // The first rank of OoTMM's Cross-Game Masks section (#979); every rank
         // before it is a Shared Items rule. The first rank of Cross-Game Songs
-        // (#1169 XW12) ends the masks: derived from the table, so a mask rule added
-        // before it cannot shift the boundary (31 today, after the ten mask rows).
-        // #1702 C6's two Shared Items rows move the masks' first rank from 19 to 21.
-        const int kFirstCrossGameMaskRank = 21;
+        // (#1169 XW12) ends the masks. Both are derived from the table, so a rule
+        // added to an earlier section cannot shift a boundary (#1702 C5: a fixed
+        // mask rank left the Shared Swim one rank short of its section).
         const int ranks = (int)(sizeof(kOotmmSharedOrder) / sizeof(kOotmmSharedOrder[0]));
+        int firstCrossGameMaskRank = ranks;
         int firstCrossGameSongRank = ranks;
         for (int r = 0; r < ranks; r++) {
+            if (firstCrossGameMaskRank == ranks && std::string(kOotmmSharedOrder[r]) == "Blast Mask (OoT)") {
+                firstCrossGameMaskRank = r;
+            }
             if (std::string(kOotmmSharedOrder[r]) == "Song of Soaring (OoT)") {
                 firstCrossGameSongRank = r;
                 break;
             }
         }
-        ROWS_CHECK(firstCrossGameSongRank > kFirstCrossGameMaskRank && firstCrossGameSongRank < ranks,
+        ROWS_CHECK(firstCrossGameMaskRank > 0 && firstCrossGameMaskRank < ranks,
+                   "the Blast Mask (OoT) is rank %d of OoTMM's order: it must follow the Shared Items rules",
+                   firstCrossGameMaskRank);
+        ROWS_CHECK(firstCrossGameSongRank > firstCrossGameMaskRank && firstCrossGameSongRank < ranks,
                    "the Song of Soaring (OoT) is rank %d of OoTMM's order: it must follow the masks",
                    firstCrossGameSongRank);
         const std::string marker = std::string(Combo_ComboSettingSharedMarker()) + " ";
@@ -902,9 +909,9 @@ extern "C" int OoT_ComboSettingsRows_RunHeadless(void) {
             } else if (row.type == WIDGET_CHECKBOX) {
                 sharedRows++;
                 const int rank = rankOf(row.name);
-                const char* const wantSection = rank >= firstCrossGameSongRank    ? "Cross-Game Songs"
-                                                : rank >= kFirstCrossGameMaskRank ? "Cross-Game Masks"
-                                                                                  : "Shared Items";
+                const char* const wantSection = rank >= firstCrossGameSongRank   ? "Cross-Game Songs"
+                                                : rank >= firstCrossGameMaskRank ? "Cross-Game Masks"
+                                                                                 : "Shared Items";
                 ROWS_CHECK(section == wantSection, "the rule '%s' sits under '%s', expected \"%s\"", row.name.c_str(),
                            section.c_str(), wantSection);
                 ROWS_CHECK(rank >= 0, "the rule '%s' has no place in OoTMM's order; add it to this leg's table",
@@ -1325,11 +1332,11 @@ extern "C" int OoT_ComboSettingsRows_RunHeadless(void) {
             RunPreFunc(*walletRow);
             const int onStaged = StagedBool(*walletRow);
             const bool onForced = cwOption.RsbsApplyForcedDisplay(cwInfo);
-            const bool onShown = cwInfo.type == WIDGET_CHECKBOX && std::holds_alternative<bool*>(cwInfo.valuePointer) &&
-                                 *std::get<bool*>(cwInfo.valuePointer) && cwInfo.options->disabled &&
-                                 cwInfo.options->disabledTooltip != nullptr &&
-                                 std::strcmp(cwInfo.options->disabledTooltip,
-                                             RSBS_SHARED_CHILD_WALLET_FORCES_OOT_ROW_REASON) == 0;
+            const bool onShown =
+                cwInfo.type == WIDGET_CHECKBOX && std::holds_alternative<bool*>(cwInfo.valuePointer) &&
+                *std::get<bool*>(cwInfo.valuePointer) && cwInfo.options->disabled &&
+                cwInfo.options->disabledTooltip != nullptr &&
+                std::strcmp(cwInfo.options->disabledTooltip, RSBS_SHARED_CHILD_WALLET_FORCES_OOT_ROW_REASON) == 0;
             const bool onStart = Combo_OoTStartingWalletLocked(false, &startReason);
             const bool onStartReason = std::strcmp(startReason, RSBS_SHARED_CHILD_WALLET_LOCKS_START_REASON) == 0;
             const bool ownStart = Combo_OoTStartingWalletLocked(true, &startReason);
@@ -1356,8 +1363,7 @@ extern "C" int OoT_ComboSettingsRows_RunHeadless(void) {
                    "(expected 0 1 0; 1 1 1 1 1 1 1; 0 0; 0 1 0)\n",
                    offForced ? 1 : 0, offType ? 1 : 0, offStart ? 1 : 0, onStaged, onForced ? 1 : 0, onShown ? 1 : 0,
                    onStart ? 1 : 0, onStartReason ? 1 : 0, ownStart ? 1 : 0, ownStartReason ? 1 : 0,
-                   hiddenForced ? 1 : 0, hiddenStart ? 1 : 0, backForced ? 1 : 0, backType ? 1 : 0,
-                   backStart ? 1 : 0);
+                   hiddenForced ? 1 : 0, hiddenStart ? 1 : 0, backForced ? 1 : 0, backType ? 1 : 0, backStart ? 1 : 0);
             ROWS_CHECK(!offForced && offType && !offStart && offStartReason,
                        "with the Shared Child's Wallet key off OoT's Shuffle Child's Wallet row or its starting wallet "
                        "is forced");

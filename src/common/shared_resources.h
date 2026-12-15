@@ -887,6 +887,19 @@ bool Combo_SharedPossessionPickupAdmitted(GameId running, uint32_t slot);
  */
 bool Combo_SharedPossessionCreditAtPickup(GameId running, const SharedItem* item, uint8_t kind);
 
+/**
+ * #1702 C5, THE POSSESSION BEFORE THE RUPEES: give @p game its own copy of every
+ * armed possession slot the pair owns (the owned bits, or the pool's wallet tier
+ * implying the wallet) that its live save does not hold, and return how many were
+ * given. Each game's wallet-tier apply calls it before it computes the rupee cap,
+ * so a Child's Wallet owned in the other game opens this game's wallet before the
+ * pool's rupees land (else they land against a 0 cap and show 0 for the visit).
+ * Combo_SharedFamiliesApplyLive later finds the slot held and gives nothing
+ * twice. Returns 0, touching nothing, in every world frozen without the Shared
+ * Child's Wallet rule (no slot is armed), every released file included.
+ */
+int Combo_SharedPossessionApplyLive(GameId game);
+
 /*
  * ---------------------------------------------------------------------------
  * THE SECOND FAMILY WORD (#1169 lane XW10; scoping decision 6)

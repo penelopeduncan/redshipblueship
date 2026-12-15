@@ -249,6 +249,36 @@ int CmopRunSharedSongRows() {
                     strcmp(reason, kRows[k].reason) == 0 && Combo_MMOptionsPage_OptionSetByCombo(d) &&
                     Combo_MMOptionsPage_OptionShownValue(d) == 1);
     }
+    // #1702 C5: the Shared Child's Wallet key forces MM's own Shuffle Child's Wallet
+    // (#1702 C3's LIVE row) SET_BY_COMBO, shown on, with the rule as its reason, on
+    // the production mask; at the pre-C5 level (RSBS_XITEM2_REVEAL_CHILD_WALLET_HIDDEN)
+    // and with the key off the row is LIVE with no reason. RED when
+    // OptionIsForcedChildWalletRow's body, its SetByCombo, Reason or ShownValue
+    // branch, or its Offered gate is dropped.
+    {
+        const ComboMMOptionDesc* d = CmopOptionNamed(COMBO_MM_OPTION_NAME_SHUFFLE_CHILD_WALLET);
+        CMOP_ASSERT(d != NULL && d->liveness == COMBO_MM_LIVENESS_LIVE);
+        const char* reason = NULL;
+        CMOP_ASSERT(Combo_MMOptionsPage_OptionState(d, &reason) == COMBO_MM_ROW_LIVE && reason[0] == '\0' &&
+                    !Combo_MMOptionsPage_OptionSetByCombo(d));
+        CMOP_ASSERT(Combo_ComboSettingSet(COMBO_SETTING_SHARED_CHILD_WALLET, 1) == 1);
+        const ComboMMRowState walletState = Combo_MMOptionsPage_OptionState(d, &reason);
+        printf("[TEST] leg 3 (#1702 C5): %s with the Shared Child's Wallet on: state %d, reason \"%s\", shown %d\n",
+               d->name, (int)walletState, reason, (int)Combo_MMOptionsPage_OptionShownValue(d));
+        CMOP_ASSERT(
+            walletState == COMBO_MM_ROW_SET_BY_COMBO &&
+            strcmp(reason, COMBO_SHARED_CHILD_WALLET_SET_BY_RULE_REASON) == 0 &&
+            Combo_MMOptionsPage_OptionSetByCombo(d) &&
+            strcmp(Combo_MMOptionsPage_OptionSetByComboReason(d), COMBO_SHARED_CHILD_WALLET_SET_BY_RULE_REASON) == 0 &&
+            Combo_MMOptionsPage_OptionShownValue(d) == 1);
+        Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_CHILD_WALLET_HIDDEN);
+        CMOP_ASSERT(Combo_MMOptionsPage_OptionState(d, &reason) == COMBO_MM_ROW_LIVE && reason[0] == '\0' &&
+                    !Combo_MMOptionsPage_OptionSetByCombo(d));
+        Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_NONE);
+        CMOP_ASSERT(Combo_ComboSettingClear(COMBO_SETTING_SHARED_CHILD_WALLET) == 1);
+        CMOP_ASSERT(Combo_MMOptionsPage_OptionState(d, &reason) == COMBO_MM_ROW_LIVE && reason[0] == '\0' &&
+                    !Combo_MMOptionsPage_OptionSetByCombo(d));
+    }
     return TEST_PASS;
 }
 
@@ -373,6 +403,7 @@ extern "C" int Combo_MMOptionsPage_RunHeadless(void) {
         Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_NONE);
         (void)Combo_ComboSettingClear(COMBO_SETTING_SHARED_SONG_SUN);
         (void)Combo_ComboSettingClear(COMBO_SETTING_SHARED_SONG_SARIAS);
+        (void)Combo_ComboSettingClear(COMBO_SETTING_SHARED_CHILD_WALLET); // #1702 C5
         ComboContext_Init();
         CMOP_ASSERT(sharedSongRows == TEST_PASS);
         int live = 0;

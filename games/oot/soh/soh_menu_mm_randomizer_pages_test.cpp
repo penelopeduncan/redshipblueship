@@ -555,11 +555,15 @@ extern "C" int OoT_MenuMmRandomizerPages_RunHeadless(void) {
             const char* name;
             ComboSettingId id;
             const char* reason;
-        } kForced[2] = {
+        } kForced[3] = {
             { COMBO_MM_OPTION_NAME_SHUFFLE_SONG_SUN, COMBO_SETTING_SHARED_SONG_SUN,
               COMBO_SHARED_SUN_SET_BY_RULE_REASON },
             { COMBO_MM_OPTION_NAME_SHUFFLE_SONG_SARIA, COMBO_SETTING_SHARED_SONG_SARIAS,
               COMBO_SHARED_SARIA_SET_BY_RULE_REASON },
+            // #1702 C5: the Shared Child's Wallet rule forces MM's own Shuffle Child's
+            // Wallet (#1702 C3's LIVE row) the same way.
+            { COMBO_MM_OPTION_NAME_SHUFFLE_CHILD_WALLET, COMBO_SETTING_SHARED_CHILD_WALLET,
+              COMBO_SHARED_CHILD_WALLET_SET_BY_RULE_REASON },
         };
         Freeze(false);
         Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_ALL);
@@ -596,8 +600,10 @@ extern "C" int OoT_MenuMmRandomizerPages_RunHeadless(void) {
         Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_NONE);
         (void)Combo_ComboSettingClear(COMBO_SETTING_SHARED_SONG_SUN);
         (void)Combo_ComboSettingClear(COMBO_SETTING_SHARED_SONG_SARIAS);
-        printf("[TEST] leg 4b: a shared Sun's Song or Saria's Song shows MM's own row ticked and disabled with the "
-               "rule as its reason (#1587), and with the rule off the row is live and unticked (#1587 stage D)\n");
+        (void)Combo_ComboSettingClear(COMBO_SETTING_SHARED_CHILD_WALLET);
+        printf("[TEST] leg 4b: a shared Sun's Song, Saria's Song or Child's Wallet shows MM's own row ticked and "
+               "disabled with the rule as its reason (#1587, #1702 C5), and with the rule off the row is live and "
+               "unticked (#1587 stage D)\n");
     }
 
     // ---- Leg 5: staging values and the gated writers ---------------------------
