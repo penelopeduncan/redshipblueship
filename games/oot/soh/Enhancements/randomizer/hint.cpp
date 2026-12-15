@@ -5,6 +5,7 @@
 #include <spdlog/spdlog.h>
 #include "static_data.h"
 #include "3drando/random.hpp"
+#include "3drando/shops.hpp"
 #ifdef RSBS_SINGLE_EXECUTABLE
 #include "combo_area.h"       // src/common: the MM area a Termina slot names (#575 H3a)
 #include "combo_goal.h"       // src/common: Combo_GoalAltarLine, the altar's win-condition line (SoH #7341)
@@ -685,6 +686,21 @@ void Hint::logHint(oJson& jsonData) {
 }
 
 #ifdef RSBS_SINGLE_EXECUTABLE
+Text TrickNameInSentence(ItemOverride& trap) {
+    // SoH 404ec05fc (upstream PR 7044): the trap's own article before its trick name. A file made before the article
+    // was stored looks it up from the name; a name not in the table (a Plandomizer name typed by hand) stands bare.
+    Text article{ "", "", "" };
+    if (trap.HasTrickArticle()) {
+        article = trap.GetTrickArticle();
+    } else {
+        GetIceTrapArticle(trap.LooksLike(), trap.GetTrickName(), &article);
+    }
+    // Raw article slots: an empty one means the name takes none there (GetFrench() would answer the English one).
+    const Text& name = trap.GetTrickName();
+    return Text{ article.english + name.GetEnglish(), article.french + name.GetFrench(),
+                 article.german + name.GetGerman() };
+}
+
 HintText PlacedItemHintText(RandomizerCheck rc, RandomizerGet shown) {
     auto ctx = Rando::Context::GetInstance();
     if (shown == RG_ICE_TRAP) {
@@ -692,8 +708,8 @@ HintText PlacedItemHintText(RandomizerCheck rc, RandomizerGet shown) {
         const auto trap = ctx->overrides.find(rc);
         if (trap != ctx->overrides.end()) {
             const Item& looks = StaticData::RetrieveItem(trap->second.LooksLike());
-            const CustomMessage clear =
-                CustomMessage(looks.GetArticle()) + CustomMessage({ trap->second.GetTrickName() });
+            // SoH 404ec05fc: the trick name's own article, not the disguise's ("an Ordon Shield", "One Ruby").
+            const CustomMessage clear = CustomMessage(TrickNameInSentence(trap->second));
             const HintText base = looks.GetHintKey() != RHT_NONE ? looks.GetHint() : HintText();
             return base.WithClear(clear);
         }
