@@ -64,7 +64,28 @@ class Settings {
      * @param key
      * @return Option&
      */
-    TrickOption& GetTrickOption(RandomizerTrick key);
+    TrickSetting& GetTrickSetting(RandomizerTrick key);
+
+#ifdef RSBS_SINGLE_EXECUTABLE
+    /**
+     * @brief RSBS (#1749, upstream 4cae79fd8): read a stored enabled-tricks list (gRandoSettings.EnabledTricks).
+     * Each comma field is a trick's name tag (registered by CreateOptions) or a frozen legacy number (the
+     * StaticData::trickToEnum entries "0".."273", which every build through v0.5.3-alpha wrote). An empty field is
+     * skipped silently; anything else that names no trick is skipped and counted in *dropped. Static: it reads only
+     * StaticData::trickToEnum, so the number path works before CreateOptions has run.
+     *
+     * @param raw the stored list (null or empty gives the empty set)
+     * @param dropped receives the number of skipped non-empty fields (may be null)
+     */
+    static std::set<RandomizerTrick> ParseEnabledTricks(const char* raw, int* dropped);
+
+    /**
+     * @brief RSBS (#1749): write an enabled-tricks set the way ParseEnabledTricks reads it back: a trick with a name
+     * tag as its tag, a trick without one (hidden, no OPT_TRICK) as its frozen legacy number, and a value that has
+     * neither (slot 4) not at all. Fields are joined with "," in set order, with no trailing comma.
+     */
+    std::string FormatEnabledTricks(const std::set<RandomizerTrick>& tricks) const;
+#endif
 
     /**
      * @brief Get the RandomizerTrick corresponding to the provided name.
@@ -184,7 +205,7 @@ class Settings {
     std::array<Option, RSK_MAX> mOptions = {};
     std::array<std::string, RSK_MAX> mOptionDescriptions = {};
     std::array<OptionGroup, RSG_MAX> mOptionGroups = {};
-    std::array<TrickOption, RT_MAX> mTrickOptions = {};
+    std::array<TrickSetting, RT_MAX> mTrickSettings = {};
     std::vector<std::vector<Option*>> mExcludeLocationsOptionsAreas = {};
     std::unordered_map<std::string, RandomizerTrick> mTrickNameToEnum;
     bool mOptionsCreated = false;
