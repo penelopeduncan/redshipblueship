@@ -1930,6 +1930,18 @@ int Combo_ComboSettingsHashGeneratorVersionEx2(const ComboSettingsRecord* rec, c
  *     Upgrades, can move. No default world moves: every shipped preset starts
  *     with no wallet and has Infinite Upgrades off, and its wallets were already
  *     kept whole.
+ *     Also on 8 (the same unreleased window, #1917): six upstream logic
+ *     corrections. Ocarina of Time: the six trials gate Ganon's Tower stairs
+ *     instead of the castle's way into the tower entryway (moves only worlds
+ *     with Ganon's Tower entrance shuffle or decoupled entrances), the Shadow
+ *     Trial chest platform needs the Longshot and a fire source from the
+ *     torch, and the Thieves' Hideout double cell loses its exit to the
+ *     outskirts (moves only worlds with hideout entrance shuffle). Majora's
+ *     Mask: fight rooms need a kill or a way out (moves only worlds with the
+ *     Song of Time shared or the ocarina or its buttons shuffled), dungeon
+ *     room and kick-out time corrections, and the Goron and the well's hot
+ *     spring water as two events. The Shadow Trial and the Majora's Mask room,
+ *     kick-out time and hot water corrections can move DEFAULT worlds.
  *     Also on 8 (the same unreleased window, #1736): with Bombchu Drops on and a
  *     Bombchu Bag setting other than None, Ocarina of Time's junk list also
  *     holds Bombchus (5) and (10) (upstream PR 6949), so a solo world in that

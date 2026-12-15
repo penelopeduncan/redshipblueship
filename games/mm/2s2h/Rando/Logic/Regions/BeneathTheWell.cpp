@@ -81,7 +81,9 @@ static RegisterShipInitFunc initFunc([]() {
             // water before the hand grabs you."), DEFAULT OFF. The Bow here is how you kill the
             // Dexihand from range (RC_ENEMY_DROP_DEXIHAND above is the same enemy); the trick is
             // grabbing the water without killing it at all, so it carries no item term of its own.
-            EVENT(RE_ACCESS_HOT_SPRING_WATER, HAS_ITEM(ITEM_BOW) || MM_TRICK(MMRT_WELL_HSW))
+            // Upstream PR 2023 (2Ship f799f59b4) gives the well's water its own event, apart from the
+            // Goron hot spring's (RE_ACCESS_GORON_HOT_SPRING_WATER); the trick stays on it.
+            EVENT(RE_ACCESS_WELL_HOT_SPRING_WATER, HAS_ITEM(ITEM_BOW) || MM_TRICK(MMRT_WELL_HSW))
         },
     };
     Regions[RR_BENEATH_THE_WELL_ENTRANCE] = RandoRegion{ .name = "Entrance", .sceneId = SCENE_REDEAD,
@@ -164,7 +166,7 @@ static RegisterShipInitFunc initFunc([]() {
         .connections = {
             CONNECTION(RR_BENEATH_THE_WELL_FREEZARD_ROOM, true),
             CONNECTION(RR_BENEATH_THE_WELL_BIG_POE_ROOM, HAS_ITEM(ITEM_BOMB) && CAN_PASS_GIBDO),
-            CONNECTION(RR_BENEATH_THE_WELL_COW_ROOM, HAS_BOTTLE && CAN_ACCESS(HOT_SPRING_WATER) && CAN_PASS_GIBDO)
+            CONNECTION(RR_BENEATH_THE_WELL_COW_ROOM, HAS_BOTTLE && (CAN_ACCESS(WELL_HOT_SPRING_WATER) || (CAN_ACCESS(GORON_HOT_SPRING_WATER) && CAN_PLAY_SONG(SOARING) && CAN_OWL_WARP(OWL_WARP_IKANA_CANYON))) && CAN_PASS_GIBDO)
         },
         .events = {
             EVENT(RE_ACCESS_BUGS, HAS_ITEM(ITEM_BOW)),
@@ -182,7 +184,7 @@ static RegisterShipInitFunc initFunc([]() {
     Regions[RR_BENEATH_THE_WELL_THREE_SPIKED_BARS] = RandoRegion{ .name = "Three Spikes Room", .sceneId = SCENE_REDEAD,
         .connections = {
             CONNECTION(RR_BENEATH_THE_WELL_ENTRANCE, true),
-            CONNECTION(RR_BENEATH_THE_WELL_TWO_SPIKED_BARS, HAS_BOTTLE && (CAN_ACCESS(SPRING_WATER) || CAN_ACCESS(HOT_SPRING_WATER)) && CAN_PASS_GIBDO),
+            CONNECTION(RR_BENEATH_THE_WELL_TWO_SPIKED_BARS, HAS_BOTTLE && CAN_ACCESS(SPRING_WATER) && CAN_PASS_GIBDO),
             CONNECTION(RR_BENEATH_THE_WELL_DEXIHAND_ROOM, HAS_BOTTLE && CAN_ACCESS(FISH) && CAN_PASS_GIBDO)
         },
         .events = {

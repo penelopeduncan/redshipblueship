@@ -385,7 +385,7 @@ void GiveOcarinaAndButtons() {
  *  reaches (the RANDO_EVENTS bit the crawl would set), Soaring, and the Snowhead owl. */
 void InvHotWaterSoaring() {
     Give(ITEM_BOTTLE);
-    RANDO_EVENTS[RE_ACCESS_HOT_SPRING_WATER] = 1;
+    RANDO_EVENTS[RE_ACCESS_GORON_HOT_SPRING_WATER] = 1;
     GiveOcarinaAndButtons();
     SET_QUEST_ITEM(QUEST_SONG_SOARING);
     SET_OWL_WARP(OWL_WARP_SNOWHEAD);
@@ -520,7 +520,7 @@ void InvGeyserNoFireSwimAndFlow() {
 /** CAN_CARRY_HOT_WATER_TO_SNOWHEAD minus ONE of its carrying terms each: the bottle,
  *  the Song of Soaring, the Snowhead owl. The water itself is the original control. */
 void InvHotWaterSoaringNoBottle() {
-    RANDO_EVENTS[RE_ACCESS_HOT_SPRING_WATER] = 1;
+    RANDO_EVENTS[RE_ACCESS_GORON_HOT_SPRING_WATER] = 1;
     GiveOcarinaAndButtons();
     SET_QUEST_ITEM(QUEST_SONG_SOARING);
     SET_OWL_WARP(OWL_WARP_SNOWHEAD);
@@ -528,14 +528,14 @@ void InvHotWaterSoaringNoBottle() {
 
 void InvHotWaterNoSoaring() {
     Give(ITEM_BOTTLE);
-    RANDO_EVENTS[RE_ACCESS_HOT_SPRING_WATER] = 1;
+    RANDO_EVENTS[RE_ACCESS_GORON_HOT_SPRING_WATER] = 1;
     GiveOcarinaAndButtons();
     SET_OWL_WARP(OWL_WARP_SNOWHEAD);
 }
 
 void InvHotWaterSoaringNoOwl() {
     Give(ITEM_BOTTLE);
-    RANDO_EVENTS[RE_ACCESS_HOT_SPRING_WATER] = 1;
+    RANDO_EVENTS[RE_ACCESS_GORON_HOT_SPRING_WATER] = 1;
     GiveOcarinaAndButtons();
     SET_QUEST_ITEM(QUEST_SONG_SOARING);
 }
@@ -804,7 +804,7 @@ const Probe kProbes[] = {
     // before the hand grabs you" carries no item term and the Bow term was the
     // event's whole condition, so there is nothing left for a control arm.
     { MMRT_WELL_HSW, "the well's hot spring water without killing the Dexihand", EDGE_EVENT,
-      RR_BENEATH_THE_WELL_DEXIHAND_ROOM, (int32_t)RE_ACCESS_HOT_SPRING_WATER, kAllTime, InvEmpty, NULL },
+      RR_BENEATH_THE_WELL_DEXIHAND_ROOM, (int32_t)RE_ACCESS_WELL_HOT_SPRING_WATER, kAllTime, InvEmpty, NULL },
     // MMRT_GBT_ENTRANCE_BOW. A Bow with no Fire Arrows and no Deku Stick, so
     // CAN_LIGHT_TORCH_NEAR_ANOTHER is false; the control takes the Bow away.
     { MMRT_GBT_ENTRANCE_BOW, "Great Bay Temple's entrance chest with plain arrows", EDGE_CHECK,
@@ -881,9 +881,9 @@ const Probe kProbes[] = {
     // MMRT_WFT_RUPEES_ICE, all SIX rupees, one row each for the reason the ISTT
     // rupees have eight: leg (e) reads both of its sets off one binary, so an
     // unprobed sibling's tightening passes it. Bow + Ice Arrows + magic and no mask
-    // of any kind, so every vanilla disjunct on all six rows is false — including
-    // row 05's CAN_USE_EXPLOSIVE, since the save holds no bomb, chu, Blast Mask or
-    // keg.
+    // of any kind and no Hookshot, so every base disjunct on all six rows is false:
+    // rows 05 and 06 need the Zora or Deku Mask since upstream PR 2022 (2Ship
+    // dc83294ff) dropped row 05's CAN_USE_EXPLOSIVE.
     { MMRT_WFT_RUPEES_ICE, "Woodfall Temple's pre-Odolwa rupee 01 off an ice platform", EDGE_CHECK,
       RR_WOODFALL_TEMPLE_PRE_BOSS_ROOM, (int32_t)RC_WOODFALL_TEMPLE_PRE_BOSS_FREESTANDING_RUPEE_01, kAllTime,
       InvBowIceArrowsAndMagic, InvBowAndMagicNoIceArrows },

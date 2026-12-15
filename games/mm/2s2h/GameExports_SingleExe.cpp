@@ -272,6 +272,12 @@ static_assert(RE_MAIL_LETTER_TO_KAFEI == 82, "MM's last randomizer event at save
 // switch and meeting Kotake in the Woods of Mystery, appended after it.
 static_assert(RE_STONE_TOWER_TEMPLE_DEEP_POOL_UNDERWATER_SWITCH == 83 && RE_MEET_KOTAKE_WOODS == 84,
               "MM's M3 logic events are ids 83 and 84, after RE_MAIL_LETTER_TO_KAFEI");
+// Upstream PR 2023 (2Ship f799f59b4, #1917): the well's hot spring water is its own event, appended after them; the
+// Goron hot spring's keeps the old RE_ACCESS_HOT_SPRING_WATER id under its new name.
+static_assert(RE_ACCESS_WELL_HOT_SPRING_WATER == 85,
+              "MM's well hot spring water event (upstream PR 2023 port) is appended at 85, after RE_MEET_KOTAKE_WOODS");
+static_assert(RE_ACCESS_GORON_HOT_SPRING_WATER == 8,
+              "MM's Goron hot spring water event keeps the id RE_ACCESS_HOT_SPRING_WATER had (8)");
 // Each backport appended after format 6 locks its own ids the same way, so a
 // merge that reorders the appended blocks fails here instead of renumbering
 // saved rows. #1406 (Shuffle Wonder Items): 113 checks and one option.
