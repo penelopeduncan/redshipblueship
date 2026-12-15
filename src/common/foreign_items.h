@@ -1981,6 +1981,28 @@ int Combo_ComboSettingsHashGeneratorVersionEx2(const ComboSettingsRecord* rec, c
  *     Fire or Shadow Temple. A file made by a released generator (7 or earlier)
  *     keeps its hint areas and item hint wording: RSBS_GENERATOR_W8_DEFAULT_TEXT
  *     and Combo_ResidentWorldIsW8DefaultText below.
+ *     Also on 8 (the same unreleased window, lane w8-names, #1749, #1746 and
+ *     #1917): Ship of Harkinian c76d17552 (upstream PR 6840), 178471bf2's
+ *     Gerudo Valley part (upstream PR 6425), 47d138302 (upstream PR 7109),
+ *     92a1d260d (upstream PR 6213), d923dd3a4 (upstream PR 7514), 06802049b
+ *     (upstream PR 7589), 52a08daf0's item names (upstream PR 6507), 63859efa4
+ *     (upstream PR 6335) and the Hell Mode preset of a57cdc6f7 (upstream PR
+ *     6570). Two tricks are appended (RT_DC_ALCOVE_GS, tag DCAGSLS, and
+ *     RT_GV_HOOKSHOT_BRIDGE, tag GVHSBrg), so worlds with either on can move;
+ *     an adult's Hookshot-only Gerudo Valley bridge now needs the bridge trick,
+ *     not Item Extension, so worlds with Item Extension on can move; worlds with
+ *     Visible Collision or Boulder Collision on and a Master Quest Dodongo's
+ *     Cavern can move. Link's Pocket Reward Type is appended as
+ *     RSK_LINKS_POCKET_REWARD (288); a world with Stone or Medallion moves, and
+ *     its settings hash with it, while the default folds no settings line and
+ *     draws no number. Shuffle Grass's last value text is "All Grass", which the
+ *     settings fold reads, so every world with All Grass gets a new settings hash
+ *     and fill seed. Worlds made from the Hell Mode preset move. DEFAULT worlds
+ *     and every golden do not move. Names that files store keep loading: the
+ *     option name "Sleeping Waterfall" (now Sleepless Waterfall; config version
+ *     13 moves its two CVars), the value text "All Grass/Bushes", the nine old
+ *     grotto gossip stone and stone fairy spoiler names and the six old French
+ *     item names stay load keys. Spoiler logs are written with the new names.
  */
 #define RSBS_GENERATOR_VERSION 8u
 
