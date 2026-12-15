@@ -866,7 +866,8 @@ uint32_t Combo_ItemClassArmedFromFrozen(uint8_t originGame);
 //   NUT_, HOOKSHOT_,                           bags split, Shared Bomb Bags off, #1702 C6)
 //   WALLET_TIER
 //   OCARINA_TIER            TRIM when armed    TIER; KEEP_ALL while unarmed, which is always since #879
-//   BOMBCHU_BAG_TIER        TRIM when armed    TIER; KEEP_ALL until #1702 C8 writes the frozen 0x80 bit
+//   BOMBCHU_BAG_TIER        TRIM when armed    TIER; KEEP_ALL in a file frozen without the 0x80 bit
+//                                              (#1702 C8 writes it: Shared Bombchu on, OoT's bag not None)
 //   BOTTLE_COUNT            TRIM when armed    SLOTS, fixed cap 4 (OoT's four slots; #970's Shared Bottles
 //                                              rule), Ruto's Letter a reserve counted against the four;
 //                                              KEEP_ALL while the rule is off

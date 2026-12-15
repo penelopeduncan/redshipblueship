@@ -3254,6 +3254,16 @@ extern "C" int OoT_ComboLogic_StartingInventoryHas(uint16_t rg) {
                : 0;
 }
 
+/**
+ * #1702 C8: Ocarina of Time's Bombchu Bag item id (RG_PROGRESSIVE_BOMBCHU_BAG, the
+ * one id both its Single and its Progressive bag use in the pool and the starting
+ * inventory), for the C start credit of the shared Bombchu Bag
+ * (combo_single_bag.c), which cannot see OoT's RG_* ids. A constant: ROM-free.
+ */
+extern "C" uint16_t OoT_ComboLogic_ChuBagItemId(void) {
+    return (uint16_t)RG_PROGRESSIVE_BOMBCHU_BAG; // #1702 C8: the start credit's probe id
+}
+
 /** Does this world hold back any OoT song for the single bag (above)? */
 static bool OoTComboLogicHoldsBackASong() {
     if (!OoT_ComboLogic_DeferGeneralPassWanted()) {

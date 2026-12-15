@@ -500,6 +500,18 @@ static int SingleBagBuildStartedCredits(SharedItem* out, int cap) {
             n++;
         }
     }
+    // #1702 C8 (plan question 15): the shared Bombchu Bag is no family slot. When
+    // OoT starts with its bag, MM's logic holds the bag's logic-only stand-in from
+    // the start (registered and frozen-gated: 0 unless the file shares the bag).
+    const uint16_t chuStandIn = Combo_SharedCreditStandIn((uint8_t)GAME_MM, (uint8_t)RSBS_SHARED_RES_BOMBCHU_BAG_TIER);
+    if (chuStandIn != 0u && SingleBagOoTStarts(OoT_ComboLogic_ChuBagItemId()) != 0) {
+        if (out != NULL && n < cap) {
+            memset(&out[n], 0, sizeof(out[n]));
+            out[n].originGame = (uint8_t)GAME_MM;
+            out[n].id = chuStandIn; // #1702 C8: the started Bombchu Bag's credit
+        }
+        n++;
+    }
     return n;
 }
 
@@ -519,8 +531,8 @@ int Combo_SingleBag_StartedSharedCredits(SharedItem* out, int cap) {
 /** #1552: install this world's started shared families as start credits
  *  (Combo_Logic_SetStartCredits), so MM's engine holds each from the start. */
 static int SingleBagSetStartedSharedCredits(void) {
-    SharedItem buf[RSBS_XFAMILY_SLOT_COUNT];
-    const int count = Combo_SingleBag_StartedSharedCredits(buf, (int)RSBS_XFAMILY_SLOT_COUNT);
+    SharedItem buf[RSBS_COMBO_LOGIC_START_CREDIT_CAP];
+    const int count = Combo_SingleBag_StartedSharedCredits(buf, RSBS_COMBO_LOGIC_START_CREDIT_CAP);
     if (count < 0) {
         return RSBS_COMBO_LOGIC_ERR_CAPACITY;
     }

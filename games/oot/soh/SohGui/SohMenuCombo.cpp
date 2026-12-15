@@ -1258,9 +1258,11 @@ void AddComboRulesWidgets(SohMenu& menu, WidgetPath& path) {
         })
         .Options(CheckboxOptions().Tooltip(
             "Makes the bombchus one count across both games: bombchus found or bought in either game are there in "
-            "the other. Each game still needs its own way to hold them: Majora's Mask its Bomb Bag, Ocarina of Time "
-            "its Bombchu Bag when that setting is on. Needs Shared Bomb Bags, or Ocarina of Time's Bombchu Bag. Off, "
-            "each game keeps its own bombchus."));
+            "the other. With Ocarina of Time's Bombchu Bag on, the two games also share that bag: neither game "
+            "holds bombchus until it is found, in either game, and Majora's Mask then holds as many as the bag does "
+            "(20, 30 or 50; 50 with a Single Bag). With the Bombchu Bag set to None, Majora's Mask holds them in its "
+            "Bomb Bag. Needs Shared Bomb Bags, or Ocarina of Time's Bombchu Bag. Off, each game keeps its own "
+            "bombchus."));
 
     // The Shared Bottles (#970, default off; a count up to OoT's four with the
     // contents per game, a deliberate divergence from OoTMM's sharedBottles,

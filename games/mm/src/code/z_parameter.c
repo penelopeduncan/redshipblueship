@@ -36,6 +36,13 @@ const char* MM_ForeignMask_ItemIcon(int item, const char* nativeIcon);
 #else
 #define RSBS_BUTTON_ICON(item, nativeIcon) (nativeIcon)
 #endif
+#ifdef RSBS_SINGLE_EXECUTABLE
+// #1702 C8: the Bombchu capacity is the pair's one Bombchu Bag in a file that shares
+// it, MM's own Bomb Bag in every other (MM_Combo_BombchuCapacity, WalletChuGate.h).
+#define MM_CHU_CAPACITY() MM_Combo_BombchuCapacity()
+#else
+#define MM_CHU_CAPACITY() CUR_CAPACITY(UPG_BOMB_BAG)
+#endif
 
 // 2S2H [Port] This was originally static but needs to be global so it can be accessed in z_kaleido_collect,
 // z_kaleido_debug, and z_kaleido_draw.
@@ -4395,8 +4402,8 @@ u8 Item_GiveImpl(PlayState* play, u8 item) {
             AMMO(ITEM_BOMBCHU) = 10;
             return ITEM_NONE;
         }
-        if ((AMMO(ITEM_BOMBCHU) += 10) > CUR_CAPACITY(UPG_BOMB_BAG)) {
-            AMMO(ITEM_BOMBCHU) = CUR_CAPACITY(UPG_BOMB_BAG);
+        if ((AMMO(ITEM_BOMBCHU) += 10) > MM_CHU_CAPACITY()) { // #1702 C8: give cap (one)
+            AMMO(ITEM_BOMBCHU) = MM_CHU_CAPACITY();
         }
         return ITEM_NONE;
 
@@ -4405,14 +4412,14 @@ u8 Item_GiveImpl(PlayState* play, u8 item) {
             INV_CONTENT(ITEM_BOMBCHU) = ITEM_BOMBCHU;
             AMMO(ITEM_BOMBCHU) += sBombchuRefillCounts[item - ITEM_BOMBCHUS_20];
 
-            if (AMMO(ITEM_BOMBCHU) > CUR_CAPACITY(UPG_BOMB_BAG)) {
-                AMMO(ITEM_BOMBCHU) = CUR_CAPACITY(UPG_BOMB_BAG);
+            if (AMMO(ITEM_BOMBCHU) > MM_CHU_CAPACITY()) { // #1702 C8: give cap (first pack)
+                AMMO(ITEM_BOMBCHU) = MM_CHU_CAPACITY();
             }
             return ITEM_NONE;
         }
 
-        if ((AMMO(ITEM_BOMBCHU) += sBombchuRefillCounts[item - ITEM_BOMBCHUS_20]) > CUR_CAPACITY(UPG_BOMB_BAG)) {
-            AMMO(ITEM_BOMBCHU) = CUR_CAPACITY(UPG_BOMB_BAG);
+        if ((AMMO(ITEM_BOMBCHU) += sBombchuRefillCounts[item - ITEM_BOMBCHUS_20]) > MM_CHU_CAPACITY()) { // #1702 C8
+            AMMO(ITEM_BOMBCHU) = MM_CHU_CAPACITY();
         }
         return ITEM_NONE;
 
@@ -4677,7 +4684,7 @@ u8 Item_CheckObtainabilityImpl(u8 item) {
         return 0;
 
     } else if ((item >= ITEM_BOMBCHUS_20) && (item <= ITEM_BOMBCHUS_5)) {
-        if (CUR_UPG_VALUE(UPG_BOMB_BAG) == 0) {
+        if (MM_CHU_CAPACITY() == 0) { // #1702 C8: obtainable only with somewhere to hold them
             return ITEM_NONE;
         }
         return 0;
@@ -5202,8 +5209,8 @@ void MM_Inventory_ChangeAmmo(s16 item, s16 ammoChange) {
     } else if (item == ITEM_BOMBCHU) {
         AMMO(ITEM_BOMBCHU) += ammoChange;
 
-        if (AMMO(ITEM_BOMBCHU) >= CUR_CAPACITY(UPG_BOMB_BAG)) {
-            AMMO(ITEM_BOMBCHU) = CUR_CAPACITY(UPG_BOMB_BAG);
+        if (AMMO(ITEM_BOMBCHU) >= MM_CHU_CAPACITY()) { // #1702 C8: Inventory_ChangeAmmo cap
+            AMMO(ITEM_BOMBCHU) = MM_CHU_CAPACITY();
         } else if (AMMO(ITEM_BOMBCHU) < 0) {
             AMMO(ITEM_BOMBCHU) = 0;
         }
@@ -6198,7 +6205,7 @@ void Interface_Dpad_DrawAmmoCount(PlayState* play, s16 button, s16 alpha) {
             ((i == ITEM_BOMB) && (AMMO(i) == CUR_CAPACITY(UPG_BOMB_BAG))) ||
             ((i == ITEM_DEKU_STICK) && (AMMO(i) == CUR_CAPACITY(UPG_DEKU_STICKS))) ||
             ((i == ITEM_DEKU_NUT) && (AMMO(i) == CUR_CAPACITY(UPG_DEKU_NUTS))) ||
-            ((i == ITEM_BOMBCHU) && (AMMO(i) == CUR_CAPACITY(UPG_BOMB_BAG))) ||
+            ((i == ITEM_BOMBCHU) && (AMMO(i) == MM_CHU_CAPACITY())) || // #1702 C8: HUD full (C buttons)
             ((i == ITEM_POWDER_KEG) && (ammo == 1)) || ((i == ITEM_PICTOGRAPH_BOX) && (ammo == 1)) ||
             ((i == ITEM_MAGIC_BEANS) && (ammo == 20))) {
             gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 120, 255, 0, alpha);
@@ -6326,7 +6333,7 @@ void MM_Interface_DrawAmmoCount(PlayState* play, s16 button, s16 alpha) {
                    ((i == ITEM_BOMB) && (AMMO(i) == CUR_CAPACITY(UPG_BOMB_BAG))) ||
                    ((i == ITEM_DEKU_STICK) && (AMMO(i) == CUR_CAPACITY(UPG_DEKU_STICKS))) ||
                    ((i == ITEM_DEKU_NUT) && (AMMO(i) == CUR_CAPACITY(UPG_DEKU_NUTS))) ||
-                   ((i == ITEM_BOMBCHU) && (AMMO(i) == CUR_CAPACITY(UPG_BOMB_BAG))) ||
+                   ((i == ITEM_BOMBCHU) && (AMMO(i) == MM_CHU_CAPACITY())) || // #1702 C8: HUD full (B button)
                    ((i == ITEM_POWDER_KEG) && (ammo == 1)) || ((i == ITEM_PICTOGRAPH_BOX) && (ammo == 1)) ||
                    ((i == ITEM_MAGIC_BEANS) && (ammo == 20))) {
             gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 120, 255, 0, alpha);

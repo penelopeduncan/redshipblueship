@@ -68,7 +68,11 @@ static RegisterShipInitFunc consumeablesInitFunc(
             }
 
             if (INV_CONTENT(ITEM_BOMBCHU) == ITEM_BOMBCHU) {
+#ifdef RSBS_SINGLE_EXECUTABLE
+                AMMO(ITEM_BOMBCHU) = MM_Combo_BombchuCapacity(); // #1702 C8: the cheat's chu capacity
+#else
                 AMMO(ITEM_BOMBCHU) = CUR_CAPACITY(UPG_BOMB_BAG);
+#endif
             }
 
             if (INV_CONTENT(ITEM_DEKU_STICK) == ITEM_DEKU_STICK) {

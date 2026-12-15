@@ -73,6 +73,7 @@
 #include "Rando/Rando.h"               // SaveContext (via variables.h), StaticData::Items, GetIconTexturePath
 #include "Rando/ActorBehavior/Souls.h" // SOUL_RI_TO_RANDO_INF
 #include "Rando/Foreign.h"             // #1369: ShuffleSwimForWorld / ShuffleOcarinaButtonsForWorld
+#include "Rando/WalletChuGate.h"       // #1702 C8: MM_Combo_ChuBagShared, the Bombchu row's capacity
 
 extern "C" {
 #include <macros.h>                            // CUR_CAPACITY
@@ -466,6 +467,20 @@ uint8_t MMItemSharedTierKindOf(uint32_t upg) {
     }
 }
 
+bool MMItemRandoInf(const SaveContext* src, int flag); // below; #1702 C8's Bombchu row reads it
+
+/** #1702 C8: the Bombchu row's capacity over the handed buffer: the pair's one
+ *  Bombchu Bag (flags 81-83 of @p src) in a file that shares it, MM's Bomb Bag
+ *  otherwise (Combo_SharedChuBagCapacityFor, the live game's arithmetic). */
+int MMItemChuCapacity(const SaveContext* src) {
+    const uint16_t tier =
+        Combo_SharedChuBagTierOfMM(MMItemRandoInf(src, RANDO_INF_OBTAINED_BOMBCHU_BAG),
+                                   MMItemRandoInf(src, RANDO_INF_BOMBCHU_BAG_LEVEL_2),
+                                   MMItemRandoInf(src, RANDO_INF_BOMBCHU_BAG_LEVEL_3));
+    return (int)Combo_SharedChuBagCapacityFor(MM_Combo_ChuBagShared() != 0, Combo_ComboChuBagSingle(), tier,
+                                              (uint16_t)CUR_CAPACITY(UPG_BOMB_BAG)); // #1702 C8: tracker max
+}
+
 bool MMItemDerive(const SaveContext* src, const MMItemRowDef& def, ComboItemRow* out) {
     out->group = def.group;
     out->slotKey = def.slotKey;
@@ -491,7 +506,7 @@ bool MMItemDerive(const SaveContext* src, const MMItemRowDef& def, ComboItemRow*
             if (out->have) {
                 out->count = AMMO(def.item);
                 out->max = (def.kind == MMRK_SLOT_FIXED)     ? (int)def.data
-                           : (def.kind == MMRK_SLOT_BOMBCHU) ? (int)CUR_CAPACITY(UPG_BOMB_BAG)
+                           : (def.kind == MMRK_SLOT_BOMBCHU) ? MMItemChuCapacity(src)
                                                              : (int)CUR_CAPACITY(def.data);
             }
             // #1143: SoH's maxCapacity, the largest bag. A fixed cap never grows (0), and bombchus

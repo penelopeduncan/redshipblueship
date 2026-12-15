@@ -420,6 +420,10 @@ extern "C" uint8_t MM_ForeignItem_BagGateKind(uint16_t riId) {
         case RI_DEKU_NUTS_5:
         case RI_DEKU_NUTS_10:
             return (uint8_t)RSBS_SHARED_RES_NUT_TIER;
+        case RI_BOMBCHU:
+        case RI_BOMBCHU_5:
+        case RI_BOMBCHU_10:
+            return (uint8_t)RSBS_SHARED_RES_BOMBCHU_BAG_TIER; // #1702 C8: an MM Bombchu pack on an OoT shelf
         default:
             return 0u;
     }

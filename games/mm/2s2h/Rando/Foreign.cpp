@@ -49,6 +49,7 @@
 // overlay pass filtered host candidates by, is no longer called from here; #996.)
 #include "Rando/Logic/Logic.h"
 #include "Rando/StickNutBagGate.h" // #1788: MM_Combo_StickGated / MM_Combo_NutGated
+#include "Rando/WalletChuGate.h"   // #1702 C8: MM_Combo_ChuGated
 #include "2s2h/ShipUtils.h"
 // ResolvePairedProfile reads the option CVars (and asks CVarExists whether the
 // player ever set one) and logs which branch of the logic pin it took.
@@ -1595,6 +1596,9 @@ bool ForeignShelfItemLocked(RandoCheckId randoCheckId) {
     }
     if (kind == (uint8_t)RSBS_SHARED_RES_NUT_TIER) {
         return MM_Combo_NutGated() != 0;
+    }
+    if (kind == (uint8_t)RSBS_SHARED_RES_BOMBCHU_BAG_TIER) {
+        return MM_Combo_ChuGated() != 0; // #1702 C8: an OoT Bombchu pack on an MM shelf
     }
     return false;
 }
