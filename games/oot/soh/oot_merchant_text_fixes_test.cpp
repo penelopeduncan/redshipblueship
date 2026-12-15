@@ -1,0 +1,472 @@
+/**
+ * @file oot_merchant_text_fixes_test.cpp
+ * @brief #1749 / #1917: Ship of Harkinian's merchant and Skulltula house text fixes in
+ *        Ocarina of Time's randomizer. Row OoTMerchantTextFixes (CTest label `rando`),
+ *        dispatch `oot-merchant-text-fixes` in src/common/test_runner.cpp; the bring-up
+ *        is scrub-text-hint-setting's (OTRGlobals' randomizer context), and one
+ *        generation gives the row a context to place items in.
+ *
+ * Every builder below is the REAL OnOpenText builder (Messages/MerchantMessages.cpp,
+ * Messages/StaticHints.cpp), called as its hook calls it, over a stub play state; the
+ * text is read back from the font it loaded, every line break (0x01) read as a space,
+ * so no search depends on where AutoFormat broke a line.
+ *
+ *  B  THE LAST MAGIC BEAN (SoH 14b464bab, upstream PR 6444). Merchants unshuffled,
+ *     Skip Planting Beans off, the randomizer's real vanilla-behaviour handler
+ *     registered as a randomizer load registers it.
+ *       B1 the tenth bean (BEANS_BOUGHT 9) with 99 rupees: the eligibility hook says
+ *          yes. Red without the BEANS_BOUGHT == 9 arm (99 >= 100 is false).
+ *       B2 control: with 98 rupees it says no.
+ *       B3 the real OoT_EnMs_Sell, Link holding the bean, charges 99. Red without the
+ *          VB_MAGIC_BEAN_SALESMAN_TAKE_MONEY hook or its guard in z_en_ms.c (100, or
+ *          199 with the guard gone and the hook kept).
+ *       B4 control: the fourth bean (BEANS_BOUGHT 3) charges its own 40.
+ *  T  THE LAST BEAN'S TEXT, same commit, in each language.
+ *       T-EN the first box wraps: a line break before the first box break. Red with
+ *            Format(), which wraps nothing.
+ *       T-DE the choice opens green on "Ja", then "Nein". Red with the stray '&'
+ *            (a line break between the choice code and its colour).
+ *       T-FR " pour" is white, and the choices are "Acheter" then "Ne pas acheter".
+ *            Red with "%g pour" and the fused "AcheterNe pas acheter".
+ *  C  THE CARPET SALESMAN (SoH b728e671b, upstream PR 6605). Merchants all shuffled.
+ *       C1 his item bought: the builder leaves the ROM's text (it loads nothing). Red:
+ *          an empty message was loaded.
+ *       C2 control, not bought: the builder loads his offer, so the #800 early
+ *          return is not what C1 sees.
+ *  M  A MERCHANT'S DISGUISED ICE TRAP (SoH 6c47bb970, upstream PR 7545). Medigoron
+ *     holds an ice trap with a pinned one-word trick name; Merchant Hint Text on.
+ *       M1 it looks like the Water Temple Boss Key: the name is blue (0x43). Red:
+ *          green, the old fixed colour.
+ *       M2 it looks like a Progressive Hookshot: the name is green, the disguise's own
+ *          colour, so M1's blue comes from the disguise.
+ *  K  A SKULLTULA HOUSE REWARD'S ICE TRAP (same commit). The 10 Skulltula reward and
+ *     the 100 reward hold an ice trap that looks like the Fire Temple Boss Key.
+ *       K1 the 10 reward, in English, German and French: the trick name in red (0x41),
+ *          and no "Ice Trap" / "Eisfalle" / "Glace". Red: "Ice Trap" in green.
+ *       K2 the 100 reward, in English: the same.
+ *       K3 the 100 reward's override removed: "Ice Trap" in green, as before, and the
+ *          builder created no override (find, not operator[]).
+ *
+ * Everything a leg changes (save, options, placements, overrides, the Mysterious
+ * Shuffle key, the play state pointer, the current game) is put back.
+ */
+#ifdef RSBS_SINGLE_EXECUTABLE
+
+#include <cstdarg>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <memory>
+#include <string>
+
+#include <libultraship/bridge.h>
+
+#include "soh/OTRGlobals.h"
+#include "soh/cvar_prefixes.h"
+#include "soh/Enhancements/randomizer/randomizerTypes.h"
+#include "soh/Enhancements/randomizer/static_data.h"
+#include "soh/Enhancements/randomizer/SeedContext.h"
+#include "soh/Enhancements/randomizer/item_location.h"
+#include "soh/Enhancements/randomizer/item_override.h"
+#include "soh/Enhancements/game-interactor/GameInteractor.h"
+#include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
+#include "soh/Enhancements/custom-message/CustomMessageTypes.h"
+
+#include "context.h" // src/common: Context_GetCurrentGame, Context_SetCurrentGame
+#include "game.h"
+
+// At file scope, not inside an extern "C" block (see oot_shared_kokiri_sword_test.cpp).
+#include <z64.h>
+extern "C" {
+#include <macros.h>
+#include <functions.h>
+#include <variables.h>
+#include "src/overlays/actors/ovl_En_Ms/z_en_ms.h"
+extern SaveContext gSaveContext;
+extern PlayState* OoT_gPlayState;
+// z_en_ms.c: the bean salesman's sale action (external linkage there).
+void OoT_EnMs_Sell(EnMs* thisx, PlayState* play);
+}
+
+// 3drando/menu.cpp: the headless generation bridge every rando row uses.
+extern "C" int Rando_HeadlessSeedTest(const char* seedStr);
+// hook_handlers.cpp: the handler RandomizerRegisterHooks registers on a randomizer load.
+void RandomizerOnVanillaBehaviorHandler(GIVanillaBehavior id, bool* should, va_list originalArgs);
+// Messages/MerchantMessages.cpp and Messages/StaticHints.cpp: the OnOpenText builders.
+void BuildBeanGuyMessage(uint16_t* textId, bool* loadFromMessageTable);
+void BuildMedigoronMessage(uint16_t* textId, bool* loadFromMessageTable);
+void BuildCarpetGuyMessage(uint16_t* textId, bool* loadFromMessageTable);
+void BuildSkulltulaPeopleMessage(uint16_t* textId, bool* loadFromMessageTable);
+void Build100SkullsHintMessage(uint16_t* textId, bool* loadFromMessageTable);
+
+namespace {
+
+int sMtfFailures = 0;
+
+void MtfFail(const char* fmt, ...) {
+    va_list args;
+    va_start(args, fmt);
+    printf("[TEST] oot-merchant-text-fixes: FAIL: ");
+    vprintf(fmt, args);
+    printf("\n");
+    va_end(args);
+    sMtfFailures++;
+}
+
+#define MTF_CHECK(cond, ...)      \
+    do {                          \
+        if (!(cond)) {            \
+            MtfFail(__VA_ARGS__); \
+        }                         \
+    } while (0)
+
+/** A hook type's registry set aside for a scope (oot_time_travel_sword_test.cpp). */
+template <typename H> struct MtfHooksAside {
+    decltype(GameInteractor::RegisteredGameHooks<H>::functions) functions;
+    decltype(GameInteractor::RegisteredGameHooks<H>::functionsForFilter) filters;
+    MtfHooksAside() {
+        functions.swap(GameInteractor::RegisteredGameHooks<H>::functions);
+        filters.swap(GameInteractor::RegisteredGameHooks<H>::functionsForFilter);
+    }
+    ~MtfHooksAside() {
+        functions.swap(GameInteractor::RegisteredGameHooks<H>::functions);
+        filters.swap(GameInteractor::RegisteredGameHooks<H>::functionsForFilter);
+    }
+};
+
+const char* const kMtfTrickName = "Zorbkey"; // one short word: no line break can fall inside it
+const uint32_t kMtfUnloaded = 0xA5A5A5A5u;   // the font's length before a builder runs
+
+/** A colour control code as AutoFormat writes it (CustomMessageManager.h's QM_ codes). */
+std::string MtfColour(char code) {
+    return std::string{ '\x05', code };
+}
+
+bool MtfHas(const std::string& text, const std::string& part) {
+    return text.find(part) != std::string::npos;
+}
+
+struct MtfLoad {
+    bool fromTable;   // the builder left the ROM's text
+    uint32_t length;  // the font's length afterwards
+    std::string raw;  // the loaded bytes
+    std::string text; // the same, every line break a space
+};
+
+/** Runs @p builder as its OnOpenText hook would for @p textId in @p language. */
+MtfLoad MtfRun(void (*builder)(uint16_t*, bool*), uint16_t textId, PlayState* play, u8 language) {
+    Font& font = play->msgCtx.font;
+    std::memset(font.msgBuf, 0, sizeof(font.msgBuf));
+    font.msgLength = kMtfUnloaded;
+    gSaveContext.language = language;
+    bool load = true;
+    builder(&textId, &load);
+    MtfLoad out;
+    out.fromTable = load;
+    out.length = font.msgLength;
+    if (!load && font.msgLength <= sizeof(font.msgBuf)) {
+        out.raw.assign(font.msgBuf, font.msgLength);
+    }
+    out.text = out.raw;
+    for (char& c : out.text) {
+        if (c == '\x01') {
+            c = ' ';
+        }
+    }
+    return out;
+}
+
+/** An item location's placement and override, put back on scope exit. */
+struct MtfSavedCheck {
+    Rando::Context& world;
+    RandomizerCheck rc;
+    RandomizerGet placed;
+    bool hadOverride;
+    Rando::ItemOverride priorOverride;
+    MtfSavedCheck(Rando::Context& w, RandomizerCheck check)
+        : world(w), rc(check), placed(w.GetItemLocation(check)->GetPlacedRandomizerGet()),
+          hadOverride(w.overrides.count(check) != 0) {
+        if (hadOverride) {
+            priorOverride = w.overrides[check];
+        }
+    }
+    ~MtfSavedCheck() {
+        world.GetItemLocation(rc)->SetPlacedItem(placed);
+        if (hadOverride) {
+            world.overrides[rc] = priorOverride;
+        } else {
+            world.overrides.erase(rc);
+        }
+    }
+};
+
+/** Places an ice trap at @p rc that looks like @p looksLike, named kMtfTrickName. */
+void MtfPlaceTrap(Rando::Context& world, RandomizerCheck rc, RandomizerGet looksLike) {
+    world.GetItemLocation(rc)->SetPlacedItem(RG_ICE_TRAP);
+    world.overrides[rc] = Rando::ItemOverride(rc, looksLike);
+    world.overrides[rc].SetTrickName(Text{ kMtfTrickName, kMtfTrickName, kMtfTrickName });
+}
+
+// ---- B: the last bean's price ------------------------------------------------------------------
+
+void MtfCheckBeanPrice(EnMs* enMs, PlayState* play) {
+    MtfHooksAside<GameInteractor::OnVanillaBehavior> asideVb;
+    const HOOK_ID vbHook = GameInteractor::Instance->RegisterGameHook<GameInteractor::OnVanillaBehavior>(
+        RandomizerOnVanillaBehaviorHandler);
+
+    // B1 / B2: his "Yes" on the tenth bean, OoT_EnMs_Talk's own default (rupees >= 100).
+    BEANS_BOUGHT = 9;
+    gSaveContext.rupees = 99;
+    const bool eligible99 =
+        GameInteractor_Should(VB_BE_ELIGIBLE_FOR_MAGIC_BEANS_PURCHASE, gSaveContext.rupees >= 100, enMs);
+    gSaveContext.rupees = 98;
+    const bool eligible98 =
+        GameInteractor_Should(VB_BE_ELIGIBLE_FOR_MAGIC_BEANS_PURCHASE, gSaveContext.rupees >= 100, enMs);
+    printf("[TEST] B1/B2: the tenth bean is offered for 99 rupees: %d, for 98: %d\n", eligible99 ? 1 : 0,
+           eligible98 ? 1 : 0);
+    MTF_CHECK(eligible99, "B1: with 99 rupees the salesman refuses the last bean his text sells for 99");
+    MTF_CHECK(!eligible98, "B2: with 98 rupees the salesman sells the last bean");
+
+    // B3 / B4: the sale, Link holding the bean (his parent set). No play state, so
+    // OoT_Rupees_ChangeBy charges gSaveContext.rupees directly.
+    OoT_gPlayState = nullptr;
+    BEANS_BOUGHT = 9;
+    gSaveContext.rupees = 99;
+    gSaveContext.ship.stats.count[COUNT_RUPEES_SPENT] = 0;
+    enMs->actor.parent = &enMs->actor;
+    OoT_EnMs_Sell(enMs, play);
+    const uint32_t charged9 = gSaveContext.ship.stats.count[COUNT_RUPEES_SPENT];
+    const s16 left9 = gSaveContext.rupees;
+
+    BEANS_BOUGHT = 3;
+    gSaveContext.rupees = 40;
+    gSaveContext.ship.stats.count[COUNT_RUPEES_SPENT] = 0;
+    enMs->actor.parent = &enMs->actor;
+    OoT_EnMs_Sell(enMs, play);
+    const uint32_t charged3 = gSaveContext.ship.stats.count[COUNT_RUPEES_SPENT];
+    OoT_gPlayState = play;
+    printf("[TEST] B3/B4: the tenth bean charged %u (left %d), the fourth %u\n", (unsigned)charged9, (int)left9,
+           (unsigned)charged3);
+    MTF_CHECK(charged9 == 99 && left9 == 0, "B3: the last bean charged %u rupees (left %d), want 99 (left 0)",
+              (unsigned)charged9, (int)left9);
+    MTF_CHECK(charged3 == 40, "B4: the fourth bean charged %u rupees, want its own 40", (unsigned)charged3);
+
+    GameInteractor::Instance->UnregisterGameHook<GameInteractor::OnVanillaBehavior>(vbHook);
+}
+
+// ---- T: the last bean's text -------------------------------------------------------------------
+
+void MtfCheckBeanText(PlayState* play) {
+    const MtfLoad en = MtfRun(BuildBeanGuyMessage, TEXT_BEAN_SALESMAN_BUY_FOR_100, play, LANGUAGE_ENG);
+    const size_t firstBox = en.raw.find('\x04');
+    const size_t firstBreak = en.raw.find('\x01');
+    printf("[TEST] T-EN: %u byte(s), first line break at %d, first box break at %d\n", (unsigned)en.raw.size(),
+           firstBreak == std::string::npos ? -1 : (int)firstBreak, firstBox == std::string::npos ? -1 : (int)firstBox);
+    MTF_CHECK(!en.fromTable && firstBox != std::string::npos && firstBreak < firstBox,
+              "T-EN: the last bean's first box is not wrapped (it overflows its line)");
+    MTF_CHECK(MtfHas(en.text, "99 Rupees"), "T-EN: the last bean's text does not name 99 Rupees");
+
+    const MtfLoad de = MtfRun(BuildBeanGuyMessage, TEXT_BEAN_SALESMAN_BUY_FOR_100, play, LANGUAGE_GER);
+    MTF_CHECK(MtfHas(de.text, "\x1B" + MtfColour('\x42') + "Ja Nein"),
+              "T-DE: the choice does not open green on \"Ja\" then \"Nein\" (a stray line break after the choice "
+              "code?)");
+
+    const MtfLoad fr = MtfRun(BuildBeanGuyMessage, TEXT_BEAN_SALESMAN_BUY_FOR_100, play, LANGUAGE_FRA);
+    MTF_CHECK(MtfHas(fr.text, "magique" + MtfColour('\0') + " pour"),
+              "T-FR: \" pour\" after the bean's name is not white");
+    MTF_CHECK(MtfHas(fr.text, "\x1B" + MtfColour('\x42') + "Acheter Ne pas acheter"),
+              "T-FR: the choices are not \"Acheter\" then \"Ne pas acheter\", green");
+}
+
+// ---- C: the carpet salesman --------------------------------------------------------------------
+
+void MtfCheckCarpet(PlayState* play) {
+    Flags_SetRandomizerInf(RAND_INF_MERCHANTS_CARPET_SALESMAN);
+    const MtfLoad bought = MtfRun(BuildCarpetGuyMessage, TEXT_CARPET_SALESMAN_1, play, LANGUAGE_ENG);
+    Flags_UnsetRandomizerInf(RAND_INF_MERCHANTS_CARPET_SALESMAN);
+    const MtfLoad offer = MtfRun(BuildCarpetGuyMessage, TEXT_CARPET_SALESMAN_1, play, LANGUAGE_ENG);
+    printf("[TEST] C1/C2: bought: from the table %d (length 0x%X); not bought: from the table %d, %u byte(s)\n",
+           bought.fromTable ? 1 : 0, (unsigned)bought.length, offer.fromTable ? 1 : 0, (unsigned)offer.raw.size());
+    MTF_CHECK(bought.fromTable && bought.length == kMtfUnloaded,
+              "C1: with his item bought the carpet salesman's builder loaded a message of length %u (blank text) "
+              "instead of leaving the ROM's",
+              (unsigned)bought.length);
+    MTF_CHECK(!offer.fromTable && MtfHas(offer.text, "Rupees"),
+              "C2: with his item not bought the carpet salesman's builder did not load his offer");
+}
+
+// ---- M: a merchant's disguised ice trap ----------------------------------------------------------
+
+void MtfCheckMerchantTrap(Rando::Context& world, PlayState* play) {
+    MtfSavedCheck saved(world, RC_GC_MEDIGORON);
+
+    MtfPlaceTrap(world, RC_GC_MEDIGORON, RG_WATER_TEMPLE_BOSS_KEY);
+    const MtfLoad blue = MtfRun(BuildMedigoronMessage, TEXT_MEDIGORON, play, LANGUAGE_ENG);
+    MTF_CHECK(!blue.fromTable && MtfHas(blue.text, kMtfTrickName),
+              "M1: Medigoron's offer does not name the trap's trick name");
+    MTF_CHECK(MtfHas(blue.text, MtfColour('\x43') + kMtfTrickName),
+              "M1: a trap disguised as the Water Temple Boss Key is not named in blue (the old fixed green?)");
+    MTF_CHECK(!MtfHas(blue.text, "Ice Trap"), "M1: Medigoron's offer names the trap as an Ice Trap");
+
+    MtfPlaceTrap(world, RC_GC_MEDIGORON, RG_PROGRESSIVE_HOOKSHOT);
+    const MtfLoad green = MtfRun(BuildMedigoronMessage, TEXT_MEDIGORON, play, LANGUAGE_ENG);
+    MTF_CHECK(MtfHas(green.text, MtfColour('\x42') + kMtfTrickName),
+              "M2: a trap disguised as a Progressive Hookshot is not named in the hookshot's green");
+}
+
+// ---- K: a Skulltula house reward's ice trap --------------------------------------------------------
+
+void MtfCheckSkulltulaTrap(Rando::Context& world, PlayState* play, Actor* talkActor) {
+    MtfSavedCheck saved10(world, RC_KAK_10_GOLD_SKULLTULA_REWARD);
+    MtfSavedCheck saved100(world, RC_KAK_100_GOLD_SKULLTULA_REWARD);
+    MtfPlaceTrap(world, RC_KAK_10_GOLD_SKULLTULA_REWARD, RG_FIRE_TEMPLE_BOSS_KEY);
+    MtfPlaceTrap(world, RC_KAK_100_GOLD_SKULLTULA_REWARD, RG_FIRE_TEMPLE_BOSS_KEY);
+    const std::string red = MtfColour('\x41') + kMtfTrickName;
+
+    talkActor->params = 1; // the cursed man of the 10 reward
+    const struct {
+        u8 language;
+        const char* name;
+        const char* trapWord; // the Ice Trap's own name in that language (item_list.cpp)
+    } kLanguages[] = {
+        { LANGUAGE_ENG, "English", "Ice Trap" },
+        { LANGUAGE_GER, "German", "Eisfalle" },
+        { LANGUAGE_FRA, "French", "Glace" },
+    };
+    for (const auto& l : kLanguages) {
+        const MtfLoad ten = MtfRun(BuildSkulltulaPeopleMessage, TEXT_SKULLTULA_PEOPLE_IM_CURSED, play, l.language);
+        MTF_CHECK(!ten.fromTable && MtfHas(ten.text, kMtfTrickName),
+                  "K1 (%s): the 10 reward's text does not name the trap's trick name", l.name);
+        // Red only from the item: the text's own colours are yellow and white. Searched apart from the
+        // name, because the French text puts the name in brackets after the colour.
+        MTF_CHECK(MtfHas(ten.text, MtfColour('\x41')),
+                  "K1 (%s): the trap disguised as the Fire Temple Boss Key is not coloured red", l.name);
+        MTF_CHECK(!MtfHas(ten.text, l.trapWord), "K1 (%s): the 10 reward's text gives the trap away as \"%s\"", l.name,
+                  l.trapWord);
+    }
+
+    const MtfLoad hundred =
+        MtfRun(Build100SkullsHintMessage, TEXT_SKULLTULA_PEOPLE_MAKE_YOU_VERY_RICH, play, LANGUAGE_ENG);
+    MTF_CHECK(!hundred.fromTable && MtfHas(hundred.text, red) && !MtfHas(hundred.text, "Ice Trap"),
+              "K2: the 100 reward's text does not name the trap by its trick name in red");
+
+    world.overrides.erase(RC_KAK_100_GOLD_SKULLTULA_REWARD);
+    const MtfLoad bare =
+        MtfRun(Build100SkullsHintMessage, TEXT_SKULLTULA_PEOPLE_MAKE_YOU_VERY_RICH, play, LANGUAGE_ENG);
+    const size_t created = world.overrides.count(RC_KAK_100_GOLD_SKULLTULA_REWARD);
+    MTF_CHECK(MtfHas(bare.text, MtfColour('\x42') + "Ice"),
+              "K3: a trap with no override is not named \"Ice Trap\" in green as before");
+    MTF_CHECK(created == 0, "K3: reading the 100 reward's text created an override for it");
+}
+
+/** The options the legs set, put back on scope exit. */
+struct MtfSavedOption {
+    Rando::Context& world;
+    RandomizerSettingKey key;
+    uint8_t value;
+    MtfSavedOption(Rando::Context& w, RandomizerSettingKey k) : world(w), key(k), value(w.GetOption(k).Get()) {
+    }
+    ~MtfSavedOption() {
+        world.GetOption(key).Set(value);
+    }
+};
+
+int MtfRunLegs(Rando::Context& world) {
+    PlayState* play = (PlayState*)calloc(1, sizeof(PlayState));
+    Player* player = (Player*)calloc(1, sizeof(Player));
+    Actor* talkActor = (Actor*)calloc(1, sizeof(Actor));
+    EnMs* enMs = (EnMs*)calloc(1, sizeof(EnMs));
+    if (play == nullptr || player == nullptr || talkActor == nullptr || enMs == nullptr) {
+        MtfFail("could not allocate the stub play state");
+        free(play);
+        free(player);
+        free(talkActor);
+        free(enMs);
+        return 1;
+    }
+    play->actorCtx.actorLists[ACTORCAT_PLAYER].head = &player->actor;
+    player->actor.id = ACTOR_PLAYER;
+    player->talkActor = talkActor;
+    enMs->actor.id = ACTOR_EN_MS;
+
+    PlayState* const priorPlay = OoT_gPlayState;
+    const char* const mysteriousKey = CVAR_RANDOMIZER_ENHANCEMENT("MysteriousShuffle");
+    const bool mysteriousExisted = CVarExists(mysteriousKey);
+    const int32_t mysteriousValue = CVarGetInteger(mysteriousKey, 0);
+    CVarClear(mysteriousKey); // Mysterious Shuffle would hide every merchant's item
+    OoT_gPlayState = play;
+    {
+        MtfSavedOption merchants(world, RSK_SHUFFLE_MERCHANTS);
+        MtfSavedOption merchantText(world, RSK_MERCHANT_TEXT_HINT);
+        MtfSavedOption skipBeans(world, RSK_SKIP_PLANTING_BEANS);
+        MtfSavedOption kak10(world, RSK_KAK_10_SKULLS_HINT);
+        MtfHooksAside<GameInteractor::OnFlagSet> asideSet;
+        MtfHooksAside<GameInteractor::OnFlagUnset> asideUnset;
+
+        world.GetOption(RSK_SHUFFLE_MERCHANTS).Set(RO_SHUFFLE_MERCHANTS_OFF);
+        world.GetOption(RSK_SKIP_PLANTING_BEANS).Set(RO_GENERIC_OFF);
+        MtfCheckBeanPrice(enMs, play);
+        MtfCheckBeanText(play);
+
+        world.GetOption(RSK_SHUFFLE_MERCHANTS).Set(RO_SHUFFLE_MERCHANTS_ALL);
+        world.GetOption(RSK_MERCHANT_TEXT_HINT).Set(RO_GENERIC_ON);
+        MtfCheckCarpet(play);
+        MtfCheckMerchantTrap(world, play);
+
+        world.GetOption(RSK_KAK_10_SKULLS_HINT).Set(RO_GENERIC_ON);
+        MtfCheckSkulltulaTrap(world, play, talkActor);
+    }
+    OoT_gPlayState = priorPlay;
+    if (mysteriousExisted) {
+        CVarSetInteger(mysteriousKey, mysteriousValue);
+    } else {
+        CVarClear(mysteriousKey);
+    }
+    free(play);
+    free(player);
+    free(talkActor);
+    free(enMs);
+    return 0;
+}
+
+} // namespace
+
+/**
+ * @return 0 when every leg holds, 1 otherwise.
+ */
+extern "C" int RandoTest_OoTMerchantTextFixes(void) {
+    printf("[TEST] oot-merchant-text-fixes: the last bean costs 99, its text is fixed, the bought carpet salesman "
+           "keeps the ROM's text, and a disguised ice trap is named and coloured as its disguise (#1749, #1917)\n");
+    if (Rando_HeadlessSeedTest("RSBSMERCH1749") != 0) {
+        printf("[TEST] FAIL: headless generation failed, so there is no context to place items in\n");
+        return 1;
+    }
+    auto world = Rando::Context::GetInstance();
+    if (world == nullptr || OTRGlobals::Instance == nullptr || OTRGlobals::Instance->gRandoContext != world) {
+        printf("[TEST] FAIL: oot-merchant-text-fixes needs OTRGlobals' randomizer context to be the generated one "
+               "(the builders read OTRGlobals::Instance->gRandoContext)\n");
+        return 1;
+    }
+    sMtfFailures = 0;
+    const GameId prevGame = Context_GetCurrentGame();
+    // The GameInteractor dispatch is gated off only under GAME_MM.
+    Context_SetCurrentGame(GAME_OOT);
+    std::unique_ptr<SaveContext> priorSave = std::make_unique<SaveContext>();
+    std::memcpy(priorSave.get(), &gSaveContext, sizeof(SaveContext));
+    std::memset(&gSaveContext, 0, sizeof(SaveContext));
+    gSaveContext.ship.quest.id = QUEST_RANDOMIZER; // IS_RANDO, as a randomizer load leaves it
+
+    const int setup = MtfRunLegs(*world);
+
+    std::memcpy(&gSaveContext, priorSave.get(), sizeof(SaveContext));
+    Context_SetCurrentGame(prevGame);
+    if (setup != 0 || sMtfFailures != 0) {
+        printf("[TEST] FAIL (oot-merchant-text-fixes): %d failure(s)\n", sMtfFailures);
+        return 1;
+    }
+    printf("[TEST] PASS: oot-merchant-text-fixes\n");
+    return 0;
+}
+
+#endif // RSBS_SINGLE_EXECUTABLE
