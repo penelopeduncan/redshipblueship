@@ -910,19 +910,21 @@ static void PareDownPlaythrough(const std::vector<RandomizerCheck>& lateLocation
 // [RSBS #1736] TEST SEAM for the rando row `oot-playthrough-paring`
 // (games/oot/soh/oot_upstream_generation_1736_test.cpp). Armed only by that row:
 // production never runs the probe. After PareDownPlaythrough it hides the item of
-// EVERY location that holds an advancement item and is not in the pared
-// playthrough, then asks CheckBeatable: the pared playthrough alone must still
+// every location that holds an advancement item and is not in the pared playthrough
+// (two exemptions below), then asks CheckBeatable: the pared playthrough must still
 // beat the seed, which is what upstream PR 7275 makes true (before it, an item
 // reached only after the win condition could stand in for a pared one). It works
 // out the hidden set on its own, without the late-location list PareDownPlaythrough
 // uses, and puts every item back. It draws no random number.
-// One exemption: a shop item the unpared playthrough left out because a buy item of
-// the same logic value was already listed (AddToPlaythrough lists each buy item
-// once) stays placed. Paring tests a listed buy item with every copy of its logic
-// value ignored, but a later non-shop item is tested with that unlisted copy still
-// placed, so upstream's paring may lean on it; that is upstream's buy-item grouping,
-// not the post-win-condition stand-in upstream PR 7275 fixes, and hiding it would
-// fail a seed whose paring matches upstream.
+// Two exemptions stay placed, both items that AddToPlaythrough leaves out because it
+// lists only the first of a group: a shop item whose logic value a listed buy item
+// already has, and a Gold Skulltula token past the last useful count when the
+// unpared playthrough lists tokens. Paring tests a listed one with its whole group
+// ignored, but a later item of another kind is tested with the unlisted ones still
+// placed, so upstream's paring may lean on them; that is upstream's grouping, not the
+// post-win-condition stand-in upstream PR 7275 fixes, and hiding them would fail a
+// seed whose paring matches upstream. The cost: a late stand-in that is such an item
+// is not caught.
 static bool sRsbsParingProbeArmed = false;
 static int sRsbsParingProbeRuns = 0;
 static int sRsbsParingProbeBeatable = -1;
@@ -945,12 +947,15 @@ static void RsbsProbePairedDownPlaythrough(const std::vector<std::vector<Randomi
         }
     }
     std::vector<LogicVal> listedBuyVals;
+    bool listedToken = false;
     for (const auto& sphere : unpared) {
         for (RandomizerCheck rc : sphere) {
             inUnpared.set(rc);
             const Rando::Item& listed = ctx->GetItemLocation(rc)->GetPlacedItem();
             if (listed.GetItemType() == ITEMTYPE_SHOP) {
                 listedBuyVals.push_back(listed.GetLogicVal());
+            } else if (listed.GetItemType() == ITEMTYPE_TOKEN) {
+                listedToken = true;
             }
         }
     }
@@ -965,6 +970,9 @@ static void RsbsProbePairedDownPlaythrough(const std::vector<std::vector<Randomi
             std::find(listedBuyVals.begin(), listedBuyVals.end(), il->GetPlacedItem().GetLogicVal()) !=
                 listedBuyVals.end()) {
             continue; // an unlisted copy of a listed buy item (see above)
+        }
+        if (!inUnpared[rc] && listedToken && il->GetPlacedItem().GetItemType() == ITEMTYPE_TOKEN) {
+            continue; // a token past the last useful count (see above)
         }
         if (inUnpared[rc]) {
             hiddenUnpared++;

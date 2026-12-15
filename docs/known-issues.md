@@ -40,10 +40,9 @@ Everything below passed the automated gates. None of it has been checked by a pe
   world they stay in Ocarina of Time and never cross into Majora's Mask, and one found before the bag gives a blue
   rupee, as before. In a file made before this change, an Ocarina of Time Bombchus pack placed in Majora's Mask, or
   one sent by netplay, that arrives before Ocarina of Time's Bombchu Bag also gives a blue rupee now, unless it goes
-  to a shared Bombchu count. The new Swordless Epona Items
-  option (Logic page, off by default) has not been played: nobody has ridden Epona without a sword with it on. A
-  world made without Majora's Mask can list a different spoiler playthrough and give different Way of the Hero and
-  foolish hints than before.
+  to a shared Bombchu count. The new Swordless Epona Items option (Randomizer > Logic/Access, off by default) has not
+  been played: nobody has ridden Epona without a sword with it on. A world made without Majora's Mask can list a
+  different spoiler playthrough and give different Way of the Hero and foolish hints than before.
 - Each game's top wallet in the shared wallet (issues #1932, #1933, #1936). Nobody has played a paired file with
   Ocarina of Time's Include Tycoon Wallet on, Majora's Mask's off and a starting wallet, or with Infinite Upgrades;
   tests cover the pool, the pickups and the tracker rows. In such a world every wallet is now kept and each game's

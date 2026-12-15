@@ -651,12 +651,10 @@ static std::string FoldSettingsString(const std::shared_ptr<Rando::Context>& ctx
 }
 
 #ifdef RSBS_SINGLE_EXECUTABLE
-// [RSBS #1414] The number of option lines the real fold folds over the current
-// context and options, or -1 with no context. The record of the last
-// generation's fold (OoT_Rando_LastSettingsFold) is put back afterwards. Read only
-// by the oot-early-granny-shop row (games/oot/soh/oot_early_granny_shop_test.cpp).
-// [RSBS #1736] The fold itself, run with every record put back; *outText gets the
-// folded text. Shared by the two bridges below.
+// [RSBS #1736] The fold itself over the current context and options. The record of the
+// last generation's fold (OoT_Rando_LastSettingsFold) is put back afterwards; *outText
+// gets the folded text. Returns the number of option lines. Shared by the two bridges
+// below.
 static int RsbsTestFoldRestoringRecord(const std::shared_ptr<Rando::Context>& ctx, std::string* outText) {
     const uint32_t savedTotal = sRsbsFoldTotalLines;
     uint32_t savedExclude[kRsbsFoldExcludeGroups];
@@ -704,6 +702,9 @@ static int RsbsTestFoldRestoringRecord(const std::shared_ptr<Rando::Context>& ct
     return lines;
 }
 
+// [RSBS #1414] The number of option lines the real fold folds, or -1 with no context.
+// Read by the oot-early-granny-shop row (games/oot/soh/oot_early_granny_shop_test.cpp)
+// and the oot-swordless-epona-items row (oot_upstream_generation_1736_test.cpp).
 extern "C" int OoT_Rando_TestFoldLines(void) {
     const auto ctx = Rando::Context::GetInstance();
     if (ctx == nullptr) {

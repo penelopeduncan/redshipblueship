@@ -1262,8 +1262,12 @@ No golden file, hand pin or seed was touched, and none is expected to move: no
 golden sets a Bombchu Bag, and the goldens are paired worlds. The fold's line
 count is pinned by `OoTEarlyGrannyShop` and, for the new option, by
 `OoTSwordlessEponaItems`. `OoTPlaythroughParing` is a new invariant row, not a
-pin: it hides every advancement item outside the pared playthrough and asks the
-seed to be beatable.
+pin: it hides the advancement items outside the pared playthrough (except spare
+copies of a listed shop item and spare Gold Skulltula tokens) and asks the seed
+to be beatable.
+
+The residual: the new option raises `RSK_MAX`, which every save records, so a
+build from before this change refuses a file that this build has written.
 
 ## Comparing two binaries by hand: never read a file a bare `--test` did not write
 
