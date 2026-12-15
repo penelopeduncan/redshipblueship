@@ -542,8 +542,9 @@ extern "C" int OoT_ItemTextTest_Run(void) {
                 for (int lang = 0; lang < 3; lang++) {
                     const std::string& article = oitSlot(entry.article, lang);
                     const std::string& name = oitSlot(filled, lang);
-                    // TN1: no placeholder in a name or an article.
-                    if (article == TODO_TRANSLATE || name == TODO_TRANSLATE) {
+                    // TN1: no placeholder in a name or an article. The name is read from its RAW slot:
+                    // FillMissingTranslations would already have replaced a French or German placeholder.
+                    if (article == TODO_TRANSLATE || oitSlot(entry.name, lang) == TODO_TRANSLATE) {
                         printf("[TEST] FAIL TN1: trick name \"%s\" (item %d) has a placeholder in slot %d\n",
                                entry.name.english.c_str(), id, lang);
                         tnFailures++;

@@ -971,7 +971,7 @@ void InitTrickNames() {
         { Text{ "Saria's Medallion", "Médaillon de Saria", "Salias Amulett" },
           Text{ "", "le ", "" } }, // "Medallón de Saria"
         { Text{ "Sign of Air", "Glyphe de l'air", "Zeichen der Luft" },
-          Text{ "the ", "la ", "das " } }, // "Glifo de aire"
+          Text{ "the ", "le ", "das " } }, // "Glifo de aire"
         { Text{ "Medallion of Forest", "Médaillon du Temple de la Forêt", "Medaillon des Waldes" },
           Text{ "the ", "le ", "das " } }, // "Medalla del Bosque"
     };
@@ -981,7 +981,7 @@ void InitTrickNames() {
         { Text{ "Darunia's Medallion", "Médaillon de Darunia", "Darunias Amulett" },
           Text{ "", "le ", "" } }, // "Medallón de Darunia"
         { Text{ "Sign of Fire", "Glyphe de feu", "Zeichen des Feuers" },
-          Text{ "the ", "la ", "das " } }, // "Glifo de fuego"
+          Text{ "the ", "le ", "das " } }, // "Glifo de fuego"
         { Text{ "Medallion of Fire", "Médaillon du Temple du Feu", "Medaillon des Feuers" },
           Text{ "the ", "le ", "das " } }, // "Medalla del Fuego"
     };
@@ -993,7 +993,7 @@ void InitTrickNames() {
         { Text{ "Ruto's Medallion", "Médaillon de Ruto", "Rutos Amulett" },
           Text{ "", "le ", "" } }, // "Medallón de Ruto"
         { Text{ "Sign of Water", "Glyphe de l'eau", "Zeichen des Wassers" },
-          Text{ "the ", "la ", "das " } }, // "Glifo de agua"
+          Text{ "the ", "le ", "das " } }, // "Glifo de agua"
         { Text{ "Medallion of Water", "Médaillon du Temple de l'Eau", "Medaillon des Wassers" },
           Text{ "the ", "le ", "das " } }, // "Medalla del Agua"
     };
@@ -1013,7 +1013,7 @@ void InitTrickNames() {
         { Text{ "Impa's Medallion", "Médaillon d'Impa", "Impas Amulett" },
           Text{ "", "le ", "" } }, // "Medallón de Impa"
         { Text{ "Sign of Illusion", "Glyphe de l'illusion", "Zeichen der Illusionen" },
-          Text{ "the ", "la ", "das " } }, // "Glifo de ilusión"
+          Text{ "the ", "le ", "das " } }, // "Glifo de ilusión"
         { Text{ "Medallion of Shadow", "Médaillon du Temple de l'Ombre", "Medaillon des Schattens" },
           Text{ "the ", "le ", "das " } }, // "Medalla de la Sombra"
     };
@@ -1023,7 +1023,7 @@ void InitTrickNames() {
         { Text{ "Rauru's Medallion", "Médaillon de Rauru", "Raurus Amulett" },
           Text{ "", "le ", "" } }, // "Medallón de Rauru"
         { Text{ "Sign of Destiny", "Glyphe du destin", "Zeichen des Schicksals" },
-          Text{ "the ", "la ", "das " } }, // "Glifo del destino"
+          Text{ "the ", "le ", "das " } }, // "Glifo del destino"
         { Text{ "Medallion of Light", "Médaillon du temple de lumière", "Medaillon des Lichts" },
           Text{ "the ", "le ", "das " } }, // "Medalla de la Luz"
     };
