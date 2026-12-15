@@ -66,7 +66,8 @@ void BuildMerchantMessage(CustomMessage& msg, RandomizerCheck rc, bool mysteriou
     } else if (rgid == RG_ICE_TRAP) {
         rgid = ctx->overrides[rc].LooksLike();
         itemName = CustomMessage(ctx->overrides[rc].GetTrickName());
-        color = "%g";
+        // SoH 6c47bb970 (upstream PR 7545): the colour of the item the trap looks like, not always green
+        color = Rando::StaticData::RetrieveItem(rgid).GetColor();
     } else {
         itemName = CustomMessage(Rando::StaticData::RetrieveItem(rgid).GetName());
 #ifdef RSBS_SINGLE_EXECUTABLE
