@@ -69,7 +69,8 @@
  *           spoiler document without "trickArticle", both read "an Ordon Shield" (the
  *           table's article for the stored name; red: the bare name); (c) the same
  *           document with "trickArticle": "the " reads "the Ordon Shield" (the key is
- *           read and beats the lookup).
+ *           read and beats the lookup); (d) a French document's name, stored in all three
+ *           slots, reads "un Bouclier de Toal" (the article found in the table's French slot).
  *       H13 a Green Rupee disguise named "One Ruby" reads "One Ruby", not "a One Ruby".
  *       H14 GetIceTrapName keeps an empty article slot empty: "Gilded Sword" (Master
  *           Sword) has no French article (red: the English "the " filled in).
@@ -630,6 +631,14 @@ void MtfCheckTrickArticles(Rando::Context& world, PlayState* play) {
     const std::string h12c = MtfItemHintName(world, RC_GC_MEDIGORON, RO_HINT_CLARITY_CLEAR);
     MTF_CHECK(world.overrides[RC_GC_MEDIGORON].HasTrickArticle() && h12c == "the Ordon Shield",
               "H12c: a document with \"trickArticle\": \"the \" reads \"%s\", not \"the Ordon Shield\"", h12c.c_str());
+    // H12 (d): a French spoiler log stores the French name in all three slots: its article is found in the French
+    // slot of the table (GetIceTrapArticle's second pass), so even the English text reads "un Bouclier de Toal".
+    doc["locations"][location].erase("trickArticle");
+    doc["locations"][location]["trickName"] = "Bouclier de Toal";
+    world.ParseItemLocationsJson(doc);
+    const std::string h12d = MtfItemHintName(world, RC_GC_MEDIGORON, RO_HINT_CLARITY_CLEAR);
+    MTF_CHECK(h12d == "un Bouclier de Toal", "H12d: a French document's trap reads \"%s\", not \"un Bouclier de Toal\"",
+              h12d.c_str());
 
     // H13: a name that takes no article stands bare, never after the disguise's "a".
     const Rando::Traps::TrickName ruby = MtfTableTrickName(RG_GREEN_RUPEE, "One Ruby");
