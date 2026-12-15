@@ -538,7 +538,8 @@ bool AddCheckToLogic(LocationAccess& locPair, GetAccessibleLocationsStruct& gals
 #ifndef NDEBUG
     RandomizerCheckQuest quest = Rando::StaticData::GetLocation(loc)->GetQuest();
     auto dungeon = ctx->GetDungeonFromScene(parentRegion->scene);
-    assert(quest == RCQUEST_BOTH ||
+    // SoH a92f07e1f (upstream PR 6143): under No Logic the search walks both quests' entrances, so it is exempt.
+    assert(ctx->GetOption(RSK_LOGIC_RULES).Is(RO_LOGIC_NO_LOGIC) || quest == RCQUEST_BOTH ||
            (dungeon != nullptr && quest == RCQUEST_VANILLA && dungeon->IsVanilla()) ||
            (dungeon != nullptr && quest == RCQUEST_MQ && dungeon->IsMQ()));
 #endif
