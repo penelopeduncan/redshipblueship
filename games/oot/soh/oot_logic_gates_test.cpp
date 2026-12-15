@@ -1578,9 +1578,15 @@ void RunEcaOverhaulBatch2bLegs(const std::shared_ptr<Rando::Context>& randoCtx) 
                  RR_GANONS_CASTLE_ENTRYWAY, true, RR_NONE, RC_GANONS_CASTLE_SHADOW_TRIAL_HEART_1, false,
                  "the Hookshot crosses the Shadow Trial to the chest platform");
     GiveHookshot(true);
-    ExpectSearch("EC12 Ganon's Castle search to Shadow Trial heart 1, adult with Lens and the Longshot",
+    // SoH f44583b7c (upstream PR 7559): the torch's way to the chest platform needs the Longshot AND a fire source,
+    // so this leg, which holds no Din's Fire and no Fire Arrows, no longer reaches the heart (it did before).
+    ExpectSearch("EC12 Ganon's Castle search to Shadow Trial heart 1, adult with Lens and the Longshot, no fire",
+                 RR_GANONS_CASTLE_ENTRYWAY, true, RR_NONE, RC_GANONS_CASTLE_SHADOW_TRIAL_HEART_1, false,
+                 "the Longshot alone, with no fire source, reaches the chest platform (SoH f44583b7c)");
+    Give(RG_DINS_FIRE);
+    ExpectSearch("EC12b Ganon's Castle search to Shadow Trial heart 1, adult with Lens, the Longshot and Din's Fire",
                  RR_GANONS_CASTLE_ENTRYWAY, true, RR_NONE, RC_GANONS_CASTLE_SHADOW_TRIAL_HEART_1, true,
-                 "the Longshot does not reach the chest platform through the torch (SoH eca767dcb)");
+                 "the Longshot plus a fire source does not reach the chest platform (SoH f44583b7c)");
 
     // ---- EC13..EC14: the rusted switch is its own region ------------------
     ResetClimbLogic();
