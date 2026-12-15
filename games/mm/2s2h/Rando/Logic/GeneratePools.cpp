@@ -408,7 +408,7 @@ void GeneratePools(RandoSaveInfo& saveInfo, std::vector<RandoCheckId>& checkPool
     // Wallet (OoTMM's three SHARED_WALLET), so both games name the wallet kind by one
     // id and the trim keeps three for the pair, credited both ways (four when both
     // games' Tycoon's Wallets are on; every copy, uncredited, when only one game's
-    // is: unequal ceilings, or Combo_KeepWalletTierFor when only Majora's Mask's is).
+    // is: unequal ceilings, or Combo_KeepWalletTierFor when the games' tops differ).
     if (Rando::Foreign::ShuffleChildWalletForWorld(saveInfo.randoSaveOptions)) {
         const bool rsbsSharedChildWallet = Combo_ComboCrossItemRule2(RSBS_XITEM2_SHARED_CHILD_WALLET);
         itemPool.push_back(rsbsSharedChildWallet ? RI_PROGRESSIVE_WALLET : RI_WALLET_CHILD);

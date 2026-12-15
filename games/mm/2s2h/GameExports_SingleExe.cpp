@@ -7416,6 +7416,24 @@ static int MM_StepSharedTierAtPickup(const SharedItem* item, uint8_t kind, uint1
 }
 
 /**
+ * #1932: MM's top wallet tier read from its FROZEN half's options (what the next
+ * MM arrival will consume), for OoT's file load (OoT_Combo_PublishWalletTopsAtFileLoad):
+ * 3 when that half pools its own Tycoon's Wallet, 2 when it does not, 0 when MM has
+ * no frozen rando half (nothing is then published). Never the live save: the two
+ * games share that storage, and it holds OoT's layout while OoT loads.
+ */
+extern "C" int MM_Combo_FrozenHalfWalletTop(void) {
+    if (!Context_HasFrozenState(GAME_MM) || Context_GetMMSaveContext() == nullptr) {
+        return 0;
+    }
+    const SaveContext* half = static_cast<const SaveContext*>(Context_GetMMSaveContext());
+    if (half->save.shipSaveInfo.saveType != SAVETYPE_RANDO) {
+        return 0;
+    }
+    return Rando::Foreign::IncludeTycoonWalletForWorld(half->save.shipSaveInfo.rando.randoSaveOptions) ? 3 : 2;
+}
+
+/**
  * CREDIT AT PICKUP (#1061; shared_resources.h), the twin of
  * OoT_CreditSharedPickup: an OoT bombchu pack found in Termina, or an MM pack
  * redeemed from an older save's crossing, goes into the pool now and MM's count

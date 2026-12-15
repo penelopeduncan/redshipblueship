@@ -256,6 +256,8 @@ extern "C" int OoT_TrackerAdapter_ReplaySkipJournal(void);
 // at a load from the read record the .redsave carries (a commit from Termina stores no OoT .sav).
 extern "C" int OoT_TrackerAdapter_ApplyMMHintsSeen(void);
 extern "C" void Combo_TrackerOoTSkipJournalClear(void);
+// GameExports_SingleExe.cpp (#1932): both games' top wallet tiers, for the file just loaded.
+extern "C" void OoT_Combo_PublishWalletTopsAtFileLoad(void);
 #endif
 
 /**
@@ -385,6 +387,12 @@ extern "C" void OoT_Combo_OnLoadFileSeam(int32_t fileNum, uint32_t savGeneration
     // apply alone leaves the watermarks where the next harvest must measure
     // from. A refused load has no pool to apply; with no .redsave the pool is
     // empty and every kind stays as the file has it.
+    //
+    // #1932: first, this file's top wallet tiers (RAM-only, never saved): every
+    // section is loaded, so OoT's seed settings are this file's, and the record
+    // just loaded holds MM's frozen half. A far wallet's pickup step and both
+    // tracker rows read them (Combo_WalletTopTierOf).
+    OoT_Combo_PublishWalletTopsAtFileLoad();
     if (sRsbsRefusedLoadSlot != fileNum) {
         OoT_ApplySharedResourcesAtFileLoad();
         // #1294: the skips the combo tracker's OoT pane took while Majora's Mask

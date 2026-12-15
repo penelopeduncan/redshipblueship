@@ -3530,7 +3530,7 @@ static void ComboTrimSharedQuantities(const ComboLogicComposeRequest* req, uint8
         }
         if (kind == (uint8_t)RSBS_SHARED_RES_WALLET_TIER &&
             (req->quantityFlags & RSBS_COMBO_QUANTITY_KEEP_WALLET_TIER) != 0u) {
-            continue; // #1702 C4: only MM's wallet reaches the Tycoon's: kept whole, not credited
+            continue; // #1932: unequal top wallet tiers, or OoT's infinite wallet: kept whole, uncredited
         }
         int nO = 0;
         int nM = 0;

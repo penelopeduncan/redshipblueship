@@ -27,7 +27,8 @@
 #include "ComboItemTrackerWindow.h"
 #include "combo_ui.h"
 #include "context.h"
-#include "triforce_hunt.h" // #1389: the paired hunt's requirement and total
+#include "shared_resources.h" // src/common — Combo_WalletPairTopTier (#1936)
+#include "triforce_hunt.h"    // #1389: the paired hunt's requirement and total
 #endif
 
 extern "C" {
@@ -542,9 +543,19 @@ ItemTrackerNumbers GetItemCurrentAndMax(ItemTrackerItem item) {
         case ITEM_WALLET_GIANT:
             result.currentCapacity =
                 IS_RANDO && !Flags_GetRandomizerInf(RAND_INF_HAS_WALLET) ? 0 : CUR_CAPACITY(UPG_WALLET);
+#ifdef RSBS_SINGLE_EXECUTABLE
+            // RedShipBlueShip #1936: either game's own Tycoon's Wallet raises the shared tier
+            // to 999 in a paired file (Combo_WalletPairTopTier; 2 in a solo file).
+            result.maxCapacity =
+                IS_RANDO && (OTRGlobals::Instance->gRandomizer->GetRandoSettingValue(RSK_INCLUDE_TYCOON_WALLET) ||
+                             Combo_WalletPairTopTier() >= 3)
+                    ? 999
+                    : 500;
+#else
             result.maxCapacity =
                 IS_RANDO && OTRGlobals::Instance->gRandomizer->GetRandoSettingValue(RSK_INCLUDE_TYCOON_WALLET) ? 999
                                                                                                                : 500;
+#endif
             result.currentAmmo = gSaveContext.rupees;
             break;
         case ITEM_BOMBCHU:
