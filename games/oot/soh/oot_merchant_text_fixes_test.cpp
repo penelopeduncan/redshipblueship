@@ -46,6 +46,10 @@
  *       K2 the 100 reward, in English: the same.
  *       K3 the 100 reward's override removed: "Ice Trap" in green, as before, and the
  *          builder created no override (find, not operator[]).
+ *  G  THE GET-ITEM SKIP'S CATEGORY (SoH 77f288351, upstream PR 6466), a source anchor:
+ *     inside RandomizerOnPlayerUpdateForRCQueueHandler (hook_handlers.cpp) the junk-only
+ *     animation skip reads Randomizer_AdjustItemCategory once and the raw
+ *     getItemEntry.getItemCategory nowhere. Red with upstream's pre-image.
  *
  * Everything a leg changes (save, options, placements, overrides, the Mysterious
  * Shuffle key, the play state pointer, the current game) is put back.
@@ -57,7 +61,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
 #include <memory>
+#include <sstream>
 #include <string>
 
 #include <libultraship/bridge.h>
@@ -360,6 +366,52 @@ void MtfCheckSkulltulaTrap(Rando::Context& world, PlayState* play, Actor* talkAc
     MTF_CHECK(created == 0, "K3: reading the 100 reward's text created an override for it");
 }
 
+// ---- G: the get-item skip's category (source anchor) -----------------------------------------------
+
+std::string MtfReadSource(const char* sourceDir, const char* relative) {
+    if (sourceDir == nullptr) {
+        return std::string();
+    }
+    std::ifstream in(std::string(sourceDir) + "/" + relative, std::ios::binary);
+    if (!in) {
+        return std::string();
+    }
+    std::stringstream ss;
+    ss << in.rdbuf();
+    return ss.str();
+}
+
+/** The body of the function whose definition starts with @p signature, up to the first
+ *  closing brace at column 0; empty when the signature is missing. */
+std::string MtfFunctionBody(const std::string& text, const char* signature) {
+    const size_t at = text.find(signature);
+    if (at == std::string::npos) {
+        return std::string();
+    }
+    const size_t end = text.find("\n}", at);
+    return text.substr(at, end == std::string::npos ? std::string::npos : end - at);
+}
+
+int MtfCount(const std::string& text, const char* needle) {
+    int n = 0;
+    for (size_t at = text.find(needle); at != std::string::npos; at = text.find(needle, at + 1)) {
+        n++;
+    }
+    return n;
+}
+
+void MtfCheckGetItemCategory(const char* sourceDir) {
+    const std::string hooks = MtfReadSource(sourceDir, "games/oot/soh/Enhancements/randomizer/hook_handlers.cpp");
+    const std::string drain = MtfFunctionBody(hooks, "void RandomizerOnPlayerUpdateForRCQueueHandler() {");
+    MTF_CHECK(!drain.empty(), "G: RandomizerOnPlayerUpdateForRCQueueHandler is not readable under RSBS_SOURCE_DIR");
+    MTF_CHECK(MtfCount(drain, "GetItemCategory getItemCategory = Randomizer_AdjustItemCategory(getItemEntry);") == 1,
+              "G: the queue drain does not read the adjusted item category once");
+    MTF_CHECK(MtfCount(drain, "getItemEntry.getItemCategory") == 0,
+              "G: the queue drain still judges the get-item skip by the raw item category");
+    MTF_CHECK(MtfCount(drain, "getItemCategory == ITEM_CATEGORY_LESSER") == 1,
+              "G: the junk-only skip does not test the adjusted category for lesser items");
+}
+
 /** The options the legs set, put back on scope exit. */
 struct MtfSavedOption {
     Rando::Context& world;
@@ -435,7 +487,7 @@ int MtfRunLegs(Rando::Context& world) {
 /**
  * @return 0 when every leg holds, 1 otherwise.
  */
-extern "C" int RandoTest_OoTMerchantTextFixes(void) {
+extern "C" int RandoTest_OoTMerchantTextFixes(const char* sourceDir) {
     printf("[TEST] oot-merchant-text-fixes: the last bean costs 99, its text is fixed, the bought carpet salesman "
            "keeps the ROM's text, and a disguised ice trap is named and coloured as its disguise (#1749, #1917)\n");
     if (Rando_HeadlessSeedTest("RSBSMERCH1749") != 0) {
@@ -458,6 +510,7 @@ extern "C" int RandoTest_OoTMerchantTextFixes(void) {
     gSaveContext.ship.quest.id = QUEST_RANDOMIZER; // IS_RANDO, as a randomizer load leaves it
 
     const int setup = MtfRunLegs(*world);
+    MtfCheckGetItemCategory(sourceDir);
 
     std::memcpy(&gSaveContext, priorSave.get(), sizeof(SaveContext));
     Context_SetCurrentGame(prevGame);
