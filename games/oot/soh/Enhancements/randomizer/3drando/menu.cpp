@@ -72,9 +72,10 @@ int CountGoldenKeys(const char* list) {
 
 /**
  * #982: a golden profile's OoT exclude and trick sets, and MM's excluded checks,
- * from the environment. RSBS_GOLDEN_EXCLUDES and RSBS_GOLDEN_TRICKS carry
- * comma-separated RandomizerCheck and RandomizerTrick ids, the form the menu stores
- * in gRandoSettings.ExcludedLocations and gRandoSettings.EnabledTricks. They are
+ * from the environment. RSBS_GOLDEN_EXCLUDES carries comma-separated RandomizerCheck
+ * ids and RSBS_GOLDEN_TRICKS comma-separated trick name tags or frozen legacy trick
+ * numbers (#1749, StaticData::trickToEnum), the forms the menu stores in
+ * gRandoSettings.ExcludedLocations and gRandoSettings.EnabledTricks. They are
  * written to those CVars and read back with the Generate button's own parse
  * (Rando_ReadMenuExcludesAndTricks), visibility filter included, so a golden pins
  * the sets a player's generation builds from the same keys. A key the filter drops
@@ -114,7 +115,7 @@ bool ReadGoldenProfileSets(std::set<RandomizerCheck>& excludedLocations, std::se
     }
     for (const RandomizerTrick rt : enabledTricks) {
         fprintf(stderr, "[golden-profile] trick %d = %s\n", (int)rt,
-                Rando::Settings::GetInstance()->GetTrickOption(rt).GetName().c_str());
+                Rando::Settings::GetInstance()->GetTrickSetting(rt).GetName().c_str());
     }
     if ((int)excludedLocations.size() != sGoldenExcludesRequested ||
         (int)enabledTricks.size() != sGoldenTricksRequested) {

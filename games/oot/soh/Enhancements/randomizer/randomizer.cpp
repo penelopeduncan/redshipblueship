@@ -76,8 +76,6 @@ std::unordered_map<std::string, RandomizerCheckArea> SpoilerfileAreaNameToEnum;
 std::unordered_map<std::string, HintType> SpoilerfileHintTypeNameToEnum;
 std::set<RandomizerCheck> excludedLocations;
 std::set<RandomizerCheck> spoilerExcludedLocations;
-std::set<RandomizerTrick> enabledTricks;
-std::set<RandomizerTrick> enabledGlitches;
 
 static std::atomic<bool> randoGenerating;
 char* seedString;
@@ -4582,25 +4580,24 @@ void Rando_ReadMenuExcludesAndTricks(std::set<RandomizerCheck>& excludedLocation
 
     // todo: better way to sort out linking tricks rather than name
 
-    std::stringstream enabledTrickStringStream(CVarGetString(CVAR_RANDOMIZER_SETTING("EnabledTricks"), ""));
-    std::string enabledTrickString;
 #ifdef RSBS_SINGLE_EXECUTABLE
+    // #1749 (upstream 4cae79fd8): a field is a trick's name tag or its frozen legacy number; anything else is
+    // skipped and counted (#1819).
     int droppedTricks = 0;
-    while (getline(enabledTrickStringStream, enabledTrickString, ',')) {
-        int32_t rt = 0;
-        if (RandoIdList_ParseField(enabledTrickString.data(), enabledTrickString.size(), 0, RT_MAX, &rt)) {
-            enabledTricks.insert((RandomizerTrick)rt);
-        } else if (!enabledTrickString.empty()) {
-            droppedTricks++;
-        }
-    }
+    const std::set<RandomizerTrick> storedTricks = Rando::Settings::ParseEnabledTricks(
+        CVarGetString(CVAR_RANDOMIZER_SETTING("EnabledTricks"), ""), &droppedTricks);
+    enabledTricks.insert(storedTricks.begin(), storedTricks.end());
     if (droppedExcludes != 0 || droppedTricks != 0) {
         SPDLOG_WARN("Seed generation: skipped {} excluded-location and {} trick field(s) that are not ids",
                     droppedExcludes, droppedTricks);
     }
 #else
+    std::stringstream enabledTrickStringStream(CVarGetString(CVAR_RANDOMIZER_SETTING("EnabledTricks"), ""));
+    std::string enabledTrickString;
     while (getline(enabledTrickStringStream, enabledTrickString, ',')) {
-        enabledTricks.insert((RandomizerTrick)std::stoi(enabledTrickString));
+        if (Rando::StaticData::trickToEnum.contains(enabledTrickString)) {
+            enabledTricks.insert(Rando::StaticData::trickToEnum[enabledTrickString]);
+        }
     }
 #endif
 

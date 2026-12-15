@@ -3626,7 +3626,7 @@ void RunSpoilerTrickNameLegs(const std::shared_ptr<Rando::Context>& randoCtx) {
     ExpectMode("TN8 a log with the lobby trick's new name leaves trick 0 off",
                randoCtx->GetTrickOption(RT_VISIBLE_COLLISION).Get(), 0, "a known trick name switched trick 0 on");
 
-    settings->GetTrickOption(RT_DC_CHILD_LOBBY).SetContextIndex(RO_GENERIC_OFF);
+    settings->GetTrickSetting(RT_DC_CHILD_LOBBY).SetContextIndex(RO_GENERIC_OFF);
     randoCtx->GetTrickOption(RT_VISIBLE_COLLISION).Set(savedVisible);
     randoCtx->GetTrickOption(RT_DC_CHILD_LOBBY).Set(savedDcLobby);
 }
