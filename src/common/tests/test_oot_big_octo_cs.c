@@ -7,7 +7,7 @@
  * Upstream SoH #7158 (`e2a82213c`) stops Skip One Point Cutscenes from skipping the Jabu-Jabu Big Octo
  * platform's one-point cutscene (BgBdanObjects params 0): the player was handed control while the platform was
  * still moving. In RSBS the skip lives in `TimeSaverOnVanillaBehaviorHandler`
- * (games/oot/soh/Enhancements/timesaver_hook_handlers.cpp), whose ACTORCAT_BG arm must break out before the
+ * (games/oot/soh/Enhancements/TimeSavers/timesaver_hook_handlers.cpp), whose ACTORCAT_BG arm must break out before the
  * success chime and `*should = false` for that actor. Because that cutscene now always plays, the child Ruto skip
  * (SkipChildRutoInteractions.cpp) must keep camera setting 2 whatever the one-point CVar says, or the Ruto lift
  * cutscene queues twice.
@@ -113,7 +113,7 @@ TestResult Test_OoTBigOctoOnePointKept(void) {
 
     // Leg 1: the one-point skip leaves the Big Octo platform's cutscene alone.
     const std::string handlers =
-        OboCompactCode(OboReadSource("games/oot/soh/Enhancements/timesaver_hook_handlers.cpp"));
+        OboCompactCode(OboReadSource("games/oot/soh/Enhancements/TimeSavers/timesaver_hook_handlers.cpp"));
     if (handlers.empty()) {
         printf("[TEST] FAIL (oot-big-octo-onepoint-kept): cannot read timesaver_hook_handlers.cpp\n");
         return TEST_FAIL;

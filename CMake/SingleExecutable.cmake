@@ -2243,6 +2243,16 @@ if(BUILD_TESTING)
     # ShipInit's map and drives GameInteractor_Should. Display-free and ROM-free.
     redship_add_test(NAME OoTItemsTextHookify COMMAND redship --test oot-items-text-hookify)
 
+    # Backport #1753 (SoH b424e4d57, upstream PR 6689; af8cac9e6, upstream PR
+    # 6973): 17 enhancement hook files moved into upstream's Graphics/, Items/,
+    # QoL/, TimeSavers/ and Minigames/ folders. The row reads the source
+    # tree (each file is in its new folder, none in its old place) and
+    # ShipInit's registration sites under "*" (each file registers the expected
+    # number of times). It takes no folder from the sites: a compiler cache can
+    # serve an object that still names the old one. Generates nothing; only
+    # reads. Display-free and ROM-free.
+    redship_add_test(NAME OoTEnhancementFolders COMMAND redship --test oot-enhancement-folders)
+
     # SoH c93b6188c (#1748): a swim void without Swim moves the respawn to the
     # entrance's position and now also to the entrance's room. The row drives
     # Randomizer_SwimVoidRespawnRoom (hook_handlers.cpp) with a fake entrance
@@ -2261,7 +2271,7 @@ if(BUILD_TESTING)
 
     # SoH 16ee01404 (#1747): Allow unequipping Items now also unequips the bow
     # when a magic arrow is on the button and the bow is under the cursor. The
-    # row drives OoT_ItemUnequip_ShouldUnequip (Enhancements/ItemUnequip.cpp):
+    # row drives OoT_ItemUnequip_ShouldUnequip (Enhancements/Items/ItemUnequip.cpp):
     # the bow over each magic-arrow bow -> unequip; the old pairs unchanged.
     # Display-free and ROM-free.
     redship_add_test(NAME OoTItemUnequipBow COMMAND redship --test oot-item-unequip-bow)
@@ -2336,7 +2346,7 @@ if(BUILD_TESTING)
     # and locks guMtxF2L/guMtxL2F on -1.5f and 0.25f. Display-free and ROM-free.
     redship_add_test(NAME OoTGuMtxIdent COMMAND redship --test oot-gu-mtx-ident)
 
-    # #1737 (SoH 2af5d2112 #6322): Reworked Targeting. Enhancements/ReworkedTargeting.cpp answers
+    # #1737 (SoH 2af5d2112 #6322): Reworked Targeting. Enhancements/QoL/ReworkedTargeting.cpp answers
     # VB_TOGGLE_Z_TARGET_SWITCH_TARGETS and VB_TOGGLE_Z_TARGET_SWITCH_DIRECTION only while the setting is on. The row
     # runs that registrar out of ShipInit's map, then the REAL GameInteractor_Should dispatch with a fake
     # OoT_gPlayState: off -> vanilla; on with a focus actor -> a plain Z press un-targets; the configured button combo

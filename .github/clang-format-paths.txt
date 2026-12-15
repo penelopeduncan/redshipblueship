@@ -144,7 +144,7 @@ games/mm/src/code/z_play.c
 games/mm/src/code/z_visfbuf.c
 games/mm/src/overlays/gamestates/ovl_title/z_title.c
 games/oot/soh/Enhancements/MaskShopNightDoor.cpp
-games/oot/soh/Enhancements/ReworkedTargeting.cpp
+games/oot/soh/Enhancements/QoL/ReworkedTargeting.cpp
 games/oot/soh/Enhancements/Fixes/DarkLinkFixes.cpp
 games/oot/soh/Enhancements/Fixes/FixTwoHandedIdleAnim.cpp
 games/oot/soh/Enhancements/controls/OcarinaNoteMappingCleanup.cpp
@@ -418,5 +418,6 @@ games/oot/soh/oot_vanilla_magic_boundary_test.cpp
 games/oot/soh/oot_qol_options_1747_test.cpp
 games/oot/soh/oot_kokiri_fade_test.cpp
 games/oot/soh/oot_items_text_hookify_test.cpp
+games/oot/soh/oot_enhancement_folders_test.cpp
 games/oot/soh/oot_cutscene_time_test.cpp
 games/oot/soh/oot_minigame_hookify_test.cpp

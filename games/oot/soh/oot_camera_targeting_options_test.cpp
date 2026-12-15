@@ -2,7 +2,7 @@
  * @file oot_camera_targeting_options_test.cpp
  * ROM-free, display-free lock for the Reworked Targeting backport (SoH 2af5d2112, #6322). CTest label "redship", row
  * OoTCameraTargetingOptions in CMake/SingleExecutable.cmake, dispatch "oot-camera-targeting-options" in
- * src/common/test_runner.cpp. The hook is games/oot/soh/Enhancements/ReworkedTargeting.cpp; the two vanilla
+ * src/common/test_runner.cpp. The hook is games/oot/soh/Enhancements/QoL/ReworkedTargeting.cpp; the two vanilla
  * behaviours it answers are the lock-on press and the "is this a new target" test in Player_UpdateZTargeting
  * (z_player.c).
  *
