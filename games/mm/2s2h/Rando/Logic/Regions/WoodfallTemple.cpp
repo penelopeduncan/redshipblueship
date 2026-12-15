@@ -139,7 +139,7 @@ static RegisterShipInitFunc initFunc([]() {
         .connections = {
             CONNECTION(RR_WOODFALL_TEMPLE_WATER_ROOM_UPPER, true),
             CONNECTION(RR_WOODFALL_TEMPLE_MAIN_ROOM, true),
-            CONNECTION(RR_WOODFALL_TEMPLE_PRE_BOSS_ROOM, RANDO_EVENTS[RE_WOODFALL_LIGHT_MIDDLE_TORCH]),
+            CONNECTION(RR_WOODFALL_TEMPLE_PRE_BOSS_ROOM, RANDO_EVENTS[RE_WOODFALL_LIGHT_CORNER_TORCH]),
             CONNECTION(RR_WOODFALL_TEMPLE_DARK_ROOM, true),
         },
         .events = {
@@ -166,7 +166,7 @@ static RegisterShipInitFunc initFunc([]() {
             CONNECTION(RR_WOODFALL_TEMPLE_ENTRANCE, true),
             CONNECTION(RR_WOODFALL_TEMPLE_WATER_ROOM, true), // It's a little tight for goron but possible
             CONNECTION(RR_WOODFALL_TEMPLE_MAZE_ROOM, KEY_COUNT(WOODFALL_TEMPLE) >= 1),
-            CONNECTION(RR_WOODFALL_TEMPLE_MAIN_ROOM_UPPER, RANDO_EVENTS[RE_WOODFALL_LIGHT_CORNER_TORCH] || HAS_ITEM(ITEM_HOOKSHOT)),
+            CONNECTION(RR_WOODFALL_TEMPLE_MAIN_ROOM_UPPER, RANDO_EVENTS[RE_WOODFALL_LIGHT_MIDDLE_TORCH]),
         },
     };
     Regions[RR_WOODFALL_TEMPLE_MAP_ROOM] = RandoRegion{ .name = "Map Room", .sceneId = SCENE_MITURIN,
@@ -213,12 +213,12 @@ static RegisterShipInitFunc initFunc([]() {
             CHECK(RC_WOODFALL_TEMPLE_PRE_BOSS_GRASS_03, true),
             CHECK(RC_WOODFALL_TEMPLE_PRE_BOSS_GRASS_04, true),
             CHECK(RC_WOODFALL_TEMPLE_PRE_BOSS_GRASS_05, true),
-            CHECK(RC_WOODFALL_TEMPLE_SF_PRE_BOSS_BOTTOM_RIGHT, CAN_BE_DEKU),
-            CHECK(RC_WOODFALL_TEMPLE_SF_PRE_BOSS_LEFT, CAN_BE_DEKU),
-            CHECK(RC_WOODFALL_TEMPLE_SF_PRE_BOSS_TOP_RIGHT, CAN_BE_DEKU),
-            CHECK(RC_WOODFALL_TEMPLE_PRE_BOSS_POT_01, CAN_BE_DEKU && HAS_ITEM(ITEM_BOW)),
-            CHECK(RC_WOODFALL_TEMPLE_PRE_BOSS_POT_02, CAN_BE_DEKU && HAS_ITEM(ITEM_BOW)),
-            CHECK(RC_WOODFALL_TEMPLE_SF_PRE_BOSS_PILLAR, CAN_BE_DEKU && HAS_ITEM(ITEM_BOW)),
+            CHECK(RC_WOODFALL_TEMPLE_SF_PRE_BOSS_BOTTOM_RIGHT, true),
+            CHECK(RC_WOODFALL_TEMPLE_SF_PRE_BOSS_LEFT, CAN_BE_DEKU || (HAS_ITEM(ITEM_BOW) && HAS_ITEM(ITEM_MASK_GREAT_FAIRY))),
+            CHECK(RC_WOODFALL_TEMPLE_SF_PRE_BOSS_TOP_RIGHT, true),
+            CHECK(RC_WOODFALL_TEMPLE_PRE_BOSS_POT_01, (CAN_BE_DEKU && HAS_ITEM(ITEM_BOW)) || HAS_ITEM(ITEM_HOOKSHOT)),
+            CHECK(RC_WOODFALL_TEMPLE_PRE_BOSS_POT_02, (CAN_BE_DEKU && HAS_ITEM(ITEM_BOW)) || HAS_ITEM(ITEM_HOOKSHOT)),
+            CHECK(RC_WOODFALL_TEMPLE_SF_PRE_BOSS_PILLAR, (HAS_ITEM(ITEM_MASK_GREAT_FAIRY) && HAS_ITEM(ITEM_BOW)) || (CAN_BE_DEKU && CAN_USE_PROJECTILE)),
             // #578 part 3 (second pass) — MMRT_WFT_RUPEES_ICE ("Collect the Pillar Rupees in Woodfall
             // Temple using Ice Arrows — The rupees next to Odolwa's door can be jumped to after
             // creating ice platforms in the water"), DEFAULT OFF, on all SIX of them.
@@ -229,8 +229,9 @@ static RegisterShipInitFunc initFunc([]() {
             // same reading MMRT_ISTT_RUPEES_GORON was bound under in the first pass, where the tooltip
             // was likewise plural and the room's rupee set likewise unique.
             //
-            // Each vanilla condition is kept BYTE-FOR-BYTE and the disjunct is appended; `&&` binds
-            // tighter than `||`, so rows 05 and 06 parse exactly as before with the trick off. The
+            // Each base condition is kept as 2Ship has it (rows 05 and 06 as upstream PR 2022, 2Ship dc83294ff,
+            // rewrote them: no CAN_USE_EXPLOSIVE bomb jump, Zora or Hookshot reach) and the disjunct is
+            // appended, so each row with the trick off is exactly 2Ship's. The
             // trick's own item term is CAN_USE_MAGIC_ARROW(ICE) (Bow + Ice Arrows + magic), a conjunct
             // of the disjunct rather than a replacement for anything.
             // #697 — MMRT_GORON_BOMB_JUMP, DEFAULT OFF, on rupees 01-04 only: OoTMM's woodfall_temple.yml
@@ -241,13 +242,13 @@ static RegisterShipInitFunc initFunc([]() {
             CHECK(RC_WOODFALL_TEMPLE_PRE_BOSS_FREESTANDING_RUPEE_02, CAN_BE_DEKU || CAN_BE_ZORA || (MM_TRICK(MMRT_WFT_RUPEES_ICE) && CAN_USE_MAGIC_ARROW(ICE)) || CAN_GORON_BOMB_JUMP),
             CHECK(RC_WOODFALL_TEMPLE_PRE_BOSS_FREESTANDING_RUPEE_03, CAN_BE_DEKU || CAN_BE_ZORA || (MM_TRICK(MMRT_WFT_RUPEES_ICE) && CAN_USE_MAGIC_ARROW(ICE)) || CAN_GORON_BOMB_JUMP),
             CHECK(RC_WOODFALL_TEMPLE_PRE_BOSS_FREESTANDING_RUPEE_04, CAN_BE_DEKU || CAN_BE_ZORA || (MM_TRICK(MMRT_WFT_RUPEES_ICE) && CAN_USE_MAGIC_ARROW(ICE)) || CAN_GORON_BOMB_JUMP),
-            CHECK(RC_WOODFALL_TEMPLE_PRE_BOSS_FREESTANDING_RUPEE_05, CAN_BE_DEKU && HAS_ITEM(ITEM_BOW) || CAN_BE_ZORA || CAN_USE_EXPLOSIVE || (MM_TRICK(MMRT_WFT_RUPEES_ICE) && CAN_USE_MAGIC_ARROW(ICE))),
-            CHECK(RC_WOODFALL_TEMPLE_PRE_BOSS_FREESTANDING_RUPEE_06, CAN_BE_DEKU && (CAN_BE_ZORA || CAN_USE_EXPLOSIVE) || (MM_TRICK(MMRT_WFT_RUPEES_ICE) && CAN_USE_MAGIC_ARROW(ICE))),
+            CHECK(RC_WOODFALL_TEMPLE_PRE_BOSS_FREESTANDING_RUPEE_05, (CAN_BE_ZORA && HAS_ITEM(ITEM_HOOKSHOT)) || (CAN_BE_DEKU && (HAS_ITEM(ITEM_BOW) || CAN_BE_ZORA)) || (MM_TRICK(MMRT_WFT_RUPEES_ICE) && CAN_USE_MAGIC_ARROW(ICE))),
+            CHECK(RC_WOODFALL_TEMPLE_PRE_BOSS_FREESTANDING_RUPEE_06, (CAN_BE_ZORA && (HAS_ITEM(ITEM_HOOKSHOT) || (CAN_BE_DEKU && HAS_ITEM(ITEM_BOW)))) || (MM_TRICK(MMRT_WFT_RUPEES_ICE) && CAN_USE_MAGIC_ARROW(ICE))),
             CHECK(RC_ENEMY_DROP_SKULLTULA, CAN_BE_DEKU && CanKillEnemy(ACTOR_EN_ST)),
             CHECK(RC_ENEMY_DROP_DRAGONFLY, CanKillEnemy(ACTOR_EN_GRASSHOPPER)),
         },
         .exits = { //     TO                                         FROM
-            EXIT(ENTRANCE(ODOLWAS_LAIR, 0),                          ONE_WAY_EXIT, CAN_BE_DEKU && HAS_ITEM(ITEM_BOW) && CHECK_DUNGEON_ITEM(DUNGEON_BOSS_KEY, DUNGEON_SCENE_INDEX_WOODFALL_TEMPLE)),
+            EXIT(ENTRANCE(ODOLWAS_LAIR, 0),                          ONE_WAY_EXIT, ((CAN_BE_DEKU && HAS_ITEM(ITEM_BOW)) || HAS_ITEM(ITEM_HOOKSHOT)) && CHECK_DUNGEON_ITEM(DUNGEON_BOSS_KEY, DUNGEON_SCENE_INDEX_WOODFALL_TEMPLE)),
         },
         .connections = {
             CONNECTION(RR_WOODFALL_TEMPLE_MAIN_ROOM_UPPER, CAN_BE_DEKU),

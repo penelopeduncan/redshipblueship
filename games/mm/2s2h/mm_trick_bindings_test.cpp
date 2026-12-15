@@ -881,9 +881,9 @@ const Probe kProbes[] = {
     // MMRT_WFT_RUPEES_ICE, all SIX rupees, one row each for the reason the ISTT
     // rupees have eight: leg (e) reads both of its sets off one binary, so an
     // unprobed sibling's tightening passes it. Bow + Ice Arrows + magic and no mask
-    // of any kind, so every vanilla disjunct on all six rows is false — including
-    // row 05's CAN_USE_EXPLOSIVE, since the save holds no bomb, chu, Blast Mask or
-    // keg.
+    // of any kind and no Hookshot, so every base disjunct on all six rows is false:
+    // rows 05 and 06 need the Zora or Deku Mask since upstream PR 2022 (2Ship
+    // dc83294ff) dropped row 05's CAN_USE_EXPLOSIVE.
     { MMRT_WFT_RUPEES_ICE, "Woodfall Temple's pre-Odolwa rupee 01 off an ice platform", EDGE_CHECK,
       RR_WOODFALL_TEMPLE_PRE_BOSS_ROOM, (int32_t)RC_WOODFALL_TEMPLE_PRE_BOSS_FREESTANDING_RUPEE_01, kAllTime,
       InvBowIceArrowsAndMagic, InvBowAndMagicNoIceArrows },
