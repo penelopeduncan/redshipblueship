@@ -3,8 +3,8 @@
 
 Why this exists
 ---------------
-Both mistakes below are easy to write in this tree, invisible in review, and
-accepted by clang-format. Each has reached a build more than once, and a
+Both mistakes below are easy to write in this tree, easy to miss in review,
+and accepted by clang-format. Each has reached a build more than once, and a
 Windows build takes most of an hour to say so.
 
   1. DIRECTIVE scan: a preprocessor directive (#ifdef, #else, #endif, ...)
@@ -12,7 +12,7 @@ Windows build takes most of an hour to say so.
      leaves it undefined. GCC and Clang accept it, so Linux and macOS stay
      green; MSVC rejects it (C2121 "'#': invalid character"). The usual way in
      is an RSBS_SINGLE_EXECUTABLE conditional written inside a lambda that is
-     an argument of COND_HOOK, COND_VB_SHOULD or a LOCATION macro.
+     an argument of COND_HOOK or COND_VB_SHOULD.
      The fix is a small function above the call that holds the conditional
      (games/mm/2s2h/Enhancements/Cheats/Infinite.cpp,
      MM_InfiniteMoney_RupeeTarget).
@@ -24,23 +24,31 @@ Windows build takes most of an hour to say so.
 What it reads
 -------------
 Every tracked C and C++ file under src/, rsbs/ and games/. Comments and
-literals are blanked first, so text that mentions a directive does not count.
-A macro is recognised by its name: upper case, digits and underscores, three
-characters or more. A lower-case macro (Ship's hook helpers have none) is not
-seen. A directive inside an ordinary function call is legal and is not
-reported. At #else and #elif the open parentheses go back to what they were at
-the matching #if, so two alternative openings of one call do not count twice.
-Text inside an #if 0 block is scanned too.
+literals are blanked first, so text that mentions a directive does not count,
+and neither does the first branch of an #if 0.
 
-There is no baseline: the tree had no hit when the check was added, and a hit
-is always a build that fails on at least one platform.
+A call counts as a macro call when its name is #define'd with parameters
+somewhere in those files, or is one of the EXTERNAL_MACROS from the
+dependencies. Directives inside an ordinary function call are legal and are
+not reported, also when the function is called through an alias such as
+CMD_REGISTER.
+
+After a conditional without an #else, and at each #else and #elif, the open
+parentheses go back to what they were at the #if, so alternative openings of
+one call do not count twice.
+
+Known limits: a macro that another dependency defines, a macro reached
+through an alias without parameters, and digraphs are not seen. A name that
+one file defines as a macro and another as a function counts as a macro in
+both. There is no baseline file: the tree had no hit when the check was added.
 
 Usage:
   check-compile-traps.py              scan the checkout this script is in
   check-compile-traps.py --root DIR   scan another checkout
   check-compile-traps.py --self-test  prove that the scans can fail
 
-Exit status: 0 clean, 1 hits (or a failed self-test), 2 nothing to scan.
+Exit status: 0 clean, 1 hits (or a failed self-test), 2 nothing could be
+scanned (a wrong argument, no git checkout, too few files).
 """
 
 import re
@@ -54,9 +62,18 @@ ROOTS = ("src", "rsbs", "games")
 # Fewer files than this means the listing broke, not that the tree shrank.
 FLOOR = 4000
 
-MACRO_NAME = re.compile(r"[A-Z][A-Z0-9_]{2,}$")
+# Function-like macros the game code calls and a dependency defines (spdlog, the C library, libultraship's gbi.h).
+EXTERNAL_MACROS = re.compile(r"(SPDLOG_(TRACE|DEBUG|INFO|WARN|ERROR|CRITICAL)|assert|gs?[SD]P[A-Z]\w*)$")
+DEFINE = re.compile(rb"^[ \t]*#[ \t]*define[ \t]+([A-Za-z_]\w*)\(", re.MULTILINE)
 CALLEE = re.compile(r"([A-Za-z_]\w*)\s*$")
 RAW_STRING = re.compile(r'"([^()\\\s]{0,16})\(')
+PREFIXED_CHAR = re.compile(r"(?<!\w)(L|u|U|u8)$")
+TEXT_DIRECTIVE = re.compile(r"#[ \t]*(error|warning|include|pragma)\b")
+
+
+def defined_macros(data):
+    """The names one file's bytes define as function-like macros."""
+    return {name.decode("ascii") for name in DEFINE.findall(data.replace(b"\r", b"\n"))}
 
 
 def blank(text):
@@ -66,6 +83,7 @@ def blank(text):
     i = 0
     n = len(text)
     line = 1
+    directive = False  # on a line such as #error or #pragma, whose text need not be C
 
     def skip_to(end):
         nonlocal i, line
@@ -74,7 +92,13 @@ def blank(text):
         line += piece.count("\n")
         i = end
 
-    directive = False  # inside a #error, #warning or #include line, whose text is not C
+    def literal_end(quote):
+        """The index after the closing @p quote, or None when the line ends first."""
+        end = i + 1
+        while end < n and text[end] != quote and text[end] != "\n":
+            end += 2 if text[end] == "\\" else 1
+        return end + 1 if end < n and text[end] == quote else None
+
     while i < n:
         c = text[i]
         if c == "\n":
@@ -84,62 +108,66 @@ def blank(text):
             line += 1
             i += 1
         elif text.startswith("//", i):
-            end = i
-            while True:
-                end = text.find("\n", end)
-                if end < 0:
-                    end = n
-                    break
-                if text[end - 1] != "\\":
-                    break
-                end += 1
-            skip_to(end)
+            end = text.find("\n", i)
+            while end > 0 and text[end - 1] == "\\":
+                end = text.find("\n", end + 1)
+            skip_to(n if end < 0 else end)
         elif text.startswith("/*", i):
             end = text.find("*/", i + 2)
             skip_to(n if end < 0 else end + 2)
         elif c == "#":
-            directive = bool(re.match(r"#[ \t]*(error|warning|include|pragma)\b", text[i : i + 40]))
+            directive = directive or TEXT_DIRECTIVE.match(text, i) is not None
             out.append(c)
-            i += 1
-        elif c in "\"'" and directive:
-            out.append(" ")
             i += 1
         elif c == '"' and i > 0 and text[i - 1] == "R" and RAW_STRING.match(text, i):
             delimiter = RAW_STRING.match(text, i).group(1)
             end = text.find(")" + delimiter + '"', i)
             skip_to(n if end < 0 else end + len(delimiter) + 2)
-        elif c == "'" and i > 0 and text[i - 1].isalnum():
-            out.append(" ")  # a digit separator, or an apostrophe in prose
-            i += 1
-        elif c in "\"'":
-            end = i + 1
-            while end < n and text[end] != c and text[end] != "\n":
-                end += 2 if text[end] == "\\" else 1
-            if c == '"' and (end >= n or text[end] == "\n"):
+        elif c == '"':
+            end = literal_end(c)
+            if end is None and not directive:
                 open_strings.append(line)
-                skip_to(min(end, n))
-            else:
-                skip_to(min(end + (1 if end < n and text[end] == c else 0), n))
+                end = text.find("\n", i)
+                end = n if end < 0 else end
+            skip_to(i + 1 if end is None else end)
+        elif c == "'":
+            # After a letter or a digit this is a digit separator, or an apostrophe in prose: not a literal.
+            before = text[max(0, i - 3) : i]
+            separator = before[-1:].isalnum() and not PREFIXED_CHAR.search(before)
+            end = None if separator else literal_end(c)
+            skip_to(i + 1 if end is None else end)
         else:
             out.append(c)
             i += 1
     return "".join(out), open_strings
 
 
-def scan(text):
-    """(line, message) for every hit in one file's text."""
-    text = text.replace("\r\n", "\n")
-    clean, open_strings = blank(text)
-    hits = [(line, "string literal is not closed on its line") for line in open_strings]
+class Conditional:
+    """One open #if: the calls open at it, whether it is an #if 0, and whether an #else was seen."""
+
+    def __init__(self, calls, dead):
+        self.calls = calls
+        self.dead = dead
+        self.has_else = False
+
+
+def scan(text, macros):
+    """(line, message) for every hit in one file's text; @p macros are the function-like macros of the tree."""
+    clean, open_strings = blank(text.replace("\r\n", "\n").replace("\r", "\n"))
+    hits = []
+    dead_lines = set()
     calls = []  # (name, line) of every open parenthesis
-    conditionals = []  # the open parentheses at each enclosing #if
+    conditionals = []
     i = 0
     n = len(clean)
     line = 1
     line_start = True
     while i < n:
         c = clean[i]
+        dead = any(conditional.dead for conditional in conditionals)
         if c == "\n":
+            if dead:
+                dead_lines.add(line)
             line += 1
             line_start = True
             i += 1
@@ -151,55 +179,68 @@ def scan(text):
                 line += 1
                 end = clean.find("\n", end + 1)
             end = n if end < 0 else end
-            match = re.match(r"#\s*([a-z]+)", clean[i:end])
-            name = match.group(1) if match else ""
-            macro = next((call for call in reversed(calls) if MACRO_NAME.match(call[0])), None)
-            if macro is not None:
-                hits.append((first, f"#{name} inside the call of {macro[0]}( opened on line {macro[1]}"))
+            match = re.match(r"#\s*([a-z]+)\s*(.*)", clean[i:end])
+            name, rest = (match.group(1), match.group(2).strip()) if match else ("", "")
+            ours = conditionals[-1] if conditionals and name in ("else", "elif", "endif") else None
+            # An #else of a dead branch belongs to live code when nothing further out is dead.
+            if not any(conditional.dead for conditional in conditionals if conditional is not ours):
+                open_calls = ours.calls if ours is not None and ours.dead else calls
+                macro = next((x for x in reversed(open_calls) if x[0] in macros or EXTERNAL_MACROS.match(x[0])), None)
+                if macro is not None:
+                    hits.append((first, f"#{name} inside the call of {macro[0]}( opened on line {macro[1]}"))
             if name in ("if", "ifdef", "ifndef"):
-                conditionals.append(list(calls))
-            elif name in ("else", "elif") and conditionals:
-                calls = list(conditionals[-1])
-            elif name == "endif" and conditionals:
+                conditionals.append(Conditional(list(calls), name == "if" and rest == "0"))
+            elif ours is not None and name == "endif":
+                if not ours.has_else:
+                    calls = ours.calls
                 conditionals.pop()
+            elif ours is not None:
+                ours.has_else = ours.has_else or name == "else"
+                ours.dead = name == "elif" and rest == "0"
+                calls = list(ours.calls)
             i = end
             continue
         if not c.isspace():
             line_start = False
-        if c == "(":
+        if c == "(" and not dead:
             callee = CALLEE.search(clean, max(0, i - 80), i)
             calls.append((callee.group(1) if callee else "", line))
-        elif c == ")" and calls:
+        elif c == ")" and not dead and calls:
             calls.pop()
         i += 1
+    hits += [(at, "string literal is not closed on its line") for at in open_strings if at not in dead_lines]
     return sorted(hits)
 
 
 def tracked_files(root):
-    listed = subprocess.run(
-        ["git", "-C", str(root), "ls-files", "-z", "--", *ROOTS], capture_output=True, check=True
-    ).stdout.decode("utf-8")
-    return [name for name in listed.split("\0") if name.endswith(SUFFIXES)]
+    """The C and C++ files git tracks under ROOTS, or None when @p root is no checkout."""
+    listed = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--", *ROOTS], capture_output=True)
+    if listed.returncode != 0:
+        print(listed.stderr.decode("utf-8", errors="replace").strip(), file=sys.stderr)
+        return None
+    return [name for name in listed.stdout.decode("utf-8").split("\0") if name.endswith(SUFFIXES)]
 
 
 def run(root, names, floor):
-    if len(names) < floor:
-        print(f"REFUSED: {len(names)} files to scan, want at least {floor}: the listing is broken", file=sys.stderr)
+    if names is None or len(names) < floor:
+        print(f"REFUSED: {len(names or [])} files to scan, want at least {floor}", file=sys.stderr)
         return 2
+    # A file deleted in the work tree and not committed yet is still listed.
+    sources = {name: (root / name).read_bytes() for name in names if (root / name).is_file()}
+    macros = set().union(*(defined_macros(data) for data in sources.values()))
     total = 0
-    for name in names:
-        path = root / name
-        if not path.is_file():
-            continue  # deleted in the work tree and not committed yet
-        for line, message in scan(path.read_bytes().decode("utf-8", errors="replace")):
+    for name, data in sources.items():
+        for line, message in scan(data.decode("utf-8", errors="replace"), macros):
             total += 1
             print(f"{name}:{line}: {message}")
     if total:
         print(f"\n{total} compile trap(s). See the header of {Path(__file__).name} for the fix.", file=sys.stderr)
         return 1
-    print(f"OK: {len(names)} files, no directive inside a macro call and no open string literal.")
+    print(f"OK: {len(sources)} files and {len(macros)} macros, no directive inside a macro call, no open string literal.")
     return 0
 
+
+SELF_TEST_MACROS = {"COND_HOOK", "LOCATION", "MAX", "CHECK_A", "CHECK_B", "COND", "TODO", "WIDE", "HK"}
 
 # (label, source, the lines that must be reported)
 CASES = (
@@ -207,24 +248,32 @@ CASES = (
      'COND_HOOK(A, B, []() {\n    if (x) {\n#ifdef Y\n        f();\n#else\n        g();\n#endif\n    }\n});\n', [3, 5, 7]),
     ("the fix: the conditional in a function above",
      'static int T() {\n#ifdef Y\n    return 1;\n#else\n    return 2;\n#endif\n}\nCOND_HOOK(A, B, []() { f(T()); });\n', []),
-    ("a directive in an ordinary call",
-     "row.PreFunc([](Info& info) {\n#ifdef Y\n    f();\n#endif\n});\n", []),
-    ("a macro call inside an ordinary call",
-     "f(1,\n  MAX(a, b),\n#ifdef Y\n  2,\n#endif\n  3);\n", []),
-    ("an ordinary call inside a macro call",
-     "LOCATION(RC_X, f(a,\n#ifdef Y\n  b,\n#endif\n  c));\n", [2, 4]),
+    ("a directive in an ordinary call", "row.PreFunc([](Info& info) {\n#ifdef Y\n    f();\n#endif\n});\n", []),
+    ("a directive in a call through an alias", 'CMD_REGISTER("give", {\n#ifdef Y\n  { "game" },\n#endif\n});\n', []),
+    ("a directive in a call of an upper-case function", "s = COLOR(\n#ifdef Y\n a\n#else\n b\n#endif\n);\n", []),
+    ("a directive in a display-list macro", "gSPDisplayList(POLY_OPA_DISP++,\n#ifdef Y\n a\n#endif\n);\n", [2, 4]),
+    ("a macro with a short name", "HK(A, []() {\n#ifdef Y\n#endif\n});\n", [2, 3]),
+    ("a macro call inside an ordinary call", "f(1,\n  MAX(a, b),\n#ifdef Y\n  2,\n#endif\n  3);\n", []),
+    ("an ordinary call inside a macro call", "LOCATION(RC_X, f(a,\n#ifdef Y\n  b,\n#endif\n  c));\n", [2, 4]),
     ("two alternative openings of one call",
      "#ifdef Y\nif (CHECK_A(x) && (\n#else\nif (CHECK_B(x) && (\n#endif\n    y)) {\n}\nint z;\n#ifdef Y\nint q;\n#endif\n", []),
+    ("text in an #if 0 block", '#if 0\nTODO(fix "this\n#ifdef Z\n#endif\n#endif\nint x;\n#ifdef Y\nint y;\n#endif\n', []),
+    ("an #if 0 inside a macro call", "COND_HOOK(A,\n#if 0\n  b)\n#else\n  c\n#endif\n);\n#ifdef Y\n#endif\n", [2, 4, 6]),
+    ("the live branch of an #if 0", "#if 0\n#else\nCOND_HOOK(A,\n#ifdef Y\n#endif\n);\n#endif\n", [4, 5]),
     ("a directive named in a comment and in a string",
      'LOCATION(RC_X, // #ifdef Y\n  f("#endif"), /*\n#else\n*/ b);\n', []),
-    ("a macro definition over several lines",
-     "#define COND(a, b) \\\n    f(a, \\\n      b)\nint x;\n", []),
+    ("a macro definition over several lines", "#define COND(a, b) \\\n    f(a, \\\n      b)\nint x;\n", []),
     ("a line break inside a string", 'printf("a %d\n", 1);\n', [1, 2]),
     ("an escaped line end inside a string", 'const char* s = "a \\\nb";\n', []),
     ("a raw string over several lines", 'auto s = R"(a "\nb)";\nauto t = R"x(")" \n)x";\n', []),
     ("a quote as a character, a digit separator, an error line",
      "char c = '\"';\nint n = 1'000;\n#ifdef Y\n#error don't \"do this\n#endif\n", []),
+    ("prefixed character literals",
+     "x = { u'\"', L'\"', u8'\"', U'\"' };\nWIDE(L'\\\\');\nWIDE(L'(');\nWIDE(u8'(');\nint n = 0xFFu'0;\n#ifdef Y\n#endif\n", []),
+    ("a comment opener in a pragma's text",
+     '#pragma message("see /* here")\nCOND_HOOK(A, B, []() {\n#ifdef Y\n#endif\n});\n', [3, 4]),
     ("Windows line ends", 'COND_HOOK(A, B, []() {\r\n#ifdef Y\r\n#endif\r\n});\r\n', [2, 3]),
+    ("old Macintosh line ends", "COND_HOOK(A, B, []() {\r#ifdef Y\r#endif\r});\r", [2, 3]),
 )
 
 
@@ -237,15 +286,19 @@ def self_test():
         print(f"self-test: {label}: {'ok' if ok else 'FAIL'}")
 
     for label, source, want in CASES:
-        got = [line for line, _ in scan(source)]
+        got = [line for line, _ in scan(source, SELF_TEST_MACROS)]
         expect(label if got == want else f"{label} (lines {got}, want {want})", got == want)
+    names = defined_macros(b"#define A(x) x\r\n  #  define b_2(x, y) \\\n y\n#define ALIAS f\n#define PAREN (1)\n// #define\n")
+    expect(f"only macros with parameters are collected ({sorted(names)})", names == {"A", "b_2"})
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
+        (root / "macros.h").write_bytes(b"#define COND_HOOK(a, b, c) f(a, b, c)\n")
         (root / "bad.cpp").write_bytes(CASES[0][1].encode())
         (root / "good.cpp").write_bytes(CASES[1][1].encode())
-        expect("a tree with a hit exits 1", run(root, ["good.cpp", "bad.cpp"], 1) == 1)
-        expect("a clean tree exits 0", run(root, ["good.cpp"], 1) == 0)
-        expect("an empty listing is refused", run(root, [], 1) == 2)
+        expect("a tree with a hit exits 1", run(root, ["macros.h", "good.cpp", "bad.cpp"], 1) == 1)
+        expect("a clean tree exits 0", run(root, ["macros.h", "good.cpp"], 1) == 0)
+        expect("too few files are refused", run(root, ["good.cpp"], 2) == 2)
+        expect("a missing checkout is refused", run(root, None, 1) == 2)
     if failures:
         print(f"self-test FAILED: {failures}", file=sys.stderr)
         return 1
