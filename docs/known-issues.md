@@ -55,8 +55,35 @@ Everything below passed the automated gates. None of it has been checked by a pe
   - With exactly one game's Tycoon's Wallet on (Ocarina of Time's Include Tycoon Wallet, or Majora's Mask's own) the
     pair keeps every wallet (7 instead of 3), and each game's logic counts only its own. With both on, the pair keeps 4
     of the 8, shared and counted by both games' logic. With neither on, under a Plentiful item pool the three wallets
-    stay shared and the Plentiful game's spares are added (4 or 6 in all).
+    stay shared and the Plentiful game's spares are added (4 or 6 in all). No automated test covers these wallet
+    counts with a Plentiful item pool.
   - A build from before this change refuses a file created with the row on.
+- Majora's Mask's Include Tycoon Wallet (issue #1702). Nobody has played a file with it on. Known limits:
+  - In a paired file with Ocarina of Time's Include Tycoon Wallet off, both games' wallet upgrades are all kept in the
+    pools rather than trimmed, and each game's logic counts only its own.
+  - Ocarina of Time's item tracker shows 500 as its wallet's largest size until the shared wallet reaches the
+    Tycoon's Wallet; Majora's Mask's shows 999 from the start.
+- Majora's Mask's Transformation Mask Hints (issue #1754). Nobody has read the sign in a running game; a test runs
+  its text over test records. A mask placed in Ocarina of Time is still named by its Ocarina of Time area after you
+  have collected it, where a mask placed in Majora's Mask reads "Link's pocket".
+- Majora's Mask's Better Owl Warp Menu (issue #1754). Nobody has used it in a running game. Its tests move the cursor
+  without a running game; they do not cover the pause menu's map with Pause Owl Warp or its page-turn arrows.
+- Disable Kokiri Fade (issue #1753), carried over from Ship of Harkinian. Nobody has checked the fades in a running
+  game, and no test covers Saria. Two limits:
+  - Lowering Increase Actor Draw Distance to 1x hides the row and turns it off, but the Kokiri children, Mido and
+    Saria keep not fading until you restart the game or apply an Enhancements preset.
+  - Ticking it while Mido or Saria has faded out shows them again, but they cannot be targeted until it is turned off.
+- Hide quests in File Select (issue #1747), carried over from Ship of Harkinian. Nobody has used the quest menu with
+  quests hidden, and no test drives the skip to the one quest left visible. A custom preset saved by an older version
+  and applied without its Randomizer section still names More Info and Enable Passage of Time by their old keys, so
+  applying it does not set those two.
+- Ocarina of Time's save states on Ship of Harkinian's newer code (issue #1752). A test saves and restores part of the
+  data directly; no test makes or loads a state with F5 and F7 in a running game.
+- First-person custom equipment (issue #1750). It can only be seen with a mod pack that has those models, and no test
+  loads one.
+- Ivan the Fairy's actor (issue #1751), carried over from Ship of Harkinian. Until Ivan has appeared once since the
+  game started, his actor is not in the game's actor list. If the Actor Viewer's spawn panel is used before then, it
+  shows a plain params field for Ivan instead of his Controller Port choice until the game is restarted.
 - Shorter grass check names (issue #1746). An Ocarina of Time spoiler log written by an older version no longer loads
   (the Plandomizer shows "Invalid Spoiler Log Format"), and a saved hint that names a renamed check loads disabled.
   Both were accepted with the change. Tests check the names; nobody has loaded an old spoiler log or save in a running
