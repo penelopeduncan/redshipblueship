@@ -564,6 +564,8 @@ static std::string FoldSettingsString(const std::shared_ptr<Rando::Context>& ctx
                         // SoH e86e0ff69's Voidout Collection, likewise: its off state is folded into the
                         // location rules it changes, not into the string.
                         // SoH eca767dcb's GTG MQ lava room, likewise.
+                        // SoH c76d17552's Dodongo's Cavern Alcove GS and SoH 178471bf2's Gerudo Valley
+                        // bridge with only the Hookshot, likewise.
                         if ((trickOption->GetKey() == RT_HW_BUNNY_CROSSING &&
                              ctx->GetTrickOption(RT_HW_BUNNY_CROSSING).Get() == 0) ||
                             (trickOption->GetKey() == RT_WATER_HIGH_EMBLEM_JUMP &&
@@ -573,7 +575,11 @@ static std::string FoldSettingsString(const std::shared_ptr<Rando::Context>& ctx
                             (trickOption->GetKey() == RT_VOIDOUT_COLLECTION &&
                              ctx->GetTrickOption(RT_VOIDOUT_COLLECTION).Get() == 0) ||
                             (trickOption->GetKey() == RT_GTG_MQ_LAVA_ROOM &&
-                             ctx->GetTrickOption(RT_GTG_MQ_LAVA_ROOM).Get() == 0)) {
+                             ctx->GetTrickOption(RT_GTG_MQ_LAVA_ROOM).Get() == 0) ||
+                            (trickOption->GetKey() == RT_DC_ALCOVE_GS &&
+                             ctx->GetTrickOption(RT_DC_ALCOVE_GS).Get() == 0) ||
+                            (trickOption->GetKey() == RT_GV_HOOKSHOT_BRIDGE &&
+                             ctx->GetTrickOption(RT_GV_HOOKSHOT_BRIDGE).Get() == 0)) {
                             continue;
                         }
                         settingsStr += option->GetOptionText(ctx->GetTrickOption(trickOption->GetKey()).Get());

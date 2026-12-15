@@ -158,7 +158,6 @@
 				"description": [
 					"Slightly extends the range of projectiles such as Hookshot, Bow or Slingshot. Also allows clipping ",
 					"projectile past collision. Used for:\n",
-					"- Crossing Gerudo Valley with Hookshot\n",
 					"- Retrieving DMT Gold Skulltula beside bomb flower\n",
 					"- Hitting switch through wall in Spirit Temple's big mirror room with Bow, Slingshot, or Hookshot\n",
 					"- Hitting switch through wall in Spirit Trial with Bow or Slingshot\n",
@@ -490,6 +489,10 @@
 			"dc_vines_gs": {
 				"name": "Dodongo's Cavern Vines GS from Below with Longshot",
 				"description": "The vines upon which this Skulltula rests are one-sided collision. You can use the Longshot to get it from below, by shooting it through the vines, bypassing the need to lower the staircase."
+			},
+			"dc_alcove_gs": {
+				"name": "Dodongo's Cavern Alcove GS from Below with Longshot",
+				"description": "The floor blocking Skulltula from below are one-sided collision. You can use the Longshot to get it from below with a precise angle, bypassing the need to lower the staircase."
 			},
 			"dc_stairs_with_bow": {
 				"name": "Dodongo's Cavern Stairs with Bow",

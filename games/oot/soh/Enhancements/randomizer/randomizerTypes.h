@@ -5420,6 +5420,12 @@ typedef enum {
     // [RSBS #1647] SoH eca767dcb's Gerudo Training Ground MQ lava room without fire (upstream sits it
     // after RT_GTG_MQ_WITHOUT_HOOKSHOT), appended: trick options are saved by index.
     RT_GTG_MQ_LAVA_ROOM,
+    // [RSBS] SoH c76d17552's Dodongo's Cavern Alcove GS from below with the Longshot (upstream sits it
+    // after RT_DC_VINES_GS), appended: trick options are saved by index.
+    RT_DC_ALCOVE_GS,
+    // [RSBS] SoH 178471bf2's Gerudo Valley bridge with only the Hookshot (upstream sits it among the
+    // Gerudo Valley tricks), appended: trick options are saved by index.
+    RT_GV_HOOKSHOT_BRIDGE,
     RT_MAX
 } RandomizerTrick;
 

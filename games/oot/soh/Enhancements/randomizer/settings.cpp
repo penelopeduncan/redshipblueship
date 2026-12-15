@@ -1687,7 +1687,6 @@ void Settings::CreateOptions() {
     OPT_TRICK(RT_ITEM_EXTENSION, RCQUEST_BOTH, RA_NONE, { Tricks::Tag::INTERMEDIATE }, "Item Extension", "HSExt",
               "Slightly extends the range of projectiles such as Hookshot, Bow or Slingshot. Also allows clipping "
               "projectile past collision. Used for:\n"
-              "- Crossing Gerudo Valley with Hookshot\n"
               "- Retrieving DMT Gold Skulltula beside bomb flower\n"
               "- Hitting switch through wall in Spirit Temple's big mirror room with Bow, Slingshot, or Hookshot\n"
               "- Hitting switch through wall in Spirit Trial with Bow or Slingshot\n"
@@ -1900,6 +1899,11 @@ void Settings::CreateOptions() {
     OPT_TRICK(RT_GV_CHILD_CUCCO_JUMP, RCQUEST_BOTH, RA_GERUDO_VALLEY, { Tricks::Tag::INTERMEDIATE },
               "Gerudo Valley Jump Fence with Cucco", "GVCUC",
               "Using cucco as child, it's possible to jumpslash over the gate.");
+    // [RSBS] SoH 178471bf2 (GV part only); the enum value is appended (randomizerTypes.h), the menu row is here.
+    OPT_TRICK(RT_GV_HOOKSHOT_BRIDGE, RCQUEST_BOTH, RA_GERUDO_VALLEY, { Tricks::Tag::ADVANCED },
+              "Gerudo Valley Bridge with only Hookshot", "GVHSBrg",
+              "Using Hookshot Extension and a precise setup, you can cross the broken bridge in Gerudo Valley with "
+              "only a Hookshot.");
     OPT_TRICK(RT_PASS_GUARDS_WITH_NOTHING, RCQUEST_BOTH, RA_GERUDO_FORTRESS, { Tricks::Tag::NOVICE },
               "Sneak Past Moving Gerudo Guards with No Items", "Guards",
               "The logic normally guarantees Bow or Hookshot to stun them from a distance,"
@@ -1977,6 +1981,11 @@ void Settings::CreateOptions() {
               "Dodongo\'s Cavern Vines GS from Below with Longshot", "DCGSLS",
               "The vines upon which this Skulltula rests are one-sided collision. You can use the Longshot to get it "
               "from below, by shooting it through the vines, bypassing the need to lower the staircase.");
+    // [RSBS] SoH c76d17552; the enum value is appended (randomizerTypes.h), the menu row is here.
+    OPT_TRICK(RT_DC_ALCOVE_GS, RCQUEST_VANILLA, RA_DODONGOS_CAVERN, { Tricks::Tag::INTERMEDIATE },
+              "Dodongo\'s Cavern Alcove GS from Below with Longshot", "DCAGSLS",
+              "The floor blocking Skulltula from below are one-sided collision. You can use the Longshot to get it "
+              "from below with a precise angle, bypassing the need to lower the staircase.");
     OPT_TRICK(RT_DC_STAIRS_WITH_BOW, RCQUEST_VANILLA, RA_DODONGOS_CAVERN, { Tricks::Tag::NOVICE },
               "Dodongo\'s Cavern Stairs with Bow", "DCStaBow",
               "The Bow can be used to knock down the stairs with two well-timed shots.");
