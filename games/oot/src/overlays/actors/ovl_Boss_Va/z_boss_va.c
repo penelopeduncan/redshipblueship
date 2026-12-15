@@ -16,6 +16,7 @@
 #include "soh/OTRGlobals.h"
 #include "soh/frame_interpolation.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
+#include "soh/Enhancements/savestate_serialize.h"
 
 #define FLAGS                                                                                 \
     (ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_HOSTILE | ACTOR_FLAG_UPDATE_CULLING_DISABLED | \
@@ -402,6 +403,21 @@ u8 sPhase3StopMoving;
 Vec3s sZapperRot;
 u16 sPhase2Timer;
 s8 sPhase4HP;
+
+#define BOSS_VA_SHIP_SAVESTATE_FIELDS(F) \
+    F(sKillBari)                         \
+    F(sBodyBari)                         \
+    F(sCsCamera)                         \
+    F(sVaEffects)                        \
+    F(sBodyState)                        \
+    F(sFightPhase)                       \
+    F(sCsState)                          \
+    F(sDoorState)                        \
+    F(sPhase3StopMoving)                 \
+    F(sZapperRot)                        \
+    F(sPhase2Timer)                      \
+    F(sPhase4HP)
+SHIP_SAVESTATE_DEFINE(BossVa, BOSS_VA_SHIP_SAVESTATE_FIELDS)
 
 void BossVa_SetupAction(BossVa* this, BossVaActionFunc func) {
     this->actionFunc = func;
