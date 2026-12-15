@@ -38,6 +38,8 @@ ConfigVersion10Updater::ConfigVersion10Updater() : ConfigVersionUpdater(10) {
 }
 ConfigVersion11Updater::ConfigVersion11Updater() : ConfigVersionUpdater(11) {
 }
+ConfigVersion12Updater::ConfigVersion12Updater() : ConfigVersionUpdater(12) {
+}
 
 void ConfigVersion1Updater::Update(Ship::Config* conf) {
     if (conf->GetInt("Window.Width", 640) == 640) {
@@ -324,15 +326,28 @@ void ConfigVersion11Updater::Update(Ship::Config* conf) {
     CVarClear("gRandoSettings.KakarikoGate");
 }
 
+// ============================================================================
+// Version 12 — #1907 (upstream PR 7093): File Select key moves
+// ============================================================================
+
+void ConfigVersion12Updater::Update(Ship::Config* conf) {
+    for (Migration migration : version12Migrations) {
+        if (migration.action == MigrationAction::Rename) {
+            CVarCopy(migration.from.c_str(), migration.to.value().c_str());
+        }
+        CVarClear(migration.from.c_str());
+    }
+}
+
 // v4+ also run on dropped configs and presets
 static const auto& GetVersionUpdaters() {
-    static const std::array<std::shared_ptr<Ship::ConfigVersionUpdater>, 11> updaters = {
-        std::make_shared<ConfigVersion1Updater>(), std::make_shared<ConfigVersion2Updater>(),
-        std::make_shared<ConfigVersion3Updater>(), std::make_shared<ConfigVersion4Updater>(),
-        std::make_shared<ConfigVersion5Updater>(), std::make_shared<ConfigVersion6Updater>(),
-        std::make_shared<ConfigVersion7Updater>(), std::make_shared<ConfigVersion8Updater>(),
-        std::make_shared<ConfigVersion9Updater>(), std::make_shared<ConfigVersion10Updater>(),
-        std::make_shared<ConfigVersion11Updater>(),
+    static const std::array<std::shared_ptr<Ship::ConfigVersionUpdater>, 12> updaters = {
+        std::make_shared<ConfigVersion1Updater>(),  std::make_shared<ConfigVersion2Updater>(),
+        std::make_shared<ConfigVersion3Updater>(),  std::make_shared<ConfigVersion4Updater>(),
+        std::make_shared<ConfigVersion5Updater>(),  std::make_shared<ConfigVersion6Updater>(),
+        std::make_shared<ConfigVersion7Updater>(),  std::make_shared<ConfigVersion8Updater>(),
+        std::make_shared<ConfigVersion9Updater>(),  std::make_shared<ConfigVersion10Updater>(),
+        std::make_shared<ConfigVersion11Updater>(), std::make_shared<ConfigVersion12Updater>(),
     };
     return updaters;
 }
