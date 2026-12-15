@@ -588,16 +588,28 @@ oJson Hint::toJSON() {
             }
         }
         if (areas.size() == 1) {
+#ifdef RSBS_SINGLE_EXECUTABLE
+            // #1749 (SoH 5a8c6d036): area names are written in English in every language, so a French
+            // spoiler never writes the hideout under Gerudo's Fortress's old French name (Context::InitStaticData).
+            log["area"] = StaticData::hintTextTable[StaticData::areaNames[areas[0]]].GetClear().GetEnglish(MF_CLEAN);
+#else
             log["area"] =
                 StaticData::hintTextTable[StaticData::areaNames[areas[0]]].GetClear().GetForCurrentLanguage(MF_CLEAN);
+#endif
         } else if (areas.size() > 0 && !(StaticData::staticHintInfoMap.contains(ownKey) &&
                                          StaticData::staticHintInfoMap[ownKey].targetChecks.size() > 0)) {
             // If we got locations from defaults, areas are derived from them and don't need logging
             std::vector<std::string> areaStrings = {};
             for (size_t c = 0; c < areas.size(); c++) {
+#ifdef RSBS_SINGLE_EXECUTABLE
+                // #1749: in English, as "area" above.
+                areaStrings.push_back(
+                    StaticData::hintTextTable[StaticData::areaNames[areas[c]]].GetClear().GetEnglish(MF_CLEAN));
+#else
                 areaStrings.push_back(
                     StaticData::hintTextTable[StaticData::areaNames[areas[c]]].GetClear().GetForCurrentLanguage(
                         MF_CLEAN));
+#endif
             }
             log["areas"] = areaStrings;
         }

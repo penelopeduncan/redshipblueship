@@ -1018,10 +1018,20 @@ void SaveManager::SaveRandomizer(const SaveContext& saveContext, int sectionID, 
 
                 std::vector<RandomizerArea> areas = hint->GetHintedAreas();
                 SaveManager::Instance->SaveArray("areas", areas.size(), [&](size_t i) {
+#ifdef RSBS_SINGLE_EXECUTABLE
+                    // #1749 (SoH 5a8c6d036): in English, whatever the language, so a French save
+                    // never writes the hideout under Gerudo's Fortress's old French name
+                    // (Context::InitStaticData's legacy alias).
+                    SaveManager::Instance->SaveData(
+                        "",
+                        Rando::StaticData::hintTextTable[Rando::StaticData::areaNames[areas[i]]].GetClear().GetEnglish(
+                            MF_CLEAN));
+#else
                     SaveManager::Instance->SaveData(
                         "", Rando::StaticData::hintTextTable[Rando::StaticData::areaNames[areas[i]]]
                                 .GetClear()
                                 .GetForCurrentLanguage(MF_CLEAN));
+#endif
                 });
 
 #ifdef RSBS_SINGLE_EXECUTABLE

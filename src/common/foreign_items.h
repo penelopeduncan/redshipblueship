@@ -1965,8 +1965,35 @@ int Combo_ComboSettingsHashGeneratorVersionEx2(const ComboSettingsRecord* rec, c
  *     draws one). The Standard, Advanced and Hell Mode presets set both, so
  *     their worlds move. DEFAULT worlds (Bombchu Bag None) and every golden do
  *     not.
+ *     Also on 8 (the same unreleased window, lane w8-default, #1749 and #1746):
+ *     Ship of Harkinian efc4086c6 (upstream PR 6445), 490e13616's item pool
+ *     hunk, 5a8c6d036 (upstream PR 7025) and ca38dba19, with the hint texts of
+ *     719bb87ed, 1a46d2ec9 and 69ef35d25. Ocarina of Time's item pool no longer
+ *     rolls for ice traps at Ice Trap Percent 0, which drew one random number
+ *     per junk item and could add nothing, so every world with the default Ice
+ *     Trap Percent whose pool leaves room for junk (any pool setting) moves from
+ *     the junk picks on; the Thieves' Hideout is its own hint area (appended as
+ *     COMBO_AREA_OOT_THIEVES_HIDEOUT), which moves hint areas and hint draws;
+ *     and item hints, merchants and Skulltula rewards name an item by its hint
+ *     text at the seed's Hint Clarity, which moves hint text, and at Ambiguous
+ *     or Obscure the hint draws too. DEFAULT worlds move. The Visible
+ *     Collision rules move only worlds with that trick on and a Master Quest
+ *     Fire or Shadow Temple. A file made by a released generator (7 or earlier)
+ *     keeps its hint areas and item hint wording: RSBS_GENERATOR_W8_DEFAULT_TEXT
+ *     and Combo_ResidentWorldIsW8DefaultText below.
  */
 #define RSBS_GENERATOR_VERSION 8u
+
+/**
+ * The first generator whose worlds name the Thieves' Hideout as its own hint area
+ * and name hinted items by their hint text at the seed's Hint Clarity (lane
+ * w8-default; Ship of Harkinian 5a8c6d036 and ca38dba19). A file whose frozen
+ * fingerprint was stamped by an older generator was made by a released build
+ * (v0.5.3-alpha shipped generator 7) and keeps what it said: the hideout's checks
+ * stay in Gerudo's Fortress and item hints keep their item names. Retire the
+ * legacy paths once no generator-7 file is supported.
+ */
+#define RSBS_GENERATOR_W8_DEFAULT_TEXT 8u
 
 /**
  * The fingerprint formula at an explicit generator version:
@@ -2000,6 +2027,26 @@ int Combo_ComboSettingsHashGeneratorVersion(const ComboSettingsRecord* rec, uint
  * rules (#976), as the stamp does.
  */
 uint32_t Combo_ComboSettingsWorldHash(void);
+
+/**
+ * The generator version that stamped the RESIDENT world's fingerprint: the
+ * version whose formula reproduces gComboCtx.comboSettingsHash over the resident
+ * record, both item-rule words and both half-digests
+ * (Combo_ComboSettingsHashGeneratorVersionEx2). RSBS_GENERATOR_VERSION when no
+ * world is resident (the record not frozen, or no fingerprint stamped), which is
+ * what a creation in progress before its freeze, and every ROM-free caller,
+ * reads; also RSBS_GENERATOR_VERSION when no version reproduces the stamp (such
+ * a file is refused at load). A creation freezes and stamps at this build's
+ * version before its fill and its hints (playthrough.cpp), so generation reads
+ * this build's version.
+ */
+int Combo_ResidentGeneratorVersion(void);
+
+/** Combo_ResidentGeneratorVersion() >= RSBS_GENERATOR_W8_DEFAULT_TEXT: whether
+ *  the resident world names the Thieves' Hideout as its own hint area and names
+ *  hinted items by their hint text at its clarity (lane w8-default). false only
+ *  for a file a released generator (7 or earlier) made. */
+bool Combo_ResidentWorldIsW8DefaultText(void);
 
 /**
  * Freeze @p rec into gComboCtx as this world's combo identity, then compute and

@@ -29,7 +29,9 @@
 
 #include "../combo_area.h"
 #include "../combo_tracker_view.h" // OoT_TrackerAdapter_Register: OoT's check status (H3c)
+#include "../combo_woth.h"         // Combo_WothRecord_*: a released file's Way of the Hero record (#1749)
 #include "../crossing_store.h"     // Combo_Crossings_Replace: an MM item hosted in OoT (H3c)
+#include "../foreign_items.h"      // Combo_ResidentGeneratorVersion: a released file's generator (#1749)
 #include "../game.h"
 #include "../shared_resources.h" // Combo_SharedFamilyArmedBitOf: the frozen shared rules (#1839)
 #include "../test_runner.h"
@@ -48,6 +50,11 @@ int MM_HintArea_TestCheckRow(uint16_t id, int* outIsEnemyDrop);
 int MM_HintArea_TestCheckIdMax(void);
 int OoT_HintArea_TestInitStaticData(void);
 void OoT_HintArea_TestAreaRange(int* outFirst, int* outLast);
+// #1749: every RandomizerArea of the OoT half, the appended Thieves' Hideout included (HintAreaOoT.cpp)
+int OoT_HintArea_TestAreaCount(void);
+int OoT_HintArea_TestAreaAt(int i);
+// #1749: an MM stone's area words for an OoT area (HintAreaSingleExe.cpp ReplaceAreaText)
+int MM_HintArea_TestOoTAreaText(uint8_t ootArea, const char* tmpl, const char* key, char* out, int cap);
 void OoT_HintArea_TestArea(int ra, uint8_t* outArea, char* outEnglish, int cap);
 void OoT_HintArea_TestSpecials(uint8_t* outNone, uint8_t* outPocket, uint8_t* outTermina);
 // #575 H2: MM's gossip stone (games/mm/2s2h/Rando/ActorBehavior/EnGs.cpp's bridge block)
@@ -117,6 +124,105 @@ std::string CaForeignInclude(const std::string& text, const std::set<std::string
     return "";
 }
 
+/**
+ * Section 3b of ComboAreaVocabulary (#1749, SoH 5a8c6d036): the Thieves' Hideout is the OoT half's last area,
+ * named as OoT names it, read by MM with OoTMM's "in", and a file a released generator (7 or earlier) made keeps
+ * the hideout's checks in Gerudo's Fortress, as its frozen records hold them. Restores gComboCtx whole.
+ */
+TestResult CaThievesHideoutLegs(void) {
+    const ComboArea hideout = { (uint8_t)GAME_OOT, (uint8_t)COMBO_AREA_OOT_THIEVES_HIDEOUT };
+    const ComboArea fortress = { (uint8_t)GAME_OOT, (uint8_t)COMBO_AREA_OOT_GERUDO_FORTRESS };
+    // Appended: the last value of the half, so every area a released file stored keeps its number.
+    CA_ASSERT(COMBO_AREA_OOT_THIEVES_HIDEOUT == 36 && COMBO_AREA_OOT_END == 37 && COMBO_AREA_OOT_GERUDO_FORTRESS == 7 &&
+              COMBO_AREA_OOT_GANONS_CASTLE == 35);
+    CA_ASSERT(Combo_Area_Name(hideout) != nullptr && strcmp(Combo_Area_Name(hideout), "the Thieves' Hideout") == 0);
+    CA_ASSERT(strcmp(Combo_Area_Name(fortress), "Gerudo's Fortress") == 0);
+    CA_ASSERT(Combo_Area_Prepos(hideout) == nullptr);
+    CA_ASSERT(!Combo_Area_IsDungeon(hideout));
+    ComboArea back = { 0, 0 };
+    CA_ASSERT(Combo_Area_FromName((uint8_t)GAME_OOT, "the Thieves' Hideout", &back) && back.area == hideout.area);
+
+    // MM's stones say "in the Thieves' Hideout" (OoTMM text.c: "in", "the Thieve's Hideout"); a missing
+    // kOoTAreaPrepos entry reads as no preposition ("the Thieves' Hideout" alone), and Gerudo's Fortress keeps
+    // its "around".
+    char said[256] = { 0 };
+    CA_ASSERT(MM_HintArea_TestOoTAreaText(hideout.area, "found {{prepos}} {{area}}.", "{{area}}", said,
+                                          (int)sizeof(said)) > 0);
+    if (strcmp(said, "found in the Thieves' Hideout.") != 0) {
+        printf("[TEST] FAIL: an MM stone names the hideout \"%s\"\n", said);
+        return TEST_FAIL;
+    }
+    CA_ASSERT(MM_HintArea_TestOoTAreaText(fortress.area, "found {{prepos}} {{area}}.", "{{area}}", said,
+                                          (int)sizeof(said)) > 0);
+    CA_ASSERT(strcmp(said, "found around Gerudo's Fortress.") == 0);
+
+    // The OoT half's last pair is the hideout's RandomizerArea, named in OoT's own text.
+    const int hideoutRa = OoT_HintArea_TestAreaAt(OoT_HintArea_TestAreaCount() - 1);
+    uint8_t mapped = 0;
+    char english[128] = { 0 };
+    OoT_HintArea_TestArea(hideoutRa, &mapped, english, (int)sizeof(english));
+    CA_ASSERT(mapped == hideout.area && strcmp(english, "the Thieves' Hideout") == 0);
+
+    // A Way of the Hero record as a released build (layout revision 5) wrote it: Gerudo's Fortress (bit 7) on
+    // the path. It reads as it did: the fortress, not the hideout.
+    ComboWothRecord old;
+    memset(&old, 0, sizeof(old));
+    old.oot[0] = (uint8_t)(0x01u | 0x80u); // the PRESENT tag and bit 7
+    CA_ASSERT(Combo_WothRecord_Present(&old));
+    CA_ASSERT(Combo_WothRecord_Has(&old, fortress) && !Combo_WothRecord_Has(&old, hideout));
+    CA_ASSERT(Combo_WothRecord_Count(&old, (uint8_t)GAME_OOT) == 1);
+    // A new record holds the hideout's bit 36 (byte 4, bit 4) inside the same five bytes.
+    ComboWothRecord fresh;
+    Combo_WothRecord_Clear(&fresh);
+    Combo_WothRecord_MarkPresent(&fresh);
+    CA_ASSERT(Combo_WothRecord_Add(&fresh, hideout) && Combo_WothRecord_Has(&fresh, hideout) && fresh.oot[4] == 0x10u &&
+              !Combo_WothRecord_Has(&fresh, fortress));
+
+    // THE VINTAGE GATE. A frozen world stamped by generator 7 (a released build's file) maps the hideout to
+    // Gerudo's Fortress; the same world stamped by this build's generator maps it to the hideout; no world
+    // resident reads as this build's generator. Fails when OoTComboAreaOf's gate is removed (the stamp-7 leg
+    // then names the hideout) or always taken (the stamp-8 leg then names the fortress).
+    static ComboContext sCaSavedCtx;
+    sCaSavedCtx = gComboCtx;
+    bool gateOk = true;
+    {
+        memset(&gComboCtx.comboSettings, 0, sizeof(gComboCtx.comboSettings));
+        gComboCtx.comboSettingsHash = 0;
+        gateOk = gateOk && Combo_ResidentGeneratorVersion() == (int)RSBS_GENERATOR_VERSION &&
+                 Combo_ResidentWorldIsW8DefaultText();
+        ComboSettingsRecord rec;
+        Combo_ComboSettingsDefaults(&rec);
+        (void)Combo_FreezeComboSettingsEx2(&rec, NULL, 0u);
+        const uint32_t rules2 = Combo_ComboItemRules2Word(&gComboCtx.comboItemRules2);
+        gComboCtx.comboSettingsHash = Combo_ComputeComboSettingsHashForGeneratorEx2(
+            &gComboCtx.comboSettings, &gComboCtx.comboItemRules, rules2, gComboCtx.sharedRandoSettingsHash,
+            gComboCtx.mmProfileDigest, 7u);
+        const int legacyVersion = Combo_ResidentGeneratorVersion();
+        uint8_t legacyArea = 0;
+        OoT_HintArea_TestArea(hideoutRa, &legacyArea, english, (int)sizeof(english));
+        gComboCtx.comboSettingsHash = Combo_ComputeComboSettingsHashForGeneratorEx2(
+            &gComboCtx.comboSettings, &gComboCtx.comboItemRules, rules2, gComboCtx.sharedRandoSettingsHash,
+            gComboCtx.mmProfileDigest, RSBS_GENERATOR_W8_DEFAULT_TEXT);
+        const int newVersion = Combo_ResidentGeneratorVersion();
+        uint8_t newArea = 0;
+        OoT_HintArea_TestArea(hideoutRa, &newArea, english, (int)sizeof(english));
+        uint8_t fortressArea = 0;
+        OoT_HintArea_TestArea(OoT_HintArea_TestAreaAt((int)COMBO_AREA_OOT_GERUDO_FORTRESS - 1), &fortressArea, english,
+                              (int)sizeof(english));
+        printf("[TEST]   #1749 vintage gate: stamp 7 reads generator %d, hideout area %u; stamp %u reads %d, area %u\n",
+               legacyVersion, (unsigned)legacyArea, (unsigned)RSBS_GENERATOR_W8_DEFAULT_TEXT, newVersion,
+               (unsigned)newArea);
+        gateOk = gateOk && legacyVersion == 7 && legacyArea == fortress.area &&
+                 newVersion == (int)RSBS_GENERATOR_W8_DEFAULT_TEXT && newArea == hideout.area &&
+                 fortressArea == fortress.area;
+    }
+    gComboCtx = sCaSavedCtx;
+    CA_ASSERT(gateOk);
+    printf("[TEST]   #1749: the Thieves' Hideout is OoT area 36, \"in\" on MM's stones; a released file keeps "
+           "Gerudo's Fortress\n");
+    return TEST_PASS;
+}
+
 } // namespace
 
 TestResult Test_ComboAreaVocabulary(void) {
@@ -124,7 +230,8 @@ TestResult Test_ComboAreaVocabulary(void) {
 
     // ---- 1. Names: unique per half, FromName inverts Name, no cross-half collision.
     const uint8_t games[2] = { (uint8_t)GAME_OOT, (uint8_t)GAME_MM };
-    CA_ASSERT(Combo_Area_Count((uint8_t)GAME_OOT) == 35);
+    // #1749: 36, the Thieves' Hideout appended last (35 before SoH 5a8c6d036).
+    CA_ASSERT(Combo_Area_Count((uint8_t)GAME_OOT) == 36);
     CA_ASSERT(Combo_Area_Count((uint8_t)GAME_MM) == 46);
     CA_ASSERT(Combo_Area_Count((uint8_t)GAME_NONE) == 0);
     std::set<std::string> namesByGame[2];
@@ -223,12 +330,12 @@ TestResult Test_ComboAreaVocabulary(void) {
     // ---- 3. OoT: RandomizerArea -> the OoT half, named in OoT's own English text.
     CA_ASSERT(Combo_Area_HasAdapter((uint8_t)GAME_OOT));
     CA_ASSERT(OoT_HintArea_TestInitStaticData() == 0);
-    int first = 0;
-    int last = 0;
-    OoT_HintArea_TestAreaRange(&first, &last);
-    CA_ASSERT(last - first + 1 == Combo_Area_Count((uint8_t)GAME_OOT));
+    // #1749: every mapped RandomizerArea (the pair list), not a range: the appended hideout sits after RA_TERMINA.
+    CA_ASSERT(OoT_HintArea_TestAreaCount() == Combo_Area_Count((uint8_t)GAME_OOT));
     std::set<int> ootAreasSeen;
-    for (int ra = first; ra <= last; ra++) {
+    for (int i = 0; i < OoT_HintArea_TestAreaCount(); i++) {
+        const int ra = OoT_HintArea_TestAreaAt(i);
+        CA_ASSERT(ra > 0);
         uint8_t area = 0;
         char english[128] = { 0 };
         OoT_HintArea_TestArea(ra, &area, english, (int)sizeof(english));
@@ -250,6 +357,11 @@ TestResult Test_ComboAreaVocabulary(void) {
     CA_ASSERT(raTermina == COMBO_AREA_NONE);
     printf("[TEST]   OoT: %zu RandomizerAreas map to distinct OoT areas named in OoT's own English text\n",
            ootAreasSeen.size());
+
+    // ---- 3b. #1749 (SoH 5a8c6d036): the Thieves' Hideout, appended, and what a released file keeps.
+    if (CaThievesHideoutLegs() != TEST_PASS) {
+        return TEST_FAIL;
+    }
 
     // ---- 4. Source scans.
     std::string staticData;
@@ -646,12 +758,11 @@ void H3cSharedPairLegs(const SharedItem& goronMask, const SharedItem& zoraMask, 
     memset(&gComboCtx.comboSharedHosts, 0, sizeof(gComboCtx.comboSharedHosts));
 }
 
-/** The RandomizerArea whose OoT-half area is `area`, or -1. */
+/** The RandomizerArea whose OoT-half area is `area`, or -1 (every mapped area, the appended hideout
+ *  included, #1749). */
 int H3cOoTRandomizerArea(uint8_t area) {
-    int first = 0;
-    int last = 0;
-    OoT_HintArea_TestAreaRange(&first, &last);
-    for (int ra = first; ra <= last; ra++) {
+    for (int i = 0; i < OoT_HintArea_TestAreaCount(); i++) {
+        const int ra = OoT_HintArea_TestAreaAt(i);
         uint8_t mapped = 0;
         char english[128] = { 0 };
         OoT_HintArea_TestArea(ra, &mapped, english, (int)sizeof(english));

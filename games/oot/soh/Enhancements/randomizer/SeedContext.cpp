@@ -67,6 +67,14 @@ void Context::InitStaticData() {
     StaticData::hintNameToEnum = StaticData::PopulateTranslationMap(StaticData::hintNames);
     StaticData::hintTypeNameToEnum = StaticData::PopulateTranslationMap(StaticData::hintTypeNames);
     StaticData::areaNameToEnum = StaticData::PopulateTranslationMap(StaticData::areaNames);
+#ifdef RSBS_SINGLE_EXECUTABLE
+    // #1749 (SoH 5a8c6d036, upstream PR 7025): Gerudo's Fortress's French name became "la Forteresse Gerudo"
+    // and its old one, "le Repaire des Voleurs", is now the Thieves' Hideout's. A save or spoiler written before
+    // that change in French holds the fortress under the old name; from that change on every writer writes area
+    // names in English (Hint::toJSON, SaveManager), so that French name read back can only be the fortress.
+    // Upstream writes the current language and has no such alias.
+    StaticData::areaNameToEnum["le Repaire des Voleurs"] = RA_GERUDO_FORTRESS;
+#endif
     StaticData::InitLocationTable();
 }
 

@@ -947,6 +947,17 @@ struct FoolishCheckResult {
     int foolishHints = 0;
 };
 
+// HintAreaOoT.cpp (#1169 XW7): RandomizerArea `ra` in the OoT half of the shared vocabulary.
+extern "C" uint8_t OoT_HintArea_ComboAreaOfRandomizerArea(int ra);
+
+/** (P7, P8) #1749: whether `ra` is one of OoT's own hint areas (one the OoT half of the shared vocabulary maps):
+ *  RA_KOKIRI_FOREST..RA_GANONS_CASTLE and the appended RA_THIEVES_HIDEOUT; never RA_NONE, Link's Pocket or the
+ *  Termina slot. A range test would miss the appended area. */
+static bool P7IsOoTHintArea(int ra) {
+    return ra > (int)RA_LINKS_POCKET && ra < (int)RA_MAX &&
+           OoT_HintArea_ComboAreaOfRandomizerArea(ra) != (uint8_t)COMBO_AREA_NONE;
+}
+
 /** (P7) Is the item at `rc` IMPORTANT to the foolish rule? See (P7) above. */
 static bool P7HoldsImportant(const std::shared_ptr<Rando::Context>& ctx, RandomizerCheck rc) {
     Rando::ItemLocation* il = ctx->GetItemLocation(rc);
@@ -970,7 +981,10 @@ static FoolishCheckResult CheckPairedFoolish(const std::shared_ptr<Rando::Contex
         }
     }
     std::vector<bool> foolish(RA_MAX, false);
-    for (int ra = RA_KOKIRI_FOREST; ra <= RA_GANONS_CASTLE; ra++) {
+    for (int ra = RA_KOKIRI_FOREST; ra < RA_MAX; ra++) {
+        if (!P7IsOoTHintArea(ra)) {
+            continue;
+        }
         foolish[ra] = hintable[ra] && !important[ra];
         r.foolishAreas += foolish[ra] ? 1 : 0;
     }
@@ -1008,7 +1022,7 @@ static FoolishCheckResult CheckPairedFoolish(const std::shared_ptr<Rando::Contex
         }
         r.foolishHints++;
         for (const RandomizerArea ra : hint->GetHintedAreas()) {
-            const bool ok = ra >= RA_KOKIRI_FOREST && ra <= RA_GANONS_CASTLE && foolish[ra];
+            const bool ok = P7IsOoTHintArea(ra) && foolish[ra];
             fprintf(stderr, "[rando-hints] Foolish hint %d names area %d (%s) (P7)\n", h, (int)ra,
                     ok ? "foolish" : "NOT foolish");
             if (!ok) {
@@ -1110,7 +1124,7 @@ static WothCheckResult CheckPairedWoth(const std::shared_ptr<Rando::Context>& ct
                 ok = Combo_WothRecord_Has(frozen, mm) && name != nullptr && mm.area != COMBO_AREA_NONE &&
                      english.find(name) != std::string::npos;
             } else {
-                ok = areas[ai] >= RA_KOKIRI_FOREST && areas[ai] <= RA_GANONS_CASTLE && flaggedArea[areas[ai]];
+                ok = P7IsOoTHintArea(areas[ai]) && flaggedArea[areas[ai]];
             }
             fprintf(stderr, "[rando-hints] WotH hint %d: \"%s\" (%s) (P8c)\n", h, english.c_str(),
                     ok ? "on the path" : "NOT on the path");
