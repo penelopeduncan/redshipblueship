@@ -1,6 +1,7 @@
 #include "global.h"
 
 #include "soh/frame_interpolation.h"
+#include "soh/Enhancements/savestate_serialize.h"
 #include <assert.h>
 
 // clang-format off
@@ -21,6 +22,11 @@ MtxF gMtxFClear = {
 
 MtxF* OoT_sMatrixStack;   // "Matrix_stack"
 MtxF* OoT_sCurrentMatrix; // "Matrix_now"
+
+void Matrix_SaveState(SaveStateCtx* ctx) {
+    SaveState_Blob(ctx, OoT_sMatrixStack, sizeof(MtxF) * 20);
+    SaveState_Blob(ctx, OoT_sCurrentMatrix, sizeof(MtxF));
+}
 
 void OoT_Matrix_Init(GameState* gameState) {
     OoT_sCurrentMatrix = GAMESTATE_ALLOC_MC(gameState, 20 * sizeof(MtxF));
