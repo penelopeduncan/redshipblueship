@@ -249,7 +249,10 @@ static RegisterShipInitFunc initFunc([]() {
             // is widened; CAN_BE_ZORA stays a conjunct, because nothing in the trick's own definition
             // removes the swim. RC_PINNACLE_ROCK_REUNITE_SEAHORSE below is deliberately NOT touched:
             // that check IS handing the seahorse back, so it needs the real one however you crossed.
-            CONNECTION(RR_PINNACLE_ROCK_INNER, (RANDO_EVENTS[RE_ACCESS_SEAHORSE] || MM_TRICK(MMRT_NO_SEAHORSE)) && CAN_BE_ZORA)
+            // Upstream PR 2022 (2Ship dc83294ff) adds HAS_BOTTLE: the seahorse is carried in a bottle. It goes
+            // on the seahorse leg only, because the trick crosses without the seahorse (OoTMM
+            // pinnacle_rock.yml:5 has the same shape).
+            CONNECTION(RR_PINNACLE_ROCK_INNER, ((RANDO_EVENTS[RE_ACCESS_SEAHORSE] && HAS_BOTTLE) || MM_TRICK(MMRT_NO_SEAHORSE)) && CAN_BE_ZORA)
         }
     };
     Regions[RR_PINNACLE_ROCK_INNER] = RandoRegion{ .name = "Inner", .sceneId = SCENE_SINKAI,
@@ -267,7 +270,7 @@ static RegisterShipInitFunc initFunc([]() {
             CHECK(RC_PINNACLE_ROCK_POT_09,            CAN_BE_ZORA),
             CHECK(RC_PINNACLE_ROCK_POT_10,            CAN_BE_ZORA),
             CHECK(RC_PINNACLE_ROCK_POT_11,            CAN_BE_ZORA),
-            CHECK(RC_PINNACLE_ROCK_REUNITE_SEAHORSE,  CanKillEnemy(ACTOR_EN_DRAGON) && RANDO_EVENTS[RE_ACCESS_SEAHORSE]),
+            CHECK(RC_PINNACLE_ROCK_REUNITE_SEAHORSE,  CanKillEnemy(ACTOR_EN_DRAGON) && RANDO_EVENTS[RE_ACCESS_SEAHORSE] && HAS_BOTTLE),
             CHECK(RC_ENEMY_DROP_DEEP_PYTHON,          CanKillEnemy(ACTOR_EN_DRAGON)),
         },
         .connections = {

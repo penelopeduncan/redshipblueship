@@ -66,7 +66,10 @@ static RegisterShipInitFunc initFunc([]() {
             EXIT(ENTRANCE(GREAT_BAY_COAST, 8),          ENTRANCE(OCEANSIDE_SPIDER_HOUSE, 0), true)
         },
         .connections = {
-            CONNECTION(RR_OCEAN_SPIDER_HOUSE_ENTRANCE_LOWER, CAN_USE_EXPLOSIVE),
+            // RedShipBlueShip (upstream PR 2034 port): the Ocean Spider House is not a dungeon scene, so
+            // Soaring leaves only once some owl is active (CAN_SOAR_OUT_OF_ROOM, Logic.h); upstream reads
+            // CAN_PLAY_SONG(SOARING) alone.
+            CONNECTION(RR_OCEAN_SPIDER_HOUSE_ENTRANCE_LOWER, CAN_USE_EXPLOSIVE && (CAN_BE_GORON || CAN_SOAR_OUT_OF_ROOM || CAN_PLAY_SONG(TIME))),
         }
     };
     Regions[RR_OCEAN_SPIDER_HOUSE_LIBRARY_ROOM] = RandoRegion{ .name = "Library Room", .sceneId = SCENE_KINDAN2,

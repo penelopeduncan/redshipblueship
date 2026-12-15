@@ -1243,6 +1243,30 @@ The residual is the one the rows are for: a file made by this build with either
 row off holds a rule bit that builds from before this change do not know, and
 they refuse it. A file made with both rows on holds neither bit.
 
+Upstream's logic corrections of November and December 2026 (issue #1917), still
+version 8, in the same unreleased window: Ship of Harkinian `380197938` (upstream
+PR 7546), `f44583b7c` (upstream PR 7559) and `0c9609066` (upstream PR 7505), and
+2Ship2Harkinian `815584836` (upstream PR 2034), `dc83294ff` (upstream PR 2022) and
+`f799f59b4` (upstream PR 2023). They correct region rules in both games; the
+comment above `RSBS_GENERATOR_VERSION` (`src/common/foreign_items.h`) lists them.
+No option, pool row or settings line changes, so no world's identity moves; only
+where the fill puts things can.
+
+Two of the 14 golden files were regenerated: `seed-digest-beatable-only` and
+`seed-digest-excludes-tricks`. In both, the head (`seed`, `settingsHash`,
+`comboSettingsHash`, `mmFinalSeed`, `bagSeed`, `bagRows`) and the prices, starting
+items and entrance table are unchanged; `mmPlacementHash`, `ootFinalPlacementHash`,
+`coordinatorDigest`, the crossings, the leftovers and the hints built from the
+placements move. The other 12 pass as they were, the default seed among them.
+Worlds of other seeds made with the default settings can still move. No hand pin
+moved (`RandoStaticHintOrder`, `ComboSingleBag`, `GoldenSeedsRoundBudget`).
+
+The residual: a world made by an earlier build of generator 8 has the same
+identity as the one this build makes from the same seed, and can differ from it.
+`RE_ACCESS_WELL_HOT_SPRING_WATER` raises Majora's Mask's event count, which every
+save records, so a build from before this change refuses a file that this build
+has written.
+
 ## Comparing two binaries by hand: never read a file a bare `--test` did not write
 
 The golden rows answer one question: does *this* binary still produce the pinned

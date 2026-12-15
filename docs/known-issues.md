@@ -35,6 +35,13 @@ Everything below passed the automated gates. None of it has been checked by a pe
   Ocarina of Time is always kept and that the option also keeps the Powder Keg and the Magic Beans; it does not say
   that the option also keeps bombs and bombchus that are not shared. A build from before this change refuses a file
   created with either row off.
+- Upstream's corrections to both games' randomizer logic (issue #1917) were checked by tests that ask the logic, not
+  in a running game. They cover the way up Ganon's Tower, one way across in the Shadow Trial, the Thieves' Hideout's
+  double cell, rooms in Majora's Mask that stay locked until their enemies are dead, the closing times of the Milk Bar
+  and the Treasure Chest Shop, Swim and the seahorse's bottle around Great Bay, and hot spring water. A file made
+  before the change keeps its world, but its trackers use the corrected rules, so a check that counted as reachable
+  may no longer count, or the other way round. A build from before the change refuses a file that a newer build has
+  saved.
 - Each game's top wallet in the shared wallet (issues #1932, #1933, #1936). Nobody has played a paired file with
   Ocarina of Time's Include Tycoon Wallet on, Majora's Mask's off and a starting wallet, or with Infinite Upgrades;
   tests cover the pool, the pickups and the tracker rows. In such a world every wallet is now kept and each game's
