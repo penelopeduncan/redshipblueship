@@ -2233,10 +2233,12 @@ if(BUILD_TESTING)
 
     # Backport #1753 (SoH b424e4d57, upstream PR 6689; af8cac9e6, upstream PR
     # 6973): 17 enhancement hook files moved into upstream's Graphics/, Items/,
-    # QoL/, TimeSavers/ and Minigames/ folders. The row reads ShipInit's
-    # registration sites under "*": each file registers from its new folder the
-    # expected number of times, never from its old place, and no copy is left.
-    # Generates nothing; only reads the map. Display-free and ROM-free.
+    # QoL/, TimeSavers/ and Minigames/ folders. The row reads the source
+    # tree (each file is in its new folder, none in its old place) and
+    # ShipInit's registration sites under "*" (each file registers the expected
+    # number of times). It takes no folder from the sites: a compiler cache can
+    # serve an object that still names the old one. Generates nothing; only
+    # reads. Display-free and ROM-free.
     redship_add_test(NAME OoTEnhancementFolders COMMAND redship --test oot-enhancement-folders)
 
     # SoH c93b6188c (#1748): a swim void without Swim moves the respawn to the
