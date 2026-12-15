@@ -579,7 +579,10 @@ static RegisterShipInitFunc initFunc([]() {
             EXIT(ENTRANCE(NORTH_CLOCK_TOWN, 0),             ENTRANCE(TERMINA_FIELD, 8), true),
         },
         .connections = {
-            CONNECTION(RR_TERMINA_FIELD_BEFORE_PATH_TO_MOUNTAIN_VILLAGE, HAS_ITEM(ITEM_BOW)),
+            // Upstream PR 2023 (2Ship f799f59b4): hot spring water carried by Soaring to the Clock Town owl
+            // melts the north ice. RedShipBlueShip adds HAS_BOTTLE, which upstream leaves out: the water is
+            // carried in a bottle (OoTMM macros_mm.yml:402, hot_water(x) = has_bottle && event(x)).
+            CONNECTION(RR_TERMINA_FIELD_BEFORE_PATH_TO_MOUNTAIN_VILLAGE, HAS_ITEM(ITEM_BOW) || (HAS_BOTTLE && (CAN_ACCESS(WELL_HOT_SPRING_WATER) || CAN_ACCESS(GORON_HOT_SPRING_WATER)) && CAN_PLAY_SONG(SOARING) && CAN_OWL_WARP(OWL_WARP_CLOCK_TOWN))),
             // #697 — MMRT_GORON_BOMB_JUMP, DEFAULT OFF, on the two Termina Field exits OoTMM gates with it:
             // "Great Bay Fence" (`can_play_epona || (can_goron_bomb_jump && has_bombs)`) and "Astral
             // Observatory Balcony" (`has(MASK_DEKU) || ... || (can_goron_bomb_jump && has_bombs)`).
