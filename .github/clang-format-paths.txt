@@ -425,3 +425,4 @@ games/oot/soh/oot_items_text_hookify_test.cpp
 games/oot/soh/oot_enhancement_folders_test.cpp
 games/oot/soh/oot_cutscene_time_test.cpp
 games/oot/soh/oot_minigame_hookify_test.cpp
+games/oot/soh/oot_links_pocket_reward_test.cpp

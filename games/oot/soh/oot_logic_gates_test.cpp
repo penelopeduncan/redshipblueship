@@ -342,6 +342,13 @@
  *     the chest platform with the Longshot AND fire (f44583b7c, upstream PR 7559);
  *     the Thieves' Hideout double cell has no exit to the outskirts (0c9609066,
  *     upstream PR 7505).
+ *  NL. #1749's lane w8-names logic rows: the Dodongo's Cavern Alcove GS from the
+ *     lower stairs with the Longshot only under RT_DC_ALCOVE_GS (SoH c76d17552);
+ *     MQ Dodongo's Cavern lower stairs to the upper stairs with the Hookshot under
+ *     RT_VISIBLE_COLLISION (c76d17552); the MQ lower Lizalfos room through the
+ *     boulder with a child's slingshot under RT_BOULDER_COLLISION (47d138302,
+ *     upstream PR 7109); and an adult's Hookshot-only Gerudo Valley bridge needs
+ *     RT_GV_HOOKSHOT_BRIDGE, no longer Item Extension (178471bf2).
  *  TN. Trick names in a spoiler log (#1730): RT_DC_CHILD_LOBBY answers to Ship of
  *     Harkinian's name and not to its old one; a log that lists names this build does
  *     not know turns no trick on (not trick 0 either) and leaves the names unknown;
@@ -2497,6 +2504,104 @@ void RunVisibleCollisionW8Legs(const std::shared_ptr<Rando::Context>& randoCtx) 
                "the umbrella's back edge is shut with the trick");
 
     randoCtx->GetTrickOption(RT_VISIBLE_COLLISION).Set(savedVisible);
+    ResetLogic();
+}
+
+// ---- #1749 lane w8-names: SoH c76d17552, 47d138302 and 178471bf2's Gerudo Valley part, NL ----
+/** One exit's lambda for one age, with `from` holding only that age's access (the exits ask AnyAgeTime). */
+void W8nAgeExit(const char* leg, RandomizerRegion from, RandomizerRegion to, bool adult, bool expected,
+                const char* why) {
+    Region* region = RegionTable(from);
+    const bool saved[4] = { region->childDay, region->childNight, region->adultDay, region->adultNight };
+    region->childDay = !adult;
+    region->childNight = !adult;
+    region->adultDay = adult;
+    region->adultNight = adult;
+    ExpectExit(leg, from, to, adult, expected, why);
+    region->childDay = saved[0];
+    region->childNight = saved[1];
+    region->adultDay = saved[2];
+    region->adultNight = saved[3];
+}
+
+void RunW8NamesLogicLegs(const std::shared_ptr<Rando::Context>& randoCtx) {
+    const RandomizerTrick forced[] = { RT_DC_ALCOVE_GS,       RT_DC_VINES_GS,        RT_VISIBLE_COLLISION,
+                                       RT_DC_STAIRS_WITH_BOW, RT_BOULDER_COLLISION,  RT_ITEM_EXTENSION,
+                                       RT_GV_HOOKSHOT_BRIDGE, RT_HOVER_BOOST_SIMPLE, RT_GV_CHILD_CUCCO_JUMP,
+                                       RT_BLUE_FIRE_MUD_WALLS };
+    constexpr size_t kForced = sizeof(forced) / sizeof(forced[0]);
+    uint8_t savedTricks[kForced];
+    for (size_t i = 0; i < kForced; i++) {
+        savedTricks[i] = randoCtx->GetTrickOption(forced[i]).Get();
+        randoCtx->GetTrickOption(forced[i]).Set(0);
+    }
+    const uint8_t savedFortress = randoCtx->GetOption(RSK_GERUDO_FORTRESS).Get();
+    const uint8_t savedBunny = randoCtx->GetOption(RSK_BUNNY_HOOD).Get();
+    randoCtx->GetOption(RSK_GERUDO_FORTRESS).Set(RO_GF_CARPENTERS_NORMAL);
+    randoCtx->GetOption(RSK_BUNNY_HOOD).Set(RO_GENERIC_OFF);
+
+    // NL1/NL2: the Alcove GS from the lower stairs (c76d17552). Before it, the lower stairs had no such
+    // location, so NL1 fails as "not in region" on the old code.
+    ResetLogic();
+    GiveHookshot(true);
+    ExpectAt("NL1 DC lower stairs, Alcove GS, adult with the Longshot, RT_DC_ALCOVE_GS off",
+             RR_DODONGOS_CAVERN_STAIRS_LOWER, RC_DODONGOS_CAVERN_GS_ALCOVE_ABOVE_STAIRS, true, false,
+             "the Alcove GS is in logic from below without the trick");
+    randoCtx->GetTrickOption(RT_DC_ALCOVE_GS).Set(1);
+    ExpectAt("NL2 DC lower stairs, Alcove GS, adult with the Longshot, RT_DC_ALCOVE_GS on",
+             RR_DODONGOS_CAVERN_STAIRS_LOWER, RC_DODONGOS_CAVERN_GS_ALCOVE_ABOVE_STAIRS, true, true,
+             "the Alcove GS from below with the Longshot is out of logic under the trick (SoH c76d17552)");
+    ResetLogic();
+    GiveHookshot(false);
+    ExpectAt("NL3 DC lower stairs, Alcove GS, adult with the Hookshot only, RT_DC_ALCOVE_GS on",
+             RR_DODONGOS_CAVERN_STAIRS_LOWER, RC_DODONGOS_CAVERN_GS_ALCOVE_ABOVE_STAIRS, true, false,
+             "the trick asks for the Longshot, but the Hookshot reaches it");
+    randoCtx->GetTrickOption(RT_DC_ALCOVE_GS).Set(0);
+
+    // NL4/NL5: MQ lower stairs to the upper stairs with the Hookshot under Visible Collision (c76d17552).
+    ResetLogic();
+    GiveHookshot(false);
+    W8nAgeExit("NL4 DC MQ lower stairs to the upper stairs, adult with the Hookshot, Visible Collision off",
+               RR_DODONGOS_CAVERN_MQ_STAIRS_LOWER, RR_DODONGOS_CAVERN_MQ_STAIRS_UPPER, true, false,
+               "the Hookshot alone opens the stairs without the trick");
+    randoCtx->GetTrickOption(RT_VISIBLE_COLLISION).Set(1);
+    W8nAgeExit("NL5 DC MQ lower stairs to the upper stairs, adult with the Hookshot, Visible Collision on",
+               RR_DODONGOS_CAVERN_MQ_STAIRS_LOWER, RR_DODONGOS_CAVERN_MQ_STAIRS_UPPER, true, true,
+               "the Hookshot over the visible collision does not open the stairs (SoH c76d17552)");
+    randoCtx->GetTrickOption(RT_VISIBLE_COLLISION).Set(0);
+
+    // NL6/NL7: a child's slingshot through the boulder to the MQ lower Lizalfos (47d138302). The bow would
+    // detonate the bomb flowers on its own (CanDetonateBombFlowers), so the leg is the slingshot.
+    ResetLogic();
+    GiveSlingshot();
+    W8nAgeExit("NL6 DC MQ lower right side to the lower Lizalfos, child with the slingshot, Boulder Collision off",
+               RR_DODONGOS_CAVERN_MQ_LOWER_RIGHT_SIDE, RR_DODONGOS_CAVERN_MQ_LOWER_LIZALFOS, false, false,
+               "the slingshot alone opens the room without the trick");
+    randoCtx->GetTrickOption(RT_BOULDER_COLLISION).Set(1);
+    W8nAgeExit("NL7 DC MQ lower right side to the lower Lizalfos, child with the slingshot, Boulder Collision on",
+               RR_DODONGOS_CAVERN_MQ_LOWER_RIGHT_SIDE, RR_DODONGOS_CAVERN_MQ_LOWER_LIZALFOS, false, true,
+               "the slingshot through the boulder does not open the room (SoH 47d138302)");
+    randoCtx->GetTrickOption(RT_BOULDER_COLLISION).Set(0);
+
+    // NL8..NL10: an adult's Hookshot-only bridge in Gerudo Valley hangs on its own trick (178471bf2).
+    ResetLogic();
+    GiveHookshot(false);
+    randoCtx->GetTrickOption(RT_ITEM_EXTENSION).Set(1);
+    W8nAgeExit("NL8 Gerudo Valley to the fortress side, adult with the Hookshot, Item Extension on, bridge trick off",
+               RR_GERUDO_VALLEY, RR_GV_FORTRESS_SIDE, true, false,
+               "Item Extension still crosses the broken bridge with the Hookshot");
+    randoCtx->GetTrickOption(RT_GV_HOOKSHOT_BRIDGE).Set(1);
+    W8nAgeExit("NL9 Gerudo Valley to the fortress side, adult with the Hookshot, bridge trick on", RR_GERUDO_VALLEY,
+               RR_GV_FORTRESS_SIDE, true, true, "the Hookshot-only bridge trick does not cross (SoH 178471bf2)");
+    randoCtx->GetTrickOption(RT_ITEM_EXTENSION).Set(0);
+    W8nAgeExit("NL10 Gerudo Valley to the fortress side, adult with the Hookshot, bridge trick on, Item Extension off",
+               RR_GERUDO_VALLEY, RR_GV_FORTRESS_SIDE, true, true, "the bridge trick still needs Item Extension");
+
+    for (size_t i = 0; i < kForced; i++) {
+        randoCtx->GetTrickOption(forced[i]).Set(savedTricks[i]);
+    }
+    randoCtx->GetOption(RSK_GERUDO_FORTRESS).Set(savedFortress);
+    randoCtx->GetOption(RSK_BUNNY_HOOD).Set(savedBunny);
     ResetLogic();
 }
 
@@ -6250,6 +6355,8 @@ extern "C" int OoT_LogicGates_RunHeadless(void) {
     // ---- VW, HA: #1749's Ship of Harkinian rows (efc4086c6, 5a8c6d036) ----------
     RunVisibleCollisionW8Legs(randoCtx);
     RunHideoutAreaLegs();
+    // ---- NL: #1749 lane w8-names (c76d17552, 47d138302, 178471bf2's Gerudo Valley part) ----
+    RunW8NamesLogicLegs(randoCtx);
     // ---- FT: the Fire Trial split by door (139381a0e, 88099e6eb) -------------
     RunFireTrialSplitLegs(randoCtx);
     // ---- EB: eca767dcb overhaul batch 1 (#1647 stage 3) ----------------------

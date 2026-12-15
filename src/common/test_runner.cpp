@@ -10887,6 +10887,16 @@ TestResult Test_OoTSwordlessEponaItems(void) {
     }
     return OoT_SwordlessEponaItemsTest_Run(RSBS_SOURCE_DIR) == 0 ? TEST_PASS : TEST_FAIL;
 }
+// #1749 lane w8-names (SoH 92a1d260d, upstream PR 6213): Link's Pocket Reward Type's option, menu state and four
+// generations, the load aliases of the lane's renames, and the Hell Mode preset. Same bring-up as the row above;
+// body in games/oot/soh/oot_links_pocket_reward_test.cpp.
+extern "C" int OoT_LinksPocketRewardTest_Run(const char* sourceDir);
+TestResult Test_OoTLinksPocketReward(void) {
+    if (!TrackerReachabilityBringUp()) {
+        return TEST_FAIL;
+    }
+    return OoT_LinksPocketRewardTest_Run(RSBS_SOURCE_DIR) == 0 ? TEST_PASS : TEST_FAIL;
+}
 // #1364 / #1530: Shuffle Treasure Chest Game (SoH 6706b49d1, 4868b0712): the options,
 // the settings fold over default and enabled paired generations, and the shopkeeper's
 // real wait action. Same bring-up as the row above; body in
@@ -13947,6 +13957,11 @@ const TestDescriptor gTests[] = {
       "vanilla glitch is theirs; a sword on B survives the restore, and the settings fingerprint never folds it "
       "(#1736, upstream PR 6727)",
       Test_OoTSwordlessEponaItems },
+    { "oot-links-pocket-reward",
+      "Link's Pocket Reward Type: shown and hidden as upstream means, a stone or a medallion in Link's Pocket, one "
+      "settings line only when not the default; and Sleeping Waterfall, All Grass/Bushes, the old grotto stone and "
+      "fairy names and six French item names still load (#1749, upstream PR 6213)",
+      Test_OoTLinksPocketReward },
     // #1364 / #1530. Two real generations; skipped by `--test all` below like its siblings.
     { "oot-chest-game-shuffle",
       "Shuffle Chest Minigame ships off and enabled, a default world's settings fold reads none of the lines it "
@@ -14527,6 +14542,7 @@ int TestRunner_Run(const char* testName) {
                 strcmp(gTests[i].name, "oot-time-travel-sword") == 0 ||
                 strcmp(gTests[i].name, "oot-early-granny-shop") == 0 ||
                 strcmp(gTests[i].name, "oot-swordless-epona-items") == 0 ||
+                strcmp(gTests[i].name, "oot-links-pocket-reward") == 0 ||
                 strcmp(gTests[i].name, "oot-chest-game-shuffle") == 0 ||
                 strcmp(gTests[i].name, "oot-shuffle-silver") == 0 ||
                 strcmp(gTests[i].name, "oot-chest-silver-paired") == 0 ||
