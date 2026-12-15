@@ -750,6 +750,8 @@ TestResult MMBombchuBagGate_Run(void) {
                    "(A) an MM Bombchu pack on an OoT shelf is not gated on the pair's bag");
     }
 
+    // Leave MM's live save a plain zero file for later in-process rows.
+    MM_McbTest_Arm(0, 0, 0, 0, 0);
     McbgFreeze(MCBG_UNFROZEN);
     Context_SetCurrentGame(priorGame);
     if (sMcbgFailures != 0) {

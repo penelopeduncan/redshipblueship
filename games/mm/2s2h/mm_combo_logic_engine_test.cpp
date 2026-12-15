@@ -2155,10 +2155,9 @@ int RunLegs() {
             const Leg18ChuObservation chus = Leg18ChuRound({ (uint16_t)RI_BOMBCHU_BAG });
             printf("[TEST] mm-combo-logic-engine: leg 18 under the marker: bare save shop %d any-day %d; with "
                    "RI_BOMBCHU_BAG flag 81 %d, slot %d, %d Bombchus, shop %d, any-day %d (expected 1 0; 1, 1, 20, 1, "
-                   "0)
-                   ",
-                   bare.shopReached,
-                   bare.anyDayReached, chus.flag81, chus.held, chus.ammo, chus.shopReached, chus.anyDayReached);
+                   "0)\n",
+                   bare.shopReached, bare.anyDayReached, chus.flag81, chus.held, chus.ammo, chus.shopReached,
+                   chus.anyDayReached);
             CE_ASSERT(bare.beganOk != 0 && bare.shopReached == 1 && bare.anyDayReached == 0, 18,
                       "the stripped save does not reach Honey and Darling's shop, or reaches its any-day check with "
                       "no bomb, Bombchu or bow - 18b would measure something else");
@@ -2183,10 +2182,8 @@ int RunLegs() {
             AMMO(ITEM_BOMBCHU) = 10;
             const Leg18ChuObservation clearChus = Leg18ChuRound({});
             printf("[TEST] mm-combo-logic-engine: leg 18 Honey and Darling's any-day check: marker with the Bomb Bag "
-                   "%d; no marker bare %d, Bombchus alone %d (expected 1; 0, 1)
-                   ",
-                   withBag.anyDayReached,
-                   clearBare.anyDayReached, clearChus.anyDayReached);
+                   "%d; no marker bare %d, Bombchus alone %d (expected 1; 0, 1)\n",
+                   withBag.anyDayReached, clearBare.anyDayReached, clearChus.anyDayReached);
             CE_ASSERT(withBag.beganOk != 0 && withBag.anyDayReached == 1, 18,
                       "under the shared Bombchu Bag the Bomb Bag beside the Bombchus did not open Honey and Darling");
             CE_ASSERT(clearBare.beganOk != 0 && clearBare.anyDayReached == 0, 18,

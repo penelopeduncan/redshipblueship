@@ -456,10 +456,8 @@ TestResult Test_SharedBombchuPickup(void) {
         MM_HarvestSharedResources();
         const int poolAfterA = SbPool();
         printf("[TEST] (C8a) Bomb Bag 3, no Bombchu Bag, OoT 10-pack picked up in Termina: pickup %d, pool %d, MM %d, "
-               "slot %d, OoT crossings %d, pool after MM's harvest %d (expected 1, 10, 0, 0, 0, 10)
-               ",
-               recordedA,
-               poolA, mmA, heldA, crossingsA, poolAfterA);
+               "slot %d, OoT crossings %d, pool after MM's harvest %d (expected 1, 10, 0, 0, 0, 10)\n",
+               recordedA, poolA, mmA, heldA, crossingsA, poolAfterA);
         SB_CHECK(recordedA == 1 && poolA == 10 && crossingsA == 0,
                  "(C8a) OoT's pack found before the bag must be banked in the pool (pickup %d, pool %d, crossings %d; "
                  "want 1, 10, 0)",
@@ -484,10 +482,8 @@ TestResult Test_SharedBombchuPickup(void) {
         MM_HarvestSharedResources();
         const int poolAfterB = SbPool();
         printf("[TEST] (C8b) the pair's bag at level 1, pool %d, MM arrives with Bomb Bag 3: MM %d, slot %d, flags %d, "
-               "pool after MM's harvest %d (expected 30; 20, 1, 1, 30)
-               ",
-               poolB,
-               mmB, heldB, flagsB, poolAfterB);
+               "pool after MM's harvest %d (expected 30; 20, 1, 1, 30)\n",
+               poolB, mmB, heldB, flagsB, poolAfterB);
         SB_CHECK(poolB == 30, "(C8b) the pool holds %d before MM's arrival; want 30", poolB);
         SB_CHECK(mmB == 20 && heldB == 1 && (flagsB & 1) != 0,
                  "(C8b) MM holds %d Bombchus (slot %d, flags %d); want 20 with the slot and flag 81: the bag's "

@@ -2688,7 +2688,7 @@ Locked by `ComboSettingsFormat` and `ComboSettingsDivergence` (the pins and the
 session compare), `ComboBagShuffleFrozen` (legs 10, 11: the writers, the guard and
 the load), `ComboItemRulesSecondWord` and `SharedSunSariaRule` (the second word),
 `SharedQuantityPolicy` (Q7: the stand-in), `MMStickNutBagGate` (L9 re-pinned),
-`OoTMasksMM` and `WarpSongsMM` (the RI ordinals), `MMBombchuBagGate` (new),
+`OoTMasksMMItems` and `MMWarpSongsItems` (the RI ordinals), `MMBombchuBagGate` (new),
 `SharedBombchuBagWorld` (rando tier, new: two paired creations, 0x80 and the Single
 marker frozen, every OoT copy credited to MM's stand-in, the started bag's start
 credit and capacity 50), `SharedStartCredit` (C8: the stand-in's start credit and
