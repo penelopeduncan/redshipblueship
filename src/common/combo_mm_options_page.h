@@ -180,18 +180,26 @@ typedef enum {
  *  rule forces on while offered (#1702 C5), by its StaticData name. */
 #define COMBO_MM_OPTION_NAME_SHUFFLE_CHILD_WALLET "RO_SHUFFLE_CHILD_WALLET"
 
+/** MM's Start With Child's Wallet row (#1900), live only while MM's own Shuffle
+ *  Child's Wallet is on and the Shared Child's Wallet rule is off
+ *  (Combo_MMStartingWalletLocked), by its StaticData name. */
+#define COMBO_MM_OPTION_NAME_STARTING_CHILD_WALLET "RO_STARTING_CHILD_WALLET"
+
 /** True for the option row a [Both Games] rule decides (#1367: MM's Logic;
  *  #1389: MM's three Triforce Hunt rows, while the goal the rows show is the
  *  triforce hunt, Combo_ComboSettingsTriforceHuntShown; #1542: MM's Shuffle
  *  Songs, which follows Ocarina of Time's; #1587 stage A: MM's Sun's Song or
- *  Saria's Song row while its offered shared rule forces it on). */
+ *  Saria's Song row while its offered shared rule forces it on; #1900: MM's Start
+ *  With Child's Wallet while Combo_MMStartingWalletLocked locks it). */
 bool Combo_MMOptionsPage_OptionSetByCombo(const ComboMMOptionDesc* desc);
 
 /** The reason a row Combo_MMOptionsPage_OptionSetByCombo names is read-only:
  *  COMBO_LOGIC_SET_BY_COMBO_REASON, COMBO_TRIFORCE_SET_BY_COMBO_REASON,
  *  COMBO_SONGS_SET_BY_OOT_REASON, COMBO_SHARED_SUN_SET_BY_RULE_REASON or
- *  COMBO_SHARED_SARIA_SET_BY_RULE_REASON (combo_settings_view.h); "" for any
- *  other row. Never NULL. */
+ *  COMBO_SHARED_SARIA_SET_BY_RULE_REASON (combo_settings_view.h), or for MM's Start
+ *  With Child's Wallet (#1900) COMBO_SHARED_CHILD_WALLET_SET_BY_RULE_REASON or
+ *  COMBO_MM_START_CHILD_WALLET_NEEDS_SHUFFLE_REASON; "" for any other row. Never
+ *  NULL. */
 const char* Combo_MMOptionsPage_OptionSetByComboReason(const ComboMMOptionDesc* desc);
 
 /**

@@ -122,6 +122,29 @@ static bool OptionIsForcedChildWalletRow(const ComboMMOptionDesc* desc) {
            Combo_SharedChildWalletForcesRows();
 }
 
+/** The registered descriptor named @p name, or NULL. */
+static const ComboMMOptionDesc* MMOptionsPageOptionNamed(const char* name) {
+    for (int i = 0; i < Combo_MMOptionCount(); i++) {
+        const ComboMMOptionDesc* d = Combo_MMOptionAt(i);
+        if (d != NULL && d->name != NULL && strcmp(d->name, name) == 0) {
+            return d;
+        }
+    }
+    return NULL;
+}
+
+/** Is @p desc MM's Start With Child's Wallet row while it is locked (#1900), and why
+ *  (@p reason, may be NULL)? Locked under the Shared Child's Wallet rule, or while
+ *  MM's own Shuffle Child's Wallet key is off (Combo_MMStartingWalletLocked); the
+ *  paired resolution resolves it off in both cases (Foreign.cpp, step 4). */
+static bool OptionIsLockedStartChildWalletRow(const ComboMMOptionDesc* desc, const char** reason) {
+    if (desc == NULL || desc->name == NULL || strcmp(desc->name, COMBO_MM_OPTION_NAME_STARTING_CHILD_WALLET) != 0) {
+        return false;
+    }
+    const ComboMMOptionDesc* shuffle = MMOptionsPageOptionNamed(COMBO_MM_OPTION_NAME_SHUFFLE_CHILD_WALLET);
+    return Combo_MMStartingWalletLocked(shuffle != NULL && Combo_MMOptionGetValue(shuffle) != 0, reason);
+}
+
 bool Combo_MMOptionsPage_OptionSetByCombo(const ComboMMOptionDesc* desc) {
     if (desc == NULL || desc->name == NULL) {
         return false;
@@ -140,6 +163,11 @@ bool Combo_MMOptionsPage_OptionSetByCombo(const ComboMMOptionDesc* desc) {
     // #1702 C5 (ruling 2.3 of #1785): the Shared Child's Wallet rule turns MM's own
     // Shuffle Child's Wallet on (Foreign.cpp's paired resolution, step 2e).
     if (OptionIsForcedChildWalletRow(desc)) {
+        return true;
+    }
+    // #1900: MM's Start With Child's Wallet is live only over a wallet MM must find
+    // (Foreign.cpp's paired resolution, step 4, resolves it off otherwise).
+    if (OptionIsLockedStartChildWalletRow(desc, NULL)) {
         return true;
     }
     // #1389: under the triforce-hunt goal MM's half of the hunt is the split of
@@ -162,6 +190,10 @@ const char* Combo_MMOptionsPage_OptionSetByComboReason(const ComboMMOptionDesc* 
     }
     if (OptionIsForcedChildWalletRow(desc)) {
         return COMBO_SHARED_CHILD_WALLET_SET_BY_RULE_REASON;
+    }
+    const char* startWalletReason = "";
+    if (OptionIsLockedStartChildWalletRow(desc, &startWalletReason)) {
+        return startWalletReason;
     }
     return OptionIsTriforceRow(desc) ? COMBO_TRIFORCE_SET_BY_COMBO_REASON : COMBO_LOGIC_SET_BY_COMBO_REASON;
 }
@@ -204,6 +236,11 @@ int32_t Combo_MMOptionsPage_OptionShownValue(const ComboMMOptionDesc* desc) {
     // Wallet rule (step 2e).
     if (OptionIsForcedChildWalletRow(desc)) {
         return 1;
+    }
+    // #1900: a locked Start With Child's Wallet is off (the value step 4 resolves),
+    // whatever MM's key holds. Before the generic branch below.
+    if (OptionIsLockedStartChildWalletRow(desc, NULL)) {
+        return 0;
     }
     // #1367: MM's Logic follows the pair's [Both Games] Logic, so the row shows
     // what a paired world is (or was) made with, never the key: a value left

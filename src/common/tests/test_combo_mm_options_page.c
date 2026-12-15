@@ -223,13 +223,15 @@ int CmopRunSharedSongRows() {
         CMOP_ASSERT(Combo_MMOptionsPage_OptionState(d, &reason) == COMBO_MM_ROW_LIVE && reason[0] == '\0' &&
                     !Combo_MMOptionsPage_OptionSetByCombo(d));
     }
-    // Both on: four rows are set by a combo rule (Logic, Shuffle Songs and these two).
+    // Both on: five rows are set by a combo rule (Logic, Shuffle Songs, these two, and
+    // #1900's Start With Child's Wallet, locked while MM's Shuffle Child's Wallet key
+    // is unset).
     CMOP_ASSERT(Combo_ComboSettingSet(kRows[0].id, 1) == 1 && Combo_ComboSettingSet(kRows[1].id, 1) == 1);
     int setByCombo = 0;
     for (int i = 0; i < Combo_MMOptionCount(); i++) {
         setByCombo += Combo_MMOptionsPage_OptionSetByCombo(Combo_MMOptionAt(i)) ? 1 : 0;
     }
-    CMOP_ASSERT(setByCombo == 4);
+    CMOP_ASSERT(setByCombo == 5);
     // Hidden (#1587 question 4; the mask before #1587 stage C): the keys stay on,
     // nothing is forced.
     Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN);
@@ -278,6 +280,52 @@ int CmopRunSharedSongRows() {
         CMOP_ASSERT(Combo_ComboSettingClear(COMBO_SETTING_SHARED_CHILD_WALLET) == 1);
         CMOP_ASSERT(Combo_MMOptionsPage_OptionState(d, &reason) == COMBO_MM_ROW_LIVE && reason[0] == '\0' &&
                     !Combo_MMOptionsPage_OptionSetByCombo(d));
+    }
+    // #1900: MM's Start With Child's Wallet is LIVE only while MM's own Shuffle
+    // Child's Wallet key is on and the Shared Child's Wallet rule is off; otherwise
+    // SET_BY_COMBO, shown off whatever its key holds, with the rule's reason (which
+    // wins) or "Needs Shuffle Child's Wallet". At the pre-C5 level the rule decides
+    // nothing. RED when OptionIsLockedStartChildWalletRow's body, its SetByCombo,
+    // Reason or ShownValue branch, either clause of Combo_MMStartingWalletLocked, or
+    // the order of its two clauses is dropped. The caller clears both keys.
+    {
+        const ComboMMOptionDesc* d = CmopOptionNamed(COMBO_MM_OPTION_NAME_STARTING_CHILD_WALLET);
+        const ComboMMOptionDesc* shuffle = CmopOptionNamed(COMBO_MM_OPTION_NAME_SHUFFLE_CHILD_WALLET);
+        CMOP_ASSERT(d != NULL && shuffle != NULL && d->liveness == COMBO_MM_LIVENESS_GENERATION_ONLY);
+        const char* reason = NULL;
+        Combo_MMOptionSetValue(shuffle, 1);
+        Combo_MMOptionSetValue(d, 1);
+        CMOP_ASSERT(Combo_MMOptionsPage_OptionState(d, &reason) == COMBO_MM_ROW_LIVE && reason[0] == '\0' &&
+                    !Combo_MMOptionsPage_OptionSetByCombo(d) && Combo_MMOptionsPage_OptionShownValue(d) == 1);
+        Combo_MMOptionSetValue(shuffle, 0);
+        const ComboMMRowState needsState = Combo_MMOptionsPage_OptionState(d, &reason);
+        printf("[TEST] leg 3 (#1900): %s with MM's Shuffle Child's Wallet off: state %d, reason \"%s\", shown %d\n",
+               d->name, (int)needsState, reason, (int)Combo_MMOptionsPage_OptionShownValue(d));
+        CMOP_ASSERT(needsState == COMBO_MM_ROW_SET_BY_COMBO &&
+                    strcmp(reason, COMBO_MM_START_CHILD_WALLET_NEEDS_SHUFFLE_REASON) == 0 &&
+                    strcmp(Combo_MMOptionsPage_OptionSetByComboReason(d),
+                           COMBO_MM_START_CHILD_WALLET_NEEDS_SHUFFLE_REASON) == 0 &&
+                    Combo_MMOptionsPage_OptionShownValue(d) == 0);
+        Combo_MMOptionSetValue(shuffle, 1);
+        CMOP_ASSERT(Combo_ComboSettingSet(COMBO_SETTING_SHARED_CHILD_WALLET, 1) == 1);
+        const ComboMMRowState ruleState = Combo_MMOptionsPage_OptionState(d, &reason);
+        printf("[TEST] leg 3 (#1900): %s under the Shared Child's Wallet: state %d, reason \"%s\", shown %d\n", d->name,
+               (int)ruleState, reason, (int)Combo_MMOptionsPage_OptionShownValue(d));
+        CMOP_ASSERT(ruleState == COMBO_MM_ROW_SET_BY_COMBO &&
+                    strcmp(reason, COMBO_SHARED_CHILD_WALLET_SET_BY_RULE_REASON) == 0 &&
+                    Combo_MMOptionsPage_OptionShownValue(d) == 0);
+        // The rule's reason wins over the shuffle's: both locks at once.
+        Combo_MMOptionSetValue(shuffle, 0);
+        CMOP_ASSERT(Combo_MMOptionsPage_OptionState(d, &reason) == COMBO_MM_ROW_SET_BY_COMBO &&
+                    strcmp(reason, COMBO_SHARED_CHILD_WALLET_SET_BY_RULE_REASON) == 0);
+        Combo_MMOptionSetValue(shuffle, 1);
+        Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_CHILD_WALLET_HIDDEN);
+        CMOP_ASSERT(Combo_MMOptionsPage_OptionState(d, &reason) == COMBO_MM_ROW_LIVE && reason[0] == '\0' &&
+                    Combo_MMOptionsPage_OptionShownValue(d) == 1);
+        Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_NONE);
+        CMOP_ASSERT(Combo_ComboSettingClear(COMBO_SETTING_SHARED_CHILD_WALLET) == 1);
+        Combo_MMOptionClear(d);
+        Combo_MMOptionClear(shuffle);
     }
     return TEST_PASS;
 }
@@ -388,6 +436,19 @@ extern "C" int Combo_MMOptionsPage_RunHeadless(void) {
                 }
                 continue;
             }
+            // #1900: Start With Child's Wallet is read-only while MM's own Shuffle
+            // Child's Wallet is off (its key is unset here), with that as its reason.
+            if (strcmp(d->name, COMBO_MM_OPTION_NAME_STARTING_CHILD_WALLET) == 0) {
+                setByCombo++;
+                if (!Combo_MMOptionsPage_OptionSetByCombo(d) || state != COMBO_MM_ROW_SET_BY_COMBO ||
+                    strcmp(reason, COMBO_MM_START_CHILD_WALLET_NEEDS_SHUFFLE_REASON) != 0) {
+                    printf("[TEST] FAIL: MM's Start With Child's Wallet row has page state %d with reason \"%s\", "
+                           "expected SET_BY_COMBO with \"%s\" (#1900)\n",
+                           (int)state, reason, COMBO_MM_START_CHILD_WALLET_NEEDS_SHUFFLE_REASON);
+                    return TEST_FAIL;
+                }
+                continue;
+            }
             CMOP_ASSERT(!Combo_MMOptionsPage_OptionSetByCombo(d));
             if (gated != (state == COMBO_MM_ROW_BLOCKED) || (!gated && state != COMBO_MM_ROW_LIVE)) {
                 printf("[TEST] FAIL: option %s (liveness %u) has page state %d\n", d->name, (unsigned)d->liveness,
@@ -396,14 +457,16 @@ extern "C" int Combo_MMOptionsPage_RunHeadless(void) {
             }
             CMOP_ASSERT(gated ? strcmp(reason, d->disabledReason) == 0 && reason[0] != '\0' : reason[0] == '\0');
         }
-        CMOP_ASSERT(setByCombo == 2); // Logic (#1367) and Shuffle Songs (#1542)
+        CMOP_ASSERT(setByCombo == 3); // Logic (#1367), Shuffle Songs (#1542), Start With Child's Wallet (#1900)
         // #1587 stage A: the two rows the shared Sun's and Saria's rules force while
         // offered. Their keys are unset above, so they were LIVE (#1587 stage D).
         const int sharedSongRows = CmopRunSharedSongRows();
         Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_NONE);
         (void)Combo_ComboSettingClear(COMBO_SETTING_SHARED_SONG_SUN);
         (void)Combo_ComboSettingClear(COMBO_SETTING_SHARED_SONG_SARIAS);
-        (void)Combo_ComboSettingClear(COMBO_SETTING_SHARED_CHILD_WALLET); // #1702 C5
+        (void)Combo_ComboSettingClear(COMBO_SETTING_SHARED_CHILD_WALLET);                 // #1702 C5
+        Combo_MMOptionClear(CmopOptionNamed(COMBO_MM_OPTION_NAME_STARTING_CHILD_WALLET)); // #1900
+        Combo_MMOptionClear(CmopOptionNamed(COMBO_MM_OPTION_NAME_SHUFFLE_CHILD_WALLET));  // #1900
         ComboContext_Init();
         CMOP_ASSERT(sharedSongRows == TEST_PASS);
         int live = 0;
