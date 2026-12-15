@@ -41,7 +41,14 @@
  *
  * Every global the row writes (gSaveContext, OoT_gPlayState, the TTS banks, the
  * TimeSavers keys, the chime cooldown, the hooks it registered, the Rando
- * context) is put back before it returns, on pass or fail.
+ * context) is put back before it returns, on pass or fail. The time-saver
+ * hooks are put back by state, not by id: the registrar's COND_HOOKs drop the
+ * ids a boot pass registered, so when a pass had run before the row, teardown
+ * runs the registrar once more under the restored keys and save. One hook is
+ * kept either way: the once-only OnLoadGame reset, whose function-static guard
+ * in timesaver_hook_handlers.cpp would otherwise point at a dead hook and stop
+ * every later pass in the process from registering it again (it only clears
+ * the vanilla item queue on a load, which a boot pass registers anyway).
  */
 
 #ifdef RSBS_SINGLE_EXECUTABLE
@@ -141,13 +148,14 @@ std::string Rf1749ReadFile(const std::string& path) {
 }
 
 // The body of the function whose definition starts with `signature`, braces
-// matched from the first '{' after it; empty when it is not found.
+// matched from the first '{' at or after the signature's start (a signature
+// may end with the function's own opening brace); empty when not found.
 std::string Rf1749FunctionBody(const std::string& source, const std::string& signature) {
     const size_t at = source.find(signature);
     if (at == std::string::npos) {
         return std::string();
     }
-    const size_t open = source.find('{', at + signature.size());
+    const size_t open = source.find('{', at);
     if (open == std::string::npos) {
         return std::string();
     }
@@ -360,21 +368,48 @@ struct Rf1749HookSnapshot {
     }
 };
 
-template <typename Hook> void Rf1749UnregisterNew(const std::vector<HOOK_ID>& before) {
+// Unregisters every id added since `before` that already existed in
+// `beforeRestore`; ids registered after that snapshot (by the teardown's
+// restoring pass) stay.
+template <typename Hook>
+void Rf1749UnregisterNew(const std::vector<HOOK_ID>& before, const std::vector<HOOK_ID>& beforeRestore) {
     for (HOOK_ID id : Rf1749NewIds<Hook>(before)) {
-        GameInteractor::Instance->UnregisterGameHook<Hook>(id);
+        if (std::find(beforeRestore.begin(), beforeRestore.end(), id) != beforeRestore.end()) {
+            GameInteractor::Instance->UnregisterGameHook<Hook>(id);
+        }
     }
 }
 
-void Rf1749UnregisterAllNew(const Rf1749HookSnapshot& before) {
-    Rf1749UnregisterNew<GameInteractor::OnSceneInit>(before.sceneInit);
-    Rf1749UnregisterNew<GameInteractor::OnVanillaBehavior>(before.vanilla);
-    Rf1749UnregisterNew<GameInteractor::OnActorInit>(before.actorInit);
-    Rf1749UnregisterNew<GameInteractor::OnLoadGame>(before.loadGame);
-    Rf1749UnregisterNew<GameInteractor::OnItemReceive>(before.itemReceive);
-    Rf1749UnregisterNew<GameInteractor::OnPlayerUpdate>(before.playerUpdate);
-    Rf1749UnregisterNew<GameInteractor::OnFlagSet>(before.flagSet);
-    Rf1749UnregisterNew<GameInteractor::OnGameFrameUpdate>(before.frame);
+// `beforeRestore` is taken just before the restoring pass: ids already in it
+// are the row's own and go; ids registered after it are the restored set.
+// OnLoadGame is left alone (the once-only reset; see the file header).
+void Rf1749UnregisterAllNew(const Rf1749HookSnapshot& before, const Rf1749HookSnapshot& beforeRestore) {
+    Rf1749UnregisterNew<GameInteractor::OnSceneInit>(before.sceneInit, beforeRestore.sceneInit);
+    Rf1749UnregisterNew<GameInteractor::OnVanillaBehavior>(before.vanilla, beforeRestore.vanilla);
+    Rf1749UnregisterNew<GameInteractor::OnActorInit>(before.actorInit, beforeRestore.actorInit);
+    Rf1749UnregisterNew<GameInteractor::OnItemReceive>(before.itemReceive, beforeRestore.itemReceive);
+    Rf1749UnregisterNew<GameInteractor::OnPlayerUpdate>(before.playerUpdate, beforeRestore.playerUpdate);
+    Rf1749UnregisterNew<GameInteractor::OnFlagSet>(before.flagSet, beforeRestore.flagSet);
+    Rf1749UnregisterNew<GameInteractor::OnGameFrameUpdate>(before.frame, beforeRestore.frame);
+}
+
+// True when a live (not pending-removal) OnVanillaBehavior hook was registered
+// from timesaver_hook_handlers.cpp: every registrar pass leaves one, since its
+// COND_HOOK(OnVanillaBehavior, true, ...) has no condition.
+bool Rf1749TimeSaverHooksLive(void) {
+    using Vb = GameInteractor::OnVanillaBehavior;
+    const auto& pending = GameInteractor::HooksToUnregister<Vb>::hooks;
+    const auto& data = GameInteractor::RegisteredGameHooks<Vb>::hookData;
+    for (const auto& kv : GameInteractor::RegisteredGameHooks<Vb>::functions) {
+        if (std::find(pending.begin(), pending.end(), kv.first) != pending.end()) {
+            continue;
+        }
+        const auto info = data.find(kv.first);
+        if (info != data.end() && Rf1749BaseName(info->second.registering.file) == "timesaver_hook_handlers.cpp") {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool Rf1749IsTimeSaverSite(const ShipInitEntry& entry) {
@@ -682,6 +717,7 @@ extern "C" int OoT_RuntimeFixes1749_RunHeadless(const char* sourceDir) {
     memset(gSoundBankMuted, 0, sizeof(prevMuted));
     Rf1749HookSnapshot hooks;
     hooks.Take();
+    const bool timeSaversWereLive = Rf1749TimeSaverHooksLive();
 
     Rf1749TtsLegs(sourceDir);
 
@@ -703,8 +739,8 @@ extern "C" int OoT_RuntimeFixes1749_RunHeadless(const char* sourceDir) {
     Rf1749BlueWarpLegs();
     Rf1749CategoryLegs(sourceDir);
 
-    // Teardown, on pass or fail.
-    Rf1749UnregisterAllNew(hooks);
+    // Teardown, on pass or fail. The keys and the save go back first, so a
+    // restoring registrar pass sees the conditions the boot pass saw.
     for (int i = 0; i < 4; i++) {
         if (hadKey[i]) {
             CVarSetInteger(kRf1749TimeSaverKeys[i], keyValue[i]);
@@ -712,6 +748,13 @@ extern "C" int OoT_RuntimeFixes1749_RunHeadless(const char* sourceDir) {
             CVarClear(kRf1749TimeSaverKeys[i]);
         }
     }
+    memcpy(&gSaveContext, savedSave, sizeof(SaveContext));
+    Rf1749HookSnapshot beforeRestore;
+    beforeRestore.Take();
+    if (timeSaversWereLive) {
+        Rf1749RunTimeSaverRegistrar();
+    }
+    Rf1749UnregisterAllNew(hooks, beforeRestore);
     memcpy(gSoundBankMuted, prevMuted, sizeof(prevMuted));
     OoT_TimeSaver_TestSetChimeCooldown(prevCooldown);
     OoT_Tts_TestRestoreBanks();

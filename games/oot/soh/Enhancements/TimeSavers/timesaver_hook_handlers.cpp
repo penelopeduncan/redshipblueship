@@ -119,7 +119,7 @@ void RateLimitedSuccessChime() {
 }
 
 #ifdef RSBS_SINGLE_EXECUTABLE
-// [RSBS] Test bridges for the OoTUpstreamW7Runtime row (SoH f19ad1e75 with 9c321862c).
+// [RSBS] Test bridges for the OoTRuntimeFixes1749 row (SoH f19ad1e75 with 9c321862c).
 extern "C" void OoT_TimeSaver_TestChime(void) {
     RateLimitedSuccessChime();
 }
