@@ -371,7 +371,10 @@ void Context::CreateItemOverrides() {
             }
             ItemOverride val(locKey, trickModel);
             iceTrapModels[locKey] = val.LooksLike();
-            val.SetTrickName(GetIceTrapName(val.LooksLike()));
+            // SoH 404ec05fc (upstream PR 7044): the name and its article, from the one draw as before.
+            const Rando::Traps::TrickName trick = GetIceTrapName(val.LooksLike());
+            val.SetTrickName(trick.name);
+            val.SetTrickArticle(trick.article);
             // If this is ice trap is in a shop, change the name based on what the model will look like
             overrides[locKey] = val;
         }
@@ -583,6 +586,10 @@ void Context::ParseItemLocationsJson(const nlohmann::json& spoilerFileJson) {
                     overrides[rc] = ItemOverride(rc, SeedContextSpoilerItemOrThrow(it.key(), itemit.value()));
                 } else if (itemit.key() == "trickName") {
                     overrides[rc].SetTrickName(Text(itemit.value().get<std::string>()));
+                } else if (itemit.key() == "trickArticle") {
+                    // SoH 404ec05fc. Keys come sorted ("model" first), so the override exists. A file without the key
+                    // looks the article up from the name when the name is read (GetIceTrapArticle).
+                    overrides[rc].SetTrickArticle(Text(itemit.value().get<std::string>()));
                 }
             }
         } else {
