@@ -10,8 +10,9 @@
  *  - Items > Ocarina: Faster Song Playback directly after SoH's Fast Ocarina Playback, its nearest relative (#1272 item
  * 6, the hosting rule's "beside its nearest relative"), not its twin: SoH skips the replay of the notes, MM cuts the
  * wait after the song and the Elegy statues' fade, so the keys stay apart and the row keeps its own label. Then a
- * "Majora's Mask" block after SoH's ocarina rows (Pause Owl Warp, Enable Sun's Song, Zora Eggs for Bossa Nova, Skip
- * Soaring Cutscene, Underwater Ocarina). Underwater Ocarina is a Player key in 2Ship; its row belongs with the Ocarina.
+ * "Majora's Mask" block after SoH's ocarina rows (Pause Owl Warp, Better Owl Warp Menu, Enable Sun's Song, Zora Eggs
+ * for Bossa Nova, Skip Soaring Cutscene, Underwater Ocarina). Underwater Ocarina is a Player key in 2Ship; its row
+ * belongs with the Ocarina.
  *  - Items > Masks: a "Majora's Mask" block after SoH's mask rows (the eight 2Ship Masks options, then #1426's Lenient
  * Goron Spikes, OoTMM's lenientSpikes). None has an SoH twin.
  *
@@ -55,6 +56,11 @@ void AddMmOcarinaRows(SohMenu& menu, WidgetPath& path) {
             "Allows warping to activated Owl Statues from the pause menu's map screen, when you can play the Song of "
             "Soaring there. With index warping, every valid warp of the activated points is offered, and Great Bay "
             "Coast is always offered for the first index. Majora's Mask only."));
+    AddHostedMmWidget(menu, path, kHostedMmBlockLabel, "Better Owl Warp Menu", WIDGET_CVAR_CHECKBOX)
+        .CVar(RSBS_CVAR_MM_SONGS_BETTER_OWL_WARP_MENU)
+        .Options(CheckboxOptions().Tooltip(
+            "Makes cursor movement conform more to Control Stick direction when choosing an Owl Statue to warp to. "
+            "Majora's Mask only."));
     AddHostedMmWidget(menu, path, kHostedMmBlockLabel, "Enable Sun's Song", WIDGET_CVAR_CHECKBOX)
         .CVar(RSBS_CVAR_MM_SONGS_ENABLE_SUNS_SONG)
         .Options(CheckboxOptions().Tooltip(
