@@ -106,7 +106,6 @@ Input* D_8012D1F8 = NULL;
 
 PlayState* OoT_gPlayState;
 s16 firstInit = 0;
-s16 gEnPartnerId;
 
 void OoT_Play_SpawnScene(PlayState* play, s32 sceneId, s32 spawn);
 
