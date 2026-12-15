@@ -39,6 +39,7 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <memory>
@@ -491,9 +492,18 @@ extern "C" int MM_WarpTravelRounds_RunHeadless(void) {
     // T6 need both engines to report a raw travel fact with one crossing closed (the
     // vacuity guards below). It is RSBSXW9TRAVEL5 since the Moon Crash default (#1671,
     // PR #1673) moved every world: seed 4's new world gives no raw Soaring fact.
-    // When a re-pin moves this world again, pick the next suffix whose row passes.
-    if (Rando_HeadlessSeedTest("RSBSXW9TRAVEL5") != 0 || !Combo_ForeignPairingActive() ||
-        !Combo_ComboSettingsFrozen() || !OoT_ComboLogic_GeneralPassDeferred()) {
+    // When a re-pin moves this world again, pick the next suffix whose row passes
+    // (RSBS_MWR_SEED=<seed>, not set by CTest, runs the row on another one).
+    const char* kMwrPinnedSeed = "RSBSXW9TRAVEL5";
+    const char* mwrSeed = std::getenv("RSBS_MWR_SEED");
+    if (mwrSeed == nullptr || mwrSeed[0] == '\0') {
+        mwrSeed = kMwrPinnedSeed;
+    } else {
+        printf("[TEST] combo-warp-travel-rounds: running on the scan seed %s, not the pinned %s (RSBS_MWR_SEED)\n",
+               mwrSeed, kMwrPinnedSeed);
+    }
+    if (Rando_HeadlessSeedTest(mwrSeed) != 0 || !Combo_ForeignPairingActive() || !Combo_ComboSettingsFrozen() ||
+        !OoT_ComboLogic_GeneralPassDeferred()) {
         fprintf(stderr, "[COMBO-WARP-TRAVEL-ROUNDS] FAIL: the paired OoT generation did not leave a frozen paired "
                         "world at its general pass\n");
         return 1;
