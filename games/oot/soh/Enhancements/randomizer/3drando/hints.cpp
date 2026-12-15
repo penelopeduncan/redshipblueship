@@ -1,5 +1,4 @@
 #include "hints.hpp"
-#include "item_pool.hpp"
 
 #include "random.hpp"
 #include "fill.hpp"
@@ -9,7 +8,6 @@
 #include "../randomizerTypes.h"
 #include "pool_functions.hpp"
 #include "../hint.h"
-#include "spoiler_log.hpp"
 #include "../static_data.h"
 #ifdef RSBS_SINGLE_EXECUTABLE
 #include "combo_area.h" // src/common: the shared area vocabulary (#575 H3a)
