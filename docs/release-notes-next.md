@@ -539,10 +539,10 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
 - **Settings > Presets: custom presets can be edited** (issue #1733), from Ship of Harkinian. Each custom preset now has
   an Edit button between Apply and Delete. It opens the New Preset window with the preset's name and the sections
   ticked on its row; Save stores your current settings for the ticked sections under that name, and a new name renames
-  the preset. Presets are now saved with a settings version. When an older custom preset's Randomizer section is
-  applied, or an older settings file is dropped on the window, its old settings are converted after they are loaded;
-  for example, an older preset with Skip Child Zelda on now gives Zelda's Letter at the start and Skip Waking Talon.
-  Nobody has tried Edit, a rename or an older preset by hand.
+  the preset. Presets are now saved with a settings version. When any section of an older custom preset is applied
+  (issue #1934), or an older settings file is dropped on the window, its old settings are converted after they are
+  loaded; for example, an older preset with Skip Child Zelda on now gives Zelda's Letter at the start and Skip Waking
+  Talon. Nobody has tried Edit, a rename or an older preset by hand.
 - **Ocarina of Time: Ivan the Fairy reworked** (issue #1751), from Ship of Harkinian. With Ivan the Fairy (Coop Mode)
   on (Enhancements > Extra Modes; off by default), Ivan now appears as soon as the option is ticked and leaves as soon
   as it is cleared, instead of at the next area. His Farore's Wind is now a gust that pushes Link away from him while
