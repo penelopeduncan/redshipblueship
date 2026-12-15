@@ -7,7 +7,7 @@
  * "oot-items-text-hookify" in src/common/test_runner.cpp.
  *
  * WHAT IT DRIVES. Each of the four hook files' ShipInit registrars
- * (BlueFireArrows.cpp, Items/AdditionalReticles.cpp, Text/TextSpeed.cpp,
+ * (Items/BlueFireArrows.cpp, Items/AdditionalReticles.cpp, Text/TextSpeed.cpp,
  * Text/BetterOwl.cpp), found in ShipInit::GetAll() by registration site, then
  * the REAL GameInteractor_Should dispatch over zeroed static game structs.
  *

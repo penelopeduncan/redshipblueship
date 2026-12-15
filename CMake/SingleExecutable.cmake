@@ -2249,7 +2249,7 @@ if(BUILD_TESTING)
 
     # SoH 16ee01404 (#1747): Allow unequipping Items now also unequips the bow
     # when a magic arrow is on the button and the bow is under the cursor. The
-    # row drives OoT_ItemUnequip_ShouldUnequip (Enhancements/ItemUnequip.cpp):
+    # row drives OoT_ItemUnequip_ShouldUnequip (Enhancements/Items/ItemUnequip.cpp):
     # the bow over each magic-arrow bow -> unequip; the old pairs unchanged.
     # Display-free and ROM-free.
     redship_add_test(NAME OoTItemUnequipBow COMMAND redship --test oot-item-unequip-bow)
@@ -2324,7 +2324,7 @@ if(BUILD_TESTING)
     # and locks guMtxF2L/guMtxL2F on -1.5f and 0.25f. Display-free and ROM-free.
     redship_add_test(NAME OoTGuMtxIdent COMMAND redship --test oot-gu-mtx-ident)
 
-    # #1737 (SoH 2af5d2112 #6322): Reworked Targeting. Enhancements/ReworkedTargeting.cpp answers
+    # #1737 (SoH 2af5d2112 #6322): Reworked Targeting. Enhancements/QoL/ReworkedTargeting.cpp answers
     # VB_TOGGLE_Z_TARGET_SWITCH_TARGETS and VB_TOGGLE_Z_TARGET_SWITCH_DIRECTION only while the setting is on. The row
     # runs that registrar out of ShipInit's map, then the REAL GameInteractor_Should dispatch with a fake
     # OoT_gPlayState: off -> vanilla; on with a focus actor -> a plain Z press un-targets; the configured button combo
