@@ -17,7 +17,19 @@
  *   5. DeletePreset via Presets_DeleteInFolderForTest deletes the target file
  *      from disk and leaves sibling presets intact.
  *   6. Source text call sites in OTRGlobals.cpp (InitOTRImpl,
- *      SoH_HandleConfigDrop) and Presets.cpp (applyPreset, SavePreset).
+ *      SoH_HandleConfigDrop) and Presets.cpp (applyPreset, SavePreset); for
+ *      #1934, applyPreset's version gate opens on any applied block
+ *      (anyApplied), not only on the Rando Settings block.
+ *   7. #1934: the gate's body over the live CVar store. RunVersionUpdatesFrom(3)
+ *      leaves a store at the latest version untouched (run only after checking
+ *      that the store holds no key a version 4 to 12 step would move or
+ *      clear), and an old Enhancements block's File Select keys move to the
+ *      names the options read.
+ *
+ * #1934 drives no applyPreset: its SetBlock saves the config file the gate tree
+ * shares (the config-contamination class), and its ShipInit::InitAll runs every
+ * OoT registrar, which no ROM-free row does. Leg 6 proves the gate, leg 7 what
+ * the gate runs.
  */
 
 #ifdef RSBS_SINGLE_EXECUTABLE
@@ -26,6 +38,7 @@
 #include "Enhancements/Presets/Presets.h"
 #include "soh/Enhancements/randomizer/randomizerTypes.h"
 #include "test_scratch.h"
+#include "cvar_shared_keys.h"
 
 #include <libultraship/bridge/consolevariablebridge.h>
 #include <nlohmann/json.hpp>
@@ -116,6 +129,28 @@ std::string PmSliceBetween(const std::string& src, const char* start, const char
     return src.substr(at, close - at);
 }
 
+// The `from` key of every row of the version 4 to 12 tables in ConfigMigrators.h (the tables that
+// RunVersionUpdatesFrom(3) walks), read from the source text: the header defines those tables, so no second TU may
+// include it. Each row opens `{ MigrationAction::<Action>, "<from>"`.
+std::vector<std::string> PmMigrationFromKeysV4On(const std::string& migratorsSrc) {
+    std::vector<std::string> keys;
+    size_t at = migratorsSrc.find("\nstd::vector<Migration> version4Migrations = {");
+    if (at == std::string::npos) {
+        return keys;
+    }
+    const std::string rowOpen = "{ MigrationAction::";
+    while ((at = migratorsSrc.find(rowOpen, at)) != std::string::npos) {
+        const size_t open = migratorsSrc.find('"', at);
+        const size_t close = open == std::string::npos ? std::string::npos : migratorsSrc.find('"', open + 1);
+        if (close == std::string::npos) {
+            break;
+        }
+        keys.push_back(migratorsSrc.substr(open + 1, close - open - 1));
+        at = close + 1;
+    }
+    return keys;
+}
+
 } // namespace
 
 extern "C" int Soh_PresetMigrations_RunHeadless(const char* sourceDir) {
@@ -149,7 +184,9 @@ extern "C" int Soh_PresetMigrations_RunHeadless(const char* sourceDir) {
               "got %u",
               latestVersion);
 
-    // Leg 3: SOH::RunVersionUpdatesFrom over the live CVar store (restoring all 4 v11 keys; never call < 10).
+    // Leg 3: SOH::RunVersionUpdatesFrom over the live CVar store (restoring all 4 v11 keys). A call below 10 runs steps
+    // whose keys this leg does not restore: only leg 7a makes one, and only over a store it has checked is at the
+    // latest version.
     {
         ScopedCvarBackup cvarBackup({
             "gRandoSettings.SkipChildZelda",
@@ -272,6 +309,39 @@ extern "C" int Soh_PresetMigrations_RunHeadless(const char* sourceDir) {
                 PM_ASSERT(runPos != std::string::npos && initPos != std::string::npos && runPos < initPos,
                           "leg 6: applyPreset must call SOH::RunVersionUpdatesFrom(presetVersion) before "
                           "ShipInit::InitAll()");
+
+                // #1934: every applied block, not only Rando Settings, opens the key migration. anyApplied is set
+                // once a block is past the includeSections skip and the #1368 refusal and its keys are written,
+                // before the Rando Settings branch (so a refused or unticked Rando Settings block never sets it, and
+                // any other block always does); the version gate tests it; the option refresh stays on randoApplied.
+                const size_t refusalPos = applyPresetBody.find("ComboPresetProfile_RefusalNote()");
+                const size_t setBlockPos =
+                    applyPresetBody.find("SetBlock(fmt::format(\"{}.{}\", \"CVars\", item.key())");
+                const size_t anySetPos = applyPresetBody.find("anyApplied = true;");
+                const size_t randoBranchPos =
+                    anySetPos == std::string::npos
+                        ? std::string::npos
+                        : applyPresetBody.find("if (i == PRESET_SECTION_RANDOMIZER) {", anySetPos);
+                const size_t randoSetPos = applyPresetBody.find("randoApplied = true;");
+                PM_ASSERT(anySetPos != std::string::npos &&
+                              applyPresetBody.find("anyApplied = true;", anySetPos + 1) == std::string::npos,
+                          "leg 6 (#1934): applyPreset must set anyApplied = true exactly once");
+                PM_ASSERT(refusalPos != std::string::npos && setBlockPos != std::string::npos &&
+                              anySetPos != std::string::npos && refusalPos < anySetPos && setBlockPos < anySetPos,
+                          "leg 6 (#1934): anyApplied = true must follow the #1368 refusal and the block's SetBlock");
+                PM_ASSERT(randoBranchPos != std::string::npos && randoSetPos != std::string::npos &&
+                              randoBranchPos < randoSetPos,
+                          "leg 6 (#1934): anyApplied = true must precede the Rando Settings branch, not sit inside it");
+
+                const size_t anyGatePos = applyPresetBody.find("if (anyApplied) {");
+                const size_t randoGatePos = applyPresetBody.find("if (randoApplied) {");
+                const size_t updateAllPos = applyPresetBody.find("Rando::Settings::GetInstance()->UpdateAllOptions();");
+                PM_ASSERT(anyGatePos != std::string::npos && runPos != std::string::npos && anyGatePos < runPos,
+                          "leg 6 (#1934): SOH::RunVersionUpdatesFrom(presetVersion) must sit under if (anyApplied)");
+                PM_ASSERT(randoGatePos != std::string::npos && runPos != std::string::npos && runPos < randoGatePos &&
+                              updateAllPos != std::string::npos && randoGatePos < updateAllPos,
+                          "leg 6 (#1934): the migration must close before if (randoApplied), which keeps "
+                          "UpdateAllOptions");
             }
 
             const std::string savePresetBody = PmSliceBetween(presetsCpp, "\nvoid SavePreset(", "\n}\n");
@@ -282,6 +352,148 @@ extern "C" int Soh_PresetMigrations_RunHeadless(const char* sourceDir) {
                           "leg 6: SavePreset must stamp [\"ConfigVersion\"] = SOH::GetLatestConfigVersion()");
             }
         }
+    }
+
+    // Leg 7 (#1934): what applyPreset's version gate does once any block is applied, over the live CVar store.
+    // (a) A store at the latest version: every step from the oldest version a preset can name is a no-op, so settings
+    //     a preset did not bring (here a player's latest-spelled keys, one per step that moves, sets or resets a
+    //     value, most of them off their defaults) are left alone.
+    // (b) The keys an old Enhancements block leaves (SetBlock writes them under the names the file holds) move to the
+    //     names the File Select options read, from the preset's own ConfigVersion.
+    {
+        const std::vector<const char*> backupKeys = {
+            "gAudioEditor.SeqNameOverlay",
+            "gAudioEditor.SeqNameNotification",
+            "gSettings.WalkModifier.Mapping1",
+            "gCheats.SpeedModifier.Value",
+            "gRandoSettings.LogicRules",
+            "gSettings.Audio.MasterVolume",
+            "gSettings.Volume.Master",
+            "gEnhancements.Timesavers.FastChests",
+            "gEnhancements.FastChests",
+            "gEnhancements.Graphics.IncreaseActorDrawDistance",
+            "gEnhancements.DisableDrawDistance",
+            "gEnhancements.Camera.FirstPerson.DisableFirstPersonAutoCenterView",
+            "gSettings.DisableFirstPersonAutoCenterView",
+            "gRandoSettings.SkipChildZelda",
+            "gRandoSettings.KakarikoGate",
+            "gRandoSettings.StartingZeldasLetter",
+            "gRandoSettings.ShuffleWeirdEgg",
+            "gEnhancements.FileSelectMoreInfo",
+            "gEnhancements.TimeFlowFileSelect",
+            "gEnhancements.FileSelect.MoreInfo",
+            "gEnhancements.FileSelect.TimeFlow",
+        };
+        ScopedCvarBackup cvarBackup(backupKeys);
+
+        // (a) RunVersionUpdatesFrom(3) walks the version 4 to 12 steps over the whole store, and the backup above
+        //     restores only the keys it names. So the call runs only when the store holds no other key a step can
+        //     move or clear (the `from` key of any row of the version 4 to 12 tables in ConfigMigrators.h, or an MM
+        //     float volume key of RSBS::kConvergedKeys, which version 7 converts); otherwise the leg fails without
+        //     running it, rather than change a key it cannot put back.
+        bool pmStoreAtLatest = false;
+        {
+            const std::string migratorsSrc = (sourceDir == nullptr || sourceDir[0] == '\0')
+                                                 ? std::string()
+                                                 : PmReadSource(sourceDir, "games/oot/soh/config/ConfigMigrators.h");
+            std::vector<std::string> stepKeys = PmMigrationFromKeysV4On(migratorsSrc);
+            const size_t tableRows = stepKeys.size();
+            // 67 rows today (version 4: 2, 6: 9, 7: 3, 8: 23, 9: 27, 10: 1, 12: 2); fewer means the parse broke.
+            PM_ASSERT(tableRows >= 67,
+                      "leg 7a (#1934): expected at least 67 rows in the version 4 to 12 tables of ConfigMigrators.h, "
+                      "read %zu",
+                      tableRows);
+            pmStoreAtLatest = (tableRows >= 67);
+            for (const RSBS::ConvergedKey& converged : RSBS::kConvergedKeys) {
+                if (converged.scaledPercent) {
+                    stepKeys.push_back(converged.legacy);
+                }
+            }
+            for (const std::string& stepKey : stepKeys) {
+                bool restored = false;
+                for (const char* backupKey : backupKeys) {
+                    restored = restored || (stepKey == backupKey);
+                }
+                if (!restored && CVarGet(stepKey.c_str()) != nullptr) {
+                    PM_ASSERT(false,
+                              "leg 7a (#1934): the store holds %s, which a step below the latest version would move or "
+                              "clear and this leg cannot restore; RunVersionUpdatesFrom(3) not run",
+                              stepKey.c_str());
+                    pmStoreAtLatest = false;
+                }
+            }
+        }
+
+        // Old spellings absent, as on a store the boot migration brought to the latest version.
+        const std::vector<const char*> legacyKeys = {
+            "gAudioEditor.SeqNameOverlay",
+            "gSettings.WalkModifier.Mapping1",
+            "gSettings.Audio.MasterVolume",
+            "gEnhancements.Timesavers.FastChests",
+            "gEnhancements.Graphics.IncreaseActorDrawDistance",
+            "gEnhancements.Camera.FirstPerson.DisableFirstPersonAutoCenterView",
+            "gRandoSettings.SkipChildZelda",
+            "gRandoSettings.KakarikoGate",
+            "gEnhancements.FileSelectMoreInfo",
+            "gEnhancements.TimeFlowFileSelect",
+        };
+        for (const char* key : legacyKeys) {
+            CVarClear(key);
+        }
+        struct PmLiveProbe {
+            const char* key;
+            int32_t value;
+        };
+        const PmLiveProbe probes[] = {
+            { "gAudioEditor.SeqNameNotification", 1 },           // v4 rename target
+            { "gRandoSettings.LogicRules", RO_LOGIC_NO_LOGIC },  // v5 resets only the retired value 2
+            { "gCheats.SpeedModifier.Value", 3 },                // v6 rename target
+            { "gSettings.Volume.Master", 42 },                   // v7 float-to-percent target
+            { "gEnhancements.FastChests", 1 },                   // v8 rename target
+            { "gEnhancements.DisableDrawDistance", 4 },          // v9 rename target
+            { "gSettings.DisableFirstPersonAutoCenterView", 1 }, // v10 rename target
+            { "gRandoSettings.StartingZeldasLetter", 0 },        // v11 sets it only from SkipChildZelda
+            { "gRandoSettings.ShuffleWeirdEgg", 0 },             // v11 sets it only from SkipChildZelda
+            { "gEnhancements.FileSelect.MoreInfo", 0 },          // v12 rename target (player turned it off)
+            { "gEnhancements.FileSelect.TimeFlow", 1 },          // v12 rename target
+        };
+        for (const PmLiveProbe& probe : probes) {
+            CVarSetInteger(probe.key, probe.value);
+        }
+        if (pmStoreAtLatest) {
+            SOH::RunVersionUpdatesFrom(3);
+            for (const PmLiveProbe& probe : probes) {
+                PM_ASSERT(CVarGet(probe.key) != nullptr && CVarGetInteger(probe.key, probe.value + 1) == probe.value,
+                          "leg 7a (#1934): a store at the latest version must keep %s == %d after "
+                          "RunVersionUpdatesFrom(3)",
+                          probe.key, probe.value);
+            }
+            for (const char* key : legacyKeys) {
+                PM_ASSERT(CVarGet(key) == nullptr, "leg 7a (#1934): RunVersionUpdatesFrom(3) must not create %s", key);
+            }
+        }
+
+        // (b) An Enhancements block saved at ConfigVersion 11, as SetBlock leaves it.
+        CVarClear("gEnhancements.FileSelect.MoreInfo");
+        CVarClear("gEnhancements.FileSelect.TimeFlow");
+        CVarSetInteger("gEnhancements.FileSelectMoreInfo", 1);
+        CVarSetInteger("gEnhancements.TimeFlowFileSelect", 1);
+        try {
+            const nlohmann::json oldPreset = nlohmann::json::parse(
+                "{\"presetName\": \"RsbsOldPreset\", \"ConfigVersion\": 11, \"blocks\": {\"enhancements\": "
+                "{\"gEnhancements\": {\"FileSelectMoreInfo\": 1, \"TimeFlowFileSelect\": 1}}}}");
+            const uint32_t presetVersion = SOH::GetConfigVersion(oldPreset, 3);
+            PM_ASSERT(presetVersion == 11 && presetVersion < SOH::GetLatestConfigVersion(),
+                      "leg 7b (#1934): the old preset must read as ConfigVersion 11, below the latest, got %u",
+                      presetVersion);
+            SOH::RunVersionUpdatesFrom(presetVersion);
+        } catch (const std::exception& e) { PM_ASSERT(false, "leg 7b: unexpected exception: %s", e.what()); }
+        PM_ASSERT(CVarGetInteger("gEnhancements.FileSelect.MoreInfo", 0) == 1 &&
+                      CVarGetInteger("gEnhancements.FileSelect.TimeFlow", 0) == 1,
+                  "leg 7b (#1934): More Info and Passage of Time must read 1 under their new keys");
+        PM_ASSERT(CVarGet("gEnhancements.FileSelectMoreInfo") == nullptr &&
+                      CVarGet("gEnhancements.TimeFlowFileSelect") == nullptr,
+                  "leg 7b (#1934): the old File Select keys must be gone");
     }
 
     printf("[TEST] oot-preset-migrations: %s (%d failure(s))\n", failures == 0 ? "PASS" : "FAIL", failures);
