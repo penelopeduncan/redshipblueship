@@ -125,6 +125,41 @@ extern "C" void MM_CwgTest_GiveRando(int ri) {
     Rando::GiveItem((RandoItemId)ri);
 }
 
+/** #1900: MM's creation start over the live save MM_CwgTest_ArmLive left, as
+ *  OnFileCreate runs it: MM's Start With Child's Wallet @p start and Start With Full
+ *  Wallet @p fullWallet put into the saved options (every other computed start item
+ *  shuffled away, so the computed list is the Child's Wallet or nothing), then the
+ *  production birth (MM_Combo_ApplyChildWalletBirth) and the REAL
+ *  Rando::GrantStartingItems. gSaveContext only: no CVar, no OTRGlobals, no PlayState. */
+extern "C" void MM_CwgTest_GrantStart(int start, int fullWallet) {
+    RANDO_SAVE_OPTIONS[RO_STARTING_CHILD_WALLET] = start != 0 ? RO_GENERIC_YES : RO_GENERIC_NO;
+    RANDO_SAVE_OPTIONS[RO_STARTING_RUPEES] = fullWallet != 0 ? RO_GENERIC_YES : RO_GENERIC_NO;
+    RANDO_SAVE_OPTIONS[RO_STARTING_HEALTH] = 3;
+    for (const RandoOptionId shuffled : { RO_SHUFFLE_SWIM, RO_SHUFFLE_ENEMY_SOULS, RO_SHUFFLE_OCARINA_BUTTONS,
+                                          RO_SHUFFLE_SONG_DOUBLE_TIME, RO_SHUFFLE_SONG_INVERTED_TIME }) {
+        RANDO_SAVE_OPTIONS[shuffled] = RO_GENERIC_YES;
+    }
+    MM_Combo_ApplyChildWalletBirth();
+    Rando::GrantStartingItems();
+}
+
+/** #1900: does MM's computed start (Rando::GetComputedStartingItems over the live
+ *  save) hold RI_WALLET_CHILD? */
+extern "C" int MM_CwgTest_StartComputesChildWallet(void) {
+    for (const RandoItemId id : Rando::GetComputedStartingItems(gSaveContext.save.shipSaveInfo.rando)) {
+        if (id == RI_WALLET_CHILD) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/** #1900: MM's Start With Child's Wallet slot in the live save, written directly (a
+ *  hand-set slot, past the resolution's lock). */
+extern "C" void MM_CwgTest_SetStartOption(int start) {
+    RANDO_SAVE_OPTIONS[RO_STARTING_CHILD_WALLET] = start != 0 ? RO_GENERIC_YES : RO_GENERIC_NO;
+}
+
 /** CAN_AFFORD over a check priced @p price (the slot's price put back after). */
 extern "C" int MM_CwgTest_CanAfford(int price) {
     const u16 saved = RANDO_SAVE_CHECKS[kCwgPricedCheck].price;
@@ -296,6 +331,17 @@ extern "C" int MM_CwgTest_IsRupeeCostCheck(int rc) {
 /** MM's own frozen Shuffle Child's Wallet in the live save, for the world row. */
 extern "C" int MM_CwgTest_OptionFrozen(void) {
     return RANDO_SAVE_OPTIONS[RO_SHUFFLE_CHILD_WALLET] != RO_GENERIC_NO ? 1 : 0;
+}
+
+/** #1900: MM's Start With Child's Wallet key (the StaticData row's cvar), so the world
+ *  rows never spell a key literal. */
+extern "C" const char* MM_CwgTest_StartOptionKey(void) {
+    return Rando::StaticData::Options[RO_STARTING_CHILD_WALLET].cvar;
+}
+
+/** #1900: MM's own frozen Start With Child's Wallet in the live save, for the world rows. */
+extern "C" int MM_CwgTest_StartOptionFrozen(void) {
+    return RANDO_SAVE_OPTIONS[RO_STARTING_CHILD_WALLET] != RO_GENERIC_NO ? 1 : 0;
 }
 
 extern "C" int MM_ChildWalletLogic_RunHeadless(void) {

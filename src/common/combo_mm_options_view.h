@@ -422,6 +422,8 @@ uint32_t MM_Rando_ResolveOwnShuffleCaps(int fromSave);
  * Child's Wallet in its pool (RO_SHUFFLE_CHILD_WALLET on and the logic not
  * Vanilla), else 0. The creation reads it before the freeze to decide the derived
  * Own Child's Wallets marker (Combo_OwnChildWalletsMarkerFor). @p fromSave as above.
+ * #1900: 0 as well when MM starts with that wallet (Start With Child's Wallet): it
+ * is then no wallet to find, and the world freezes the shuffle-off world's marker.
  */
 int MM_Rando_ResolveOwnChildWalletShuffle(int fromSave);
 
