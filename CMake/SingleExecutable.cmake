@@ -1006,6 +1006,11 @@ if(BUILD_TESTING)
     # caps, CAN_AFFORD and the pickup step; the call sites are checked from source
     # (RSBS_SOURCE_DIR). MM's real give and shims, ROM-free, no generation: default tier.
     redship_add_test(NAME MMChildWalletGate COMMAND redship --test mm-child-wallet-gate)
+    # #1702 C4: Majora's Mask's own Tycoon's Wallet, a shared tier: obtainability,
+    # conversion, the give (solo, gated, paired under Fill Wallets), CAN_AFFORD, the
+    # removal, the fill class, the world predicate and the compose guard; the call
+    # sites are checked from source (RSBS_SOURCE_DIR). ROM-free, no generation.
+    redship_add_test(NAME MMTycoonWallet COMMAND redship --test mm-tycoon-wallet)
     redship_add_test(NAME SharedSwimPairs COMMAND redship --test shared-swim-pairs)
     redship_add_test(NAME SharedSwimArrival COMMAND redship --test shared-swim-arrival)
     # #968: Shared Fire, Ice and Light Arrows, three more families on the lens's
@@ -1958,7 +1963,8 @@ if(BUILD_TESTING)
     # nothing, Affordable is 10, Random and Weighted Random follow OoTMM's
     # formulas over one stream in the table's order within 0-500, and the prices
     # are a function of the seed and the modes alone. Pure (no display, no ROM);
-    # options looked up by name.
+    # options looked up by name. #1702 C4: under MM's own Tycoon's Wallet the
+    # wallet asked for reaches tier 3 and the draws OoTMM's colossalWallets 0-995.
     redship_add_test(NAME MMShopPrices COMMAND redship --test mm-shop-prices)
     redship_add_test(NAME MMShopPricesPool COMMAND redship --test mm-shop-prices-pool)
     # Majora's Mask's Tingle maps (#1499). MMTingleMapPool: over a real pool
@@ -4140,6 +4146,14 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # on: the goal proven, the own-child-wallets marker frozen, MM's half born gated,
     # and MM's one Child's Wallet on no MM check that costs rupees.
     redship_add_test(NAME MMChildWalletWorld COMMAND redship --test mm-child-wallet-world
+        LABEL rando
+        TIMEOUT 600
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1702 C4: one paired generation with Majora's Mask's own Tycoon's Wallet on
+    # (OoT's own Tycoon off, so the compose guard keeps the wallet family whole):
+    # the goal proven, the option frozen into MM's half, and all three of MM's
+    # Progressive Wallets placed.
+    redship_add_test(NAME MMTycoonWalletWorld COMMAND redship --test mm-tycoon-wallet-world
         LABEL rando
         TIMEOUT 600
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")

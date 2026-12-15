@@ -1044,6 +1044,10 @@ extern "C" {
 // the birth, the give, the rupee caps, CAN_AFFORD and the pickup step (and the
 // world row's run, mm-child-wallet-world). FILE SCOPE likewise.
 #include "tests/test_child_wallet_gate_mm.c"
+// #1702 C4: Majora's Mask's own Tycoon's Wallet, a shared tier: the third step,
+// the give, CAN_AFFORD, the removal, the fill class and the compose guard. FILE SCOPE
+// likewise.
+#include "tests/test_tycoon_wallet_mm.c"
 // The Shared Swim rule and the pair's one Shuffle Swim / Shuffle Ocarina Buttons
 // (#1369): the gated freeze, both games' swim as one family, the coupling at MM's
 // sites, and the arrival through both games' real shims. FILE SCOPE likewise.
@@ -9973,6 +9977,20 @@ TestResult Test_MMChildWalletWorld(void) {
     return MMChildWalletWorld_Run();
 }
 
+// #1702 C4: one paired creation with Majora's Mask's own Tycoon's Wallet on, the
+// same bring-up as mm-child-wallet-world.
+TestResult Test_MMTycoonWalletWorld(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    static char tywArg0[] = "redship";
+    static char* tywArgv[] = { tywArg0, nullptr };
+    InitOTRForMMFirstBoot(1, tywArgv);
+    return MMTycoonWalletWorld_Run();
+}
+
 // #1502: the confined golden's profile (Small Keys, Boss Keys and Stray Fairies at
 // Own Dungeon, Shuffle Songs at Song Locations) created for real, and the world
 // checked against 2Ship's groups. shared-lens-bag's bring-up.
@@ -11652,6 +11670,12 @@ const TestDescriptor gTests[] = {
       "until its own Child's Wallet, and pays nothing above price 0 without it; files made before it are unchanged "
       "(#1702)",
       MMChildWalletGate_Run },
+    // #1702 C4: Majora's Mask's own Tycoon's Wallet. ROM-free: MM's real
+    // obtainability, conversion, give and removal; no CVar, no OTRGlobals.
+    { "mm-tycoon-wallet",
+      "Under Majora's Mask's own Tycoon's Wallet its third Progressive Wallet is the Tycoon's (tier 3, 999 Rupees, "
+      "the shared tier); with the option off every answer is 2Ship's (#1702)",
+      MMTycoonWallet_Run },
     { "shared-swim-pairs",
       "Both games register their swim as the Shared Swim family, the bag pairs them into one row both solvers credit, "
       "and MM's sites take the pair's one shuffle from the frozen record (#1369)",
@@ -12969,6 +12993,11 @@ const TestDescriptor gTests[] = {
       "A paired world with Majora's Mask's own Shuffle Child's Wallet on is beatable, freezes the own-child-wallets "
       "marker, and places MM's Child's Wallet on no MM check that costs rupees (#1702)",
       Test_MMChildWalletWorld },
+    // #1702 C4: a paired creation; skipped by `--test all` below like its siblings.
+    { "mm-tycoon-wallet-world",
+      "A paired world with Majora's Mask's own Tycoon's Wallet on is beatable and places all three of MM's "
+      "Progressive Wallets (#1702)",
+      Test_MMTycoonWalletWorld },
     { "shared-warp-songs-edges",
       "The Song of Soaring (OoT) beside a shared Minuet fits Dungeon Rewards, under Off the songs family is armed for "
       "a lone Soaring (OoT) whatever the shared rules and never for a shared warp song alone, and a started shared "
@@ -13908,6 +13937,7 @@ int TestRunner_Run(const char* testName) {
                 strcmp(gTests[i].name, "mm-fortress-evade-gerudo") == 0 ||
                 strcmp(gTests[i].name, "mm-child-wallet-logic") == 0 ||
                 strcmp(gTests[i].name, "mm-child-wallet-world") == 0 ||
+                strcmp(gTests[i].name, "mm-tycoon-wallet-world") == 0 ||
                 strcmp(gTests[i].name, "oot-masks-mm-pool") == 0 ||
                 // #1569: each CTest row is its own process, so the first thing it reads is the static-init state;
                 // under `--test all`, FmResetAll clears sOwnedSources[GAME_MM] in-process.
