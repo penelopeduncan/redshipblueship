@@ -844,9 +844,16 @@ uint32_t Combo_ItemClassArmedFromFrozen(uint8_t originGame);
 // Same shape, smaller, for every capacity-like family.
 //
 // THE POLICY, per #525 kind. What shared_resources.h says is ALWAYS shared is
-// trimmed; the one conditionally shared capacity (the ocarina, armed per world
-// by the frozen combo record) is trimmed only when armed, which since #879
-// retired that rule is never; nothing else is.
+// trimmed; a conditionally shared capacity (armed per world by the frozen combo
+// record: the bottles under #970, the bomb bag tier unless the file froze its
+// bomb bags split (#1702 C6), the Bombchu Bag tier (#1702 C7, armed only by the
+// frozen 0x80 bit, which nothing writes before C8), the ocarina, never armed
+// since #879 retired its rule) is trimmed only when armed, and an unarmed kind
+// keeps both pools (Combo_SharedQuantityPolicyOf); nothing else is. #1702 C3: a
+// file frozen without Shared Child's Wallet in which Ocarina of Time shuffles
+// its own Child's Wallet (the own-child-wallets marker and comboFlags 0x20)
+// also keeps every wallet-tier copy, whether or not Majora's Mask shuffles its
+// own.
 //
 //   kind                    policy             budget (COPIES the bag keeps, both games together)
 //   ----------------------  -----------------  ----------------------------------------------------
@@ -855,10 +862,11 @@ uint32_t Combo_ItemClassArmedFromFrozen(uint8_t originGame);
 //                                              3 -> 20 headroom); see Combo_SharedQuantityHealthBudget
 //   DOUBLE_DEFENSE          TRIM_TO_SHARED_MAX TIER, fixed cap 1 (OoTMM: one double defense)
 //   MAGIC_LEVEL, QUIVER_,   TRIM_TO_SHARED_MAX TIER: the larger pool count, unless ceilings differ (below)
-//   BOMB_BAG_, STICK_,
-//   NUT_, HOOKSHOT_,
+//   BOMB_BAG_, STICK_,                         (BOMB_BAG_: KEEP_ALL in a file frozen with its bomb
+//   NUT_, HOOKSHOT_,                           bags split, Shared Bomb Bags off, #1702 C6)
 //   WALLET_TIER
 //   OCARINA_TIER            TRIM when armed    TIER; KEEP_ALL while unarmed, which is always since #879
+//   BOMBCHU_BAG_TIER        TRIM when armed    TIER; KEEP_ALL until #1702 C8 writes the frozen 0x80 bit
 //   BOTTLE_COUNT            TRIM when armed    SLOTS, fixed cap 4 (OoT's four slots; #970's Shared Bottles
 //                                              rule), Ruto's Letter a reserve counted against the four;
 //                                              KEEP_ALL while the rule is off
