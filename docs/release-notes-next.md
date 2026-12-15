@@ -21,10 +21,12 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   Shuffle Child's Wallet in a paired file; Majora's Mask's new Transformation Mask Hints in a paired file; Majora's
   Mask's new Include Tycoon Wallet; the new Shared Child's Wallet row; Shared Bombchu on together with Ocarina of
   Time's Bombchu Bag; and, in a paired file, Ocarina of Time starting with a bigger wallet together with its Include
-  Tycoon Wallet or its Infinite Upgrades. A thirteenth change moves every new paired world made with the default
-  settings: the new Shared Bomb Bags and Shared Bombchu rows are off by default (next point). With both rows ticked,
-  the default pinned test seed gives the world it gave before those rows existed. The save format is still 6, but see
-  the point after next before you save an older file in this version.
+  Tycoon Wallet (while Majora's Mask's is off) or with Infinite Upgrades set to Progressive, or, with or without a
+  starting wallet, Infinite Upgrades set to Condensed Progressive together with Ocarina of Time's Plentiful item pool
+  (Condensed Progressive without it moves nothing). A thirteenth change moves every new paired world made with the
+  default settings: the new Shared Bomb Bags and Shared Bombchu rows are off by default (next point). With both rows
+  ticked, the default pinned test seed gives the world it gave before those rows existed. The save format is still 6,
+  but see the point after next before you save an older file in this version.
 - **New paired files no longer share bombs by default** (issue #1702). Two new rows, Shared Bomb Bags and Shared
   Bombchu, decide whether the two games share their Bomb Bags, bombs and bombchus, and both are off by default, as in
   OoTMM. Every paired file before this version shared all three, and a file created before this version keeps sharing
@@ -185,29 +187,39 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
 - **One Bombchu Bag for both games** (issue #1702). In a new paired file with Shared Bombchu on and Ocarina of Time's
   Bombchu Bag setting other than None, the two games share that Bombchu Bag and its sizes. There is no new row.
   - Majora's Mask then holds bombchus only in the Bombchu Bag, never in its Bomb Bag: up to 20, 30 and 50 as the bag
-    grows with Progressive Bags, and up to 50 with Single Bag. Until the bag is found, Majora's Mask holds none: its
-    own bombchu packs turn into junk, and its shops show bombchus but do not sell them.
-  - Ocarina of Time's bombchu packs found in Majora's Mask before the bag are kept in the shared count, and you get
-    them together with the bombchus the bag brings.
-  - Both games' logic counts the bag wherever it is found.
+    grows with Progressive Bags, and up to 50 with Single Bag, whose bag arrives with 20. Until the bag is found,
+    Majora's Mask holds none: its own bombchu packs found in Majora's Mask turn into junk, and Majora's Mask's shops,
+    and an Ocarina of Time shop offering a Majora's Mask bombchu pack, show bombchus but do not sell them.
+  - Bombchu packs found in the other game before the bag (Ocarina of Time's in Majora's Mask, Majora's Mask's in
+    Ocarina of Time) are kept in the shared count. Once the bag is found you hold them on top of its bombchus as far
+    as the bag has room (with Progressive Bags the first bag holds only its own 20); the rest stay in the shared count
+    and refill the bag as you use bombchus.
+  - Both games' logic counts the bag wherever it is found. In Majora's Mask's logic, Honey and Darling's first-day
+    game no longer opens with bombchus alone, because Majora's Mask's bombchus no longer come with its Bomb Bag.
   - A file created before this version keeps holding Majora's Mask's bombchus in its Bomb Bag.
 - **A paired seed can no longer ask for more rupees than your wallet can hold** (issue #1932). With Ocarina of Time's
-  Include Tycoon Wallet on, Majora's Mask's off, and Ocarina of Time starting with the Adult's or Giant's Wallet,
-  Ocarina of Time's logic counted a Majora's Mask wallet as a step to the Tycoon's Wallet, but Majora's Mask's wallets
-  stop at the Giant's Wallet. A needed item could then cost more than 500 rupees with no way to hold them, so the seed
+  Include Tycoon Wallet on, Majora's Mask's off, and Ocarina of Time starting with the Adult's or Giant's Wallet
+  (with Infinite Upgrades set to Progressive, only the Giant's Wallet), Ocarina of Time's logic counted a Majora's
+  Mask wallet as a step to the Tycoon's Wallet, but a Majora's Mask wallet found in Majora's Mask stops at the Giant's
+  Wallet. A needed item could then cost more than 500 rupees with no way to hold them, so the seed
   could not be finished. `v0.5.2-alpha` and `v0.5.3-alpha` have this fault. A new file keeps every wallet of both games
   in such a world, and each game's logic counts only its own. A file created before this version keeps its old world,
   fault included.
-- **A wallet found in the other game stops at its own game's largest size** (issue #1933). In a paired file, an Ocarina
-  of Time wallet found in Majora's Mask after the shared wallet has reached the largest size Ocarina of Time's settings
-  allow is now sent to Ocarina of Time, where it becomes the infinite wallet if Infinite Upgrades is on and a Blue
-  Rupee if not. Before, it raised the shared wallet to 999 rupees even with no Tycoon's Wallet in the file, and the
-  infinite wallet was lost. A Majora's Mask wallet found in Ocarina of Time raises the shared wallet up to the larger
-  of the two games' largest sizes; after that it is sent to Majora's Mask, where it becomes junk.
+- **A wallet found in the other game no longer raises the shared wallet past what the file allows** (issue #1933). In
+  a paired file, an Ocarina of Time wallet found in Majora's Mask after the shared wallet has reached the largest size
+  Ocarina of Time's settings allow is now sent to Ocarina of Time, where it becomes Ocarina of Time's Child's Wallet
+  if that is still missing, else the infinite wallet if Infinite Upgrades is on and Ocarina of Time does not hold it
+  yet, and a Blue Rupee otherwise. Before, it raised the shared wallet to 999 rupees even with no Tycoon's Wallet in
+  the file, and the infinite wallet was lost. A Majora's Mask wallet found in Ocarina of Time now raises the shared
+  wallet only up to the larger of the two games' largest sizes; after that it is sent to Majora's Mask, where it
+  becomes junk. Before, it could raise the shared wallet up to 999 rupees in any file. Both rules also apply to a file
+  created before this version; its world stays as it was.
 - **The item tracker shows 999 as the wallet's largest size in both games** (issue #1936) when either game's Tycoon's
-  Wallet can be found in the paired file and the tracker's numbers are set to show the largest size. Before, Ocarina of
-  Time's row could show 500. The shipped Randomizer presets include Ocarina of Time's Tycoon's Wallet, so with them
-  Majora's Mask's row shows 999 too.
+  Wallet can be found in the paired file and the tracker's numbers are set to Current Capacity / Max Capacity; once
+  the wallet is full its size shows alone. Before, either game's row could show 500 until the shared wallet reached
+  the Tycoon's Wallet; with the shipped Randomizer presets (Beginner, Standard, Advanced and Hell Mode, not Reset to
+  Default), which include Ocarina of Time's Tycoon's Wallet, both did. This also applies to a file created before this
+  version.
 - **Shared Child's Wallet** (issue #1702). A new checkbox under Randomizer > Cross-Game > Shared Items, "[Both Games]
   Shared Child's Wallet", after Shared Mask of Truth. It is off by default.
   - With it on, the two games share one Child's Wallet: the first wallet you find in either game is the Child's
