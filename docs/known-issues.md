@@ -52,8 +52,9 @@ Everything below passed the automated gates. None of it has been checked by a pe
   - Ocarina of Time's Shuffle Child's Wallet and Start with Wallet Upgrade show the rule's state in the menu, but the
     values you set stay stored and come back when the row is turned off.
   - Majora's Mask's Starting Items list does not offer the Child's Wallet (issue #1900).
-  - With Ocarina of Time's Tycoon's Wallet or a Plentiful item pool the pair keeps every wallet (7 or 10 instead of
-    3); each game's logic counts only its own.
+  - With Ocarina of Time's Tycoon's Wallet the pair keeps every wallet (7 instead of 3); each game's logic counts only
+    its own. Under a Plentiful item pool the three wallets stay shared and the Plentiful game's spares are added (4 or
+    6 in all).
   - A build from before this change refuses a file created with the row on.
 - Shorter grass check names (issue #1746). An Ocarina of Time spoiler log written by an older version no longer loads
   (the Plandomizer shows "Invalid Spoiler Log Format"), and a saved hint that names a renamed check loads disabled.
