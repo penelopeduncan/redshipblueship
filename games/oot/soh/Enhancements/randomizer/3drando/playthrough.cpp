@@ -604,6 +604,12 @@ static std::string FoldSettingsString(const std::shared_ptr<Rando::Context>& ctx
                             ctx->GetOption(RSK_MASKS_AS_ADULT).Is(RO_GENERIC_OFF)) {
                             continue;
                         }
+                        // [RSBS #1736] SoH 360f4882d's Swordless Epona Items changes no world at
+                        // all (it is read only on Epona, at play time), so it never folds: a world
+                        // keeps its fingerprint, and its seed, whichever way it is set.
+                        if (option->GetKey() == RSK_SWORDLESS_EPONA_ITEMS) {
+                            continue;
+                        }
 #endif
                         settingsStr += option->GetOptionText(ctx->GetOption(option->GetKey()).Get());
                     }
