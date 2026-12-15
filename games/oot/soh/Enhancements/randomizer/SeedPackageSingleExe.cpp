@@ -66,6 +66,7 @@
 #include "rsbs_version.h"
 #include "save.h" // RsbsSave_BuildWatermark / RsbsSave_WatermarkExceedsBuild: identity.json's watermark (format 2)
 #include "seed_package.h"
+#include "shared_resources.h" // Combo_ClearPublishedWalletTops: a package carries no wallet tops (#1932)
 
 extern "C" {
 // ForeignItemsSingleExe.cpp: the completion and the completed world.
@@ -647,13 +648,19 @@ int Validate(const rsbs::seedpkg::Entries& entries, nlohmann::json& id, std::str
         why = std::string("the pair turns on cross-game rules this build does not offer (") + refusedRules + ")";
         return RSBS_SEEDPKG_ERR_FORMAT;
     }
-    // [RSBS #1702 C7] A combo flag outside this build's allocated set (today 0x80,
-    // the reserved Shared Bombchu Bag bit, which arms the shared Bombchu Bag tier
-    // and which nothing writes before C8) is another build's world: refused before
-    // anything is applied, as a .redsave holding it is refused at load. Adjusts
-    // itself when C8 adds the bit to RSBS_COMBO_FLAGS_ALL_V1.
+    // [RSBS #1702 C7] A combo flag outside this build's allocated set (none since
+    // C8 allocated 0x80, the Shared Bombchu Bag marker; a pre-C8 build refuses
+    // it here) is another build's world: refused before anything is applied, as a
+    // .redsave holding it is refused at load.
     if (Combo_ComboFlagsUnallocated(rec.comboSettings.comboFlags) != 0u) {
         why = "the pair holds a combo flag this build does not allocate";
+        return RSBS_SEEDPKG_ERR_FORMAT;
+    }
+    // #1702 C8: a Bombchu Bag record no build writes (0x80 without 0x40 or with
+    // the Bombchu split bit, the Single marker without 0x80), as a .redsave
+    // holding one is refused at load (Combo_ComboChuBagRecordInconsistent).
+    if (Combo_ComboChuBagRecordInconsistent(rec.comboSettings.comboFlags, rules2) != 0u) {
+        why = "the pair's Bombchu Bag record is not one any build writes";
         return RSBS_SEEDPKG_ERR_FORMAT;
     }
     // #1169 XW12: the warp-song record invariant (Combo_MMWarpSongRecordBroken).
@@ -716,6 +723,7 @@ int ApplyComboState(const StagedPackage& p) {
         return RSBS_SEEDPKG_ERR_APPLY;
     }
     Combo_ClearForeignGiveCaps();
+    Combo_ClearPublishedWalletTops(); // #1932: not in a package; the file load republishes them
     if (p.giveCapsPublished) {
         Combo_PublishForeignGiveCaps((uint8_t)GAME_MM, p.giveCaps);
     }

@@ -166,6 +166,7 @@ games/oot/soh/Enhancements/randomizer/TimeTravelSword.h
 games/oot/soh/Enhancements/randomizer/TimeTravelSword.cpp
 games/oot/soh/oot_time_travel_sword_test.cpp
 games/oot/soh/oot_early_granny_shop_test.cpp
+games/oot/soh/oot_upstream_generation_1736_test.cpp
 games/oot/soh/oot_chest_game_shuffle_test.cpp
 games/oot/soh/GameExports_SingleExe.cpp
 games/oot/soh/OTRGlobals.cpp
@@ -182,6 +183,7 @@ games/oot/soh/oot_file_select_refusal_test.cpp
 games/oot/soh/oot_log_noise_test.cpp
 games/oot/soh/oot_warnings_cleanup_1746_test.cpp
 games/oot/soh/oot_autosave_load_clock_test.cpp
+games/oot/soh/oot_runtime_fixes_1749_test.cpp
 games/oot/soh/oot_older_save_meta_test.cpp
 games/oot/soh/oot_file_select_identity_shot.cpp
 games/oot/soh/oot_combo_identity_display_test.cpp
@@ -213,6 +215,7 @@ games/oot/soh/oot_ivan_coop_test.cpp
 games/oot/soh/oot_xml_skeleton_empty_limb_test.cpp
 games/oot/soh/oot_custom_message_text_test.cpp
 games/oot/soh/oot_trick_text_1746_test.cpp
+games/oot/soh/oot_trick_name_tags_test.cpp
 games/oot/soh/oot_grass_names_1746_test.cpp
 games/oot/soh/oot_warnings_tail_1746_test.cpp
 games/oot/soh/oot_master_sword_respawn_test.cpp
@@ -252,6 +255,7 @@ games/mm/2s2h/Rando/StaticData/Tricks.cpp
 games/mm/2s2h/mm_trick_table_test.cpp
 games/mm/2s2h/mm_locations_view_test.cpp
 games/oot/soh/oot_entrance_pin_test.cpp
+games/oot/soh/oot_rando_refactor_pins_test.cpp
 games/oot/soh/oot_price_range_test.cpp
 games/oot/soh/oot_save_editor_name_test.cpp
 games/oot/soh/oot_savestate_roundtrip_test.cpp
@@ -302,6 +306,7 @@ games/oot/soh/Enhancements/randomizer/StickNutBagGate.h
 games/mm/2s2h/mm_stick_nut_bag_test.cpp
 games/mm/2s2h/mm_child_wallet_gate_test.cpp
 games/mm/2s2h/mm_tycoon_wallet_test.cpp
+games/mm/2s2h/mm_chu_bag_test.cpp
 games/mm/2s2h/mm_shared_lens_test.cpp
 games/oot/soh/oot_shared_lens_test.cpp
 games/mm/2s2h/mm_shared_songs_test.cpp
@@ -338,6 +343,7 @@ games/mm/2s2h/mm_combo_goal_test.cpp
 games/oot/soh/oot_abandoned_session_test.cpp
 games/oot/soh/oot_settings_fold_test.cpp
 games/oot/soh/oot_scrub_text_hint_test.cpp
+games/oot/soh/oot_merchant_text_fixes_test.cpp
 games/mm/2s2h/mm_creation_new_file_test.cpp
 games/mm/2s2h/mm_foreign_hold_quit_test.cpp
 games/oot/soh/SohGui/SohMenuComboMmRandomizer.cpp

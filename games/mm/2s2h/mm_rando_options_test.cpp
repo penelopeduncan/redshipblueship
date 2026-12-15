@@ -626,6 +626,7 @@ extern "C" int MM_RandoOptions_RunHeadless(void) {
             { RO_STARTING_CONSUMABLES, "Starting Items" },
             { RO_STARTING_RUPEES, "Starting Items" },
             { RO_STARTING_MAPS_AND_COMPASSES, "Starting Items" },
+            { RO_STARTING_CHILD_WALLET, "Starting Items" }, // #1900
         };
         const int placed = (int)(sizeof(kPlacement) / sizeof(kPlacement[0]));
         if (placed != RO_MAX) {
@@ -729,6 +730,39 @@ extern "C" int MM_RandoOptions_RunHeadless(void) {
             return Fail(332, "RO_SHUFFLE_TYCOON_WALLET is not a LIVE 'Include Tycoon Wallet' checkbox, default 0, "
                              "bound to its own key, in Additional Items directly after Shuffle Child's Wallet "
                              "(#1702 C4)");
+        }
+        // #1900: Start With Child's Wallet is a GENERATION_ONLY checkbox like its four
+        // Starting Items siblings (read only at creation and at a load's compare),
+        // default off (0 in its descriptor and its StaticData row), under its own
+        // gRando.Options key, with no capability reason (the page's lock is a rule,
+        // not a block), in Starting Items directly after Start With Map & Compass,
+        // with a tooltip that ends a sentence within 200 characters. Catches the row
+        // missing, gated, defaulted on, rebound or moved.
+        const ComboMMOptionDesc* startWallet = Combo_MMOptionById((uint16_t)RO_STARTING_CHILD_WALLET);
+        const size_t startWalletTipLength =
+            (startWallet != NULL && startWallet->tooltip != NULL) ? strlen(startWallet->tooltip) : 0;
+        int mapsAt = -1;
+        for (int i = 0; i < descCount; i++) {
+            if (Combo_MMOptionAt(i)->id == (uint16_t)RO_STARTING_MAPS_AND_COMPASSES) {
+                mapsAt = i;
+            }
+        }
+        if (startWallet == NULL || startWallet->defaultValue != 0 ||
+            Rando::StaticData::Options.at(RO_STARTING_CHILD_WALLET).defaultValue != RO_GENERIC_OFF ||
+            strcmp(Rando::StaticData::Options.at(RO_STARTING_CHILD_WALLET).cvar,
+                   "gRando.Options.RO_STARTING_CHILD_WALLET") != 0 ||
+            startWallet->widget != (uint8_t)COMBO_MM_WIDGET_CHECKBOX ||
+            startWallet->group != (uint8_t)COMBO_MM_GROUP_STARTING ||
+            strcmp(startWallet->label, "Start With Child's Wallet") != 0 ||
+            startWallet->liveness != (uint8_t)COMBO_MM_LIVENESS_GENERATION_ONLY ||
+            startWallet->disabledReason == NULL || startWallet->disabledReason[0] != '\0' ||
+            startWalletTipLength == 0 || startWalletTipLength > 200 ||
+            startWallet->tooltip[startWalletTipLength - 1] != '.' || mapsAt < 0 ||
+            Combo_MMOptionAt(mapsAt + 1) == NULL ||
+            Combo_MMOptionAt(mapsAt + 1)->id != (uint16_t)RO_STARTING_CHILD_WALLET) {
+            return Fail(341, "RO_STARTING_CHILD_WALLET is not a GENERATION_ONLY 'Start With Child's Wallet' checkbox, "
+                             "default 0, bound to its own key, in Starting Items directly after Start With Map & "
+                             "Compass (#1900)");
         }
     }
 
@@ -1749,6 +1783,20 @@ extern "C" int MM_PairedProfile_RunHeadless(void) {
 //      file's word matches the rule-on half. RED if step 2e is removed (row 0), forces
 //      without the Offered clause (row 1 at the pre-C5 level), or the classify drops
 //      the file's word.
+//  (n) LoadOldFileKeepsStartingChildWallet (#1900): (l)'s routes for MM's Start With
+//      Child's Wallet key at 1 over a file made before #1900 with MM's own Shuffle
+//      Child's Wallet on (slot 0): matched through ProfileEra::PreMMStartingChildWallet,
+//      restored to 0 from its half; a #1900 world made with the key on never matches
+//      with it off; and a #1900 file (both rows on) loaded with the session's Shuffle
+//      Child's Wallet off names that row alone. RED if the era leaves
+//      kOlderProfileEras, or the restore compares the row before Shuffle Child's
+//      Wallet is put back (two rows named).
+//  (o) #1900's lock (ResolveProfileValues step 4): the start key on with MM's shuffle
+//      off resolves 0 and the default digest; under the Shared Child's Wallet rule it
+//      resolves 0 and the digest the start key unset gives, and 1 at the pre-C5 level
+//      (rule not offered); MM_Rando_ResolveOwnChildWalletShuffle answers 0 for a
+//      started wallet and 1 for a found one. RED if step 4's shuffle clause or rule
+//      clause is dropped, or the marker question ignores the start.
 namespace {
 
 struct SsrcSong {
@@ -2405,6 +2453,211 @@ int SsrcRunLegs() {
                         "(m) a rule-on half classified %d at its file's word with the keys off (want MATCHES): the "
                         "load does not pass the file's word to step 2e",
                         atFileWord);
+        }
+    }
+
+    // ---- (n) LoadOldFileKeepsStartingChildWallet (#1900) ----------------------
+    // (l)'s routes for MM's Start With Child's Wallet, over a world whose own Shuffle
+    // Child's Wallet is on (else the row resolves 0 whatever its key holds, and the
+    // era would never be needed). RED if ProfileEra::PreMMStartingChildWallet leaves
+    // kOlderProfileEras: every older era's candidate also zeroes the Tycoon's or the
+    // Child's Wallet row or more, so none reproduces this digest (Fail 343).
+    {
+        const char* const cwKey = Rando::StaticData::Options[RO_SHUFFLE_CHILD_WALLET].cvar;
+        const char* const swKey = Rando::StaticData::Options[RO_STARTING_CHILD_WALLET].cvar;
+        SsrcSetKeys(false, false);
+        CVarSetInteger(cwKey, RO_GENERIC_YES);
+        CVarClear(swKey);
+        SsrcCarrier();
+        memset(&gSaveContext, 0, sizeof(gSaveContext));
+        gSaveContext.save.shipSaveInfo.saveType = SAVETYPE_RANDO;
+        const uint32_t frozen = SsrcResolve(&sun, &saria);
+        const uint32_t frozenRow = RANDO_SAVE_OPTIONS[RO_STARTING_CHILD_WALLET];
+        std::vector<uint8_t> half(sizeof(SaveContext));
+        memcpy(half.data(), &gSaveContext, sizeof(SaveContext));
+        if (frozen == 0 || frozen == defaultDigest || frozenRow != 0) {
+            CVarClear(cwKey);
+            return Fail(342, "(n) the pre-#1900 stamp with MM's shuffle on is %08X (default %08X), row %u (want a "
+                             "digest of its own, row 0)",
+                        (unsigned)frozen, (unsigned)defaultDigest, (unsigned)frozenRow);
+        }
+
+        CVarSetInteger(swKey, RO_GENERIC_YES);
+        SsrcCarrier();
+        const int arrival = MM_Rando_ProfileStampMatches(frozen);               // the arrival compare
+        const int probe = MM_Rando_ClassifyProfileForLoad(nullptr, 0, frozen); // the no-half probe
+        gComboCtx.mmProfileDigest = frozen;                                    // a no-half generation
+        memset(&gSaveContext, 0, sizeof(gSaveContext));
+        gSaveContext.save.shipSaveInfo.saveType = SAVETYPE_RANDO;
+        const uint32_t generated = SsrcResolve(&sun, &saria);
+        const uint32_t generatedRow = RANDO_SAVE_OPTIONS[RO_STARTING_CHILD_WALLET];
+        printf("[TEST] mm-shared-song-row-coupled (n) pre-#1900 file, MM's Start With Child's Wallet key 1: arrival "
+               "%d, probe %d, generation %08X with row %u (frozen %08X)\n",
+               arrival, probe, (unsigned)generated, (unsigned)generatedRow, (unsigned)frozen);
+        if (arrival != 1 || probe != RSBS_MM_PROFILE_LOAD_MATCHES) {
+            CVarClear(cwKey);
+            CVarClear(swKey);
+            return Fail(343,
+                        "(n) a file made before #1900 with MM's Start With Child's Wallet key 1 is refused: the "
+                        "arrival compare answered %d and the no-half probe %d (want 1 and MATCHES): "
+                        "ProfileEra::PreMMStartingChildWallet is not a candidate",
+                        arrival, probe);
+        }
+        if (generated != frozen || generatedRow != 0) {
+            CVarClear(cwKey);
+            CVarClear(swKey);
+            return Fail(344,
+                        "(n) a pair with no half generated %08X with row %u for the frozen %08X (want the frozen "
+                        "digest, row 0)",
+                        (unsigned)generated, (unsigned)generatedRow, (unsigned)frozen);
+        }
+
+        // A cold-boot .redsave load with its half restores the key to 0, naming that row alone.
+        ComboContext_Init();
+        char names[256] = { 0 };
+        int count = -1;
+        const int restored =
+            MM_Rando_RestoreProfileForLoad(half.data(), half.size(), frozen, names, sizeof(names), &count);
+        const bool keyZero = Combo_CVarIsExplicitInt(swKey) && CVarGetInteger(swKey, 1) == 0;
+        printf("[TEST] mm-shared-song-row-coupled (n) the same file's .redsave restore: %d (%d key(s): %s)\n", restored,
+               count, names);
+        const bool named = strstr(names, "Start With Child's Wallet") != nullptr ||
+                           strstr(names, "RO_STARTING_CHILD_WALLET") != nullptr;
+        if (restored != RSBS_MM_PROFILE_LOAD_RESTORED || count != 1 || !named || !keyZero) {
+            CVarClear(cwKey);
+            CVarClear(swKey);
+            return Fail(345,
+                        "(n) the restore of a pre-#1900 half answered %d, wrote %d key(s) ('%s'), key 0 %d (want "
+                        "RESTORED, one key, naming the Start With Child's Wallet row, the key 0)",
+                        restored, count, names, keyZero ? 1 : 0);
+        }
+
+        // A #1900 world made with the key at 1 is not an old file.
+        CVarSetInteger(cwKey, RO_GENERIC_YES);
+        CVarSetInteger(swKey, RO_GENERIC_YES);
+        SsrcCarrier();
+        memset(&gSaveContext, 0, sizeof(gSaveContext));
+        gSaveContext.save.shipSaveInfo.saveType = SAVETYPE_RANDO;
+        const uint32_t made = SsrcResolve(&sun, &saria);
+        const uint32_t madeRow = RANDO_SAVE_OPTIONS[RO_STARTING_CHILD_WALLET];
+        std::vector<uint8_t> madeHalf(sizeof(SaveContext));
+        memcpy(madeHalf.data(), &gSaveContext, sizeof(SaveContext));
+        CVarClear(swKey);
+        const int madeArrival = MM_Rando_ProfileStampMatches(made);
+        const int madeProbe = MM_Rando_ClassifyProfileForLoad(nullptr, 0, made);
+        if (made == frozen || madeRow != (uint32_t)RO_GENERIC_YES || madeArrival != 0 ||
+            madeProbe != RSBS_MM_PROFILE_LOAD_UNRESTORABLE) {
+            CVarClear(cwKey);
+            return Fail(346,
+                        "(n) a #1900 world made with MM's Start With Child's Wallet on (%08X, row %u) matched with "
+                        "the key off: arrival %d, probe %d (want a moved digest, row 1, 0 and UNRESTORABLE)",
+                        (unsigned)made, (unsigned)madeRow, madeArrival, madeProbe);
+        }
+
+        // That file loaded while the session holds Shuffle Child's Wallet 0 and the start
+        // key 1: the restore puts Shuffle Child's Wallet back and names it alone. The
+        // start row resolves through it (step 4), so it is compared only in the second
+        // pass (MM_Rando_RestoreProfileForLoad's dependent rows), where it agrees; in the
+        // first it would resolve 0, be rewritten to the 1 it holds and be named too.
+        CVarSetInteger(cwKey, RO_GENERIC_NO);
+        CVarSetInteger(swKey, RO_GENERIC_YES);
+        ComboContext_Init();
+        char dependentNames[256] = { 0 };
+        int dependentCount = -1;
+        const int dependentRestored = MM_Rando_RestoreProfileForLoad(
+            madeHalf.data(), madeHalf.size(), made, dependentNames, sizeof(dependentNames), &dependentCount);
+        const bool shuffleBack = CVarGetInteger(cwKey, 0) == RO_GENERIC_YES;
+        const bool startKept = CVarGetInteger(swKey, 0) == RO_GENERIC_YES;
+        printf("[TEST] mm-shared-song-row-coupled (n) a #1900 file under a session with Shuffle Child's Wallet off: "
+               "restore %d (%d key(s): %s)\n",
+               dependentRestored, dependentCount, dependentNames);
+        CVarClear(cwKey);
+        CVarClear(swKey);
+        const bool shuffleNamed = strstr(dependentNames, "Shuffle Child's Wallet") != nullptr ||
+                                  strstr(dependentNames, "RO_SHUFFLE_CHILD_WALLET") != nullptr;
+        const bool startNamed = strstr(dependentNames, "Start With Child's Wallet") != nullptr ||
+                                strstr(dependentNames, "RO_STARTING_CHILD_WALLET") != nullptr;
+        if (dependentRestored != RSBS_MM_PROFILE_LOAD_RESTORED || dependentCount != 1 || !shuffleNamed || startNamed ||
+            !shuffleBack || !startKept) {
+            return Fail(347,
+                        "(n) the restore of a #1900 half under Shuffle Child's Wallet off answered %d, wrote %d "
+                        "key(s) ('%s'), shuffle key back %d, start key kept %d (want RESTORED, one key, Shuffle "
+                        "Child's Wallet alone, 1, 1)",
+                        dependentRestored, dependentCount, dependentNames, shuffleBack ? 1 : 0, startKept ? 1 : 0);
+        }
+    }
+
+    // ---- (o) #1900: the lock (ResolveProfileValues step 4) and the marker ------
+    {
+        const char* const cwKey = Rando::StaticData::Options[RO_SHUFFLE_CHILD_WALLET].cvar;
+        const char* const swKey = Rando::StaticData::Options[RO_STARTING_CHILD_WALLET].cvar;
+        const char* const ruleKey = RSBS_CVAR_COMBO_RANDO_SHARED_CHILD_WALLET;
+        // The start key on, MM's shuffle off: MM is born with its wallet, nothing moves.
+        SsrcSetKeys(false, false);
+        CVarClear(cwKey);
+        CVarSetInteger(swKey, RO_GENERIC_YES);
+        SsrcCarrier();
+        memset(&gSaveContext, 0, sizeof(gSaveContext));
+        gSaveContext.save.shipSaveInfo.saveType = SAVETYPE_RANDO;
+        const uint32_t noShuffle = SsrcResolve(&sun, &saria);
+        const uint32_t noShuffleRow = RANDO_SAVE_OPTIONS[RO_STARTING_CHILD_WALLET];
+        // The rule on (production mask), both MM keys on: the rule decides.
+        CVarSetInteger(ruleKey, 1);
+        CVarSetInteger(cwKey, RO_GENERIC_YES);
+        Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_NONE);
+        SsrcCarrier();
+        memset(&gSaveContext, 0, sizeof(gSaveContext));
+        gSaveContext.save.shipSaveInfo.saveType = SAVETYPE_RANDO;
+        const uint32_t ruleOn = SsrcResolve(&sun, &saria);
+        const uint32_t ruleRow = RANDO_SAVE_OPTIONS[RO_STARTING_CHILD_WALLET];
+        CVarClear(swKey);
+        SsrcCarrier();
+        memset(&gSaveContext, 0, sizeof(gSaveContext));
+        gSaveContext.save.shipSaveInfo.saveType = SAVETYPE_RANDO;
+        const uint32_t ruleOnUnset = SsrcResolve(&sun, &saria);
+        // The rule key on but not offered (the pre-C5 level): the start resolves 1.
+        CVarSetInteger(swKey, RO_GENERIC_YES);
+        Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_CHILD_WALLET_HIDDEN);
+        SsrcCarrier();
+        memset(&gSaveContext, 0, sizeof(gSaveContext));
+        gSaveContext.save.shipSaveInfo.saveType = SAVETYPE_RANDO;
+        (void)SsrcResolve(&sun, &saria);
+        const uint32_t hiddenRow = RANDO_SAVE_OPTIONS[RO_STARTING_CHILD_WALLET];
+        // The rule off: the marker question answers 0 for a started wallet, 1 for a found one.
+        Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_ALL);
+        CVarClear(ruleKey);
+        SsrcCarrier();
+        const int ownStarted = MM_Rando_ResolveOwnChildWalletShuffle(/*fromSave=*/0);
+        CVarClear(swKey);
+        const int ownFound = MM_Rando_ResolveOwnChildWalletShuffle(/*fromSave=*/0);
+        CVarClear(cwKey);
+        printf("[TEST] mm-shared-song-row-coupled (o) #1900 lock: shuffle off row %u digest %08X (default %08X); rule "
+               "on row %u digest %08X (start unset %08X); pre-C5 level row %u; own shuffle started %d, found %d\n",
+               (unsigned)noShuffleRow, (unsigned)noShuffle, (unsigned)defaultDigest, (unsigned)ruleRow,
+               (unsigned)ruleOn, (unsigned)ruleOnUnset, (unsigned)hiddenRow, ownStarted, ownFound);
+        if (noShuffleRow != 0 || noShuffle != defaultDigest) {
+            return Fail(348,
+                        "(o) the start key on with MM's shuffle off resolved row %u, digest %08X (want 0 and the "
+                        "default %08X): step 4's shuffle clause is missing",
+                        (unsigned)noShuffleRow, (unsigned)noShuffle, (unsigned)defaultDigest);
+        }
+        if (ruleRow != 0 || ruleOn == 0 || ruleOn != ruleOnUnset) {
+            return Fail(349,
+                        "(o) under the Shared Child's Wallet rule the start key resolved row %u, digest %08X (want 0 "
+                        "and the start-unset %08X): step 4's rule clause is missing",
+                        (unsigned)ruleRow, (unsigned)ruleOn, (unsigned)ruleOnUnset);
+        }
+        if (hiddenRow != (uint32_t)RO_GENERIC_YES) {
+            return Fail(350,
+                        "(o) with the rule key on but not offered the start resolved row %u (want 1): step 4 locks "
+                        "for a rule this build does not offer",
+                        (unsigned)hiddenRow);
+        }
+        if (ownStarted != 0 || ownFound != 1) {
+            return Fail(351,
+                        "(o) MM_Rando_ResolveOwnChildWalletShuffle answered %d for a started wallet and %d for a "
+                        "found one (want 0 and 1)",
+                        ownStarted, ownFound);
         }
     }
     return 0;

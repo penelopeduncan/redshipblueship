@@ -694,7 +694,8 @@ enum {
     // bombchuUpgradeLevel (and INV under Single), MM stores it in the rando-flag
     // thermometer RANDO_INF_OBTAINED_BOMBCHU_BAG / _LEVEL_2 / _LEVEL_3. ARMED PER
     // WORLD by the frozen comboFlags RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG bit, which
-    // nothing writes before stage C8; disarmed, a world has no slot of this kind.
+    // only the creation writer sets (#1702 C8); disarmed, a world has no slot of
+    // this kind.
     // The twenty-first kind one world can arm, so it needed the third block.
     RSBS_SHARED_RES_BOMBCHU_BAG_TIER = 22, // MONOTONIC: 0..3, gated by frozen comboFlags 0x80 (#1702 C7)
 };

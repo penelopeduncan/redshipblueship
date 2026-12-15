@@ -148,6 +148,9 @@ const char* const kCbsChuKey = "gRandoSettings.BombchuBag";
 const uint32_t kCbsRule = 0x00010000u;
 const uint32_t kCbsDerived = 0x00080000u;
 const uint8_t kCbsSharedChu = 0x80u;
+// #1702 C8: the derived Single Bombchu Bag marker and the Bombchu split rule.
+const uint32_t kCbsChuSingle = 0x00100000u;
+const uint32_t kCbsSplitChu = 0x00040000u;
 const uint32_t kCbsPossession = 0x00000600u;
 
 /** Freeze a paired world the way the creation event does, with @p stick and
@@ -321,9 +324,11 @@ TestResult ComboBagShuffleFrozen_Run(void) {
         CBS_CHECK(RSBS_COMBO_FLAG_SHUFFLED_CHILD_WALLET == kCbsWallet &&
                       RSBS_COMBO_FLAG_SHUFFLED_BOMBCHU_BAG == kCbsChu,
                   "the wallet and bombchu bag bits are not comboFlags 20 and 40");
-        CBS_CHECK(RSBS_COMBO_FLAGS_ALL_V1 == 0x7Fu && RSBS_COMBO_FLAGS_CREATION_DERIVED == 0x7Cu &&
-                      (RSBS_COMBO_FLAGS_CREATION_DERIVED & (kCbsWallet | kCbsChu)) == (kCbsWallet | kCbsChu),
-                  "ALL_V1 %02X / CREATION_DERIVED %02X, expected 7F / 7C", (unsigned)RSBS_COMBO_FLAGS_ALL_V1,
+        // #1702 C8 flipped 7F / 7C to FF / FC: 0x80 allocated and creation-derived.
+        CBS_CHECK(RSBS_COMBO_FLAGS_ALL_V1 == 0xFFu && RSBS_COMBO_FLAGS_CREATION_DERIVED == 0xFCu &&
+                      (RSBS_COMBO_FLAGS_CREATION_DERIVED & (kCbsWallet | kCbsChu | kCbsSharedChu)) ==
+                          (kCbsWallet | kCbsChu | kCbsSharedChu),
+                  "ALL_V1 %02X / CREATION_DERIVED %02X, expected FF / FC", (unsigned)RSBS_COMBO_FLAGS_ALL_V1,
                   (unsigned)RSBS_COMBO_FLAGS_CREATION_DERIVED);
         // A raw difference in either bit, passed straight to the compare, is reported
         // at the byte, in both directions (CREATION_DERIVED is what keeps it there:
@@ -851,9 +856,12 @@ TestResult ComboBagShuffleFrozen_Run(void) {
             const uint32_t resolvedAll = Combo_ResolveComboItemRules2();
             CbsClearRule2Keys();
             printf("[TEST] (10) every second-word key on (%d keys): resolved %08X\n", keysSet, (unsigned)resolvedAll);
-            CBS_CHECK(RSBS_XITEM2_OWN_CHILD_WALLETS == kCbsDerived && RSBS_XITEM2_DERIVED == kCbsDerived &&
-                          keyedDerived == 0u && (Combo_ComboItemRule2KeyedBits() & kCbsDerived) == 0u &&
-                          (resolvedAll & kCbsDerived) == 0u && (resolvedAll & kCbsRule) == kCbsRule,
+            // #1702 C8 widened DERIVED with the Single Bombchu Bag marker: the
+            // own-child-wallets marker is one of its bits.
+            CBS_CHECK(RSBS_XITEM2_OWN_CHILD_WALLETS == kCbsDerived &&
+                          RSBS_XITEM2_DERIVED == (kCbsDerived | kCbsChuSingle) && keyedDerived == 0u &&
+                          (Combo_ComboItemRule2KeyedBits() & kCbsDerived) == 0u && (resolvedAll & kCbsDerived) == 0u &&
+                          (resolvedAll & kCbsRule) == kCbsRule,
                       "(10) the derived marker is keyed (%08X) or resolved (%08X)", (unsigned)keyedDerived,
                       (unsigned)resolvedAll);
             // #1702 C3 writes the marker, so it is no longer refused; it is still
@@ -906,28 +914,58 @@ TestResult ComboBagShuffleFrozen_Run(void) {
             ComboContext_Init();
             const bool derivedRevealedLoaded = mgr.Load(0);
             Combo_ComboItemRules2RevealForTest(0);
-            // A .redsave with comboFlags 0x80, the reserved Shared Bombchu Bag
-            // marker, is refused at load: the bit is unallocated until C8. Catches
-            // 0x80 joining CREATION_DERIVED or ALL_V1 before C8 (the load would take
-            // it and play the bag split), and the predicates not reading it.
+            // #1702 C8 (flipped from C2's "0x80 is refused"): a .redsave with
+            // comboFlags 0xC0 (the Shared Bombchu Bag marker beside OoT's bag bit,
+            // what the creation writes) LOADS and keeps the marker, which both
+            // predicates read. Catches 0x80 leaving CREATION_DERIVED or ALL_V1 (the
+            // file would be refused by its own build) and the predicates not reading
+            // it.
             RsbsSave_ResetSlotSessionState();
             mgr.DeleteSave(0);
             ComboContext_Init();
             CbsSeedShadows(0x68u);
-            CbsFreezeWorldC2(kCbsSharedChu, 0u);
+            CbsFreezeWorldC2((uint8_t)(kCbsSharedChu | kCbsChu), 0u);
             const bool chuShared = Combo_ComboBombchuBagShared();
             const int mmChuShared = MM_Combo_ChuBagShared();
             CbsSeedShadows(0x68u);
-            CBS_CHECK(mgr.Save(0), "(10) Save(0) failed for the comboFlags 0x80 file");
+            CBS_CHECK(mgr.Save(0), "(10) Save(0) failed for the comboFlags 0xC0 file");
             RsbsSave_ResetSlotSessionState();
             ComboContext_Init();
             const bool chuLoaded = mgr.Load(0);
-            printf("[TEST] (10) .redsave: derived marker loaded %d (revealed %d), comboFlags 80 in memory shared %d / "
-                   "MM %d, loaded %d, quarantine %d (expected 1, 1, 1, 1, 0); marker kept %d, divergence %08X, "
-                   "unrestorable %08X\n",
+            const bool chuKept = Combo_ComboBombchuBagShared();
+            const int mmChuKept = MM_Combo_ChuBagShared();
+            // The records no build writes are refused at load by the consistency
+            // guard (Combo_ComboChuBagRecordInconsistent): 0x80 without 0x40, 0x80
+            // with the Bombchu split bit, the Single marker without 0x80. Each is
+            // its own file, so each catches its own guard line removed.
+            const struct {
+                uint8_t flags;
+                uint32_t rules2;
+                uint8_t seed;
+            } kCbsBadChu[] = {
+                { kCbsSharedChu, 0u, 0x69u },
+                { (uint8_t)(kCbsSharedChu | kCbsChu), kCbsSplitChu, 0x6Au },
+                { kCbsChu, kCbsChuSingle, 0x6Bu },
+            };
+            bool badLoaded[3] = { false, false, false };
+            for (int b = 0; b < 3; b++) {
+                RsbsSave_ResetSlotSessionState();
+                mgr.DeleteSave(0);
+                ComboContext_Init();
+                CbsSeedShadows(kCbsBadChu[b].seed);
+                CbsFreezeWorldC2(kCbsBadChu[b].flags, kCbsBadChu[b].rules2);
+                CbsSeedShadows(kCbsBadChu[b].seed);
+                CBS_CHECK(mgr.Save(0), "(10) Save(0) failed for inconsistent Bombchu Bag record %d", b);
+                RsbsSave_ResetSlotSessionState();
+                ComboContext_Init();
+                badLoaded[b] = mgr.Load(0);
+            }
+            printf("[TEST] (10) .redsave: derived marker loaded %d (revealed %d), comboFlags C0 in memory shared %d / "
+                   "MM %d, loaded %d, kept %d / MM %d (expected 1, 1, 1, 1, 1, 1, 1); inconsistent records loaded "
+                   "%d %d %d (expected 0 0 0); marker kept %d, divergence %08X, unrestorable %08X\n",
                    derivedLoaded ? 1 : 0, derivedRevealedLoaded ? 1 : 0, chuShared ? 1 : 0, mmChuShared,
-                   chuLoaded ? 1 : 0, RsbsSave_HasQuarantine(0), derivedKept ? 1 : 0, (unsigned)derivedDiverged,
-                   (unsigned)derivedUnrestorable);
+                   chuLoaded ? 1 : 0, chuKept ? 1 : 0, mmChuKept, badLoaded[0] ? 1 : 0, badLoaded[1] ? 1 : 0,
+                   badLoaded[2] ? 1 : 0, derivedKept ? 1 : 0, (unsigned)derivedDiverged, (unsigned)derivedUnrestorable);
             CBS_CHECK(derivedLoaded && derivedRevealedLoaded && derivedKept &&
                           (derivedDiverged & (uint32_t)RSBS_COMBO_DIVERGE_CROSS_ITEM_FLAGS) == 0u &&
                           derivedUnrestorable == 0u,
@@ -938,8 +976,14 @@ TestResult ComboBagShuffleFrozen_Run(void) {
             CBS_CHECK(chuShared && mmChuShared == 1,
                       "(10) the predicates did not read a frozen comboFlags 0x80 (common %d, MM %d)", chuShared ? 1 : 0,
                       mmChuShared);
-            CBS_CHECK(!chuLoaded && !Combo_ComboBombchuBagShared(),
-                      "(10) A FILE WITH comboFlags 0x80 LOADED: the reserved bit must be refused until stage C8");
+            CBS_CHECK(chuLoaded && chuKept && mmChuKept == 1,
+                      "(10) A #1702 C8 FILE WITH comboFlags 0xC0 DID NOT LOAD WITH ITS MARKER (loaded %d, kept %d, "
+                      "MM %d)",
+                      chuLoaded ? 1 : 0, chuKept ? 1 : 0, mmChuKept);
+            CBS_CHECK(!badLoaded[0] && !badLoaded[1] && !badLoaded[2],
+                      "(10) A BOMBCHU BAG RECORD NO BUILD WRITES LOADED (0x80 alone %d, 0xC0 with the split bit %d, "
+                      "the Single marker alone %d): the #1702 C8 guard must refuse each",
+                      badLoaded[0] ? 1 : 0, badLoaded[1] ? 1 : 0, badLoaded[2] ? 1 : 0);
             ComboContext_Init();
         }
 
@@ -1132,11 +1176,13 @@ TestResult ComboBagShuffleFrozen_Run(void) {
         // refused, so a hand-set Shared Child's Wallet key never freezes a world.
         // #1702 C6: that word is the resolver's word with the creation's split rules
         // ORed in (catches the OR dropped, or taken from another option). #1702 C3: the
-        // word frozen is that very word with only the derived marker ORed in
-        // (rsbsFrozenRules2), the marker decided from OoT's and MM's own Child's Wallet
-        // shuffles. Catches the gate moved after the freeze, asked of another word, no
-        // longer returning, and the frozen word built from anything but the gate's word,
-        // or with either game's Child's Wallet option dropped or replaced.
+        // word frozen is that very word with only the derived markers ORed in
+        // (rsbsFrozenRules2): the own-child-wallets marker, decided from OoT's and MM's
+        // own Child's Wallet shuffles, and (#1702 C8) the Single Bombchu Bag marker,
+        // decided from the keyed word and OoT's Bombchu Bag option. Catches the gate
+        // moved after the freeze, asked of another word, no longer returning, and the
+        // frozen word built from anything but the gate's word, or with either game's
+        // Child's Wallet option or OoT's Bombchu Bag option dropped or replaced.
         const size_t resolveAt = body.find(
             "const uint32_t rsbsItemRules2 = Combo_ResolveComboItemRules2() | "
             "Combo_ComboItemRules2SplitAuthored(ctx->GetOption(RSK_BOMBCHU_BAG).IsNot(RO_BOMBCHU_BAG_NONE));");
@@ -1164,26 +1210,56 @@ TestResult ComboBagShuffleFrozen_Run(void) {
         static const char kCbsFrozenWord[] =
             "constuint32_trsbsFrozenRules2=rsbsItemRules2|Combo_OwnChildWalletsMarkerFor(rsbsItemRules2,ctx->"
             "GetOption(RSK_SHUFFLE_CHILD_WALLET).IsNot(RO_GENERIC_OFF),MM_Rando_ResolveOwnChildWalletShuffle(/"
-            "*fromSave=*/0)!=0)";
+            "*fromSave=*/0)!=0)|Combo_ChuBagSingleMarkerFor(rsbsItemRules2,ctx->GetOption(RSK_BOMBCHU_BAG).IsNot(RO_"
+            "BOMBCHU_BAG_NONE),ctx->GetOption(RSK_BOMBCHU_BAG).Is(RO_BOMBCHU_BAG_SINGLE))";
         const bool frozenFromGate = frozenAt != std::string::npos && frozenAt < freeze && frozenText == kCbsFrozenWord;
         printf("[TEST] (9) Playthrough_Init: frozen word built at %zu, text '%s'\n", frozenAt, frozenText.c_str());
         CBS_CHECK(resolveAt != std::string::npos && gateAt != std::string::npos && noteAt != std::string::npos &&
                       returnAt != std::string::npos && returnAt == afterNote && freeze != std::string::npos &&
                       returnAt < freeze && frozenFromGate,
                   "Playthrough_Init does not refuse a hidden second-word rule over the keyed word before the freeze, "
-                  "or freezes a word other than the gate's with the own-child-wallets marker");
+                  "or freezes a word other than the gate's with the own-child-wallets and Single Bombchu Bag markers");
     }
 #endif
 
-    // ---- (11) #1702 C7: 0x80 ARMS THE SHARED BOMBCHU BAG TIER, AND NOTHING WRITES IT
-    // The seed package's refusal helper: every bit outside ALL_V1 (today 0x80) and
-    // nothing inside it. Catches the helper reading the wrong mask (0x7F refused,
-    // or 0x80 admitted, which would let a crafted package arm the tier).
-    CBS_CHECK(Combo_ComboFlagsUnallocated(0x7Fu) == 0u && Combo_ComboFlagsUnallocated(kCbsSharedChu) == kCbsSharedChu &&
-                  Combo_ComboFlagsUnallocated(0xFFu) == kCbsSharedChu,
-              "(11) Combo_ComboFlagsUnallocated answers %02X / %02X / %02X for 7F / 80 / FF, want 00 / 80 / 80",
+    // ---- (11) #1702 C7/C8: 0x80 ARMS THE SHARED BOMBCHU BAG TIER; C8 WRITES IT
+    // The seed package's refusal helper: since C8 every bit is allocated (flipped
+    // from C7's "0x80 refused"). Catches the helper reading the wrong mask.
+    CBS_CHECK(Combo_ComboFlagsUnallocated(0x7Fu) == 0u && Combo_ComboFlagsUnallocated(kCbsSharedChu) == 0u &&
+                  Combo_ComboFlagsUnallocated(0xFFu) == 0u,
+              "(11) Combo_ComboFlagsUnallocated answers %02X / %02X / %02X for 7F / 80 / FF, want 00 / 00 / 00",
               (unsigned)Combo_ComboFlagsUnallocated(0x7Fu), (unsigned)Combo_ComboFlagsUnallocated(kCbsSharedChu),
               (unsigned)Combo_ComboFlagsUnallocated(0xFFu));
+    // #1702 C8: the creation's two writers and the guard, as pure truth tables.
+    // The marker exactly with OoT's bag not None and the Bombchu split bit clear;
+    // the Single marker exactly beside it under Single. Catches the writer's
+    // return line (no marker), a writer that ignores the split bit or the bag
+    // option, and each guard condition removed.
+    {
+        const bool flagFor = Combo_ComboBombchuBagSharedFlagFor(0u, true) == kCbsSharedChu &&
+                             Combo_ComboBombchuBagSharedFlagFor(kCbsSplitChu, true) == 0u &&
+                             Combo_ComboBombchuBagSharedFlagFor(0u, false) == 0u &&
+                             Combo_ComboBombchuBagSharedFlagFor(kCbsSplitChu, false) == 0u;
+        const bool singleFor = Combo_ChuBagSingleMarkerFor(0u, true, true) == kCbsChuSingle &&
+                               Combo_ChuBagSingleMarkerFor(0u, true, false) == 0u &&
+                               Combo_ChuBagSingleMarkerFor(kCbsSplitChu, true, true) == 0u &&
+                               Combo_ChuBagSingleMarkerFor(0u, false, true) == 0u;
+        const bool guard =
+            Combo_ComboChuBagRecordInconsistent(0u, 0u) == 0u &&
+            Combo_ComboChuBagRecordInconsistent(kCbsChu, kCbsSplitChu) == 0u &&
+            Combo_ComboChuBagRecordInconsistent((uint8_t)(kCbsSharedChu | kCbsChu), 0u) == 0u &&
+            Combo_ComboChuBagRecordInconsistent((uint8_t)(kCbsSharedChu | kCbsChu), kCbsChuSingle) == 0u &&
+            Combo_ComboChuBagRecordInconsistent(kCbsSharedChu, 0u) != 0u &&
+            Combo_ComboChuBagRecordInconsistent((uint8_t)(kCbsSharedChu | kCbsChu), kCbsSplitChu) != 0u &&
+            Combo_ComboChuBagRecordInconsistent(kCbsChu, kCbsChuSingle) != 0u;
+        const char* single = Combo_ComboItemRule2Name(kCbsChuSingle);
+        printf("[TEST] (11) C8 writers: marker %d, Single %d, guard %d, Single named '%s'\n", flagFor ? 1 : 0,
+               singleFor ? 1 : 0, guard ? 1 : 0, single);
+        CBS_CHECK(flagFor && singleFor && guard && strcmp(single, "(unknown)") != 0,
+                  "(11) the #1702 C8 creation writers or the consistency guard answered wrong (marker %d, Single %d, "
+                  "guard %d, name '%s')",
+                  flagFor ? 1 : 0, singleFor ? 1 : 0, guard ? 1 : 0, single);
+    }
 #ifdef RSBS_SOURCE_DIR
     {
         const auto count = [](const std::string& text, const char* needle) {
@@ -1199,11 +1275,16 @@ TestResult ComboBagShuffleFrozen_Run(void) {
         const std::string ootExports = CbsReadSource("games/oot/soh/GameExports_SingleExe.cpp");
         const std::string ootSaves = CbsReadSource("games/oot/soh/SaveManager.cpp");
         const std::string pkg = CbsReadSource("games/oot/soh/Enhancements/randomizer/SeedPackageSingleExe.cpp");
-        // No production writer names the bit before C8: foreign_items.c has only the
-        // predicate's read, and the creation (playthrough.cpp) none. Catches a
-        // writer landing before C8's masks move.
-        const int commonUses = count(common, "RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG");
+        // #1702 C8 (flipped from C7's "nothing writes it"): the marker has ONE
+        // writer, Combo_ComboBombchuBagSharedFlagFor, defined once in
+        // foreign_items.c and called by the creation (playthrough.cpp), which
+        // never names the bit itself; the guard is defined once too. Catches a
+        // second writer, the creation writing the bit by hand, and the creation's
+        // call removed.
+        const int commonUses = count(common, "uint8_t Combo_ComboBombchuBagSharedFlagFor(") +
+                               count(common, "uint8_t Combo_ComboChuBagRecordInconsistent(");
         const int genUses = count(gen, "RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG");
+        const int genWriterCalls = count(gen, "comboSettings.comboFlags |= Combo_ComboBombchuBagSharedFlagFor(");
         // The mode stand-in is defined once in OoT's exports (its only writer is
         // the setter) and no production file calls it. Catches it leaking into play.
         const int setModeDefs = count(ootExports, "OoT_SharedChuBagTest_SetMode(");
@@ -1224,14 +1305,14 @@ TestResult ComboBagShuffleFrozen_Run(void) {
         const std::string kFormatReturn = "return RSBS_SEEDPKG_ERR_FORMAT;";
         const bool refused =
             returnAt != std::string::npos && body.compare(returnAt, kFormatReturn.size(), kFormatReturn) == 0;
-        printf(
-            "[TEST] (11) 0x80 named in foreign_items.c %d time(s), playthrough.cpp %d; the mode stand-in defined %d, "
-            "written %d, called from production %d; the package's check at %zu, refused %d\n",
-            commonUses, genUses, setModeDefs, setModeWrites, setModeProd, callAt, refused ? 1 : 0);
-        CBS_CHECK(!common.empty() && !gen.empty() && commonUses == 1 && genUses == 0,
-                  "(11) comboFlags 0x80 is named by a production writer before C8 (foreign_items.c %d, playthrough.cpp "
-                  "%d; want 1, 0)",
-                  commonUses, genUses);
+        printf("[TEST] (11) the C8 writer and guard defined %d time(s) in foreign_items.c, 0x80 named in "
+               "playthrough.cpp %d, the writer called there %d; the mode stand-in defined %d, written %d, called "
+               "from production %d; the package's check at %zu, refused %d\n",
+               commonUses, genUses, genWriterCalls, setModeDefs, setModeWrites, setModeProd, callAt, refused ? 1 : 0);
+        CBS_CHECK(!common.empty() && !gen.empty() && commonUses == 2 && genUses == 0 && genWriterCalls == 1,
+                  "(11) comboFlags 0x80's writer is not the one helper the creation calls (foreign_items.c "
+                  "definitions %d, playthrough.cpp names %d, calls %d; want 2, 0, 1)",
+                  commonUses, genUses, genWriterCalls);
         CBS_CHECK(
             !ootExports.empty() && !ootSaves.empty() && setModeDefs == 1 && setModeWrites == 2 && setModeProd == 0,
             "(11) OoT's Bombchu Bag mode stand-in leaked (defined %d, written %d, production calls %d; want 1, 2, "

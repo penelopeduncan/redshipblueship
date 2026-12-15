@@ -221,7 +221,7 @@ int CountFoldLines(Rando::Context& world, bool grannyFolds) {
                 continue;
             }
             if (g == RSG_TRICKS) {
-                const auto* trick = static_cast<const Rando::TrickOption*>(option);
+                const auto* trick = static_cast<const Rando::TrickSetting*>(option);
                 if ((trick->GetKey() == RT_HOOKSHOT_LADDERS && world.GetTrickOption(RT_HOOKSHOT_LADDERS).Get() == 0) ||
                     (trick->GetKey() == RT_BOMB_DETONATION && world.GetTrickOption(RT_BOMB_DETONATION).Get() == 0)) {
                     continue;
@@ -253,6 +253,10 @@ int CountFoldLines(Rando::Context& world, bool grannyFolds) {
                     continue;
                 }
                 if (option->GetKey() == RSK_MASKS_AS_ADULT && world.GetOption(RSK_MASKS_AS_ADULT).Is(RO_GENERIC_OFF)) {
+                    continue;
+                }
+                // #1736: Swordless Epona Items never folds (it changes no world).
+                if (option->GetKey() == RSK_SWORDLESS_EPONA_ITEMS) {
                     continue;
                 }
             }

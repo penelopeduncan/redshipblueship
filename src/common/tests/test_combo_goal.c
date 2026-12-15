@@ -761,8 +761,10 @@ TestResult Test_ComboGoalEnding(void) {
             { "OoT's final-blow hook",
               kStamps,
               "static void RegisterBossDefeatTimestamps() {",
-              { "COND_ID_HOOK(OnBossDefeat, ACTOR_BOSS_GANON2, true, [](void* refActor) { "
-                "MarkGameCompleteOnGanonDefeat(); });" },
+              // SoH 1be753367: the Ganon timestamp is written first, in the same hook.
+              { "COND_ID_HOOK(OnBossDefeat, ACTOR_BOSS_GANON2, true, [](void* refActor) {",
+                "gSaveContext.ship.stats.itemTimestamp[TIMESTAMP_DEFEAT_GANON] = GAMEPLAYSTAT_TOTAL_TIME;",
+                "MarkGameCompleteOnGanonDefeat();" },
               {},
               {} },
             { "Time Splits' completion",

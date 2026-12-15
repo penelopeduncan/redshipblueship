@@ -666,6 +666,10 @@ int OoT_LoadReconcile_RunHeadless(void);
 // needs the display bring-up, like the other rando-tier rows. Return 0 on pass.
 int OoTTest_EntrancePinPool(void);
 int RandoTest_EntrancePinGenerated(void);
+// #1749: pins for three SoH refactors (Text moved to custom-message, the 3drando CustomMessages helpers and
+// Getuint32_t removed, AssumeEntrancePool's Spirit return exempted by region key). ROM-free and display-free;
+// body in games/oot/soh/oot_rando_refactor_pins_test.cpp. Return 0 on pass.
+int OoTTest_RandoRefactorPins(void);
 // SoH #6474 + #7383 hunks 2 and 3: the Save Editor's player-name text box stores the typed text in the
 // game's PAL or NTSC encoding (spaces from the first NUL on) and shows a stored name as its text. ROM-free
 // and display-free; body in games/oot/soh/oot_save_editor_name_input_test.cpp. Return 0 on pass.
@@ -718,6 +722,11 @@ int RandoTest_ComboIdentityDisplayWorld(void);
 // #855: the scrub's offer textbox follows Scrub Hint Text, not Merchant Hint Text.
 // Body in games/oot/soh/oot_scrub_text_hint_test.cpp. Return 0 on pass.
 int RandoTest_ScrubTextHintSetting(void);
+// #1749 / #1917: the last bean's price and text, the bought carpet salesman's text, and a
+// disguised ice trap's name and colour at merchants and the Skulltula house, and the
+// get-item skip's adjusted category (a source anchor read under @p sourceDir). Body in
+// games/oot/soh/oot_merchant_text_fixes_test.cpp. Return 0 on pass.
+int RandoTest_OoTMerchantTextFixes(const char* sourceDir);
 // #1187: CustomMessage::Replace returns when the replacement contains the search
 // string; a map's text names the map; every compass opens the compass text. Bodies
 // in games/oot/soh/oot_custom_message_text_test.cpp. Return 0 on pass.
@@ -732,6 +741,10 @@ int OoT_ItemTextTest_Run(void);
 // cross-reference and spoiler-log enabledTricks lookup (SoH c021a0e8a,
 // 692ef416e). Body in games/oot/soh/oot_trick_text_1746_test.cpp. Return 0 on pass.
 int OoT_TrickText1746Test_Run(void);
+// #1749: tricks saved by name tag (SoH 4cae79fd8 / upstream PR 6267): the stored
+// list's reader, writer and frozen legacy numbers. Body in
+// games/oot/soh/oot_trick_name_tags_test.cpp. Return 0 on pass.
+int OoT_TrickNameTagsTest_Run(void);
 // #1844 (slice of #1746): OoT grass and Market Guard House GS short names,
 // spoiler names, locationNameToEnum lookup and ParseExcludedLocationsJson (SoH
 // 7899b6a04). Body in games/oot/soh/oot_grass_names_1746_test.cpp. Return 0 on pass.
@@ -748,6 +761,13 @@ int MM_CustomMessageLineBreaks_RunHeadless(void);
 // #1164 green pin: SoH's bombchu drop rule under the Bombchu Bag setting. Body in
 // games/oot/soh/oot_shared_bombchu_test.cpp. Return 0 on pass.
 int OoT_BombchuDropRuleTest_Run(void);
+// #1736 (SoH 44909ab23, upstream PR 6949): Bombchus packs are junk under a Bombchu
+// Bag; the second half of the same row. Body in
+// games/oot/soh/oot_upstream_generation_1736_test.cpp. Return 0 on pass.
+int OoT_JunkChuRefillsTest_Run(const char* sourceDir);
+// #1736 (SoH 31c0d8554, upstream PR 7275): the pared playthrough beats each seed by
+// itself. Body in games/oot/soh/oot_upstream_generation_1736_test.cpp. Return 0 on pass.
+int OoT_PlaythroughParingTest_Run(void);
 // #1218: a respawn out of the Ganon's Tower collapse keeps a shuffled, unfound
 // Master Sword ungiven. Body in games/oot/soh/oot_master_sword_respawn_test.cpp.
 // Return 0 on pass.
@@ -1060,6 +1080,10 @@ extern "C" {
 // the give, CAN_AFFORD, the removal, the fill class and the compose guard. FILE SCOPE
 // likewise.
 #include "tests/test_tycoon_wallet_mm.c"
+// #1702 C8: the pair's one Bombchu Bag: Majora's Mask's capacity and licence, the
+// give, the shelves, the birth, the Bomb Bag and the pickup step. FILE SCOPE
+// likewise.
+#include "tests/test_chu_bag_mm.c"
 // The Shared Swim rule and the pair's one Shuffle Swim / Shuffle Ocarina Buttons
 // (#1369): the gated freeze, both games' swim as one family, the coupling at MM's
 // sites, and the arrival through both games' real shims. FILE SCOPE likewise.
@@ -1219,6 +1243,11 @@ extern "C" int MM_VolumeLiveApply_RunHeadless(void);
 // test_oot_custom_equipment_fallback.c to verify customequipment.cpp and
 // object_custom_equip.h via RSBS_SOURCE_DIR.
 #include "tests/test_oot_custom_equipment_fps.c"
+
+// SoH d097e0f60 (#1917) text-to-speech scene names of Ganon's Castle. FILE
+// SCOPE (compiled as C++): reads the three scenes_*.json banks through
+// RSBS_SOURCE_DIR.
+#include "tests/test_oot_tts_scene_names.c"
 
 // #987 ArchiveManager::AddArchive de-duplication lock. FILE SCOPE (compiled as
 // C++): the ROM-free row drives the C++-linkage ArchiveManager over two
@@ -1806,6 +1835,13 @@ static TestResult Test_OoTEntrancePin(void) {
     return OoTTest_EntrancePinPool() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// #1749 (see the extern decl above). Thin wrapper over the C entry point in
+// games/oot/soh/oot_rando_refactor_pins_test.cpp. Display-free and ROM-free: it brings up only the hint text
+// table and the rando region graph, and restores every option it pins.
+static TestResult Test_OoTRandoRefactorPins(void) {
+    return OoTTest_RandoRefactorPins() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // SoH #6474 + #7383 (see the extern decl above). Thin wrapper over the C entry point in
 // games/oot/soh/oot_save_editor_name_input_test.cpp. Display-free and ROM-free.
 static TestResult Test_OoTSaveEditorNameInput(void) {
@@ -2144,6 +2180,19 @@ static TestResult Test_OoTLakeHyliaMinimap(void) {
     return OoT_LakeHyliaMinimap_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// SoH 7b7b799fa (#1749): the randomizer's Lake Hylia water switch moves the water 10x faster. Body in
+// games/oot/soh/oot_upstream_small_fixes_test.cpp; return 0 on pass. The display-free shared bring-up, because the row
+// runs actor code that logs and dispatches the flag hooks.
+extern "C" int OoT_LakeHyliaWaterSpeed_RunHeadless(void);
+static TestResult Test_OoTLakeHyliaWaterSpeed(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_LakeHyliaWaterSpeed_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // SoH a089fa60b (#1747): Hover Fishing restores the NTSC 1.0 cast. Body in
 // games/oot/soh/oot_upstream_small_fixes_test.cpp; return 0 on pass. The display-free shared bring-up, because the row
 // writes and clears the HoverFishing CVar.
@@ -2163,6 +2212,51 @@ static TestResult Test_OoTHoverFishing(void) {
 extern "C" int OoT_GuMtxIdent_RunHeadless(void);
 static TestResult Test_OoTGuMtxIdent(void) {
     return OoT_GuMtxIdent_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// SoH 5494a81eb (#1749): Market Sneak replaces only the Market Entrance night guard's text. Body in
+// games/oot/soh/oot_upstream_small_fixes_test.cpp; return 0 on pass. The display-free shared bring-up, because the row
+// writes and clears the MarketSneak CVar.
+extern "C" int OoT_MarketSneakScene_RunHeadless(void);
+static TestResult Test_OoTMarketSneakScene(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_MarketSneakScene_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// SoH 37db03481 (#1749): the injected Gold Skulltula count says "1 token". Body in
+// games/oot/soh/oot_upstream_small_fixes_test.cpp; return 0 on pass. The display-free shared bring-up, because the row
+// writes and clears the item-count CVars.
+extern "C" int OoT_SkulltulaTokenCount_RunHeadless(void);
+static TestResult Test_OoTSkulltulaTokenCount(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_SkulltulaTokenCount_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// SoH 25eb09180, 3be7eff02, 38e12a33c (#1749): Arrow Cycle's rewrite and magic check. Body in
+// games/oot/soh/oot_upstream_small_fixes_test.cpp; return 0 on pass. The display-free shared bring-up, because the row
+// writes and clears the BowArrowCycle and TimelessEquipment CVars.
+extern "C" int OoT_ArrowCycleMagic_RunHeadless(void);
+static TestResult Test_OoTArrowCycleMagic(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_ArrowCycleMagic_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// SoH d097e0f60 (#1917): the screen reader's Ganon's Castle scene names. Body in
+// src/common/tests/test_oot_tts_scene_names.c; display-free and ROM-free source read, no Context needed.
+static TestResult Test_OoTTtsSceneNames(void) {
+    return OoTTtsSceneNames_Run();
 }
 
 // #1737 (SoH 2af5d2112): Reworked Targeting answers the two Z-target vanilla behaviours only while its setting is on.
@@ -2993,6 +3087,26 @@ TestResult Test_RandoEntrancePin(void) {
 
     int rc = RandoTest_EntrancePinGenerated();
     printf("[TEST] %s: entrance-pin generation rc=%d\n", rc == 0 ? "PASS" : "FAIL", rc);
+    return rc == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// #1736 (SoH 31c0d8554, upstream PR 7275): real OoT generations with fill.cpp's
+// paring probe armed; the pared playthrough must beat each seed by itself. Same
+// bring-up as the row above, and skipped by `--test all` for the same reason.
+// Assertions in games/oot/soh/oot_upstream_generation_1736_test.cpp.
+TestResult Test_OoTPlaythroughParing(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+
+    static char arg0[] = "redship";
+    static char* fakeArgv[] = { arg0, nullptr };
+    InitOTRForMMFirstBoot(1, fakeArgv);
+
+    int rc = OoT_PlaythroughParingTest_Run();
+    printf("[TEST] %s: playthrough paring rc=%d\n", rc == 0 ? "PASS" : "FAIL", rc);
     return rc == 0 ? TEST_PASS : TEST_FAIL;
 }
 
@@ -4321,6 +4435,25 @@ TestResult Test_ScrubTextHintSetting(void) {
     return rc == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// #1749 / #1917 (SoH 14b464bab, b728e671b, 6c47bb970): merchant and Skulltula house
+// text through the real builders. Same bring-up as the row above. Assertions in
+// games/oot/soh/oot_merchant_text_fixes_test.cpp.
+TestResult Test_OoTMerchantTextFixes(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+
+    static char mtfArg0[] = "redship";
+    static char* mtfArgv[] = { mtfArg0, nullptr };
+    InitOTRForMMFirstBoot(1, mtfArgv);
+
+    int rc = RandoTest_OoTMerchantTextFixes(RSBS_SOURCE_DIR);
+    printf("[TEST] %s: oot merchant text fixes rc=%d\n", rc == 0 ? "PASS" : "FAIL", rc);
+    return rc == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // #1187: CustomMessage is plain strings, so no bring-up. Assertions in
 // games/oot/soh/oot_custom_message_text_test.cpp.
 TestResult Test_CustomMessageReplace(void) {
@@ -4352,6 +4485,26 @@ TestResult Test_OoTTrickText1746(void) {
 
     int rc = OoT_TrickText1746Test_Run();
     printf("[TEST] %s: oot trick text 1746 rc=%d\n", rc == 0 ? "PASS" : "FAIL", rc);
+    return rc == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// #1749: tricks saved by name tag (SoH 4cae79fd8 / upstream PR 6267). Same
+// bring-up as Test_OoTTrickText1746 (CreateOptions registers the tags and reads
+// OTRGlobals::Instance). No generation. Assertions in
+// games/oot/soh/oot_trick_name_tags_test.cpp.
+TestResult Test_OoTTrickNameTags(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+
+    static char arg0[] = "redship";
+    static char* fakeArgv[] = { arg0, nullptr };
+    InitOTRForMMFirstBoot(1, fakeArgv);
+
+    int rc = OoT_TrickNameTagsTest_Run();
+    printf("[TEST] %s: oot trick name tags rc=%d\n", rc == 0 ? "PASS" : "FAIL", rc);
     return rc == 0 ? TEST_PASS : TEST_FAIL;
 }
 
@@ -4441,7 +4594,10 @@ TestResult Test_BombchuDropRule(void) {
 
     int rc = OoT_BombchuDropRuleTest_Run();
     printf("[TEST] %s: bombchu drop rule rc=%d\n", rc == 0 ? "PASS" : "FAIL", rc);
-    return rc == 0 ? TEST_PASS : TEST_FAIL;
+    // #1736: the junk rule for Bombchus packs under the same setting (upstream PR 6949).
+    const int junk = OoT_JunkChuRefillsTest_Run(RSBS_SOURCE_DIR);
+    printf("[TEST] %s: Bombchus packs as junk rc=%d\n", junk == 0 ? "PASS" : "FAIL", junk);
+    return (rc == 0 && junk == 0) ? TEST_PASS : TEST_FAIL;
 }
 
 // #1218: under Shuffle Master Sword, a respawn out of the Ganon's Tower collapse
@@ -10115,6 +10271,20 @@ TestResult Test_SharedChildWalletWorld(void) {
     return SharedChildWalletWorld_Run();
 }
 
+// #1900: two paired creations with Majora's Mask's Start With Child's Wallet on, the
+// same bring-up as the rows above.
+TestResult Test_MMStartChildWalletWorld(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    static char mscwwArg0[] = "redship";
+    static char* mscwwArgv[] = { mscwwArg0, nullptr };
+    InitOTRForMMFirstBoot(1, mscwwArgv);
+    return MMStartChildWalletWorld_Run();
+}
+
 // #1702 C4: one paired creation with Majora's Mask's own Tycoon's Wallet on, the
 // same bring-up as mm-child-wallet-world.
 TestResult Test_MMTycoonWalletWorld(void) {
@@ -10127,6 +10297,48 @@ TestResult Test_MMTycoonWalletWorld(void) {
     static char* tywArgv[] = { tywArg0, nullptr };
     InitOTRForMMFirstBoot(1, tywArgv);
     return MMTycoonWalletWorld_Run();
+}
+
+// #1702 C8: two paired creations sharing one Bombchu Bag, the same bring-up as
+// shared-child-wallet-world.
+TestResult Test_SharedBombchuBagWorld(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    static char sbbwArg0[] = "redship";
+    static char* sbbwArgv[] = { sbbwArg0, nullptr };
+    InitOTRForMMFirstBoot(1, sbbwArgv);
+    return SharedBombchuBagWorld_Run();
+}
+
+// #1932: one paired creation with OoT's Tycoon's Wallet and a starting Giant's
+// Wallet (MM's Tycoon off), the same bring-up as mm-tycoon-wallet-world.
+TestResult Test_OoTTycoonStartWalletWorld(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    static char otswArg0[] = "redship";
+    static char* otswArgv[] = { otswArg0, nullptr };
+    InitOTRForMMFirstBoot(1, otswArgv);
+    return OoTTycoonStartWalletWorld_Run();
+}
+
+// #1938: one paired creation under the Shared Child's Wallet rule with both
+// Tycoon's Wallets and both Plentiful pools, the same bring-up.
+TestResult Test_SharedWalletTycoonPlentifulWorld(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    static char swtpArg0[] = "redship";
+    static char* swtpArgv[] = { swtpArg0, nullptr };
+    InitOTRForMMFirstBoot(1, swtpArgv);
+    return SharedWalletTycoonPlentifulWorld_Run();
 }
 
 // #1502: the confined golden's profile (Small Keys, Boss Keys and Stray Fairies at
@@ -10638,6 +10850,17 @@ TestResult Test_OoTEarlyGrannyShop(void) {
         return TEST_FAIL;
     }
     return OoT_EarlyGrannyShopTest_Run() == 0 ? TEST_PASS : TEST_FAIL;
+}
+// #1736 (SoH 360f4882d, upstream PR 6727): Swordless Epona Items, its four
+// temporary-B hooks through the real handler, and the settings fold that never
+// reads it. Same bring-up as the row above; body in
+// games/oot/soh/oot_upstream_generation_1736_test.cpp.
+extern "C" int OoT_SwordlessEponaItemsTest_Run(const char* sourceDir);
+TestResult Test_OoTSwordlessEponaItems(void) {
+    if (!TrackerReachabilityBringUp()) {
+        return TEST_FAIL;
+    }
+    return OoT_SwordlessEponaItemsTest_Run(RSBS_SOURCE_DIR) == 0 ? TEST_PASS : TEST_FAIL;
 }
 // #1364 / #1530: Shuffle Treasure Chest Game (SoH 6706b49d1, 4868b0712): the options,
 // the settings fold over default and enabled paired generations, and the shopkeeper's
@@ -11272,6 +11495,27 @@ static TestResult Test_OoTAutosaveLoadClock(void) {
     return OoT_AutosaveLoadClock_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// games/oot/soh/oot_runtime_fixes_1749_test.cpp (#1749): spoken names for the
+// custom pause items, Infinite Ammo bombchus, the time-saver chime and hooks, the
+// credits blue warp and the container item categories. Display-free shared
+// bring-up because the row reads, writes and clears the TimeSavers keys; the
+// source tree for the banks and the source legs.
+extern "C" int OoT_RuntimeFixes1749_RunHeadless(const char* sourceDir);
+
+static TestResult Test_OoTRuntimeFixes1749(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+#ifdef RSBS_SOURCE_DIR
+    const std::string sourceDir = RSBS_SOURCE_DIR;
+#else
+    const std::string sourceDir;
+#endif
+    return OoT_RuntimeFixes1749_RunHeadless(sourceDir.c_str()) == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // games/oot/soh/oot_older_save_meta_test.cpp (SoH #7434): the file select's
 // meta read takes older OoT saves (old magic names, numeric or absent
 // isMasterQuest, no sohStats) instead of throwing.
@@ -11814,6 +12058,13 @@ const TestDescriptor gTests[] = {
       "Under Majora's Mask's own Tycoon's Wallet its third Progressive Wallet is the Tycoon's (tier 3, 999 Rupees, "
       "the shared tier); with the option off every answer is 2Ship's (#1702)",
       MMTycoonWallet_Run },
+    // #1702 C8: the pair's one Bombchu Bag. ROM-free: MM's real give, obtainability,
+    // conversion, ammo change, removal, gate helpers, shims and pickup core; no CVar,
+    // no OTRGlobals.
+    { "mm-bombchu-bag-gate",
+      "In a file that shares one Bombchu Bag Majora's Mask holds Bombchus only in that bag (20 / 30 / 50, Single 50), "
+      "never in its Bomb Bag, and refuses them before it; every other file answers as before (#1702)",
+      MMBombchuBagGate_Run },
     { "shared-swim-pairs",
       "Both games register their swim as the Shared Swim family, the bag pairs them into one row both solvers credit, "
       "and MM's sites take the pair's one shuffle from the frozen record (#1369)",
@@ -12503,6 +12754,10 @@ const TestDescriptor gTests[] = {
     // row runs in its own process under the rando label).
     { "oot-entrance-pin", "The Happy Mask Shop pair never enters OoT's entrance-shuffle pools (#661)",
       Test_OoTEntrancePin },
+    // #1749: display-free and ROM-free; reads the hint text table and the rando region graph, generates nothing.
+    { "oot-rando-refactor-pins",
+      "Text lives in custom-message, Getuint32_t is gone and the Spirit return is exempted by region key (#1749)",
+      Test_OoTRandoRefactorPins },
     // SoH #6474 + #7383: display-free and ROM-free; calls two pure functions and touches no state.
     { "oot-save-editor-name-input",
       "The Save Editor's player-name text box stores and shows the name in the game's encoding (SoH #6474, "
@@ -12638,6 +12893,11 @@ const TestDescriptor gTests[] = {
       "In a randomizer file Lake Hylia's minimap shows the lowered-water map exactly when the raised-water flag is "
       "clear; vanilla files still follow the Water Medallion (SoH 847e3cd32)",
       Test_OoTLakeHyliaMinimap },
+    // SoH 7b7b799fa: display-free and ROM-free; restores the quest id and eventChkInf, sets the flag hooks aside.
+    { "oot-lake-hylia-water-speed",
+      "In a randomizer file the water switch lowers and raises Lake Hylia's water in about 100 frames, not about "
+      "690; a vanilla file's rise keeps its pace (SoH 7b7b799fa)",
+      Test_OoTLakeHyliaWaterSpeed },
     // SoH a089fa60b: display-free and ROM-free; clears the HoverFishing CVar and re-runs the registrar.
     { "oot-hover-fishing",
       "With Hover Fishing off the fishing cast checks and the stop are vanilla; on, the cast keeps Link's speed "
@@ -12648,6 +12908,29 @@ const TestDescriptor gTests[] = {
       "guMtxIdent writes a fixed-point identity matrix (not float bit patterns) and guMtxF2L/guMtxL2F round-trip "
       "S15.16 values (SoH c642e8c4d)",
       Test_OoTGuMtxIdent },
+    // SoH 5494a81eb: display-free and ROM-free; restores the CVar (cleared, never stored), the hooks and the play
+    // state.
+    { "oot-market-sneak-scene",
+      "With Market Sneak on, only the Market Entrance night guard's text becomes the walk offer; other guards, no play "
+      "state or the option off keep the vanilla text (SoH 5494a81eb)",
+      Test_OoTMarketSneakScene },
+    // SoH 37db03481: display-free and ROM-free; restores both CVars, the hooks and the save fields it writes.
+    { "oot-skulltula-token-count",
+      "The injected Gold Skulltula count reads \"1 token\" and \"2 tokens\" (French \"symbole\" and \"symboles\"); "
+      "the option off keeps the vanilla text (SoH 37db03481)",
+      Test_OoTSkulltulaTokenCount },
+    // SoH 25eb09180, 3be7eff02, 38e12a33c: display-free and ROM-free; restores both CVars, the hooks and the save
+    // fields.
+    { "oot-arrow-cycle-magic",
+      "Arrow Cycle needs adult Link (or Timeless Equipment) outside minigames and the Shooting Gallery, skips magic "
+      "arrows the magic cannot pay for, and keeps the vanilla draw check when short of magic (SoH 25eb09180, "
+      "3be7eff02, 38e12a33c)",
+      Test_OoTArrowCycleMagic },
+    // SoH d097e0f60: display-free and ROM-free source read of the scene banks.
+    { "oot-tts-scene-names",
+      "The screen reader's scene bank names Ganon's Castle's grounds (100) and interior (13) in English, and the "
+      "grounds in French and German (SoH d097e0f60)",
+      Test_OoTTtsSceneNames },
     // #1737: display-free and ROM-free; restores the two CVars (cleared, never stored, when they were unset), the
     // hooks, the fake play state and the current game.
     { "oot-camera-targeting-options",
@@ -12737,6 +13020,10 @@ const TestDescriptor gTests[] = {
       Test_MenuMmRandomizerPages },
     { "rando-entrance-pin", "A generated seed with interior shuffle ON keeps the mask-shop door vanilla (#661)",
       Test_RandoEntrancePin },
+    { "oot-playthrough-paring",
+      "The pared playthrough beats each generated seed by itself; no item past the win condition stands in for a "
+      "pared one (#1736, upstream PR 7275)",
+      Test_OoTPlaythroughParing },
     // #800 pass 1, MM side: a real paired creation with both shop shuffles on
     // crosses an OoT item into an MM shop slot.
     { "rando-shop-crossings-mm",
@@ -13166,11 +13453,31 @@ const TestDescriptor gTests[] = {
       "Under the Shared Child's Wallet rule a paired world turns both games' Shuffle Child's Wallet on with OoT's "
       "start zeroed, freezes the rule with no split marker, is beatable, and pools no MM Child's Wallet (#1702)",
       Test_SharedChildWalletWorld },
+    // #1900: two paired creations; skipped by `--test all` below like its siblings.
+    { "mm-start-child-wallet-world",
+      "With Majora's Mask's Start With Child's Wallet on a paired world is beatable, MM is born holding its Child's "
+      "Wallet with the shuffle-off world's rupees and no pending fill, and the wallet is placed nowhere (#1900)",
+      Test_MMStartChildWalletWorld },
     // #1702 C4: a paired creation; skipped by `--test all` below like its siblings.
     { "mm-tycoon-wallet-world",
       "A paired world with Majora's Mask's own Tycoon's Wallet on is beatable and places all three of MM's "
       "Progressive Wallets (#1702)",
       Test_MMTycoonWalletWorld },
+    // #1702 C8: two paired creations; skipped by `--test all` below like its siblings.
+    { "shared-bombchu-bag-world",
+      "With Shared Bombchu on and OoT's Bombchu Bag not None a paired world freezes one Bombchu Bag for the pair, is "
+      "beatable, credits every OoT copy to MM's solver, and a started Single bag reaches MM with capacity 50 (#1702)",
+      Test_SharedBombchuBagWorld },
+    // #1932: a paired creation; skipped by `--test all` below like its siblings.
+    { "oot-tycoon-start-wallet-world",
+      "A paired world with Ocarina of Time's Tycoon's Wallet and a starting Giant's Wallet keeps every wallet copy and "
+      "credits none, because the two games' top wallet tiers differ (#1932)",
+      Test_OoTTycoonStartWalletWorld },
+    // #1938: a paired creation; skipped by `--test all` below like its siblings.
+    { "shared-wallet-tycoon-plentiful-world",
+      "Under the Shared Child's Wallet rule with both Tycoon's Wallets and both Plentiful pools a paired world places "
+      "8 wallet-tier copies, every one credited (#1938)",
+      Test_SharedWalletTycoonPlentifulWorld },
     { "shared-warp-songs-edges",
       "The Song of Soaring (OoT) beside a shared Minuet fits Dungeon Rewards, under Off the songs family is armed for "
       "a lone Soaring (OoT) whatever the shared rules and never for a shared warp song alone, and a started shared "
@@ -13246,6 +13553,10 @@ const TestDescriptor gTests[] = {
       "OoT trick display names, Hard Ground Jumps description, cross-referenced trick description, and spoiler-log "
       "enabledTricks lookup match SoH c021a0e8a and 692ef416e (#1746)",
       Test_OoTTrickText1746 },
+    { "oot-trick-name-tags",
+      "OoT tricks are saved by name tag: the stored list's reader and writer take tags and frozen legacy numbers, "
+      "every trick round-trips, and Enable All's list reads back whole (SoH 4cae79fd8, #1749)",
+      Test_OoTTrickNameTags },
     { "oot-grass-names-1746",
       "OoT Market/Graveyard/LH grass and Market Guard House GS short names, spoiler names, locationNameToEnum lookup, "
       "and ParseExcludedLocationsJson match SoH 7899b6a04 (#1844)",
@@ -13545,13 +13856,19 @@ const TestDescriptor gTests[] = {
       "A scrub's offer textbox names its item exactly when Scrub Hint Text is on, whatever Merchant Hint Text says "
       "(#855)",
       Test_ScrubTextHintSetting },
+    { "oot-merchant-text-fixes",
+      "The last Magic Bean costs the 99 rupees its text says, its German and French choices work, the bought carpet "
+      "salesman keeps the ROM's text, and a disguised ice trap is named and coloured as its disguise at merchants "
+      "and the Skulltula house; the junk-only get-item skip reads the adjusted item category (#1749, #1917)",
+      Test_OoTMerchantTextFixes },
     { "map-compass-text",
       "A dungeon map's get-item text names the map and opens with its icon; every compass opens the compass text "
       "(#1187)",
       Test_MapCompassText },
     { "bombchu-drop-rule",
       "SoH's drop rule turns a bomb drop into a bombchu drop under Bombchu Bag Single with no bomb bag, and cancels "
-      "it under None (#1164)",
+      "it under None (#1164); under a Bombchu Bag a Bombchus pack is junk, joins the junk list with drops on, and is "
+      "a blue rupee before the bag (#1736)",
       Test_BombchuDropRule },
     { "master-sword-respawn",
       "Under Shuffle Master Sword, dying, voiding out or running out the escape timer in the Ganon's Tower collapse "
@@ -13600,6 +13917,11 @@ const TestDescriptor gTests[] = {
       "shuffled item; off, or under Shuffle Adult Trade, nothing changes and the settings fingerprint does not fold "
       "it (#1414)",
       Test_OoTEarlyGrannyShop },
+    { "oot-swordless-epona-items",
+      "Swordless Epona Items: off, a swordless player on Epona keeps the forced B and no C items as before; on, the "
+      "vanilla glitch is theirs; a sword on B survives the restore, and the settings fingerprint never folds it "
+      "(#1736, upstream PR 6727)",
+      Test_OoTSwordlessEponaItems },
     // #1364 / #1530. Two real generations; skipped by `--test all` below like its siblings.
     { "oot-chest-game-shuffle",
       "Shuffle Chest Minigame ships off and enabled, a default world's settings fold reads none of the lines it "
@@ -13703,6 +14025,11 @@ const TestDescriptor gTests[] = {
       "Autosave registers an option-gated OnLoadGame hook that resets lastSaveTimestamp to GetUnixTimestamp() "
       "(#1735, SoH d46bfd971)",
       Test_OoTAutosaveLoadClock },
+    { "oot-runtime-fixes-1749",
+      "Text to speech speaks Roc's Feather and the Blast and Stone Masks and never throws on a missing key, Infinite "
+      "Ammo holds bombchus at the progressive bag, the time-saver chime counts gameplay frames and resets on scene "
+      "init, the blue-warp skip leaves the credits alone, and containers share one item category adjustment (#1749)",
+      Test_OoTRuntimeFixes1749 },
     { "oot-older-save-meta",
       "The file select reads an older OoT save (magicAcquired/doubleMagic, a numeric or absent isMasterQuest, no "
       "sohStats) instead of throwing and quarantining it (SoH #7434)",
@@ -14115,7 +14442,11 @@ int TestRunner_Run(const char* testName) {
                 strcmp(gTests[i].name, "mm-child-wallet-logic") == 0 ||
                 strcmp(gTests[i].name, "mm-child-wallet-world") == 0 ||
                 strcmp(gTests[i].name, "shared-child-wallet-world") == 0 ||
+                strcmp(gTests[i].name, "mm-start-child-wallet-world") == 0 ||
                 strcmp(gTests[i].name, "mm-tycoon-wallet-world") == 0 ||
+                strcmp(gTests[i].name, "shared-bombchu-bag-world") == 0 ||
+                strcmp(gTests[i].name, "oot-tycoon-start-wallet-world") == 0 ||
+                strcmp(gTests[i].name, "shared-wallet-tycoon-plentiful-world") == 0 ||
                 strcmp(gTests[i].name, "oot-masks-mm-pool") == 0 ||
                 // #1569: each CTest row is its own process, so the first thing it reads is the static-init state;
                 // under `--test all`, FmResetAll clears sOwnedSources[GAME_MM] in-process.
@@ -14148,15 +14479,18 @@ int TestRunner_Run(const char* testName) {
                 // run inside a suite whose result is a pass/fail count.
                 strcmp(gTests[i].name, "combo-logic-give-probe") == 0 ||
                 strcmp(gTests[i].name, "rando-entrance-pin") == 0 ||
+                strcmp(gTests[i].name, "oot-playthrough-paring") == 0 ||
                 strcmp(gTests[i].name, "rando-shop-crossings-mm") == 0 ||
                 strcmp(gTests[i].name, "rando-static-hint-order") == 0 ||
                 strcmp(gTests[i].name, "oot-logic-export") == 0 ||
                 strcmp(gTests[i].name, "rando-settings-fold-excludes") == 0 ||
                 strcmp(gTests[i].name, "combo-identity-display-world") == 0 ||
                 strcmp(gTests[i].name, "scrub-text-hint-setting") == 0 ||
+                strcmp(gTests[i].name, "oot-merchant-text-fixes") == 0 ||
                 strcmp(gTests[i].name, "map-compass-text") == 0 || strcmp(gTests[i].name, "bombchu-drop-rule") == 0 ||
                 strcmp(gTests[i].name, "master-sword-respawn") == 0 ||
                 strcmp(gTests[i].name, "oot-trick-text-1746") == 0 ||
+                strcmp(gTests[i].name, "oot-trick-name-tags") == 0 ||
                 strcmp(gTests[i].name, "oot-grass-names-1746") == 0 ||
                 strcmp(gTests[i].name, "oot-warnings-tail-1746") == 0 ||
                 strcmp(gTests[i].name, "rando-warp-arrival") == 0 || strcmp(gTests[i].name, "rando-grotto-void") == 0 ||
@@ -14167,6 +14501,7 @@ int TestRunner_Run(const char* testName) {
                 strcmp(gTests[i].name, "oot-butterfly-fairy-hooks") == 0 ||
                 strcmp(gTests[i].name, "oot-time-travel-sword") == 0 ||
                 strcmp(gTests[i].name, "oot-early-granny-shop") == 0 ||
+                strcmp(gTests[i].name, "oot-swordless-epona-items") == 0 ||
                 strcmp(gTests[i].name, "oot-chest-game-shuffle") == 0 ||
                 strcmp(gTests[i].name, "oot-shuffle-silver") == 0 ||
                 strcmp(gTests[i].name, "oot-chest-silver-paired") == 0 ||

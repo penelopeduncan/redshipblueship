@@ -30,8 +30,10 @@ int MM_Combo_NutGated(void);
 
 /** 1 when MM's give must refuse ITEM_* @p item: a stick (ITEM_DEKU_STICK,
  *  _STICKS_5, _STICKS_10) under MM_Combo_StickGated, or a nut (ITEM_DEKU_NUT,
- *  _NUTS_5, _NUTS_10) under MM_Combo_NutGated. MM_Item_Give returns @p item
- *  untouched then, as OoT_Item_Give does. */
+ *  _NUTS_5, _NUTS_10) under MM_Combo_NutGated, or (#1702 C8) a Bombchu
+ *  (ITEM_BOMBCHU, ITEM_BOMBCHUS_20 / _10 / _1 / _5) under MM_Combo_ChuGated
+ *  (WalletChuGate.h). MM_Item_Give returns @p item untouched then, as
+ *  OoT_Item_Give does. */
 int MM_Combo_StickNutGiveRefused(uint8_t item);
 
 /** 1 when an EnItem00 with @p params (the low byte is the ITEM00_* type) is a
@@ -40,16 +42,18 @@ int MM_Combo_Item00Gated(int16_t params);
 
 /** #1691: 1 when an offer of MM's GI_* @p getItemId must not be made: a stick
  *  (GI_DEKU_STICKS_1) under MM_Combo_StickGated or a nut (GI_DEKU_NUTS_1, _5,
- *  _10) under MM_Combo_NutGated. A Deku Baba's or withered / Mini Baba's stick
+ *  _10) under MM_Combo_NutGated, or (#1702 C8) Bombchus (GI_BOMBCHUS_1 / _5 / _10
+ *  / _20) under MM_Combo_ChuGated. A Deku Baba's or withered / Mini Baba's stick
  *  (EnItem00.cpp) and an unshuffled chest's item (EnBox.cpp) are asked here. */
 int MM_Combo_GetItemGated(int16_t getItemId);
 
 /** #1788: 1 when a shuffled shop shelf holding MM's RI_* @p riId must show that
  *  item and refuse the sale (EnGirlA.cpp, Rando::ActorBehavior::ShopShelfLocked):
  *  a stick pack (RI_DEKU_STICK, _STICKS_5) under MM_Combo_StickGated or a nut pack
- *  (RI_DEKU_NUT, _NUTS_5, _NUTS_10) under MM_Combo_NutGated; 0 for every other id.
- *  The one place a shelf's lock is decided: #1702's Bombchu Bag adds its case
- *  here. Asks the PLACED item, never Rando::ConvertItem's answer. */
+ *  (RI_DEKU_NUT, _NUTS_5, _NUTS_10) under MM_Combo_NutGated, or (#1702 C8) a
+ *  Bombchu pack (RI_BOMBCHU, _5, _10) under MM_Combo_ChuGated; 0 for every other
+ *  id. The one place a shelf's lock is decided. Asks the PLACED item, never
+ *  Rando::ConvertItem's answer. */
 int MM_Combo_ShelfItemLocked(uint16_t riId);
 
 /** The birth flip: a paired MM half authored under the frozen stick (nut) bag

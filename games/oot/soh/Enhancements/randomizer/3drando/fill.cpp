@@ -428,13 +428,12 @@ bool IsBombchus(RandomizerGet item, bool includeShops = false) {
 
 bool IsBeatableWithout(RandomizerCheck excludedCheck, bool replaceItem,
                        RandomizerGet ignore = RG_NONE) { // RANDOTODO make excludedCheck an ItemLocation
-    auto ctx = Rando::Context::GetInstance();
-    RandomizerGet copy = ctx->GetItemLocation(excludedCheck)->GetPlacedRandomizerGet(); // Copy out item
-    ctx->GetItemLocation(excludedCheck)->SetPlacedItem(RG_NONE);                        // Write in empty item
+    Rando::ItemLocation* location = Rando::Context::GetInstance()->GetItemLocation(excludedCheck);
+    location->DelayItem();
     logic->Reset();
     bool result = CheckBeatable(ignore);
     if (replaceItem) {
-        ctx->GetItemLocation(excludedCheck)->SetPlacedItem(copy); // Immediately put item back
+        location->SaveDelayedItem(); // Immediately put item back
     }
     return result;
 }
@@ -462,6 +461,10 @@ void AddToPlaythrough(LocationAccess& locPair, GetAccessibleLocationsStruct& gal
     RandomizerCheck loc = locPair.GetLocation();
     Rando::ItemLocation* location = ctx->GetItemLocation(loc);
     RandomizerGet locItem = location->GetPlacedRandomizerGet();
+    // Reached after wincon, so never part of playthrough. Pare first
+    if (ctx->playthroughBeatable && location->GetPlacedItem().IsAdvancement()) {
+        gals.lateLocations.push_back(loc);
+    }
     // Item is an advancement item, figure out if it should be added to this sphere
     if (!ctx->playthroughBeatable && location->GetPlacedItem().IsAdvancement()) {
         ItemType type = location->GetPlacedItem().GetItemType();
@@ -503,6 +506,12 @@ void AddToPlaythrough(LocationAccess& locPair, GetAccessibleLocationsStruct& gal
         gals.itemSphere.clear();
         gals.itemSphere.push_back(loc);
         ctx->playthroughBeatable = true;
+        // Items found in this sphere aren't collected before wincon
+        for (Rando::ItemLocation* pending : gals.newItemLocations) {
+            if (pending != location && pending->GetPlacedItem().IsAdvancement()) {
+                gals.lateLocations.push_back(pending->GetRandomizerCheck());
+            }
+        }
     }
 }
 
@@ -706,7 +715,7 @@ std::vector<RandomizerCheck> ReachabilitySearch(const std::vector<RandomizerChec
 }
 
 // Create the playthrough for the seed
-void GeneratePlaythrough() {
+std::vector<RandomizerCheck> GeneratePlaythrough() {
     auto ctx = Rando::Context::GetInstance();
     ctx->playthroughBeatable = false;
     logic->Reset();
@@ -730,6 +739,7 @@ void GeneratePlaythrough() {
             ctx->GetEntranceShuffler()->playthroughEntrances.push_back(gals.entranceSphere);
         }
     } while (gals.logicUpdated);
+    return gals.lateLocations;
 }
 
 // return if the seed is currently beatable or not
@@ -851,17 +861,21 @@ void SetAreas() {
 
 // Remove unnecessary items from playthrough by removing their location, and checking if game is still beatable
 // To reduce searches, some preprocessing is done in playthrough generation to avoid adding obviously unnecessary items
-static void PareDownPlaythrough() {
+static void PareDownPlaythrough(const std::vector<RandomizerCheck>& lateLocations) {
     auto ctx = Rando::Context::GetInstance();
     std::vector<RandomizerCheck> toAddBackItem;
+    // Hide items only reachable after wincon. Otherwise they can stand in for a removed playthrough item
+    for (RandomizerCheck loc : lateLocations) {
+        ctx->GetItemLocation(loc)->DelayItem();
+        toAddBackItem.push_back(loc);
+    }
     // Start at sphere before Ganon's and count down
     for (int32_t i = static_cast<int32_t>(ctx->playthroughLocations.size()) - 2; i >= 0; i--) {
         // Check each item location in sphere
-        std::vector<int> erasableIndices;
         std::vector<RandomizerCheck> sphere = ctx->playthroughLocations.at(i);
         for (int32_t j = static_cast<int32_t>(sphere.size()) - 1; j >= 0; j--) {
             RandomizerCheck loc = sphere.at(j);
-            RandomizerGet locGet = ctx->GetItemLocation(loc)->GetPlacedRandomizerGet(); // Copy out item
+            RandomizerGet locGet = ctx->GetItemLocation(loc)->GetPlacedRandomizerGet();
 
             RandomizerGet ignore = RG_NONE;
             if (locGet == RG_GOLD_SKULLTULA_TOKEN || IsBombchus(locGet, true) ||
@@ -872,10 +886,9 @@ static void PareDownPlaythrough() {
             // Playthrough is still beatable without this item, therefore it can be removed from playthrough section.
             if (IsBeatableWithout(loc, false, ignore)) {
                 ctx->playthroughLocations[i].erase(ctx->playthroughLocations[i].begin() + j);
-                ctx->GetItemLocation(loc)->SetDelayedItem(locGet); // Game is still beatable, don't add back until later
-                toAddBackItem.push_back(loc);
+                toAddBackItem.push_back(loc); // Game is still beatable, don't add back until later
             } else {
-                ctx->GetItemLocation(loc)->SetPlacedItem(locGet); // Immediately put item back so game is beatable again
+                ctx->GetItemLocation(loc)->SaveDelayedItem(); // Immediately put item back so game is beatable again
             }
         }
     }
@@ -892,6 +905,130 @@ static void PareDownPlaythrough() {
         ctx->GetItemLocation(loc)->SaveDelayedItem();
     }
 }
+
+#ifdef RSBS_SINGLE_EXECUTABLE
+// [RSBS #1736] TEST SEAM for the rando row `oot-playthrough-paring`
+// (games/oot/soh/oot_upstream_generation_1736_test.cpp). Armed only by that row:
+// production never runs the probe. After PareDownPlaythrough it hides the item of
+// every location that holds an advancement item and is not in the pared playthrough
+// (two exemptions below), then asks CheckBeatable: the pared playthrough must still
+// beat the seed, which is what upstream PR 7275 makes true (before it, an item
+// reached only after the win condition could stand in for a pared one). It works
+// out the hidden set on its own, without the late-location list PareDownPlaythrough
+// uses, and puts every item back. It draws no random number.
+// Two exemptions stay placed, both items that AddToPlaythrough leaves out because it
+// lists only the first of a group: a shop item whose logic value a listed buy item
+// already has, and a Gold Skulltula token past the last useful count when the
+// unpared playthrough lists tokens. Paring tests a listed one with its whole group
+// ignored, but a later item of another kind is tested with the unlisted ones still
+// placed, so upstream's paring may lean on them; that is upstream's grouping, not the
+// post-win-condition stand-in upstream PR 7275 fixes, and hiding them would fail a
+// seed whose paring matches upstream. The cost: a late stand-in that is such an item
+// is not caught.
+static bool sRsbsParingProbeArmed = false;
+static int sRsbsParingProbeRuns = 0;
+static int sRsbsParingProbeBeatable = -1;
+static int sRsbsParingProbeHidden = 0;
+static int sRsbsParingProbeHiddenUnpared = 0;
+static int sRsbsParingProbeKept = 0;
+
+static void RsbsProbePairedDownPlaythrough(const std::vector<std::vector<RandomizerCheck>>& unpared) {
+    if (!sRsbsParingProbeArmed) {
+        return;
+    }
+    auto ctx = Rando::Context::GetInstance();
+    std::bitset<RC_MAX> kept;
+    std::bitset<RC_MAX> inUnpared;
+    int keptCount = 0;
+    for (const auto& sphere : ctx->playthroughLocations) {
+        for (RandomizerCheck rc : sphere) {
+            kept.set(rc);
+            keptCount++;
+        }
+    }
+    std::vector<LogicVal> listedBuyVals;
+    bool listedToken = false;
+    for (const auto& sphere : unpared) {
+        for (RandomizerCheck rc : sphere) {
+            inUnpared.set(rc);
+            const Rando::Item& listed = ctx->GetItemLocation(rc)->GetPlacedItem();
+            if (listed.GetItemType() == ITEMTYPE_SHOP) {
+                listedBuyVals.push_back(listed.GetLogicVal());
+            } else if (listed.GetItemType() == ITEMTYPE_TOKEN) {
+                listedToken = true;
+            }
+        }
+    }
+    std::vector<RandomizerCheck> hidden;
+    int hiddenUnpared = 0;
+    for (RandomizerCheck rc : ctx->allLocations) {
+        Rando::ItemLocation* il = ctx->GetItemLocation(rc);
+        if (kept[rc] || il->GetPlacedRandomizerGet() == RG_NONE || !il->GetPlacedItem().IsAdvancement()) {
+            continue;
+        }
+        if (!inUnpared[rc] && il->GetPlacedItem().GetItemType() == ITEMTYPE_SHOP &&
+            std::find(listedBuyVals.begin(), listedBuyVals.end(), il->GetPlacedItem().GetLogicVal()) !=
+                listedBuyVals.end()) {
+            continue; // an unlisted copy of a listed buy item (see above)
+        }
+        if (!inUnpared[rc] && listedToken && il->GetPlacedItem().GetItemType() == ITEMTYPE_TOKEN) {
+            continue; // a token past the last useful count (see above)
+        }
+        if (inUnpared[rc]) {
+            hiddenUnpared++;
+        }
+        il->DelayItem();
+        hidden.push_back(rc);
+    }
+    const bool priorBeatable = ctx->playthroughBeatable;
+    logic->Reset();
+    const bool beatable = CheckBeatable();
+    for (RandomizerCheck rc : hidden) {
+        ctx->GetItemLocation(rc)->SaveDelayedItem();
+    }
+    ctx->playthroughBeatable = priorBeatable;
+    logic->Reset();
+    sRsbsParingProbeRuns++;
+    sRsbsParingProbeBeatable = beatable ? 1 : 0;
+    sRsbsParingProbeHidden = (int)hidden.size();
+    sRsbsParingProbeHiddenUnpared = hiddenUnpared;
+    sRsbsParingProbeKept = keptCount;
+}
+
+/** Arm (1) or disarm (0) the probe; arming clears its record. Returns the prior state. */
+extern "C" int OoT_Fill_TestArmParingProbe(int armed) {
+    const int prior = sRsbsParingProbeArmed ? 1 : 0;
+    sRsbsParingProbeArmed = (armed != 0);
+    if (armed != 0) {
+        sRsbsParingProbeRuns = 0;
+        sRsbsParingProbeBeatable = -1;
+        sRsbsParingProbeHidden = 0;
+        sRsbsParingProbeHiddenUnpared = 0;
+        sRsbsParingProbeKept = 0;
+    }
+    return prior;
+}
+
+/** The last probe: returns 1 when the pared playthrough alone beat the seed, 0 when
+ *  it did not, -1 when no probe ran. The out-parameters (each may be null) take the
+ *  probe count, the hidden locations, the hidden ones the unpared playthrough held
+ *  (pared items) and the kept playthrough locations. */
+extern "C" int OoT_Fill_TestParingProbeResult(int* runs, int* hidden, int* hiddenUnpared, int* kept) {
+    if (runs != nullptr) {
+        *runs = sRsbsParingProbeRuns;
+    }
+    if (hidden != nullptr) {
+        *hidden = sRsbsParingProbeHidden;
+    }
+    if (hiddenUnpared != nullptr) {
+        *hiddenUnpared = sRsbsParingProbeHiddenUnpared;
+    }
+    if (kept != nullptr) {
+        *kept = sRsbsParingProbeKept;
+    }
+    return sRsbsParingProbeBeatable;
+}
+#endif
 
 // Very similar to PareDownPlaythrough except it sets WotH candidacy of Way of the Hero items
 // Way of the Hero items are more specific than playthrough items in that they are items which *must*
@@ -1321,9 +1458,13 @@ static void RandomizeLinksPocket() {
     auto ctx = Rando::Context::GetInstance();
     if (ctx->GetOption(RSK_LINKS_POCKET).Is(RO_LINKS_POCKET_ADVANCEMENT)) {
         // Get all the advancement items don't include tokens
+        // [RSBS #1736] Local rule beside upstream PR 6949, solo and paired: a Bombchus
+        // pack under a Bombchu Bag opens nothing in logic (logic.cpp sets the Bombchu
+        // slot for a pack only under "None"), so it is junk and never "an advancement
+        // item" here. It stays in itemPool where it was; the draw is today's.
         std::vector<RandomizerGet> advancementItems = FilterAndEraseFromPool(itemPool, [](const auto i) {
             return Rando::StaticData::RetrieveItem(i).IsAdvancement() &&
-                   Rando::StaticData::RetrieveItem(i).GetItemType() != ITEMTYPE_TOKEN;
+                   Rando::StaticData::RetrieveItem(i).GetItemType() != ITEMTYPE_TOKEN && !BombchuRefillIsJunk(i);
         });
 #ifdef RSBS_SINGLE_EXECUTABLE
         // #1542: a song the single bag places is never Link's Pocket (OoTMM: under
@@ -1730,13 +1871,21 @@ int Fill() {
         StopPerformanceTimer(PT_REMAINING_ITEMS);
 
         StartPerformanceTimer(PT_PLAYTHROUGH_GENERATION);
-        GeneratePlaythrough();
+        std::vector<RandomizerCheck> lateLocations = GeneratePlaythrough();
         StopPerformanceTimer(PT_PLAYTHROUGH_GENERATION);
         // Successful placement, produced beatable result
         if (ctx->playthroughBeatable && !placementFailure) {
             SPDLOG_INFO("Calculating Playthrough...");
             StartPerformanceTimer(PT_PARE_DOWN_PLAYTHROUGH);
-            PareDownPlaythrough();
+#ifdef RSBS_SINGLE_EXECUTABLE
+            // [RSBS #1736] The unpared playthrough, for the test-only probe below (empty unless armed).
+            const std::vector<std::vector<RandomizerCheck>> rsbsUnpared =
+                sRsbsParingProbeArmed ? ctx->playthroughLocations : std::vector<std::vector<RandomizerCheck>>{};
+#endif
+            PareDownPlaythrough(lateLocations);
+#ifdef RSBS_SINGLE_EXECUTABLE
+            RsbsProbePairedDownPlaythrough(rsbsUnpared);
+#endif
             StopPerformanceTimer(PT_PARE_DOWN_PLAYTHROUGH);
 
             StartPerformanceTimer(PT_WOTH);

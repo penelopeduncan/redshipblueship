@@ -32,6 +32,14 @@
  *      SaveContext& (locked by the file-scope static_assert), and SaveStats
  *      serialises the passed snapshot rather than gSaveContext (a regression
  *      guard that was also true before the port).
+ *   6. SoH 1be753367, upstream PR 6432 (#1749): BossDefeatTimestamps.cpp's
+ *      registrar, run out of ShipInit's "*" list with the OnBossDefeat registry
+ *      set aside, puts exactly ONE hook on ACTOR_BOSS_GANON2 (it put two: the
+ *      timestamp and the completion, whose order an unordered_map does not
+ *      fix, so with the completion first the RTA total read the still-zero
+ *      Ganon timestamp and stored 0). The REAL OnBossDefeat dispatch with RTA
+ *      timing then stores a non-zero Ganon timestamp and, unpaired, completes
+ *      the game.
  */
 
 #ifdef RSBS_SINGLE_EXECUTABLE
@@ -39,6 +47,10 @@
 #include "SaveManager.h"
 #include "Enhancements/gameplaystats.h"
 #include "Enhancements/game-interactor/GameInteractor.h"
+#include "Enhancements/game-interactor/GameInteractor_Hooks.h"
+#include "ShipInit.hpp"
+#include "combo_goal.h"
+#include "context.h"
 
 extern "C" {
 #include <z64.h>
@@ -48,7 +60,9 @@ extern "C" {
 #include <cstdio>
 #include <cstring>
 #include <memory>
+#include <string>
 #include <type_traits>
+#include <utility>
 
 // soh/Enhancements/gameplaystats.cpp (C++ linkage): the "sohStats" section's
 // save and version-1 load functions, as InitStatTracker registers them.
@@ -79,6 +93,99 @@ bool LoadSection(nlohmann::json section, bool startingValue) {
     gSaveContext.ship.stats.gameComplete = startingValue;
     SaveManager::Instance->TestLoadSectionFromJson(LoadStatsVersion1, section);
     return gSaveContext.ship.stats.gameComplete;
+}
+
+using GsBossHooks = GameInteractor::RegisteredGameHooks<GameInteractor::OnBossDefeat>;
+using GsBossQueue = GameInteractor::HooksToUnregister<GameInteractor::OnBossDefeat>;
+
+/** Runs BossDefeatTimestamps.cpp's registrars out of ShipInit's "*" list; how many ran. */
+int GsRunBossDefeatRegistrar() {
+    const std::string want = "BossDefeatTimestamps.cpp";
+    int ran = 0;
+    for (const auto& entry : ShipInit::GetAll()["*"]) {
+        const std::string file = entry.registeredAt.file_name();
+        if (file.size() >= want.size() && file.compare(file.size() - want.size(), want.size(), want) == 0) {
+            entry.initFunc();
+            ran++;
+        }
+    }
+    return ran;
+}
+
+/**
+ * Leg 6. The OnBossDefeat registry and its unregister queues are set aside, so the
+ * dispatch runs only this file's hooks. Afterwards the hooks the registrar made are
+ * merged back with the ids it queued for removal, which is the state an in-place
+ * re-run of the registrar leaves: COND_ID_HOOK's statics then name live hooks, and
+ * the replaced ones go at their next dispatch.
+ */
+void GsGanonHookLeg() {
+    decltype(GsBossHooks::functions) functions;
+    decltype(GsBossHooks::functionsForID) forId;
+    decltype(GsBossHooks::functionsForPtr) forPtr;
+    decltype(GsBossHooks::functionsForFilter) filters;
+    decltype(GsBossQueue::hooks) queue;
+    decltype(GsBossQueue::hooksForID) queueForId;
+    decltype(GsBossQueue::hooksForPtr) queueForPtr;
+    decltype(GsBossQueue::hooksForFilter) queueForFilter;
+    // Every unregister queue is set aside too: the dispatch below drains each queue it reaches, and a live queue
+    // would lose its pending removals against the empty set-aside registry.
+    const auto swapAll = [&]() {
+        functions.swap(GsBossHooks::functions);
+        forId.swap(GsBossHooks::functionsForID);
+        forPtr.swap(GsBossHooks::functionsForPtr);
+        filters.swap(GsBossHooks::functionsForFilter);
+        queue.swap(GsBossQueue::hooks);
+        queueForId.swap(GsBossQueue::hooksForID);
+        queueForPtr.swap(GsBossQueue::hooksForPtr);
+        queueForFilter.swap(GsBossQueue::hooksForFilter);
+    };
+    swapAll();
+
+    Expect(GsRunBossDefeatRegistrar() == 1, "leg 6: BossDefeatTimestamps.cpp's registrar is not in ShipInit's list");
+    const auto ganon = GsBossHooks::functionsForID.find(ACTOR_BOSS_GANON2);
+    const size_t ganonHooks = ganon == GsBossHooks::functionsForID.end() ? 0u : ganon->second.size();
+    printf("[TEST] oot-gameplay-stats: leg 6: %zu OnBossDefeat hook(s) on ACTOR_BOSS_GANON2\n", ganonHooks);
+    Expect(ganonHooks == 1, "leg 6: Ganon's defeat is not ONE hook: the timestamp and the completion run in "
+                            "unspecified order (SoH 1be753367)");
+
+    memset(&gSaveContext.ship.stats, 0, sizeof(gSaveContext.ship.stats));
+    gSaveContext.ship.quest.data.randomizer.triforcePiecesCollected = 0;
+    gSaveContext.ship.stats.rtaTiming = true;
+    gSaveContext.ship.stats.firstInput = GetUnixTimestamp() - 10000;
+    Actor ganonActor = {};
+    ganonActor.id = ACTOR_BOSS_GANON2;
+    GameInteractor_ExecuteOnBossDefeat(&ganonActor);
+    const u32 stamp = gSaveContext.ship.stats.itemTimestamp[TIMESTAMP_DEFEAT_GANON];
+    printf("[TEST] oot-gameplay-stats: leg 6: Ganon timestamp %u, gameComplete %d, combo goal armed %d\n",
+           (unsigned)stamp, (int)gSaveContext.ship.stats.gameComplete, (int)Combo_GoalArmed());
+    Expect(stamp != 0, "leg 6: Ganon's defeat stored a zero timestamp with RTA timing on");
+    if (!Combo_GoalArmed()) {
+        Expect(gSaveContext.ship.stats.gameComplete, "leg 6: unpaired, Ganon's defeat did not complete the game");
+    }
+
+    // Merge back: the hooks made here join the set-aside registry, the ids queued here join its queues.
+    for (auto& hook : GsBossHooks::functions) {
+        functions[hook.first] = std::move(hook.second);
+    }
+    for (auto& bucket : GsBossHooks::functionsForID) {
+        for (auto& hook : bucket.second) {
+            forId[bucket.first][hook.first] = std::move(hook.second);
+        }
+    }
+    for (const HOOK_ID id : GsBossQueue::hooks) {
+        queue.push_back(id);
+    }
+    for (const HOOK_ID id : GsBossQueue::hooksForID) {
+        queueForId.push_back(id);
+    }
+    for (const HOOK_ID id : GsBossQueue::hooksForPtr) {
+        queueForPtr.push_back(id);
+    }
+    for (const HOOK_ID id : GsBossQueue::hooksForFilter) {
+        queueForFilter.push_back(id);
+    }
+    swapAll();
 }
 
 } // namespace
@@ -149,6 +256,12 @@ extern "C" int OoT_GameplayStats_RunHeadless(void) {
     Expect(section.value("heartContainers", -1) == 5,
            "leg 5: SaveStats did not write the snapshot's heartContainers (5)");
     Expect(gSaveContext.ship.stats.heartPieces == 3, "leg 5: SaveStats mutated gSaveContext.ship.stats.heartPieces");
+
+    // Leg 6 (SoH 1be753367): one Ganon defeat hook. The dispatch is gated off only under GAME_MM.
+    const GameId gameBefore = Context_GetCurrentGame();
+    Context_SetCurrentGame(GAME_OOT);
+    GsGanonHookLeg();
+    Context_SetCurrentGame(gameBefore);
 
     memcpy(&gSaveContext, saveBefore.get(), sizeof(SaveContext));
     printf("[TEST] oot-gameplay-stats: %s (%d failure(s))\n", gFailures == 0 ? "PASS" : "FAIL", gFailures);

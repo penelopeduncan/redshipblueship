@@ -132,6 +132,27 @@ static std::set<RandomizerCheck> excludedLocations;
 static std::set<RandomizerTrick> enabledTricks;
 static std::set<RandomizerTrick> enabledGlitches;
 
+void SaveEnabledTricks() {
+#ifdef RSBS_SINGLE_EXECUTABLE
+    // #1749: tagged tricks as tags, hidden ones (Enable All) as their frozen legacy numbers; see FormatEnabledTricks.
+    std::string enabledTrickString = Rando::Settings::GetInstance()->FormatEnabledTricks(enabledTricks);
+#else
+    std::string enabledTrickString = "";
+    for (auto enabledTrickIt : enabledTricks) {
+        enabledTrickString += Rando::Settings::GetInstance()->GetTrickSetting(enabledTrickIt).GetNameTag();
+        enabledTrickString += ",";
+    }
+#endif
+    if (enabledTrickString.empty()) {
+        CVarClear(CVAR_RANDOMIZER_SETTING("EnabledTricks"));
+    } else {
+        CVarSetString(CVAR_RANDOMIZER_SETTING("EnabledTricks"), enabledTrickString.c_str());
+    }
+    Ship::Context::GetInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
+    // RSBS: upstream sets this false. Re-reading the list makes the page show exactly what Generate will read.
+    tricksDirty = true;
+}
+
 int32_t PackMQDungeonSetting(int32_t mqDungeons, int32_t mqDungeonCount) {
     return mqDungeons | (mqDungeonCount << 8);
 }
@@ -469,25 +490,22 @@ void UpdateMenuLocations() {
 void UpdateMenuTricks() {
     // RandomizerTricks::UpdateImGuiVisibility();
     //  todo: this efficiently when we build out cvar array support
-    std::stringstream enabledTrickStringStream(CVarGetString(CVAR_RANDOMIZER_SETTING("EnabledTricks"), ""));
-    std::string enabledTrickString;
     enabledTricks.clear();
 #ifdef RSBS_SINGLE_EXECUTABLE
-    // #1819: a field that is not a trick id is skipped rather than thrown out of the
+    // #1819: a field that is not a trick is skipped rather than thrown out of the
     // menu draw (this runs only when the page is marked dirty, so one line per read).
+    // #1749: a field is a name tag or a frozen legacy number (Settings::ParseEnabledTricks).
     int droppedTricks = 0;
     int droppedGlitches = 0;
-    while (getline(enabledTrickStringStream, enabledTrickString, ',')) {
-        int32_t rt = 0;
-        if (RandoIdList_ParseField(enabledTrickString.data(), enabledTrickString.size(), 0, RT_MAX, &rt)) {
-            enabledTricks.insert((RandomizerTrick)rt);
-        } else if (!enabledTrickString.empty()) {
-            droppedTricks++;
-        }
-    }
+    enabledTricks = Rando::Settings::ParseEnabledTricks(CVarGetString(CVAR_RANDOMIZER_SETTING("EnabledTricks"), ""),
+                                                        &droppedTricks);
 #else
+    std::stringstream enabledTrickStringStream(CVarGetString(CVAR_RANDOMIZER_SETTING("EnabledTricks"), ""));
+    std::string enabledTrickString;
     while (getline(enabledTrickStringStream, enabledTrickString, ',')) {
-        enabledTricks.insert((RandomizerTrick)std::stoi(enabledTrickString));
+        if (Rando::StaticData::trickToEnum.contains(enabledTrickString)) {
+            enabledTricks.insert(Rando::StaticData::trickToEnum[enabledTrickString]);
+        }
     }
 #endif
     std::stringstream enabledGlitchStringStream(CVarGetString(CVAR_RANDOMIZER_SETTING("EnabledGlitches"), ""));
@@ -617,14 +635,7 @@ void DrawTricksMenu(WidgetInfo& info) {
                     enabledTricks.erase(etfound);
                 }
             }
-            std::string enabledTrickString = "";
-            for (auto enabledTrickIt : enabledTricks) {
-                enabledTrickString += std::to_string(enabledTrickIt);
-                enabledTrickString += ",";
-            }
-            CVarClear(CVAR_RANDOMIZER_SETTING("EnabledTricks"));
-            Ship::Context::GetInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
-            tricksDirty = true;
+            SaveEnabledTricks();
         }
         ImGui::SameLine();
         if (UIWidgets::Button("Enable All", UIWidgets::ButtonOptions().Color(THEME_COLOR).Size(ImVec2(250.f, 0.f)))) {
@@ -633,14 +644,7 @@ void DrawTricksMenu(WidgetInfo& info) {
                     enabledTricks.insert(static_cast<RandomizerTrick>(i));
                 }
             }
-            std::string enabledTrickString = "";
-            for (auto enabledTrickIt : enabledTricks) {
-                enabledTrickString += std::to_string(enabledTrickIt);
-                enabledTrickString += ",";
-            }
-            CVarSetString(CVAR_RANDOMIZER_SETTING("EnabledTricks"), enabledTrickString.c_str());
-            Ship::Context::GetInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
-            tricksDirty = true;
+            SaveEnabledTricks();
         }
     }
     if (ImGui::BeginTable("trickTags", static_cast<int>(showTag.size()),
@@ -689,7 +693,7 @@ void DrawTricksMenu(WidgetInfo& info) {
             if (UIWidgets::Button("Enable Visible",
                                   UIWidgets::ButtonOptions().Color(THEME_COLOR).Size(ImVec2(0.f, 0.f)))) {
                 for (int i = 0; i < RT_MAX; i++) {
-                    auto option = randoSettings->GetTrickOption(static_cast<RandomizerTrick>(i));
+                    auto option = randoSettings->GetTrickSetting(static_cast<RandomizerTrick>(i));
                     if (!enabledTricks.count(static_cast<RandomizerTrick>(i)) &&
                         trickSearch.PassFilter(option.GetName().c_str()) &&
                         areaTreeDisabled.contains(option.GetArea()) &&
@@ -697,14 +701,7 @@ void DrawTricksMenu(WidgetInfo& info) {
                         enabledTricks.insert(static_cast<RandomizerTrick>(i));
                     }
                 }
-                std::string enabledTrickString = "";
-                for (auto enabledTrickIt : enabledTricks) {
-                    enabledTrickString += std::to_string(enabledTrickIt);
-                    enabledTrickString += ",";
-                }
-                CVarSetString(CVAR_RANDOMIZER_SETTING("EnabledTricks"), enabledTrickString.c_str());
-                Ship::Context::GetInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
-                tricksDirty = true;
+                SaveEnabledTricks();
             }
 
             ImGui::BeginChild("ChildTricksDisabled", ImVec2(0, -8), false, ImGuiWindowFlags_HorizontalScrollbar);
@@ -712,7 +709,7 @@ void DrawTricksMenu(WidgetInfo& info) {
             for (auto [area, trickIds] : randoSettings->mTricksByArea) {
                 bool hasTricks = false;
                 for (auto rt : trickIds) {
-                    auto option = randoSettings->GetTrickOption(rt);
+                    auto option = randoSettings->GetTrickSetting(rt);
                     if (!option.IsHidden() && trickSearch.PassFilter(option.GetName().c_str()) &&
                         !enabledTricks.count(rt) && Rando::Tricks::CheckTags(showTag, option.GetTags())) {
                         hasTricks = true;
@@ -725,23 +722,13 @@ void DrawTricksMenu(WidgetInfo& info) {
                     ImGui::SetNextItemOpen(true, ImGuiCond_Once);
                     if (ImGui::TreeNode(areaLabel.c_str())) {
                         for (auto rt : trickIds) {
-                            auto option = randoSettings->GetTrickOption(rt);
+                            auto option = randoSettings->GetTrickSetting(rt);
                             if (!option.IsHidden() && trickSearch.PassFilter(option.GetName().c_str()) &&
                                 !enabledTricks.count(rt) && Rando::Tricks::CheckTags(showTag, option.GetTags())) {
                                 UIWidgets::PushStyleButton(THEME_COLOR, ImVec2(7.f, 5.f));
                                 if (ImGui::ArrowButton(std::to_string(rt).c_str(), ImGuiDir_Right)) {
                                     enabledTricks.insert(rt);
-                                    std::string enabledTrickString = "";
-                                    for (auto enabledTrickIt : enabledTricks) {
-                                        enabledTrickString += std::to_string(enabledTrickIt);
-                                        enabledTrickString += ",";
-                                    }
-                                    CVarSetString(CVAR_RANDOMIZER_SETTING("EnabledTricks"), enabledTrickString.c_str());
-                                    Ship::Context::GetInstance()
-                                        ->GetWindow()
-                                        ->GetGui()
-                                        ->SaveConsoleVariablesNextFrame();
-                                    tricksDirty = true;
+                                    SaveEnabledTricks();
                                 }
                                 UIWidgets::PopStyleButton();
                                 Rando::Tricks::DrawTagChips(option.GetTags(), option.GetName());
@@ -780,7 +767,7 @@ void DrawTricksMenu(WidgetInfo& info) {
             if (UIWidgets::Button("Disable Visible",
                                   UIWidgets::ButtonOptions().Color(THEME_COLOR).Size(ImVec2(0.f, 0.f)))) {
                 for (int i = 0; i < RT_MAX; i++) {
-                    auto option = randoSettings->GetTrickOption(static_cast<RandomizerTrick>(i));
+                    auto option = randoSettings->GetTrickSetting(static_cast<RandomizerTrick>(i));
                     if (enabledTricks.count(static_cast<RandomizerTrick>(i)) &&
                         trickSearch.PassFilter(option.GetName().c_str()) &&
                         areaTreeEnabled.contains(option.GetArea()) &&
@@ -788,18 +775,7 @@ void DrawTricksMenu(WidgetInfo& info) {
                         enabledTricks.erase(static_cast<RandomizerTrick>(i));
                     }
                 }
-                std::string enabledTrickString = "";
-                for (auto enabledTrickIt : enabledTricks) {
-                    enabledTrickString += std::to_string(enabledTrickIt);
-                    enabledTrickString += ",";
-                }
-                if (enabledTricks.size() == 0) {
-                    CVarClear(CVAR_RANDOMIZER_SETTING("EnabledTricks"));
-                } else {
-                    CVarSetString(CVAR_RANDOMIZER_SETTING("EnabledTricks"), enabledTrickString.c_str());
-                }
-                Ship::Context::GetInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
-                tricksDirty = true;
+                SaveEnabledTricks();
             }
 
             ImGui::BeginChild("ChildTricksEnabled", ImVec2(0, -8), false, ImGuiWindowFlags_HorizontalScrollbar);
@@ -807,7 +783,7 @@ void DrawTricksMenu(WidgetInfo& info) {
             for (auto [area, trickIds] : randoSettings->mTricksByArea) {
                 bool hasTricks = false;
                 for (auto rt : trickIds) {
-                    auto option = randoSettings->GetTrickOption(rt);
+                    auto option = randoSettings->GetTrickSetting(rt);
                     if (!option.IsHidden() && trickSearch.PassFilter(option.GetName().c_str()) &&
                         enabledTricks.count(rt) && Rando::Tricks::CheckTags(showTag, option.GetTags())) {
                         hasTricks = true;
@@ -820,28 +796,13 @@ void DrawTricksMenu(WidgetInfo& info) {
                     ImGui::SetNextItemOpen(true, ImGuiCond_Once);
                     if (ImGui::TreeNode(areaLabel.c_str())) {
                         for (auto rt : trickIds) {
-                            auto option = randoSettings->GetTrickOption(rt);
+                            auto option = randoSettings->GetTrickSetting(rt);
                             if (!option.IsHidden() && trickSearch.PassFilter(option.GetName().c_str()) &&
                                 enabledTricks.count(rt) && Rando::Tricks::CheckTags(showTag, option.GetTags())) {
                                 UIWidgets::PushStyleButton(THEME_COLOR, ImVec2(7.f, 5.f));
                                 if (ImGui::ArrowButton(std::to_string(rt).c_str(), ImGuiDir_Left)) {
                                     enabledTricks.erase(rt);
-                                    std::string enabledTrickString = "";
-                                    for (auto enabledTrickIt : enabledTricks) {
-                                        enabledTrickString += std::to_string(enabledTrickIt);
-                                        enabledTrickString += ",";
-                                    }
-                                    if (enabledTrickString == "") {
-                                        CVarClear(CVAR_RANDOMIZER_SETTING("EnabledTricks"));
-                                    } else {
-                                        CVarSetString(CVAR_RANDOMIZER_SETTING("EnabledTricks"),
-                                                      enabledTrickString.c_str());
-                                    }
-                                    Ship::Context::GetInstance()
-                                        ->GetWindow()
-                                        ->GetGui()
-                                        ->SaveConsoleVariablesNextFrame();
-                                    tricksDirty = true;
+                                    SaveEnabledTricks();
                                 }
                                 UIWidgets::PopStyleButton();
                                 Rando::Tricks::DrawTagChips(option.GetTags(), option.GetName());

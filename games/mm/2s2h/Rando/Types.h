@@ -2988,6 +2988,12 @@ typedef enum {
     // more RI_PROGRESSIVE_WALLET, and ConvertItem resolves it here. Appended so every
     // saved id keeps its value.
     RI_WALLET_TYCOON,
+    // RedShipBlueShip #1702 stage C8: the pair's ONE Bombchu Bag (Ocarina of Time's
+    // RG_PROGRESSIVE_BOMBCHU_BAG under Shared Bombchu), as Majora's Mask's solver is
+    // credited it. LOGIC-ONLY like the two bags above: no StaticData::Items row,
+    // never pooled, placed, saved or shown. Appended so every saved id keeps its
+    // value.
+    RI_BOMBCHU_BAG,
 #endif
     RI_MAX,
 } RandoItemId;
@@ -2996,7 +3002,8 @@ typedef enum {
 /** #1652 A2: the one definition of "is a shared-credit stand-in", which every MM
  *  give gate that must refuse them reads. */
 inline bool Rando_IsSharedCreditStandIn(unsigned int id) {
-    return id == (unsigned int)RI_DEKU_STICK_BAG || id == (unsigned int)RI_DEKU_NUT_BAG;
+    return id == (unsigned int)RI_DEKU_STICK_BAG || id == (unsigned int)RI_DEKU_NUT_BAG ||
+           id == (unsigned int)RI_BOMBCHU_BAG; // #1702 C8
 }
 #endif
 
@@ -3448,6 +3455,13 @@ typedef enum {
     // Wallet whose third step holds 999 here (the shared tier), not upstream's 5000.
     // The identity strings fold it only when it is on (off, 0, is the default).
     RO_SHUFFLE_TYCOON_WALLET,
+    // Appended for the same reason (#1900): the combo's Start With Child's Wallet
+    // for Majora's Mask, a yes/no (RO_GENERIC_*). 2Ship has no such row (its
+    // Starting Items list is link-elided here). It resolves on only while MM's own
+    // Shuffle Child's Wallet is on and the Shared Child's Wallet rule is off
+    // (Foreign.cpp, ResolveProfileValues). The identity strings fold it only when
+    // it is on (off, 0, is the default).
+    RO_STARTING_CHILD_WALLET,
     RO_MAX,
 } RandoOptionId;
 
@@ -3624,7 +3638,8 @@ typedef enum {
     // RedShipBlueShip #1702 stage C7: the shared Bombchu Bag tier's thermometer.
     // RANDO_INF_OBTAINED_BOMBCHU_BAG is its first flag (the bag, tier >= 1), these
     // two its levels 2 and 3. Written only by the tier's apply while the frozen
-    // comboFlags 0x80 arms it; read by nothing in MM's gameplay until stage C8.
+    // comboFlags 0x80 arms it; read since stage C8 by MM's Bombchu capacity and
+    // licence.
     RANDO_INF_BOMBCHU_BAG_LEVEL_2,
     RANDO_INF_BOMBCHU_BAG_LEVEL_3,
 #endif
@@ -3640,7 +3655,9 @@ typedef enum {
     RE_ACCESS_FISH,
     RE_ACCESS_GOLD_DUST,
     RE_ACCESS_GREEN_POTION_REFILL,
-    RE_ACCESS_HOT_SPRING_WATER,
+    // Upstream PR 2023 (2Ship f799f59b4) splits this event by source and inserts the well's beside it;
+    // the Goron hot spring keeps this id (renamed in place) and the well's is appended below.
+    RE_ACCESS_GORON_HOT_SPRING_WATER,
     RE_ACCESS_MILK_REFILL,
     RE_ACCESS_NUT_AMMO,
     RE_ACCESS_PIRATE_PICTURE,
@@ -3719,6 +3736,9 @@ typedef enum {
     // randoEvents bytes are saved by index (GameExports_SingleExe.cpp pins them).
     RE_STONE_TOWER_TEMPLE_DEEP_POOL_UNDERWATER_SWITCH,
     RE_MEET_KOTAKE_WOODS,
+    // Upstream PR 2023 (2Ship f799f59b4) inserts this beside the Goron hot spring water event;
+    // appended here for the same reason.
+    RE_ACCESS_WELL_HOT_SPRING_WATER,
 
     RE_MAX,
 } RandoEvent;

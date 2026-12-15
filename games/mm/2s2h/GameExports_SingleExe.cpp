@@ -272,6 +272,12 @@ static_assert(RE_MAIL_LETTER_TO_KAFEI == 82, "MM's last randomizer event at save
 // switch and meeting Kotake in the Woods of Mystery, appended after it.
 static_assert(RE_STONE_TOWER_TEMPLE_DEEP_POOL_UNDERWATER_SWITCH == 83 && RE_MEET_KOTAKE_WOODS == 84,
               "MM's M3 logic events are ids 83 and 84, after RE_MAIL_LETTER_TO_KAFEI");
+// Upstream PR 2023 (2Ship f799f59b4, #1917): the well's hot spring water is its own event, appended after them; the
+// Goron hot spring's keeps the old RE_ACCESS_HOT_SPRING_WATER id under its new name.
+static_assert(RE_ACCESS_WELL_HOT_SPRING_WATER == 85,
+              "MM's well hot spring water event (upstream PR 2023 port) is appended at 85, after RE_MEET_KOTAKE_WOODS");
+static_assert(RE_ACCESS_GORON_HOT_SPRING_WATER == 8,
+              "MM's Goron hot spring water event keeps the id RE_ACCESS_HOT_SPRING_WATER had (8)");
 // Each backport appended after format 6 locks its own ids the same way, so a
 // merge that reorders the appended blocks fails here instead of renumbering
 // saved rows. #1406 (Shuffle Wonder Items): 113 checks and one option.
@@ -303,8 +309,10 @@ static_assert(RI_SKELETON_KEY == RI_SONG_PRELUDE + 1 && RI_SONG_DOUBLE_TIME == R
               "MM's #1403 items follow the #1485 warp songs: saved checks store RandoItemId");
 static_assert(RI_DEKU_STICK_BAG == RI_MAX_TRAP + 1 && RI_DEKU_NUT_BAG == RI_MAX_TRAP + 2,
               "#1652 A2: two logic-only credit stand-ins follow the draw-only sentinel");
-static_assert(RI_WALLET_CHILD == RI_MAX_TRAP + 3 && RI_WALLET_TYCOON == RI_MAX_TRAP + 4 && RI_MAX == RI_MAX_TRAP + 5,
-              "#1702 C3/C4: Majora's Mask's own Child's and Tycoon's Wallets follow the two credit stand-ins");
+static_assert(RI_WALLET_CHILD == RI_MAX_TRAP + 3 && RI_WALLET_TYCOON == RI_MAX_TRAP + 4 &&
+                  RI_BOMBCHU_BAG == RI_MAX_TRAP + 5 && RI_MAX == RI_MAX_TRAP + 6,
+              "#1702 C3/C4: Majora's Mask's own Child's and Tycoon's Wallets follow the two credit stand-ins; "
+              "#1702 C8: the shared Bombchu Bag's logic-only stand-in follows them");
 static_assert(RANDO_INF_OBTAINED_SONG_DOUBLE_TIME == 78 && RANDO_INF_OBTAINED_SONG_INVERTED_TIME == 79,
               "MM's #1403 randomizer-inf flags are 78 and 79, after RANDO_INF_OBTAINED_OCARINA_BUTTON_C_UP");
 static_assert(RANDO_INF_OBTAINED_CHILD_WALLET == 80 && RANDO_INF_OBTAINED_BOMBCHU_BAG == 81,
@@ -331,8 +339,11 @@ static_assert(RO_SHUFFLE_CHILD_WALLET == 69,
 static_assert(RO_HINTS_TRANSFORMATIONS == 70,
               "MM's #1754 Transformation Mask hint option is id 70, after RO_SHUFFLE_CHILD_WALLET");
 // #1702 C4: Majora's Mask's own Tycoon's Wallet is id 71, after RO_HINTS_TRANSFORMATIONS.
-static_assert(RO_SHUFFLE_TYCOON_WALLET == 71 && RO_MAX == 72,
+static_assert(RO_SHUFFLE_TYCOON_WALLET == 71,
               "MM's #1702 C4 Tycoon's Wallet option is id 71, after RO_HINTS_TRANSFORMATIONS");
+// #1900: Majora's Mask's Start With Child's Wallet is id 72, after RO_SHUFFLE_TYCOON_WALLET.
+static_assert(RO_STARTING_CHILD_WALLET == 72 && RO_MAX == 73,
+              "MM's #1900 Start With Child's Wallet option is id 72, after RO_SHUFFLE_TYCOON_WALLET");
 // THE LAYOUT PINS (src/common/save_layout_pins.h): 0 until measured, then exact.
 RSBS_LAYOUT_PIN_ASSERT(RSBS_PIN_MM_SAVE_CONTEXT_SIZEOF, sizeof(SaveContext));
 RSBS_LAYOUT_PIN_ASSERT(RSBS_PIN_MM_RANDO_SAVE_INFO_SIZEOF, sizeof(RandoSaveInfo));
@@ -5855,11 +5866,12 @@ static uint16_t MM_ReadAmmo(uint8_t item) {
 }
 
 // MM's bombchus have no upgrade row of their own — the bomb bag's capacity is
-// their ceiling, where OoT fixes it at 50. The pool holds the true count and
-// each side shows what it can hold, exactly as a wallet below the pool's does.
+// their ceiling, where OoT fixes it at 50, except in a file that shares one
+// Bombchu Bag (#1702 C8), where it is that bag's. The pool holds the true count
+// and each side shows what it can hold, exactly as a wallet below the pool's does.
 static uint16_t MM_AmmoCapacity(const MMSharedAmmo* row) {
     if (row->tierKind == RSBS_SHARED_RES_NONE) {
-        return (uint16_t)CUR_CAPACITY(UPG_BOMB_BAG);
+        return (uint16_t)MM_Combo_BombchuCapacity(); // #1702 C8: the transport's chu capacity
     }
     return (uint16_t)CUR_CAPACITY(row->upgrade);
 }
@@ -5907,6 +5919,14 @@ extern "C" int MM_Combo_StickNutGiveRefused(uint8_t item) {
         case ITEM_DEKU_NUTS_5:
         case ITEM_DEKU_NUTS_10:
             return MM_Combo_NutGated();
+        // #1702 C8: no Bombchus before the pair's one Bombchu Bag, in a file that
+        // shares it (WalletChuGate.h); 0 in every other file.
+        case ITEM_BOMBCHU:
+        case ITEM_BOMBCHUS_20:
+        case ITEM_BOMBCHUS_10:
+        case ITEM_BOMBCHUS_1:
+        case ITEM_BOMBCHUS_5:
+            return MM_Combo_ChuGated(); // #1702 C8: the give refuses Bombchus
         default:
             return 0;
     }
@@ -5932,6 +5952,11 @@ extern "C" int MM_Combo_GetItemGated(int16_t getItemId) {
         case GI_DEKU_NUTS_5:
         case GI_DEKU_NUTS_10:
             return MM_Combo_NutGated();
+        case GI_BOMBCHUS_1:
+        case GI_BOMBCHUS_5:
+        case GI_BOMBCHUS_10:
+        case GI_BOMBCHUS_20:
+            return MM_Combo_ChuGated(); // #1702 C8: an unshuffled Bombchu chest is withheld
         default:
             return 0;
     }
@@ -5946,6 +5971,10 @@ extern "C" int MM_Combo_ShelfItemLocked(uint16_t riId) {
         case RI_DEKU_NUTS_5:
         case RI_DEKU_NUTS_10:
             return MM_Combo_NutGated();
+        case RI_BOMBCHU:
+        case RI_BOMBCHU_5:
+        case RI_BOMBCHU_10:
+            return MM_Combo_ChuGated(); // #1702 C8: a Bombchu shelf shows and refuses
         default:
             return 0;
     }
@@ -5963,6 +5992,12 @@ extern "C" void MM_Combo_ApplyPairedBagBirth(void) {
         MM_Inventory_ChangeUpgrade(UPG_DEKU_NUTS, 0);
         INV_CONTENT(ITEM_DEKU_NUT) = ITEM_NONE;
         AMMO(ITEM_DEKU_NUT) = 0;
+    }
+    // #1702 C8: and without the pair's one Bombchu Bag (the half's Bomb Bag no
+    // longer opens Bombchus, Rando/GiveItem.cpp): no Bombchu slot, no Bombchus.
+    if (Combo_SharedBagShuffled(RSBS_SHARED_RES_BOMBCHU_BAG_TIER)) {
+        INV_CONTENT(ITEM_BOMBCHU) = ITEM_NONE; // #1702 C8: born without Bombchus
+        AMMO(ITEM_BOMBCHU) = 0;
     }
 }
 
@@ -6796,6 +6831,49 @@ static void MM_WriteChuBagFlags(uint16_t tier) {
     }
 }
 
+// ---- #1702 C8: Majora's Mask's Bombchu capacity and licence (WalletChuGate.h) ----
+// Every reader asks the frozen marker first (MM_Combo_ChuBagShared), so a file
+// without it, every released file included (some hold flag 81 from C1 gives),
+// answers exactly as before C8: the Bomb Bag's capacity, never gated.
+
+extern "C" int MM_Combo_BombchuCapacity(void) {
+    return (int)Combo_SharedChuBagCapacityFor(MM_Combo_ChuBagShared() != 0, Combo_ComboChuBagSingle(),
+                                              MM_ReadChuBagTier(), (uint16_t)CUR_CAPACITY(UPG_BOMB_BAG));
+}
+
+extern "C" int MM_Combo_ChuGated(void) {
+    return (MM_Combo_ChuBagShared() != 0 && MM_ReadChuBagTier() == 0u) ? 1 : 0; // #1702 C8: the licence
+}
+
+/**
+ * #1702 C8: FILL AT THE BOMBCHU BAG STEP, the bag found in Termina opening the
+ * pair's one bag (tier 0 to 1 or more, Combo_SharedBagFillsAfterStep). The fill
+ * enters the pool as a GAIN, exactly as OoT's own give does in Hyrule (OoT holds
+ * 0 before the bag, SoH's HandleGetBombchuBag sets 20, the harvest adds 20): MM's
+ * delta is folded first, the fill is credited, then MM re-applies. So the pair
+ * holds what it banked plus the fill wherever the bag is found, and nothing is
+ * doubled (the credit is the only write; MM's watermark follows its apply). The
+ * fill is 20 under Single (SoH's first Single bag) and the new capacity under
+ * Progressive (SeedContext.cpp: AMMO = capacity).
+ */
+static void MM_FillChuBagAfterStep(uint16_t tierBefore) {
+    const uint16_t tierAfter = MM_ReadChuBagTier();
+    if (!Combo_SharedBagFillsAfterStep(RSBS_SHARED_RES_BOMBCHU_BAG_TIER, tierBefore, tierAfter)) {
+        return;
+    }
+    const MMSharedAmmo* row = MM_SharedBombchuRow();
+    if (row == nullptr) {
+        return;
+    }
+    MM_EnsureInventoryItem(ITEM_BOMBCHU);
+    const uint16_t fill = Combo_ComboChuBagSingle() ? 20u : (uint16_t)MM_Combo_BombchuCapacity();
+    Combo_HarvestSharedResource(GAME_MM, row->countKind, MM_ReadAmmo(row->item));
+    Combo_CreditSharedResource(row->countKind, fill); // #1702 C8: the bag's fill
+    MM_ApplySharedAmmoCount(row);
+    fprintf(stderr, "[MM] shared Bombchu Bag step: tier %u -> %u, fill %u, MM holds %d (#1702 C8)\n",
+            (unsigned)tierBefore, (unsigned)tierAfter, (unsigned)fill, (int)AMMO(ITEM_BOMBCHU));
+}
+
 // The cap MM's apply bounds a MONOTONIC kind with: the highest value MM's own
 // tables define (see each MM_MAX_*). 0 for a kind this table does not bound
 // (the triforce count derives its cap per world).
@@ -6912,8 +6990,8 @@ static void MM_HarvestSharedKind(uint8_t kind) {
             Combo_HarvestSharedResource(GAME_MM, RSBS_SHARED_RES_BOTTLE_COUNT, MM_ReadBottleCount());
             break;
         case RSBS_SHARED_RES_BOMBCHU_BAG_TIER:
-            // [RSBS #1702 C7] Armed only by the frozen comboFlags 0x80, which
-            // nothing writes before C8: unarmed the tier harvest is a no-op at its
+            // [RSBS #1702 C7] Armed only by the frozen comboFlags 0x80, which only
+            // the creation writes (C8): unarmed the tier harvest is a no-op at its
             // gate and the bombchu harvest below is not called.
             Combo_HarvestSharedResource(GAME_MM, RSBS_SHARED_RES_BOMBCHU_BAG_TIER, MM_ReadChuBagTier());
             if (Combo_SharedBombchuBagTierArmed()) {
@@ -7185,14 +7263,17 @@ static void MM_ApplySharedKind(uint8_t kind) {
         }
         case RSBS_SHARED_RES_BOMBCHU_BAG_TIER: {
             // [RSBS #1702 C7] The pair's one Bombchu Bag (monotonic 0..3), armed
-            // only by the frozen comboFlags 0x80, which nothing writes before C8.
-            // The tier raises MM's thermometer flags (which no MM gameplay reads
-            // yet), then the bombchus are re-applied; unarmed, nothing here runs
-            // past the gate.
+            // only by the frozen comboFlags 0x80, which only the creation writes
+            // (C8). The tier raises MM's thermometer flags (read by the Bombchu
+            // capacity and licence since C8), then the bombchus are re-applied;
+            // unarmed, nothing here runs past the gate.
             uint16_t tier = MM_ReadChuBagTier();
             if (Combo_ApplySharedResource(GAME_MM, RSBS_SHARED_RES_BOMBCHU_BAG_TIER, MM_MAX_CHU_BAG_TIER, &tier)) {
                 MM_WriteChuBagFlags(tier);
-                MM_ApplySharedBombchus(); // C8's capacity will read the tier just applied
+                if (MM_Combo_ChuBagShared() != 0 && tier >= 1u) {
+                    MM_EnsureInventoryItem(ITEM_BOMBCHU); // #1702 C8: the bag is the slot
+                }
+                MM_ApplySharedBombchus(); // #1702 C8: MM_Combo_BombchuCapacity reads the tier just applied
             }
             break;
         }
@@ -7256,7 +7337,7 @@ extern "C" void MM_HarvestSharedResources(void) {
         }
     }
     // [RSBS #1702 C7] The Bombchu Bag tier; armed only by the frozen comboFlags
-    // 0x80 (a no-op at its gate until C8 writes it).
+    // 0x80, which the creation writes since C8 (a no-op at its gate without it).
     MM_HarvestSharedKind(RSBS_SHARED_RES_BOMBCHU_BAG_TIER);
 
     MM_HarvestSharedKind(RSBS_SHARED_RES_HOOKSHOT_TIER);
@@ -7397,10 +7478,14 @@ static int MM_StepSharedTierAtPickup(const SharedItem* item, uint8_t kind, uint1
     const s32 walletTierBefore = (s32)CUR_UPG_VALUE(UPG_WALLET);
     const MMSharedAmmo* ammoRow = MM_SharedAmmoRowForTier(kind);
     const uint16_t ammoTierBefore = ammoRow != nullptr ? (uint16_t)CUR_UPG_VALUE(ammoRow->upgrade) : 0u;
+    const uint16_t chuTierBefore = MM_ReadChuBagTier();
     if (!Combo_StepSharedTier(kind, units, MM_SharedKindCap(kind))) {
         return 0; // the harvest alone changes nothing a later harvest would not
     }
     MM_ApplySharedKind(kind);
+    if (kind == RSBS_SHARED_RES_BOMBCHU_BAG_TIER) {
+        MM_FillChuBagAfterStep(chuTierBefore); // #1702 C8: the bag's step fills
+    }
     if (kind == RSBS_SHARED_RES_WALLET_TIER) {
         MM_FillWalletAfterStep(walletTierBefore);
     }
@@ -7413,6 +7498,24 @@ static int MM_StepSharedTierAtPickup(const SharedItem* item, uint8_t kind, uint1
             Game_ToString((GameId)item->originGame), (unsigned)item->id, (unsigned)kind, (unsigned)units,
             (unsigned)pool);
     return 1;
+}
+
+/**
+ * #1932: MM's top wallet tier read from its FROZEN half's options (what the next
+ * MM arrival will consume), for OoT's file load (OoT_Combo_PublishWalletTopsAtFileLoad):
+ * 3 when that half pools its own Tycoon's Wallet, 2 when it does not, 0 when MM has
+ * no frozen rando half (nothing is then published). Never the live save: the two
+ * games share that storage, and it holds OoT's layout while OoT loads.
+ */
+extern "C" int MM_Combo_FrozenHalfWalletTop(void) {
+    if (!Context_HasFrozenState(GAME_MM) || Context_GetMMSaveContext() == nullptr) {
+        return 0;
+    }
+    const SaveContext* half = static_cast<const SaveContext*>(Context_GetMMSaveContext());
+    if (half->save.shipSaveInfo.saveType != SAVETYPE_RANDO) {
+        return 0;
+    }
+    return Rando::Foreign::IncludeTycoonWalletForWorld(half->save.shipSaveInfo.rando.randoSaveOptions) ? 3 : 2;
 }
 
 /**

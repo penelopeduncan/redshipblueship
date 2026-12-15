@@ -134,6 +134,7 @@
 #include "soh/Enhancements/randomizer/logic.h"
 #include "soh/Enhancements/randomizer/SeedContext.h"
 #include "3drando/fill.hpp"
+#include "3drando/item_pool.hpp" // #1736: BombchuRefillIsJunk, a Bombchus pack under a Bombchu Bag is filler
 #include "3drando/random.hpp"
 #include "3drando/spoiler_log.hpp"
 #include "3drando/starting_inventory.hpp" // #1552: StartingInventory, the started shared families
@@ -820,8 +821,9 @@ int OoT_ComboLogic_Expand(void* self) {
     // THE WITHHELD HOSTS (ABI 6). The search harvests every placed item it
     // reaches, so a withheld host's item is lifted out for exactly the length of
     // the search and put back before anything else reads the location — the same
-    // copy-out / RG_NONE / put-back that OoT's own `IsBeatableWithout`
-    // (`fill.cpp`) does. The host is still reached (its `addedToPool` mark is set
+    // lift-out / put-back that OoT's own `IsBeatableWithout` (`fill.cpp`) does
+    // (there through `DelayItem` since upstream PR 7275, which leaves the price
+    // alone). The host is still reached (its `addedToPool` mark is set
     // by the search as for any empty location); it just yields nothing. The price
     // `SetPlacedItem` rewrites is put back too, so a lifted shop slot keeps its
     // price.
@@ -1822,6 +1824,11 @@ extern "C" int OoT_ComboLogic_SongCheckJunkRow(uint16_t id) {
     if (row.fillClass == RSBS_FILL_CLASS_RENEWABLE) {
         return 1;
     }
+    // #1736: a Bombchus pack under a Bombchu Bag is junk (upstream PR 6949), though
+    // its class stays PROGRESSION (item_list.cpp marks it advancement).
+    if (BombchuRefillIsJunk((RandomizerGet)id)) {
+        return 1;
+    }
     return (row.fillClass == RSBS_FILL_CLASS_JUNK &&
             Rando::StaticData::RetrieveItem((RandomizerGet)id).GetCategory() == ITEM_CATEGORY_JUNK)
                ? 1
@@ -2728,7 +2735,7 @@ uint8_t OoTFillClassSharedKind(RandomizerGet rg) {
         case RG_KOKIRI_SWORD:
             return RSBS_SHARED_RES_KOKIRI_SWORD;
         // [RSBS #1702 C7] So a pickup of it steps the shared Bombchu Bag tier,
-        // armed only by the frozen comboFlags 0x80 (nothing writes it before C8).
+        // armed only by the frozen comboFlags 0x80 (written at creation since C8).
         // OoT is the kind's only source and its class stays its own; unarmed the
         // kind is KEEP_ALL and the pickup is not a credit, so the pool, the bag
         // and every crossing stay as they are.
@@ -3254,6 +3261,16 @@ extern "C" int OoT_ComboLogic_StartingInventoryHas(uint16_t rg) {
                : 0;
 }
 
+/**
+ * #1702 C8: Ocarina of Time's Bombchu Bag item id (RG_PROGRESSIVE_BOMBCHU_BAG, the
+ * one id both its Single and its Progressive bag use in the pool and the starting
+ * inventory), for the C start credit of the shared Bombchu Bag
+ * (combo_single_bag.c), which cannot see OoT's RG_* ids. A constant: ROM-free.
+ */
+extern "C" uint16_t OoT_ComboLogic_ChuBagItemId(void) {
+    return (uint16_t)RG_PROGRESSIVE_BOMBCHU_BAG; // #1702 C8: the start credit's probe id
+}
+
 /** Does this world hold back any OoT song for the single bag (above)? */
 static bool OoTComboLogicHoldsBackASong() {
     if (!OoT_ComboLogic_DeferGeneralPassWanted()) {
@@ -3360,10 +3377,32 @@ extern "C" uint16_t OoT_ComboLogic_StartingHealth(void) {
  * #1702 C4: OoT's top wallet tier, logic.cpp's own rule (ComboLogicProgressiveTopTier,
  * 3 under RSK_INCLUDE_TYCOON_WALLET, else 2), for the compose guard
  * (Combo_KeepWalletTierFor, combo_single_bag.c): the two games' wallet families
- * count as one only when both reach tier 3.
+ * count as one only when both reach the same top (#1932).
  */
 extern "C" uint8_t OoT_ComboLogic_WalletTopTier(void) {
     return (uint8_t)Rando::ComboLogicProgressiveTopTier(UPG_WALLET);
+}
+
+/**
+ * #1932: is OoT's infinite wallet in play? item_pool.cpp pools one wallet copy
+ * beyond the tier steps under Infinite Upgrades Progressive (infiniteProgressive),
+ * and OoT's Plentiful spare is one under Condensed Progressive; item.cpp gives
+ * RG_WALLET_INF from a copy at OoT's top under either. Condensed Progressive
+ * without Plentiful pools no such copy, so there is nothing a trim could take.
+ * The compose guard's third input (combo_single_bag.c).
+ */
+extern "C" int OoT_ComboLogic_WalletInfiniteForm(void) {
+    auto ctx = Rando::Context::GetInstance();
+    if (ctx == nullptr) {
+        return 0;
+    }
+    if (ctx->GetOption(RSK_INFINITE_UPGRADES).Is(RO_INF_UPGRADES_PROGRESSIVE)) {
+        return 1;
+    }
+    return (ctx->GetOption(RSK_INFINITE_UPGRADES).Is(RO_INF_UPGRADES_CONDENSED_PROGRESSIVE) &&
+            ctx->GetOption(RSK_ITEM_POOL).Is(RO_ITEM_POOL_PLENTIFUL))
+               ? 1
+               : 0;
 }
 
 /** How many copies RO_ITEM_POOL_PLENTIFUL put into the pool on the last
@@ -3456,6 +3495,13 @@ extern "C" int OoT_ComboLogic_ExportPool(int source, uint16_t* outItems, uint16_
         if (left > 0) {
             flags[i] = RSBS_COMBO_POOL_PLENTIFUL;
             left--;
+        }
+    }
+    // #1736: under a Bombchu Bag every Bombchus pack is junk OoT drew (upstream PR
+    // 6949, item_pool.cpp) and opens nothing in logic, so it stays home as filler.
+    for (size_t i = 0; i < items.size(); ++i) {
+        if (BombchuRefillIsJunk((RandomizerGet)items[i])) {
+            flags[i] |= RSBS_COMBO_POOL_FILLER;
         }
     }
 

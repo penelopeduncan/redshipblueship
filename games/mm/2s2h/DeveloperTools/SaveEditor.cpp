@@ -10,6 +10,7 @@
 #include "2s2h/ShipUtils.h"
 #ifdef RSBS_SINGLE_EXECUTABLE
 #include "2s2h/Rando/Foreign.h" // #1702 C4: Rando::Foreign::IncludeTycoonWalletForWorld
+#include "2s2h/Rando/WalletChuGate.h" // #1702 C8: MM_Combo_BombchuCapacity
 #endif
 
 #include "interface/icon_item_dungeon_static/icon_item_dungeon_static.h"
@@ -720,7 +721,15 @@ void NextItemInSlot(InventorySlot slot) {
             if (CUR_UPG_VALUE(UPG_BOMB_BAG) == 0) {
                 MM_Inventory_ChangeUpgrade(UPG_BOMB_BAG, 1);
             }
+#ifdef RSBS_SINGLE_EXECUTABLE
+            // #1702 C8: Bombchus fill to their own capacity (the pair's Bombchu Bag
+            // in a file that shares one), never the Bomb Bag's.
+            AMMO(gSaveContext.save.saveInfo.inventory.items[slot]) =
+                (gSaveContext.save.saveInfo.inventory.items[slot] == ITEM_BOMBCHU) ? MM_Combo_BombchuCapacity()
+                                                                                   : CUR_CAPACITY(UPG_BOMB_BAG);
+#else
             AMMO(gSaveContext.save.saveInfo.inventory.items[slot]) = CUR_CAPACITY(UPG_BOMB_BAG);
+#endif
         }
     } else if (currentItemId == ITEM_BOW) {
         if (CUR_UPG_VALUE(UPG_QUIVER) < 3) {
@@ -734,7 +743,12 @@ void NextItemInSlot(InventorySlot slot) {
     } else if (currentItemId == ITEM_BOMB || currentItemId == ITEM_BOMBCHU) {
         if (CUR_UPG_VALUE(UPG_BOMB_BAG) < 3) {
             MM_Inventory_ChangeUpgrade(UPG_BOMB_BAG, CUR_UPG_VALUE(UPG_BOMB_BAG) + 1);
+#ifdef RSBS_SINGLE_EXECUTABLE
+            AMMO(ITEM_BOMB) = CUR_CAPACITY(UPG_BOMB_BAG);
+            AMMO(ITEM_BOMBCHU) = MM_Combo_BombchuCapacity(); // #1702 C8: the save editor's chu capacity
+#else
             AMMO(ITEM_BOMB) = AMMO(ITEM_BOMBCHU) = CUR_CAPACITY(UPG_BOMB_BAG);
+#endif
         } else {
             MM_Inventory_DeleteItem(ITEM_BOMB, SLOT_BOMB);
             MM_Inventory_DeleteItem(ITEM_BOMBCHU, SLOT_BOMBCHU);
@@ -895,7 +909,12 @@ void DrawItemsAndMasksTab() {
         MM_Inventory_ChangeUpgrade(UPG_BOMB_BAG, 3);
         MM_Inventory_ChangeUpgrade(UPG_QUIVER, 3);
         AMMO(ITEM_BOW) = CUR_CAPACITY(UPG_QUIVER);
+#ifdef RSBS_SINGLE_EXECUTABLE
+        AMMO(ITEM_BOMB) = CUR_CAPACITY(UPG_BOMB_BAG);
+        AMMO(ITEM_BOMBCHU) = MM_Combo_BombchuCapacity(); // #1702 C8: the save editor's Max chu capacity
+#else
         AMMO(ITEM_BOMB) = AMMO(ITEM_BOMBCHU) = CUR_CAPACITY(UPG_BOMB_BAG);
+#endif
         AMMO(ITEM_DEKU_STICK) = CUR_CAPACITY(UPG_DEKU_STICKS);
         AMMO(ITEM_DEKU_NUT) = CUR_CAPACITY(UPG_DEKU_NUTS);
         AMMO(ITEM_MAGIC_BEANS) = 20;

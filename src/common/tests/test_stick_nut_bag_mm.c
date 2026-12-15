@@ -895,10 +895,16 @@ TestResult MMStickNutBagGate_Run(void) {
                           "%s: MM's RI %d on an OoT shelf: locked %d at tier 0, %d at tier 1 (expected %d, 0)", w.what,
                           ri, locked, opened, gated ? 1 : 0);
             }
+            // #1702 C8 (flipped): an MM Bombchu pack maps to the pair's one Bombchu
+            // Bag, whose gate is closed only in a file frozen with 0x80 (none of
+            // these worlds), so the shelf below stays as #1788 left it.
             SNB_CHECK(MM_ForeignItem_BagGateKind((uint16_t)MM_SnbTest_RandoId(8)) == 0u &&
                           MM_ForeignItem_BagGateKind((uint16_t)MM_SnbTest_RandoId(5)) == 0u &&
-                          MM_ForeignItem_BagGateKind((uint16_t)MM_SnbTest_RandoId(9)) == 0u,
-                      "%s: an MM id that is no stick or nut pack maps to a bag kind", w.what);
+                          MM_ForeignItem_BagGateKind((uint16_t)MM_SnbTest_RandoId(9)) ==
+                              (uint8_t)RSBS_SHARED_RES_BOMBCHU_BAG_TIER,
+                      "%s: an MM id that is no stick, nut or Bombchu pack maps to a bag kind, or MM's Bombchu pack "
+                      "does not map to the Bombchu Bag (#1702 C8)",
+                      w.what);
             Combo_ClearForeignPlacementsOoT();
             OoT_SharedTierTest_ArmLive();
             OoT_SharedTierTest_SetBagTier(0, 0);

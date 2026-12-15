@@ -417,8 +417,7 @@ bool CustomDrawFallsBackToGidRow(CustomDrawFunc fn) {
     return fn == Randomizer_DrawSmallKey || fn == Randomizer_DrawKeyRing || fn == Randomizer_DrawOverworldKey ||
            fn == Randomizer_DrawBossKey || fn == Randomizer_DrawMap || fn == Randomizer_DrawCompass ||
            fn == Randomizer_DrawDoubleDefense || fn == Randomizer_DrawPowerBracelet ||
-           fn == Randomizer_DrawBronzeScale || fn == Randomizer_DrawBombchuBag ||
-           fn == Randomizer_DrawBombchuBagInLogic || fn == Randomizer_DrawSongOfSoaringOoT;
+           fn == Randomizer_DrawBronzeScale || fn == Randomizer_DrawBombchuBag || fn == Randomizer_DrawSongOfSoaringOoT;
 }
 
 int ModelForItem(uint16_t id, ComboModel* out, const char** reason) {

@@ -373,7 +373,7 @@ static RegisterShipInitFunc initFunc([]() {
             EXIT(ENTRANCE(EAST_CLOCK_TOWN, 6),              ENTRANCE(HONEY_AND_DARLINGS_SHOP, 0), true),
         },
         .events = {
-            EVENT(RE_HONEY_DARLING_REWARD_DAY1, (HAS_ITEM(ITEM_BOMB) || HAS_ITEM(ITEM_BOMBCHU)) && BEFORE(TIME_NIGHT1_PM_10_00)),
+            EVENT(RE_HONEY_DARLING_REWARD_DAY1, (HAS_ITEM(ITEM_BOMB) || (HAS_ITEM(ITEM_BOMBCHU) && MM_BOMBCHUS_IN_BOMB_BAG)) && BEFORE(TIME_NIGHT1_PM_10_00)), // #1702 C8
             EVENT(RE_HONEY_DARLING_REWARD_DAY2, HAS_ITEM(ITEM_BOMB) && BETWEEN(TIME_DAY2_AM_06_00, TIME_NIGHT2_PM_10_00)),
             EVENT(RE_HONEY_DARLING_REWARD_DAY3, HAS_ITEM(ITEM_BOW) && IS_DAY3()),
         },
@@ -456,11 +456,11 @@ static RegisterShipInitFunc initFunc([]() {
             EXIT(ENTRANCE(EAST_CLOCK_TOWN, 11),             ENTRANCE(MILK_BAR, 0), true),
         },
         .timeStayRestrictions = {
-            STAY(TIME_NIGHT1_PM_10_00, false),
+            STAY(TIME_NIGHT1_PM_09_00, false),
             STAY(TIME_NIGHT1_AM_05_00, false),
-            STAY(TIME_NIGHT2_PM_10_00, false),
+            STAY(TIME_NIGHT2_PM_09_00, false),
             STAY(TIME_NIGHT2_AM_05_00, false),
-            STAY(TIME_NIGHT3_PM_10_00, false),
+            STAY(TIME_NIGHT3_PM_09_00, false),
             STAY(TIME_NIGHT3_AM_05_00, false),
         },
     };
@@ -578,6 +578,10 @@ static RegisterShipInitFunc initFunc([]() {
         },
         .exits = { //     TO                                         FROM
             EXIT(ENTRANCE(EAST_CLOCK_TOWN, 4),              ENTRANCE(TREASURE_CHEST_SHOP, 0), true),
+        },
+        .timeStayRestrictions = {
+            STAY(TIME_NIGHT1_PM_10_00, false),
+            STAY(TIME_NIGHT2_PM_10_00, false),
         },
     };
 }, {});

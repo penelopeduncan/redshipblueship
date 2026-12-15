@@ -219,28 +219,33 @@ TestResult Test_ComboSettingsFormat(void) {
     CS_ASSERT(RSBS_COMBO_FLAG_SHARED_OCARINA == 0x01u && RSBS_COMBO_FLAG_SHARED_KOKIRI_SWORD == 0x02u &&
                   RSBS_COMBO_FLAG_COUPLED_OCARINA_BUTTONS == 0x04u && RSBS_COMBO_FLAG_SHUFFLED_STICK_BAG == 0x08u &&
                   RSBS_COMBO_FLAG_SHUFFLED_NUT_BAG == 0x10u && RSBS_COMBO_FLAG_SHUFFLED_CHILD_WALLET == 0x20u &&
-                  RSBS_COMBO_FLAG_SHUFFLED_BOMBCHU_BAG == 0x40u && RSBS_COMBO_FLAGS_ALL_V1 == 0x7Fu,
+                  RSBS_COMBO_FLAG_SHUFFLED_BOMBCHU_BAG == 0x40u && RSBS_COMBO_FLAGS_ALL_V1 == 0xFFu,
               "RSBS_COMBO_FLAG_* bit positions moved — comboFlags is .redsave format, append-only (#668, #886, "
               "#1369, #1652, #1702)");
-    // #1702 C2: 0x80 is RESERVED for the Shared Bombchu Bag marker and stays
-    // outside both masks until stage C8 (which flips this pin to ALL_V1 0xFF and
-    // CREATION_DERIVED 0xFC with its writer). Catches the marker moving, or joining
-    // either mask early (a pre-C8 build would then accept a frozen 0x80 unplayed).
+    // #1702 C8 (flipped from C2's reserved pin, as C2 planned): 0x80, the Shared
+    // Bombchu Bag marker, is allocated (ALL_V1 0xFF) and creation-derived
+    // (CREATION_DERIVED 0xFC), so the session compare takes it from the file.
+    // Catches the marker moving, or leaving either mask (a C8 file would then be
+    // refused by its own build, or diverge at every arrival).
     CS_ASSERT(RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG == 0x80u &&
-                  (RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG & RSBS_COMBO_FLAGS_ALL_V1) == 0u &&
-                  RSBS_COMBO_FLAGS_CREATION_DERIVED == 0x7Cu,
-              "the Shared Bombchu Bag marker is not the reserved comboFlags 0x80 outside ALL_V1 (7F) and "
-              "CREATION_DERIVED (7C); stage C8, not C2, allocates it");
+                  (RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG & RSBS_COMBO_FLAGS_ALL_V1) != 0u &&
+                  RSBS_COMBO_FLAGS_CREATION_DERIVED == 0xFCu,
+              "the Shared Bombchu Bag marker is not comboFlags 0x80 inside ALL_V1 (FF) and CREATION_DERIVED (FC) "
+              "(#1702 C8 allocates it)");
     // #1702 C2: the second word's Shared Child's Wallet rule and derived marker.
     // Catches either bit moving, a mask not taking it, or either becoming a
     // second-word family (their transport is the possession slot). #1702 C3 took
     // the marker out of HIDDEN (its first writer and reader); #1702 C5 the rule
     // (its row), so HIDDEN is empty.
+    // #1702 C8 widened DERIVED with the Single Bombchu Bag marker (0x00100000) and
+    // ALL_V1 to 001FFFFF.
     CS_ASSERT(RSBS_XITEM2_SHARED_CHILD_WALLET == 0x00010000u && RSBS_XITEM2_OWN_CHILD_WALLETS == 0x00080000u &&
-                  RSBS_XITEM2_DERIVED == 0x00080000u && RSBS_XITEM2_ALL_V1 == 0x000FFFFFu && RSBS_XITEM2_HIDDEN == 0u &&
-                  ((RSBS_XITEM2_SHARED_CHILD_WALLET | RSBS_XITEM2_OWN_CHILD_WALLETS) & RSBS_XITEM2_FAMILY_MASK) == 0u,
-              "the #1702 second-word bits moved: rule 00010000, derived 00080000, ALL_V1 000FFFFF (C6's two split "
-              "bits), HIDDEN 0 (the Shared Child's Wallet offered since #1702 C5), neither a family");
+                  RSBS_XITEM2_CHU_BAG_SINGLE == 0x00100000u &&
+                  RSBS_XITEM2_DERIVED == (RSBS_XITEM2_OWN_CHILD_WALLETS | RSBS_XITEM2_CHU_BAG_SINGLE) &&
+                  RSBS_XITEM2_ALL_V1 == 0x001FFFFFu && RSBS_XITEM2_HIDDEN == 0u &&
+                  ((RSBS_XITEM2_SHARED_CHILD_WALLET | RSBS_XITEM2_DERIVED) & RSBS_XITEM2_FAMILY_MASK) == 0u,
+              "the #1702 second-word bits moved: rule 00010000, derived 00080000 and 00100000 (C8), ALL_V1 001FFFFF, "
+              "HIDDEN 0 (the Shared Child's Wallet offered since #1702 C5), none a family");
     // #1702 C6: the two INVERTED split rules. Catches either bit moving, a bit not
     // allocated, one hidden, derived or a family, and the defaults moving off 0 (the
     // all-clear word is every released file's shared world).
@@ -893,9 +898,9 @@ TestResult Test_ComboSettingsDivergence(void) {
             case RSBS_COMBO_DIVERGE_SHARED_KOKIRI_SWORD:
                 frozen.comboFlags = (uint8_t)RSBS_COMBO_FLAG_SHARED_KOKIRI_SWORD;
                 break;
-            // 0x80 is reserved for the Shared Bombchu Bag marker (#1702 C2) but
-            // UNALLOCATED until C8: the byte-level bit is the report for a bit no
-            // pre-C8 build may accept.
+            // 0x80 is the Shared Bombchu Bag marker (#1702 C2, allocated in C8).
+            // Alone, without 0x40 (OoT's Bombchu Bag shuffled), it is a record no
+            // creation writes: Combo_ComboChuBagRecordInconsistent reports it here.
             case RSBS_COMBO_DIVERGE_COMBO_FLAGS:
                 frozen.comboFlags = 0x80u;
                 break;
@@ -957,16 +962,17 @@ TestResult Test_ComboSettingsDivergence(void) {
                   "two identical shared-ocarina records reported divergence");
     }
 
-    // ---- #1702 C2: a frozen comboFlags 0x80 diverges THROUGH THE SESSION -----
-    // 0x80 is the RESERVED Shared Bombchu Bag marker, unallocated until stage C8.
-    // The loop above passes records straight to the diff; this leg goes through
-    // the session paths (the arrival's Combo_ComboSettingsDivergence and the
-    // load's Combo_ComboSettingsDivergenceFor), which first copy every
-    // creation-derived bit from the file into the live record. A creation-derived
-    // bit (0x40) is therefore no divergence there, and 0x80 must still be one, so
-    // every pre-C8 build refuses a C8 file. Catches 0x80 joining
-    // RSBS_COMBO_FLAGS_CREATION_DERIVED (the copy hides it) or RSBS_COMBO_FLAGS_ALL_V1
-    // (the byte bit no longer covers it) before C8 adds its writer and reader.
+    // ---- #1702 C8: a frozen comboFlags 0x80 THROUGH THE SESSION -------------
+    // (Flipped from C2's leg, which pinned 0x80 as unallocated.) The loop above
+    // passes records straight to the diff; this leg goes through the session
+    // paths (the arrival's Combo_ComboSettingsDivergence and the load's
+    // Combo_ComboSettingsDivergenceFor), which copy every creation-derived bit
+    // from the file into the live record. Since C8 0x80 is one: a C8 file (0xC0,
+    // the marker beside OoT's bag bit) loads and arrives, and 0x80 alone, which no
+    // build writes, is refused by the consistency guard
+    // (Combo_ComboChuBagRecordInconsistent). Catches 0x80 leaving
+    // RSBS_COMBO_FLAGS_CREATION_DERIVED (0xC0 diverges) and the guard's 0x40 test
+    // being removed (0x80 alone loads).
     {
         ComboContext_Init();
         ComboSettingsArmPairing(0x17020C2Fu, 0x1111AAAAu, 0x2222BBBBu);
@@ -975,19 +981,28 @@ TestResult Test_ComboSettingsDivergence(void) {
         rec.comboFlags = (uint8_t)RSBS_COMBO_FLAG_SHUFFLED_BOMBCHU_BAG;
         Combo_FreezeComboSettings(&rec);
         const uint32_t derived = Combo_ComboSettingsDivergence();
-        rec.comboFlags = (uint8_t)RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG;
+        rec.comboFlags = (uint8_t)(RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG | RSBS_COMBO_FLAG_SHUFFLED_BOMBCHU_BAG);
         Combo_FreezeComboSettings(&rec);
-        const uint32_t reserved = Combo_ComboSettingsDivergence();
-        const uint32_t reservedLoad =
+        const uint32_t sharedBag = Combo_ComboSettingsDivergence();
+        const uint32_t sharedBagLoad =
             Combo_ComboSettingsDivergenceFor(&gComboCtx.comboSettings, gComboCtx.comboSettingsHash,
                                              gComboCtx.sharedRandoSettingsHash, gComboCtx.mmProfileDigest);
-        printf("[TEST] combo-settings-divergence: frozen comboFlags 40 -> %08X, 80 -> arrival %08X, load %08X\n",
-               (unsigned)derived, (unsigned)reserved, (unsigned)reservedLoad);
+        rec.comboFlags = (uint8_t)RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG;
+        Combo_FreezeComboSettings(&rec);
+        const uint32_t alone = Combo_ComboSettingsDivergence();
+        const uint32_t aloneLoad =
+            Combo_ComboSettingsDivergenceFor(&gComboCtx.comboSettings, gComboCtx.comboSettingsHash,
+                                             gComboCtx.sharedRandoSettingsHash, gComboCtx.mmProfileDigest);
+        printf("[TEST] combo-settings-divergence: frozen comboFlags 40 -> %08X, C0 -> arrival %08X, load %08X; "
+               "80 alone -> arrival %08X, load %08X\n",
+               (unsigned)derived, (unsigned)sharedBag, (unsigned)sharedBagLoad, (unsigned)alone, (unsigned)aloneLoad);
         CS_ASSERT(derived == 0u, "a frozen creation-derived comboFlags 0x40 diverged against its own session");
-        CS_ASSERT((reserved & RSBS_COMBO_DIVERGE_COMBO_FLAGS) != 0u &&
-                      (reservedLoad & RSBS_COMBO_DIVERGE_COMBO_FLAGS) != 0u,
-                  "A FROZEN comboFlags 0x80 (the reserved Shared Bombchu Bag marker) did not diverge at the byte "
-                  "through the session compare: a pre-C8 build would play a C8 file with the bag split");
+        CS_ASSERT(sharedBag == 0u && sharedBagLoad == 0u,
+                  "a frozen comboFlags 0xC0 (a #1702 C8 file sharing the Bombchu Bag) diverged against its own "
+                  "session: 0x80 is not taken from the file as a creation-derived bit");
+        CS_ASSERT((alone & RSBS_COMBO_DIVERGE_COMBO_FLAGS) != 0u && (aloneLoad & RSBS_COMBO_DIVERGE_COMBO_FLAGS) != 0u,
+                  "a frozen comboFlags 0x80 without 0x40 (a record no build writes) was not refused by the #1702 C8 "
+                  "consistency guard at arrival and at load");
         ComboContext_Init();
     }
 

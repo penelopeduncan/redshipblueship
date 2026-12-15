@@ -49,11 +49,13 @@
 #include "soh/Enhancements/randomizer/item.h"
 #include "soh/Enhancements/randomizer/SeedContext.h"
 #include "soh/Enhancements/randomizer/logic.h"
+#include "soh/Enhancements/randomizer/randomizer.h" // GetItemObtainabilityFromRandomizerGet: the wallet redemption (#1933)
 #include "soh/Enhancements/randomizer/savefile.h"            // Randomizer_InitSaveFile: runs AFTER the creation event
 #include "soh/Enhancements/game-interactor/GameInteractor.h" // IsSaveLoaded: the hint text's gate (#575 H3b)
 // ReachabilitySearch — the reverse pass's reachability gate (#656). The same
 // header entrance.cpp reaches it through, from the same directory.
 #include "3drando/fill.hpp"
+#include "3drando/item_pool.hpp" // #1736: BombchuRefillIsJunk
 
 #include "foreign_items.h"    // src/common — SharedItem, the placement tables
 #include "combo_single_bag.h" // src/common — the single-bag fill (ADR 0010 increment 3, lane K11)
@@ -109,9 +111,27 @@ extern "C" uint8_t OoT_ForeignItem_BagGateKind(uint16_t rgId) {
         case RG_BUY_DEKU_NUTS_5:
         case RG_BUY_DEKU_NUTS_10:
             return (uint8_t)RSBS_SHARED_RES_NUT_TIER;
+        case RG_BOMBCHU_5:
+        case RG_BOMBCHU_10:
+        case RG_BOMBCHU_20:
+        case RG_BUY_BOMBCHUS_10:
+        case RG_BUY_BOMBCHUS_20:
+            return (uint8_t)RSBS_SHARED_RES_BOMBCHU_BAG_TIER; // #1702 C8: Bombchus wait for the pair's one bag
         default:
             return 0u;
     }
+}
+
+/** #1702 C8: OoT's own tier for a bag-gate kind: its Deku Stick or Nut capacity,
+ *  or, for the pair's one Bombchu Bag, whether OoT holds Bombchus (the bag-tier
+ *  apply keeps OoT's slot equal to "the pair holds the bag" in a file that shares
+ *  it; Combo_SharedBagGateClosed answers false for the kind in every other file). */
+static uint16_t OoTForeignBagGateTier(uint8_t bagKind) {
+    if (bagKind == (uint8_t)RSBS_SHARED_RES_BOMBCHU_BAG_TIER) {
+        return INV_CONTENT(ITEM_BOMBCHU) != ITEM_NONE ? 1u : 0u; // #1702 C8: OoT's chu bag, not its nut tier
+    }
+    return (uint16_t)(bagKind == (uint8_t)RSBS_SHARED_RES_STICK_TIER ? CUR_UPG_VALUE(UPG_STICKS)
+                                                                     : CUR_UPG_VALUE(UPG_NUTS));
 }
 
 extern "C" int OoT_ForeignItem_Give(uint16_t rgId) {
@@ -120,11 +140,24 @@ extern "C" int OoT_ForeignItem_Give(uint16_t rgId) {
     // OoT_Item_Give's refusal would drop. The gate reads the frozen predicate and
     // OoT's own tier only, so it needs no rando context.
     const uint8_t bagKind = OoT_ForeignItem_BagGateKind(rgId);
-    const bool stickBag = bagKind == (uint8_t)RSBS_SHARED_RES_STICK_TIER;
-    const uint16_t bagTier = (uint16_t)(stickBag ? CUR_UPG_VALUE(UPG_STICKS) : CUR_UPG_VALUE(UPG_NUTS));
+    const uint16_t bagTier = OoTForeignBagGateTier(bagKind);
     if (bagKind != 0u && Combo_SharedBagGateClosed(bagKind, bagTier)) {
         GiveLinkRupees(5);
         fprintf(stderr, "[OoT] foreign give: RG id=%u before the pair's bag, given as a blue rupee (#1652)\n",
+                (unsigned)rgId);
+        return 2;
+    }
+
+    // #1736: under a Bombchu Bag a Bombchus pack is junk (upstream PR 6949) and,
+    // before the bag, a blue rupee, OoT's own chest rule (CANT_OBTAIN_NEED_UPGRADE,
+    // randomizer.cpp); OoT_Item_Give would grant the Bombchu slot with no bag. The
+    // shared bag's gate above answers first in a file that shares it. A world made
+    // with this change never crosses such a pack (the export marks it FILLER and it
+    // stays in OoT), so what reaches this line is a netplay SOURCED grant or the
+    // crossing of a file made before it (OoT_AwardSharedItem, GameExports_SingleExe.cpp).
+    if (BombchuRefillIsJunk((RandomizerGet)rgId) && INV_CONTENT(ITEM_BOMBCHU) == ITEM_NONE) {
+        GiveLinkRupees(5);
+        fprintf(stderr, "[OoT] foreign give: RG id=%u before OoT's Bombchu Bag, given as a blue rupee (#1736)\n",
                 (unsigned)rgId);
         return 2;
     }
@@ -137,6 +170,18 @@ extern "C" int OoT_ForeignItem_Give(uint16_t rgId) {
         Rando::Context::GetInstance() == nullptr || Rando::Context::GetInstance()->GetLogic() == nullptr) {
         fprintf(stderr, "[OoT] foreign give unavailable (rando context not live), RG id=%u\n", (unsigned)rgId);
         return 0;
+    }
+
+    // #1933: a crossed Progressive Wallet OoT can no longer use is a blue rupee, as
+    // OoT's own check gives one (the #1652 rule above). Without this the give
+    // resolves the Giant's Wallet at a shared tier of 3 (item.cpp), whose
+    // OoT_Item_Give LOWERS the tier to 2 and fills 500 Rupees under Full Wallets.
+    // Its infinite wallet, and its Child's Wallet under C3, stay obtainable.
+    if (rgId == (uint16_t)RG_PROGRESSIVE_WALLET &&
+        OTRGlobals::Instance->gRandomizer->GetItemObtainabilityFromRandomizerGet(RG_PROGRESSIVE_WALLET) != CAN_OBTAIN) {
+        GiveLinkRupees(5);
+        fprintf(stderr, "[OoT] foreign give: a Progressive Wallet past OoT's own top, given as a blue rupee (#1933)\n");
+        return 2;
     }
 
     const GetItemEntry entry = Rando::StaticData::RetrieveItem((RandomizerGet)rgId).GetGIEntry_Copy();
@@ -467,9 +512,7 @@ extern "C" int OoT_Rando_ShopShelfForeignLocked(uint16_t rc) {
     if (bagKind == 0u) {
         return 0;
     }
-    const bool stickBag = bagKind == (uint8_t)RSBS_SHARED_RES_STICK_TIER;
-    const uint16_t bagTier = (uint16_t)(stickBag ? CUR_UPG_VALUE(UPG_STICKS) : CUR_UPG_VALUE(UPG_NUTS));
-    return Combo_SharedBagGateClosed(bagKind, bagTier) ? 1 : 0;
+    return Combo_SharedBagGateClosed(bagKind, OoTForeignBagGateTier(bagKind)) ? 1 : 0;
 }
 
 /**
@@ -1410,6 +1453,7 @@ static void RetractPairedWorld(void) {
     Combo_ClearForeignPlacements();
     Combo_ClearForeignPlacementsOoT();
     Combo_ClearForeignGiveCaps();
+    Combo_ClearPublishedWalletTops(); // #1932: RAM-only, cleared with the give capabilities
     // The single bag's own artifacts (lane K11): no crossings for a world that
     // was not created, and no engine record that a later fill could "restore".
     Combo_Crossings_Clear();

@@ -49,6 +49,7 @@
 // overlay pass filtered host candidates by, is no longer called from here; #996.)
 #include "Rando/Logic/Logic.h"
 #include "Rando/StickNutBagGate.h" // #1788: MM_Combo_StickGated / MM_Combo_NutGated
+#include "Rando/WalletChuGate.h"   // #1702 C8: MM_Combo_ChuGated
 #include "2s2h/ShipUtils.h"
 // ResolvePairedProfile reads the option CVars (and asks CVarExists whether the
 // player ever set one) and logs which branch of the logic pin it took.
@@ -124,8 +125,9 @@ std::string PairedInputSeedString() {
  *  Anywhere (#1574, RO_HOOKSHOT_ANYWHERE_OFF), Shuffle Ocarina (#1671,
  *  RO_GENERIC_NO), the Song of Soaring and Bank Reward hints (#1754,
  *  RO_GENERIC_OFF), Shuffle Child's Wallet (#1702 C3, RO_GENERIC_OFF), the
- *  Transformation Mask hints (#1754, RO_GENERIC_OFF) and the Tycoon's Wallet
- *  (#1702 C4, RO_GENERIC_OFF) at 0, theirs. */
+ *  Transformation Mask hints (#1754, RO_GENERIC_OFF), the Tycoon's Wallet
+ *  (#1702 C4, RO_GENERIC_OFF) and Start With Child's Wallet (#1900,
+ *  RO_GENERIC_OFF) at 0, theirs. */
 static bool IsAppendedOption(RandoOptionId randoOptionId) {
     return randoOptionId == RO_SHUFFLE_TREE_DROPS || randoOptionId == RO_SHOP_PRICES ||
            randoOptionId == RO_TINGLE_PRICES || randoOptionId == RO_PLACEMENT_BOSS_KEYS ||
@@ -139,7 +141,7 @@ static bool IsAppendedOption(RandoOptionId randoOptionId) {
            randoOptionId == RO_HOOKSHOT_ANYWHERE || randoOptionId == RO_SHUFFLE_OCARINA ||
            randoOptionId == RO_HINTS_SONG_OF_SOARING || randoOptionId == RO_HINTS_BANK_SIGN ||
            randoOptionId == RO_SHUFFLE_CHILD_WALLET || randoOptionId == RO_HINTS_TRANSFORMATIONS ||
-           randoOptionId == RO_SHUFFLE_TYCOON_WALLET;
+           randoOptionId == RO_SHUFFLE_TYCOON_WALLET || randoOptionId == RO_STARTING_CHILD_WALLET;
 }
 
 /** #1403/#1548: whether 0 in an appended option's persisted slot means "not yet
@@ -397,8 +399,7 @@ static uint32_t AuthoredPairedLogic() {
  *  rung, or from MM's own row for @p logic Authored). This is the
  *  resolution OnFileCreate has always performed; extracting it is what lets
  *  the creation event run it without an MM save to write into. */
-static void ResolveProfileValues(uint32_t* values, bool paired,
-                                 PairedLogicSource logic = PairedLogicSource::ComboRung) {
+static void ResolveProfileValuesBody(uint32_t* values, bool paired, PairedLogicSource logic) {
     // (1) The generic copy: every registered option's CVar, with the
     // StaticData row's default as the fallback — what makes the pane's CVars
     // the (pre-creation) authoring surface.
@@ -521,6 +522,27 @@ static void ResolveProfileValues(uint32_t* values, bool paired,
     }
     const uint8_t rung = ResolvedComboRung();
     values[RO_LOGIC] = PairedLogicForRung(rung);
+}
+
+static void ResolveProfileValues(uint32_t* values, bool paired,
+                                 PairedLogicSource logic = PairedLogicSource::ComboRung) {
+    ResolveProfileValuesBody(values, paired, logic);
+    // (4) #1900: Start With Child's Wallet (MM's own row) is a start only for a
+    // wallet MM would otherwise have to find. After every exit of the body, so
+    // after (2e), which forces the shuffle on under the rule, and (3), which sets
+    // RO_LOGIC (ShuffleChildWalletForWorld reads it). Locked off:
+    //  - under the Shared Child's Wallet rule (paired, offered; a load classify
+    //    passes the file's word through ResolvedComboRules2): the pair's ONE
+    //    Child's Wallet is a third Progressive Wallet in MM's pool, so a started
+    //    RI_WALLET_CHILD would match no pool copy and set MM's flag without the
+    //    pair's possession slot (#1702 C5);
+    //  - while MM's own Shuffle Child's Wallet resolves off (or the logic is
+    //    Vanilla): MM is then born with its wallet already.
+    // Derived inside the shared resolution and never written to the key, so a key
+    // left at 1 moves neither the seed string nor the identity while locked.
+    if ((paired && Combo_SharedChildWalletForcesRowsIn(ResolvedComboRules2())) || !ShuffleChildWalletForWorld(values)) {
+        values[RO_STARTING_CHILD_WALLET] = RO_GENERIC_OFF;
+    }
 }
 
 /** #1437: Time Progression as its unset key resolved before it shipped Ascending.
@@ -652,9 +674,23 @@ static bool ApplyPreMMTycoonWalletRow(uint32_t* values) {
     return true;
 }
 
+/** Before Majora's Mask's Start With Child's Wallet existed (#1900): no build had
+ *  the row, so every older world resolved it off (0), whatever its key holds now.
+ *  Reports whether that changed @p values. */
+static bool ApplyPreMMStartingChildWalletRow(uint32_t* values) {
+    if (values[RO_STARTING_CHILD_WALLET] == RO_GENERIC_OFF) {
+        return false;
+    }
+    values[RO_STARTING_CHILD_WALLET] = RO_GENERIC_OFF;
+    return true;
+}
+
 enum class ProfileEra {
     /** Today's resolution. */
     Current,
+    /** Before Majora's Mask's Start With Child's Wallet (#1900): the row resolved
+     *  off. */
+    PreMMStartingChildWallet,
     /** Before Majora's Mask's own Tycoon's Wallet (#1702 C4): the row resolved
      *  off. */
     PreMMTycoonWallet,
@@ -678,8 +714,9 @@ enum class ProfileEra {
 
 /** The eras before today's, newest first: the order every compare tries them. */
 static constexpr ProfileEra kOlderProfileEras[] = {
-    ProfileEra::PreMMTycoonWallet,    ProfileEra::PreMMChildWallet, ProfileEra::PreUnsharedMMSongs,
-    ProfileEra::PrePlacementDefaults, ProfileEra::PreHintsOn,       ProfileEra::PreAscendingClock,
+    ProfileEra::PreMMStartingChildWallet, ProfileEra::PreMMTycoonWallet,    ProfileEra::PreMMChildWallet,
+    ProfileEra::PreUnsharedMMSongs,       ProfileEra::PrePlacementDefaults, ProfileEra::PreHintsOn,
+    ProfileEra::PreAscendingClock,
 };
 
 /** Resolve @p values (from ResolveProfileValues) as @p era's build did. Returns
@@ -689,30 +726,40 @@ static constexpr ProfileEra kOlderProfileEras[] = {
  *  Song rows off (ApplyPreUnsharedMMSongRows), whose change it does not report:
  *  the newer era's candidate already carries it. Likewise every era before #1702
  *  C3 resolved MM's own Shuffle Child's Wallet off (ApplyPreMMChildWalletRow),
- *  and every era before #1702 C4 its own Tycoon's Wallet (ApplyPreMMTycoonWalletRow). */
+ *  every era before #1702 C4 its own Tycoon's Wallet (ApplyPreMMTycoonWalletRow),
+ *  and every era before #1900 its Start With Child's Wallet
+ *  (ApplyPreMMStartingChildWalletRow). */
 static bool ApplyProfileEra(uint32_t* values, ProfileEra era) {
     switch (era) {
+        case ProfileEra::PreMMStartingChildWallet:
+            return ApplyPreMMStartingChildWalletRow(values);
         case ProfileEra::PreMMTycoonWallet:
+            ApplyPreMMStartingChildWalletRow(values);
             return ApplyPreMMTycoonWalletRow(values);
         case ProfileEra::PreMMChildWallet:
+            ApplyPreMMStartingChildWalletRow(values);
             ApplyPreMMTycoonWalletRow(values);
             return ApplyPreMMChildWalletRow(values);
         case ProfileEra::PreUnsharedMMSongs:
+            ApplyPreMMStartingChildWalletRow(values);
             ApplyPreMMTycoonWalletRow(values);
             ApplyPreMMChildWalletRow(values);
             return ApplyPreUnsharedMMSongRows(values);
         case ProfileEra::PrePlacementDefaults:
+            ApplyPreMMStartingChildWalletRow(values);
             ApplyPreMMTycoonWalletRow(values);
             ApplyPreMMChildWalletRow(values);
             ApplyPreUnsharedMMSongRows(values);
             return ApplyPrePlacementDefaults(values);
         case ProfileEra::PreHintsOn:
+            ApplyPreMMStartingChildWalletRow(values);
             ApplyPreMMTycoonWalletRow(values);
             ApplyPreMMChildWalletRow(values);
             ApplyPreUnsharedMMSongRows(values);
             ApplyPrePlacementDefaults(values);
             return ApplyPreHintsOnDefaults(values);
         case ProfileEra::PreAscendingClock:
+            ApplyPreMMStartingChildWalletRow(values);
             ApplyPreMMTycoonWalletRow(values);
             ApplyPreMMChildWalletRow(values);
             ApplyPreUnsharedMMSongRows(values);
@@ -727,6 +774,8 @@ static bool ApplyProfileEra(uint32_t* values, ProfileEra era) {
 /** When a world of @p era was made, for the logs. */
 static const char* ProfileEraName(ProfileEra era) {
     switch (era) {
+        case ProfileEra::PreMMStartingChildWallet:
+            return "before Majora's Mask's Start With Child's Wallet (#1900)";
         case ProfileEra::PreMMTycoonWallet:
             return "before Majora's Mask's own Tycoon's Wallet (#1702)";
         case ProfileEra::PreMMChildWallet:
@@ -1005,6 +1054,16 @@ bool ShuffleChildWalletForWorld(const uint32_t* options) {
     // world is never Vanilla (PairedLogicForRung).
     return options != nullptr && options[RO_SHUFFLE_CHILD_WALLET] != RO_GENERIC_NO &&
            options[RO_LOGIC] != RO_LOGIC_VANILLA;
+}
+
+bool StartingChildWalletForWorld(const uint32_t* options) {
+    // #1900: MM's own option, live only over a wallet MM would otherwise find, so
+    // never under Vanilla logic (ShuffleChildWalletForWorld's exception). The
+    // resolution already zeroes a locked slot (ResolveProfileValues step 4); this
+    // repeats the shuffle term so a hand-set slot can never start a wallet MM is
+    // born with.
+    return options != nullptr && options[RO_STARTING_CHILD_WALLET] != RO_GENERIC_NO &&
+           ShuffleChildWalletForWorld(options);
 }
 
 bool IncludeTycoonWalletForWorld(const uint32_t* options) {
@@ -1595,6 +1654,9 @@ bool ForeignShelfItemLocked(RandoCheckId randoCheckId) {
     }
     if (kind == (uint8_t)RSBS_SHARED_RES_NUT_TIER) {
         return MM_Combo_NutGated() != 0;
+    }
+    if (kind == (uint8_t)RSBS_SHARED_RES_BOMBCHU_BAG_TIER) {
+        return MM_Combo_ChuGated() != 0; // #1702 C8: an OoT Bombchu pack on an MM shelf
     }
     return false;
 }
@@ -2420,14 +2482,16 @@ extern "C" int MM_Rando_RestoreProfileForLoad(const void* mmHalf, size_t mmHalfS
     // only because Shuffle Time still held the session's value, and be written
     // (and named) for nothing: a default file loaded while Shuffle Time is on
     // would leave an explicit Random behind. A key is written once: RO_LOGIC's
-    // paired value never follows its key (#1367).
+    // paired value never follows its key (#1367). Start With Child's Wallet
+    // resolves through Shuffle Child's Wallet (ResolveProfileValues step 4, #1900).
     std::vector<bool> written(RO_MAX, false);
     for (int pass = 0; pass < 2; pass++) {
         if (pass > 0) {
             Rando::Foreign::ResolveProfileValues(liveValues.data(), /*paired=*/true);
         }
         for (auto& [randoOptionId, randoStaticOption] : Rando::StaticData::Options) {
-            const bool dependent = randoOptionId == RO_CLOCK_SHUFFLE_PROGRESSIVE;
+            const bool dependent =
+                randoOptionId == RO_CLOCK_SHUFFLE_PROGRESSIVE || randoOptionId == RO_STARTING_CHILD_WALLET;
             // #1542: a paired world's Shuffle Songs follows OoT's (the resolution
             // never reads MM's key), so writing the file's value into the key
             // would change nothing but the key, and name a row for nothing. The
@@ -2641,8 +2705,14 @@ extern "C" void MM_Rando_PublishProfileGiveCaps(int fromSave) {
     }
 
     Combo_PublishForeignGiveCaps((uint8_t)GAME_MM, caps);
-    fprintf(stderr, "[MM] profile: give capabilities published from %s (caps=%04X)\n",
-            fromSave != 0 ? "the save's frozen options" : "the creation-time resolution", (unsigned)caps);
+    // #1932: MM's top wallet tier, from the same two sources and the predicate the
+    // compose guard reads (MM_ComboLogic_IncludesTycoonWallet): RAM-only, like the
+    // caps, and read through Combo_WalletTopTierOf by both games.
+    const uint8_t walletTop = Rando::Foreign::IncludeTycoonWalletForWorld(values.data()) ? 3u : 2u;
+    Combo_PublishWalletTop((uint8_t)GAME_MM, walletTop);
+    fprintf(stderr, "[MM] profile: give capabilities published from %s (caps=%04X, wallet top %u)\n",
+            fromSave != 0 ? "the save's frozen options" : "the creation-time resolution", (unsigned)caps,
+            (unsigned)walletTop);
 }
 
 // ============================================================================
@@ -2682,7 +2752,9 @@ extern "C" uint32_t MM_Rando_ResolveOwnShuffleCaps(int fromSave) {
 // src/common/combo_mm_options_view.h): ShuffleChildWalletForWorld over the profile
 // MM_Rando_ResolveOwnShuffleCaps resolves, from the same two sources. The creation
 // reads it before the freeze to decide the derived Own Child's Wallets marker
-// (Combo_OwnChildWalletsMarkerFor). 1 or 0.
+// (Combo_OwnChildWalletsMarkerFor). 1 or 0. #1900: 0 when MM starts with its
+// Child's Wallet (StartingChildWalletForWorld): a started wallet is not one to
+// find, so that world freezes the marker the shuffle-off world freezes.
 // ============================================================================
 extern "C" int MM_Rando_ResolveOwnChildWalletShuffle(int fromSave) {
     std::vector<uint32_t> values(RO_MAX, 0);
@@ -2693,7 +2765,10 @@ extern "C" int MM_Rando_ResolveOwnChildWalletShuffle(int fromSave) {
     } else {
         Rando::Foreign::ResolveProfileValues(values.data(), /*paired=*/true);
     }
-    return Rando::Foreign::ShuffleChildWalletForWorld(values.data()) ? 1 : 0;
+    return (Rando::Foreign::ShuffleChildWalletForWorld(values.data()) &&
+            !Rando::Foreign::StartingChildWalletForWorld(values.data()))
+               ? 1
+               : 0;
 }
 
 // ============================================================================
