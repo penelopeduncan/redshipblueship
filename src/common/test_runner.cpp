@@ -666,6 +666,10 @@ int OoT_LoadReconcile_RunHeadless(void);
 // needs the display bring-up, like the other rando-tier rows. Return 0 on pass.
 int OoTTest_EntrancePinPool(void);
 int RandoTest_EntrancePinGenerated(void);
+// #1749: pins for three SoH refactors (Text moved to custom-message, the 3drando CustomMessages helpers and
+// Getuint32_t removed, AssumeEntrancePool's Spirit return exempted by region key). ROM-free and display-free;
+// body in games/oot/soh/oot_rando_refactor_pins_test.cpp. Return 0 on pass.
+int OoTTest_RandoRefactorPins(void);
 // SoH #6474 + #7383 hunks 2 and 3: the Save Editor's player-name text box stores the typed text in the
 // game's PAL or NTSC encoding (spaces from the first NUL on) and shows a stored name as its text. ROM-free
 // and display-free; body in games/oot/soh/oot_save_editor_name_input_test.cpp. Return 0 on pass.
@@ -1815,6 +1819,13 @@ static TestResult Test_OoTSceneFlagFreeze(void) {
 // up only the rando region graph, no Ship::Context and no archives.
 static TestResult Test_OoTEntrancePin(void) {
     return OoTTest_EntrancePinPool() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// #1749 (see the extern decl above). Thin wrapper over the C entry point in
+// games/oot/soh/oot_rando_refactor_pins_test.cpp. Display-free and ROM-free: it brings up only the hint text
+// table and the rando region graph, and restores every option it pins.
+static TestResult Test_OoTRandoRefactorPins(void) {
+    return OoTTest_RandoRefactorPins() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
 // SoH #6474 + #7383 (see the extern decl above). Thin wrapper over the C entry point in
@@ -12597,6 +12608,10 @@ const TestDescriptor gTests[] = {
     // row runs in its own process under the rando label).
     { "oot-entrance-pin", "The Happy Mask Shop pair never enters OoT's entrance-shuffle pools (#661)",
       Test_OoTEntrancePin },
+    // #1749: display-free and ROM-free; reads the hint text table and the rando region graph, generates nothing.
+    { "oot-rando-refactor-pins",
+      "Text lives in custom-message, Getuint32_t is gone and the Spirit return is exempted by region key (#1749)",
+      Test_OoTRandoRefactorPins },
     // SoH #6474 + #7383: display-free and ROM-free; calls two pure functions and touches no state.
     { "oot-save-editor-name-input",
       "The Save Editor's player-name text box stores and shows the name in the game's encoding (SoH #6474, "
