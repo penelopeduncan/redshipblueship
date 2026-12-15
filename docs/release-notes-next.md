@@ -188,13 +188,15 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
     Wallet on Randomizer > Cross-Game turns it on." Neither row's own setting is changed.
   - Ocarina of Time then starts with no wallet upgrade, and the wallet in its Starting Items list is greyed out.
   - Each game's item pool holds three Progressive Wallets, and the pair keeps three of the six, counted by both games'
-    logic. With a Tycoon's Wallet or a Plentiful item pool the count differs (see Known issues).
+    logic. With a Tycoon's Wallet, a Plentiful item pool, or Ocarina of Time's Infinite Upgrades set to Progressive,
+    the count differs (see Known issues).
   - Wallet upgrades stay shared in every paired file, as before.
 - **A Progressive Wallet in Ocarina of Time no longer turns into a Blue Rupee before its Child's Wallet** (issue
   #1702). In a paired file with Ocarina of Time's Shuffle Child's Wallet on and Shared Child's Wallet off, Majora's
   Mask's wallets can raise the shared wallet size before Ocarina of Time has found its Child's Wallet. Once that size
   had reached the largest Ocarina of Time's own wallets reach, a Progressive Wallet found in Ocarina of Time was given
-  as a Blue Rupee instead of its Child's Wallet. It now gives the Child's Wallet.
+  as a Blue Rupee instead of its Child's Wallet. By the code it now gives the Child's Wallet; a test checks only that
+  the fix is in the code, and nobody has seen it in a running game.
 - **Hints name a shared item's place in the other game** (issue #1839). With a Shared rule on, a hint about that item
   now names the area of the check that holds it, even when that check is in the other game. Only these hints do so:
   Majora's Mask's Song of Soaring engraving, and Ocarina of Time's Ganondorf and Sheik hints for the Light Arrows under
@@ -262,9 +264,10 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
 - **Majora's Mask: Include Tycoon Wallet** (issue #1702), from 2Ship. A new checkbox on Randomizer > MM Randomizer,
   under Additional Items, after Shuffle Child's Wallet. It is off by default and acts in a paired file and in a
   Majora's Mask file on its own. It has no effect under Vanilla logic.
-  - With it on, Majora's Mask's item pool holds one more Progressive Wallet. Its third step is the Tycoon's Wallet,
-    which holds 999 rupees.
-  - In a paired file the wallet size is shared, so a Tycoon's Wallet found in either game lets both games hold 999.
+  - With it on, Majora's Mask's item pool holds one more Progressive Wallet. The Progressive Wallet's step after the
+    Giant's Wallet is the Tycoon's Wallet, which holds 999 rupees.
+  - In a paired file the wallet size is shared, so a Tycoon's Wallet found in either game raises both games' wallets
+    to 999 Rupees; a game still waiting for its Child's Wallet holds no rupees until it finds it.
   - When the Tycoon's Wallet is found, Majora's Mask's rupees are filled to 999 in a Majora's Mask file on its own,
     and in a paired file only with Ocarina of Time's Full Wallets on. While Majora's Mask still waits for its Child's
     Wallet, it fills nothing.
@@ -272,7 +275,8 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
     logic asks for the Tycoon's Wallet at a price above 500.
   - With Ocarina of Time's Infinite Upgrades set to Progressive or Condensed Progressive and its own Include Tycoon
     Wallet off, a Progressive Wallet found in Ocarina of Time after Majora's Mask's Tycoon's Wallet has raised the
-    shared wallet gives Ocarina of Time's infinite wallet, as long as Ocarina of Time does not hold it yet.
+    shared wallet gives Ocarina of Time's infinite wallet, as long as Ocarina of Time already has its Child's Wallet
+    and does not hold the infinite wallet yet. This has not been checked in a running game.
 - **Moon Crash Behavior: New Cycle skips the moon-crash cutscene, as OoTMM does** (issue #1789). When the Moon falls on
   the Final Day, or the Clock Tower roof's timer runs out, the screen fades to white and, in a paired file, the Dawn of
   the First Day begins at once in South Clock Town. The Termina Field moonfall and the wall of fire no longer play.
@@ -307,8 +311,7 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
     also appears on the Journal tab. The bank sign counts as read only when you read it while it shows the promotion, so
     its row stays "???" if you collect the reward first.
   - **Seeds.** In a paired file, turning either option on makes the same seed give a different world. In a Majora's Mask
-    file on its own, the same seed gives the same placements either way. With both off, every seed gives the world it
-    gave before.
+    file on its own, the same seed gives the same placements either way. With both off, these options change no world.
   - **Tested how.** A test runs both text hooks over a made-up message table and checks that each one replaces the text
     and marks the hint read. The texts themselves (the stone's opening and area, the bank's 5000 or 1000) are checked
     through the code the hooks use, for items placed in Majora's Mask, and the stone's text also for a shared Song of
@@ -321,13 +324,14 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   - With it on, the sign in South Clock Town opens with "Departed Soul Alert!" and then gives one page each to the
     Deku Mask (Butler's Son), the Goron Mask (Darmani) and the Zora Mask (Mikau), naming the area of the check that
     holds that mask.
-  - A mask placed at more than one check names every one of them. Once you have collected one of them, or when no
-    check holds the mask, its page reads "Link's pocket". A mask placed in Ocarina of Time is named by the Ocarina of
-    Time area that holds it.
+  - A mask placed at more than one check in Majora's Mask names every one of them. Once you have collected one of
+    those, or when no check in either game holds the mask, its page reads "Link's pocket". A mask placed only in
+    Ocarina of Time is named by the Ocarina of Time area that holds it, even after you have collected it (see Known
+    issues).
   - While the option is on, the Hint Tracker has three rows for the sign: "Clock Town Sign (Deku Mask)", "Clock Town
     Sign (Goron Mask)" and "Clock Town Sign (Zora Mask)". Reading a page counts as reading its row.
-  - In a paired file, turning it on makes the same seed give a different world. With it off, every seed gives the
-    world it gave before.
+  - In a paired file, turning it on makes the same seed give a different world. With it off, this option changes no
+    world.
 
 ### Options and quality of life
 
@@ -544,8 +548,9 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
     of Time. Your settings for them are carried over the first time this version starts, and the three curated
     Enhancements presets use the new names.
   - Four new checkboxes follow, all off by default: Hide Original, Hide Master Quest, Hide Randomizer and Hide Boss
-    Rush. Each hides that quest from File Select's quest menu. Hide Original and Hide Master Quest can be ticked only
-    while that game's archive is loaded, and the last quest left visible cannot be hidden.
+    Rush. Each hides that quest from File Select's quest menu. Hide Original can be ticked only while the original
+    archive is loaded and Hide Master Quest only while the Master Quest archive is loaded, and the menu does not let
+    you hide the last quest left visible (these menu limits have not been checked in a running game).
   - When only one quest is visible, File Select skips the quest menu and goes on as if you had picked that quest.
 - **Ocarina of Time: Kokiri Draw Distance is now Disable Kokiri Fade** (issue #1753), from Ship of Harkinian. The
   checkbox under Draw Distance on Enhancements > Graphics, shown while Increase Actor Draw Distance is above 1x, has a
@@ -556,10 +561,11 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
 - **Mod packs: first-person custom equipment** (issue #1750), from Ship of Harkinian. With an Ocarina of Time
   custom-equipment pack that includes first-person models, Link's bow, slingshot, hookshot and longshot use them in
   first person. A pack without them uses its ordinary custom model there, as before.
-- **Ocarina of Time: save states on Ship of Harkinian's newer code** (issue #1752). Each part of the game now saves
-  and restores its own part of a save state. What a state holds changes in four small ways: the Zora's River frogs'
-  state and the Gohma Larvae's spawn count, which a state saved but never put back, are now restored when you load it,
-  and the eye switches' count and one camera value are now saved too.
+- **Ocarina of Time: save states on Ship of Harkinian's newer code** (issue #1752). The small pieces of data that
+  individual actors and engine parts keep for themselves are now saved and restored by those parts; the rest of a save
+  state is copied as before. What a state holds changes in four small ways: the Zora's River frogs' state and the
+  Gohma Larvae's spawn count, which a state saved but never put back, are now restored when you load it, and the eye
+  switches' count and one camera value are now saved too.
 
 ### Build and tests
 
@@ -580,7 +586,8 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   too, is now the Shared Child's Wallet row (see Cross-game randomizer).
 - **Developer tools from Ship of Harkinian** (issues #1746, #1751). In Ocarina of Time's developer console, `set_slot`
   now refuses a save-state slot other than 0, 1 or 2 with "Invalid slot passed. Slot must be between 0 and 2"; before,
-  it accepted 3, and a number such as 256 wrapped around to slot 0. Ivan the Fairy's actor is now added to the game's
+  it accepted 3, and a number such as 256 wrapped around to slot 0. This comes from reading the code; nobody has tried
+  the command in a running game. Ivan the Fairy's actor is now added to the game's
   actor list the first time Ivan appears, instead of when the game starts.
 - **The shared Sun's Song and Saria's Song are played by an integration test** (issue #1587). The row
   `IntMMSharedSunSaria` turns the two rules on through their own settings, creates a world and gives Ocarina of Time its
