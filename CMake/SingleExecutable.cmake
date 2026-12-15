@@ -2146,6 +2146,14 @@ if(BUILD_TESTING)
     # The end-to-end complement, which needs a real fill, is RandoEntrancePin in
     # the rando tier below.
     redship_add_test(NAME OoTEntrancePin COMMAND redship --test oot-entrance-pin)
+    # #1749: three SoH refactors taken as upstream has them. aa5379a8e removed the
+    # 3drando CustomMessages helpers (the warp-song prompt keeps its 0x1B byte);
+    # 94a5311cb moved Text to custom-message/text.h; 6b160fac1 removed
+    # Getuint32_t; 92ff8407f made AssumeEntrancePool exempt Desert Colossus's
+    # Spirit Temple return by its original region key, not by its name. The row
+    # runs the real AssumeEntrancePool over renamed reverses, so it tells the key
+    # comparison from the old string one. Display-free and ROM-free.
+    redship_add_test(NAME OoTRandoRefactorPins COMMAND redship --test oot-rando-refactor-pins)
 
     # SoH #6474 (Save editor v2) with SoH #7383 hunks 2 and 3: the Save Editor edits
     # the player name as an eight-character text box, stored in the game's PAL or NTSC
