@@ -666,6 +666,10 @@ int OoT_LoadReconcile_RunHeadless(void);
 // needs the display bring-up, like the other rando-tier rows. Return 0 on pass.
 int OoTTest_EntrancePinPool(void);
 int RandoTest_EntrancePinGenerated(void);
+// #1749: pins for three SoH refactors (Text moved to custom-message, the 3drando CustomMessages helpers and
+// Getuint32_t removed, AssumeEntrancePool's Spirit return exempted by region key). ROM-free and display-free;
+// body in games/oot/soh/oot_rando_refactor_pins_test.cpp. Return 0 on pass.
+int OoTTest_RandoRefactorPins(void);
 // SoH #6474 + #7383 hunks 2 and 3: the Save Editor's player-name text box stores the typed text in the
 // game's PAL or NTSC encoding (spaces from the first NUL on) and shows a stored name as its text. ROM-free
 // and display-free; body in games/oot/soh/oot_save_editor_name_input_test.cpp. Return 0 on pass.
@@ -732,6 +736,10 @@ int OoT_ItemTextTest_Run(void);
 // cross-reference and spoiler-log enabledTricks lookup (SoH c021a0e8a,
 // 692ef416e). Body in games/oot/soh/oot_trick_text_1746_test.cpp. Return 0 on pass.
 int OoT_TrickText1746Test_Run(void);
+// #1749: tricks saved by name tag (SoH 4cae79fd8 / upstream PR 6267): the stored
+// list's reader, writer and frozen legacy numbers. Body in
+// games/oot/soh/oot_trick_name_tags_test.cpp. Return 0 on pass.
+int OoT_TrickNameTagsTest_Run(void);
 // #1844 (slice of #1746): OoT grass and Market Guard House GS short names,
 // spoiler names, locationNameToEnum lookup and ParseExcludedLocationsJson (SoH
 // 7899b6a04). Body in games/oot/soh/oot_grass_names_1746_test.cpp. Return 0 on pass.
@@ -1815,6 +1823,13 @@ static TestResult Test_OoTSceneFlagFreeze(void) {
 // up only the rando region graph, no Ship::Context and no archives.
 static TestResult Test_OoTEntrancePin(void) {
     return OoTTest_EntrancePinPool() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// #1749 (see the extern decl above). Thin wrapper over the C entry point in
+// games/oot/soh/oot_rando_refactor_pins_test.cpp. Display-free and ROM-free: it brings up only the hint text
+// table and the rando region graph, and restores every option it pins.
+static TestResult Test_OoTRandoRefactorPins(void) {
+    return OoTTest_RandoRefactorPins() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
 // SoH #6474 + #7383 (see the extern decl above). Thin wrapper over the C entry point in
@@ -4383,6 +4398,26 @@ TestResult Test_OoTTrickText1746(void) {
 
     int rc = OoT_TrickText1746Test_Run();
     printf("[TEST] %s: oot trick text 1746 rc=%d\n", rc == 0 ? "PASS" : "FAIL", rc);
+    return rc == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// #1749: tricks saved by name tag (SoH 4cae79fd8 / upstream PR 6267). Same
+// bring-up as Test_OoTTrickText1746 (CreateOptions registers the tags and reads
+// OTRGlobals::Instance). No generation. Assertions in
+// games/oot/soh/oot_trick_name_tags_test.cpp.
+TestResult Test_OoTTrickNameTags(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+
+    static char arg0[] = "redship";
+    static char* fakeArgv[] = { arg0, nullptr };
+    InitOTRForMMFirstBoot(1, fakeArgv);
+
+    int rc = OoT_TrickNameTagsTest_Run();
+    printf("[TEST] %s: oot trick name tags rc=%d\n", rc == 0 ? "PASS" : "FAIL", rc);
     return rc == 0 ? TEST_PASS : TEST_FAIL;
 }
 
@@ -10149,6 +10184,20 @@ TestResult Test_SharedChildWalletWorld(void) {
     return SharedChildWalletWorld_Run();
 }
 
+// #1900: two paired creations with Majora's Mask's Start With Child's Wallet on, the
+// same bring-up as the rows above.
+TestResult Test_MMStartChildWalletWorld(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    static char mscwwArg0[] = "redship";
+    static char* mscwwArgv[] = { mscwwArg0, nullptr };
+    InitOTRForMMFirstBoot(1, mscwwArgv);
+    return MMStartChildWalletWorld_Run();
+}
+
 // #1702 C4: one paired creation with Majora's Mask's own Tycoon's Wallet on, the
 // same bring-up as mm-child-wallet-world.
 TestResult Test_MMTycoonWalletWorld(void) {
@@ -12618,6 +12667,10 @@ const TestDescriptor gTests[] = {
     // row runs in its own process under the rando label).
     { "oot-entrance-pin", "The Happy Mask Shop pair never enters OoT's entrance-shuffle pools (#661)",
       Test_OoTEntrancePin },
+    // #1749: display-free and ROM-free; reads the hint text table and the rando region graph, generates nothing.
+    { "oot-rando-refactor-pins",
+      "Text lives in custom-message, Getuint32_t is gone and the Spirit return is exempted by region key (#1749)",
+      Test_OoTRandoRefactorPins },
     // SoH #6474 + #7383: display-free and ROM-free; calls two pure functions and touches no state.
     { "oot-save-editor-name-input",
       "The Save Editor's player-name text box stores and shows the name in the game's encoding (SoH #6474, "
@@ -13285,6 +13338,11 @@ const TestDescriptor gTests[] = {
       "Under the Shared Child's Wallet rule a paired world turns both games' Shuffle Child's Wallet on with OoT's "
       "start zeroed, freezes the rule with no split marker, is beatable, and pools no MM Child's Wallet (#1702)",
       Test_SharedChildWalletWorld },
+    // #1900: two paired creations; skipped by `--test all` below like its siblings.
+    { "mm-start-child-wallet-world",
+      "With Majora's Mask's Start With Child's Wallet on a paired world is beatable, MM is born holding its Child's "
+      "Wallet with the shuffle-off world's rupees and no pending fill, and the wallet is placed nowhere (#1900)",
+      Test_MMStartChildWalletWorld },
     // #1702 C4: a paired creation; skipped by `--test all` below like its siblings.
     { "mm-tycoon-wallet-world",
       "A paired world with Majora's Mask's own Tycoon's Wallet on is beatable and places all three of MM's "
@@ -13380,6 +13438,10 @@ const TestDescriptor gTests[] = {
       "OoT trick display names, Hard Ground Jumps description, cross-referenced trick description, and spoiler-log "
       "enabledTricks lookup match SoH c021a0e8a and 692ef416e (#1746)",
       Test_OoTTrickText1746 },
+    { "oot-trick-name-tags",
+      "OoT tricks are saved by name tag: the stored list's reader and writer take tags and frozen legacy numbers, "
+      "every trick round-trips, and Enable All's list reads back whole (SoH 4cae79fd8, #1749)",
+      Test_OoTTrickNameTags },
     { "oot-grass-names-1746",
       "OoT Market/Graveyard/LH grass and Market Guard House GS short names, spoiler names, locationNameToEnum lookup, "
       "and ParseExcludedLocationsJson match SoH 7899b6a04 (#1844)",
@@ -14260,6 +14322,7 @@ int TestRunner_Run(const char* testName) {
                 strcmp(gTests[i].name, "mm-child-wallet-logic") == 0 ||
                 strcmp(gTests[i].name, "mm-child-wallet-world") == 0 ||
                 strcmp(gTests[i].name, "shared-child-wallet-world") == 0 ||
+                strcmp(gTests[i].name, "mm-start-child-wallet-world") == 0 ||
                 strcmp(gTests[i].name, "mm-tycoon-wallet-world") == 0 ||
                 strcmp(gTests[i].name, "shared-bombchu-bag-world") == 0 ||
                 strcmp(gTests[i].name, "oot-tycoon-start-wallet-world") == 0 ||
@@ -14306,6 +14369,7 @@ int TestRunner_Run(const char* testName) {
                 strcmp(gTests[i].name, "map-compass-text") == 0 || strcmp(gTests[i].name, "bombchu-drop-rule") == 0 ||
                 strcmp(gTests[i].name, "master-sword-respawn") == 0 ||
                 strcmp(gTests[i].name, "oot-trick-text-1746") == 0 ||
+                strcmp(gTests[i].name, "oot-trick-name-tags") == 0 ||
                 strcmp(gTests[i].name, "oot-grass-names-1746") == 0 ||
                 strcmp(gTests[i].name, "oot-warnings-tail-1746") == 0 ||
                 strcmp(gTests[i].name, "rando-warp-arrival") == 0 || strcmp(gTests[i].name, "rando-grotto-void") == 0 ||

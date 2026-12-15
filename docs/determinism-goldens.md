@@ -192,7 +192,7 @@ capabilities. Four more profiles, on the same seed and dispatch as
 
 | Golden | Profile | What only it pins |
 |---|---|---|
-| `seed-digest-excludes-tricks` | OoT excludes 24, 44, 144, 194, 301 and tricks 1, 2, 16, 21, 24; MM excluded checks 26, 77, 211; MM tricks `MMRT_LENS`, `MMRT_SCT_NOTHING`, `MMRT_BANK_ONE_WALLET` | a fill with per-check exclusions and extra tricks in both games; `ootExcludedLocations` and `ootEnabledTricks` say the sets took |
+| `seed-digest-excludes-tricks` | OoT excludes 24, 44, 144, 194, 301 and tricks `NoSoA`, `FTR`, 16, 21, `GYPoHRng` (name tags and legacy numbers mixed; the same five tricks as 1, 2, 16, 21, 24); MM excluded checks 26, 77, 211; MM tricks `MMRT_LENS`, `MMRT_SCT_NOTHING`, `MMRT_BANK_ONE_WALLET` | a fill with per-check exclusions and extra tricks in both games; `ootExcludedLocations` and `ootEnabledTricks` say the sets took |
 | `seed-digest-shopsanity` | Shop Shuffle "Specific Count", four items, prices "Balanced" | OoT's drawn prices (`ootPriceDigest`) and shop items in the pool |
 | `seed-digest-mm-nearly-no-logic` | MM logic Nearly No Logic, the explicit choice the paired profile honoured (`Foreign.cpp`) | RETIRED by #1367 (the file deleted by #1367 R5): a paired world's MM Logic derives from [Both Games] Logic, so this profile is the default world (see "The MM Logic variant") |
 | `seed-digest-direction-forward` | combo direction FORWARD (OoT items into MM checks only) | a one-way bag: `crossingsInOoT=0`, `bagHomeOnly` non-zero |
@@ -204,8 +204,11 @@ capabilities. Four more profiles, on the same seed and dispatch as
 **How a profile names its sets.** The harness (`Rando_HeadlessSeedTest`,
 `ReadGoldenProfileSets` in `3drando/menu.cpp`) reads three variables:
 
-- `RSBS_GOLDEN_EXCLUDES` and `RSBS_GOLDEN_TRICKS` hold comma-separated
-  `RandomizerCheck` and `RandomizerTrick` ids. That is the form the menu stores in
+- `RSBS_GOLDEN_EXCLUDES` holds comma-separated `RandomizerCheck` ids, and
+  `RSBS_GOLDEN_TRICKS` comma-separated trick name tags or frozen legacy trick
+  numbers (#1749: a number means the trick at that index in
+  `StaticData::trickToEnum`, frozen, so a trick inserted later does not shift it).
+  Those are the forms the menu stores in
   `gRandoSettings.ExcludedLocations` and `gRandoSettings.EnabledTricks`. The
   harness writes them into those CVars and parses them back with
   `Rando_ReadMenuExcludesAndTricks`. That function is the Generate button's own

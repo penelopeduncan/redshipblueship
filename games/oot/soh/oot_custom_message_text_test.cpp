@@ -307,7 +307,7 @@ extern "C" int OoT_ItemTextTest_Run(void) {
     }
     int failures = 0;
 
-    // T0. Text's own spelling of the placeholder matches TODO_TRANSLATE (text.hpp cannot include z64.h).
+    // T0. Text's own spelling of the placeholder matches TODO_TRANSLATE (text.h cannot include z64.h).
     if (!Text::IsMissing(TODO_TRANSLATE) || !Text::IsMissing("") || Text::IsMissing("Bomb")) {
         printf("[TEST] FAIL T0: Text::IsMissing does not recognise TODO_TRANSLATE (\"%s\") and \"\" only\n",
                TODO_TRANSLATE);

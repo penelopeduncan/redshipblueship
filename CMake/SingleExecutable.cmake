@@ -2146,6 +2146,14 @@ if(BUILD_TESTING)
     # The end-to-end complement, which needs a real fill, is RandoEntrancePin in
     # the rando tier below.
     redship_add_test(NAME OoTEntrancePin COMMAND redship --test oot-entrance-pin)
+    # #1749: three SoH refactors taken as upstream has them. aa5379a8e removed the
+    # 3drando CustomMessages helpers (the warp-song prompt keeps its 0x1B byte);
+    # 94a5311cb moved Text to custom-message/text.h; 6b160fac1 removed
+    # Getuint32_t; 92ff8407f made AssumeEntrancePool exempt Desert Colossus's
+    # Spirit Temple return by its original region key, not by its name. The row
+    # runs the real AssumeEntrancePool over renamed reverses, so it tells the key
+    # comparison from the old string one. Display-free and ROM-free.
+    redship_add_test(NAME OoTRandoRefactorPins COMMAND redship --test oot-rando-refactor-pins)
 
     # SoH #6474 (Save editor v2) with SoH #7383 hunks 2 and 3: the Save Editor edits
     # the player name as an eight-character text box, stored in the game's PAL or NTSC
@@ -3048,19 +3056,23 @@ if(BUILD_TESTING)
         # seed-digest-default, each pinning an input no row above varies.
         # Excludes and tricks, both games: every golden above generates with
         # EMPTY exclude and trick sets. The OoT keys are RandomizerCheck and
-        # RandomizerTrick ids in the menu's own CVar form, parsed by the Generate
+        # trick keys in the menu's own CVar form, parsed by the Generate
         # button's code (ReadGoldenProfileSets, 3drando/menu.cpp): excluded
         # 24 RC_KF_MIDOS_TOP_LEFT_CHEST, 44 RC_LW_TARGET_IN_WOODS,
         # 144 RC_KAK_10_GOLD_SKULLTULA_REWARD, 194 RC_GC_DARUNIAS_JOY,
-        # 301 RC_LH_SUN; tricks 1 RT_GROTTOS_WITHOUT_AGONY,
-        # 2 RT_FEWER_TUNIC_REQUIREMENTS, 16 RT_LW_BRIDGE, 21 RT_KAK_TOWER_GS,
-        # 24 RT_GY_POH. MM's excluded checks are RandoCheckId ids in
-        # gRando.ExcludedChecks form (26 RC_CLOCK_TOWN_EAST_TREASURE_CHEST_GAME_GORON,
+        # 301 RC_LH_SUN; tricks NoSoA RT_GROTTOS_WITHOUT_AGONY,
+        # FTR RT_FEWER_TUNIC_REQUIREMENTS, 16 RT_LW_BRIDGE, 21 RT_KAK_TOWER_GS,
+        # GYPoHRng RT_GY_POH: name tags and frozen legacy numbers mixed, so both
+        # forms of #1749's reader stay covered (the same five tricks as the
+        # numbers 1,2,16,21,24 this row pinned before). MM's excluded checks are
+        # RandoCheckId ids in gRando.ExcludedChecks form
+        # (26 RC_CLOCK_TOWN_EAST_TREASURE_CHEST_GAME_GORON,
         # 77 RC_GREAT_BAY_COAST_FISHERMAN_MINIGAME, 211 RC_ROMANI_RANCH_ALIENS);
-        # MM's tricks are their own gRando.Tricks.MMRT_* CVars. An id moved by an
-        # enum insertion moves this golden: read the [golden-profile] log lines,
-        # which name every OoT key, before re-pinning.
-        "GoldenSeedDigestExcludesTricks|seed-digest-excludes-tricks|rando-determinism|RSBS_SEED_DIGEST_OUT|ON|RSBS_GOLDEN_EXCLUDES=24,44,144,194,301^RSBS_GOLDEN_TRICKS=1,2,16,21,24^RSBS_GOLDEN_MM_EXCLUDES=26,77,211^RSBS_DIAG_CVARS=gRando.Tricks.MMRT_LENS=1,gRando.Tricks.MMRT_SCT_NOTHING=1,gRando.Tricks.MMRT_BANK_ONE_WALLET=1"
+        # MM's tricks are their own gRando.Tricks.MMRT_* CVars. OoT trick numbers
+        # are frozen (StaticData::trickToEnum), so an enum insertion no longer
+        # moves this golden; an exclude id moved by an insertion still does: read
+        # the [golden-profile] log lines, which name every OoT key, before re-pinning.
+        "GoldenSeedDigestExcludesTricks|seed-digest-excludes-tricks|rando-determinism|RSBS_SEED_DIGEST_OUT|ON|RSBS_GOLDEN_EXCLUDES=24,44,144,194,301^RSBS_GOLDEN_TRICKS=NoSoA,FTR,16,21,GYPoHRng^RSBS_GOLDEN_MM_EXCLUDES=26,77,211^RSBS_DIAG_CVARS=gRando.Tricks.MMRT_LENS=1,gRando.Tricks.MMRT_SCT_NOTHING=1,gRando.Tricks.MMRT_BANK_ONE_WALLET=1"
         # OoT shopsanity with drawn prices (four items a shop, Balanced): under
         # every profile above OoT's prices are fixed (ootPriceDigest 2F60E6D1 in
         # all of them), so the stream-drawn price path of 3drando/shops.cpp is
@@ -4212,6 +4224,15 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
         LABEL rando
         TIMEOUT 600
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1900: two paired generations (one seed, OoT's Full Wallets off then on) with
+    # Majora's Mask's Shuffle Child's Wallet and Start With Child's Wallet on: the goal
+    # proven, the start frozen into MM's half, MM born holding its Child's Wallet with
+    # no rupees and no pending fill, no own-child-wallets marker, and the wallet placed
+    # nowhere. Two generations, so twice MMChildWalletWorld's cost under the same timeout.
+    redship_add_test(NAME MMStartChildWalletWorld COMMAND redship --test mm-start-child-wallet-world
+        LABEL rando
+        TIMEOUT 600
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     # #1702 C4: one paired generation with Majora's Mask's own Tycoon's Wallet on
     # (OoT's own Tycoon off, so the compose guard keeps the wallet family whole):
     # the goal proven, the option frozen into MM's half, and all three of MM's
@@ -4380,6 +4401,15 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # OTRGlobals::Instance (same as MasterSwordRespawn): rando tier.
     # games/oot/soh/oot_trick_text_1746_test.cpp.
     redship_add_test(NAME OoTTrickText1746 COMMAND redship --test oot-trick-text-1746
+        LABEL rando
+        TIMEOUT 300
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1749: OoT tricks saved by name tag (SoH 4cae79fd8 / upstream PR 6267): the
+    # stored list's reader and writer, the frozen legacy numbers, every trick's
+    # round trip. Same bring-up as OoTTrickText1746 (CreateOptions registers the
+    # tags): rando tier, no generation (on the --test all skip list for its
+    # bring-up). games/oot/soh/oot_trick_name_tags_test.cpp.
+    redship_add_test(NAME OoTTrickNameTags COMMAND redship --test oot-trick-name-tags
         LABEL rando
         TIMEOUT 300
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")

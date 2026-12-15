@@ -823,6 +823,15 @@ const OptionUi kOptionUi[] = {
     { RO_STARTING_MAPS_AND_COMPASSES, COMBO_MM_GROUP_STARTING, COMBO_MM_WIDGET_CHECKBOX,
       "Start With Map & Compass", "Begin with every dungeon map and compass.",
       0, 0, nullptr, 0, COMBO_MM_LIVENESS_GENERATION_ONLY, "" },
+    // #1900: the combo's own row (2Ship's Starting Items list is link-elided here).
+    // Read only at creation (GetComputedStartingItems, the marker) and at a load's
+    // compare, like its siblings, so GENERATION_ONLY. The page greys it while MM's
+    // own Shuffle Child's Wallet is off or the Shared Child's Wallet rule is on
+    // (combo_mm_options_page.c, Combo_MMStartingWalletLocked).
+    { RO_STARTING_CHILD_WALLET, COMBO_MM_GROUP_STARTING, COMBO_MM_WIDGET_CHECKBOX,
+      "Start With Child's Wallet",
+      "Begin with Majora's Mask's Child's Wallet instead of finding it. Only while Shuffle Child's Wallet is on.",
+      0, 0, nullptr, 0, COMBO_MM_LIVENESS_GENERATION_ONLY, "" },
 
     // ---- Hints -------------------------------------------------------------
     // The whole family was gated on "OnOpenText has no MM dispatch point"

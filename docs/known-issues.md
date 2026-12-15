@@ -67,14 +67,19 @@ Everything below passed the automated gates. None of it has been checked by a pe
     the file's settings allow (up to 999); that stays.
 - Majora's Mask's Shuffle Child's Wallet (issue #1702). Nobody has played a file with it on; tests cover the gate, the
   start, the rupee limits, the logic, the pool and the loading of files with and without it. Known limits (the first
-  three are ruled and kept; the fourth is to be added later):
+  three are ruled and kept):
   - A bigger wallet found before the Child's Wallet raises Majora's Mask's wallet size, but holds no rupees until the
     Child's Wallet is found. OoTMM always gives the Child's Wallet first.
   - With Ocarina of Time's Shuffle Child's Wallet also on in a paired file, the wallet upgrades are all kept in
     both games' pools rather than trimmed.
   - In a paired file, finding the Child's Wallet fills Majora's Mask's rupees only with Ocarina of Time's Full Wallets
     on.
-  - Majora's Mask's Starting Items list does not offer the Child's Wallet (issue #1900).
+  - Start With Child's Wallet (Majora's Mask's Starting Items, issue #1900) starts Majora's Mask holding the wallet,
+    and the wallet is then in no pool. Nobody has played such a file; tests cover the option, the start, the pool and
+    one generated world. In a paired file the started wallet brings no rupees, even with Ocarina of Time's Full
+    Wallets on, as in a file with the shuffle off. Start With Full Wallet still fills it when the file is created, but
+    the first crossing replaces that with the pair's shared rupees once Ocarina of Time has had any. The option is
+    greyed out while Majora's Mask's Shuffle Child's Wallet is off.
   - A build from before this change refuses any file this version has saved.
 - One Bombchu Bag for both games (issue #1702). In a paired file created with Shared Bombchu on and Ocarina of
   Time's Bombchu Bag not None, the bag and its levels are one item: Majora's Mask holds Bombchus only in it (20, 30,
@@ -93,7 +98,8 @@ Everything below passed the automated gates. None of it has been checked by a pe
   tracker's shared Wallet row and one generated world. Known limits:
   - Ocarina of Time's Shuffle Child's Wallet and Start with Wallet Upgrade show the rule's state in the menu, but the
     values you set stay stored and come back when the row is turned off.
-  - Majora's Mask's Starting Items list does not offer the Child's Wallet (issue #1900).
+  - Majora's Mask's Start With Child's Wallet (issue #1900) is greyed out under this row: the pair's one Child's
+    Wallet is always found. The value you set stays stored and comes back when the row is turned off.
   - With exactly one game's Tycoon's Wallet on (Ocarina of Time's Include Tycoon Wallet, or Majora's Mask's own) the
     pair keeps every wallet (7 instead of 3), and each game's logic counts only its own. With both on, the pair keeps 4
     of the 8, shared and counted by both games' logic; under a Plentiful item pool the spares are added, shared too
