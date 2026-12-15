@@ -9,6 +9,17 @@
 using oJson = nlohmann::ordered_json;
 
 namespace Rando {
+#ifdef RSBS_SINGLE_EXECUTABLE
+/**
+ * #1746 (SoH ca38dba19, upstream PR 6477, Hint Clarity for item hints): the hint text naming item `shown` placed at
+ * check `rc` in a world this generator made (Combo_ResidentWorldIsW8DefaultText): the item's own hint text, with its
+ * ambiguous and obscure names; an ice trap as the item it looks like, its trick name at Clear after that item's
+ * article (#1950); a shared item under its plain name at Clear (#1560); an item with no hint text (RHT_NONE) as its
+ * article and name, as before. Item hints, merchants and the Skulltula house read it.
+ */
+HintText PlacedItemHintText(RandomizerCheck rc, RandomizerGet shown);
+#endif
+
 class Hint {
   public:
     Hint();

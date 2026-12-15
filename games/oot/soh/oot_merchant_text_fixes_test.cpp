@@ -46,6 +46,18 @@
  *       K2 the 100 reward, in English: the same.
  *       K3 the 100 reward's override removed: "Ice Trap" in green, as before, and the
  *          builder created no override (find, not operator[]).
+ *  H  HINT CLARITY FOR ITEM HINTS (#1746, SoH ca38dba19, upstream PR 6477, and f35f134c9).
+ *     The generated world reads as this build's generator (H0). A Progressive Hookshot
+ *     at Medigoron, the 10 Skulltula reward and a Lost Woods scrub:
+ *       H1 a gossip stone's item hint at Clear is the hookshot's hint text ("a Hookshot"),
+ *          not article + item-table name. H2 at Ambiguous: its first ambiguous name.
+ *       H3 an ice trap disguised as the Water Temple Boss Key: "the" + trick name at
+ *          Clear, the boss key's ambiguous name at Ambiguous, never "Ice".
+ *       H4 Medigoron offers the hint text. H5 his mysterious offer has "a ".
+ *       H6 the 10 reward names the hint text without "my" (English and German).
+ *       H7 the scrub's offer has no "a " of its own before the hint text.
+ *       H8 the same world stamped by generator 7: every text as before (item-table
+ *          name, no clarity, "my", the scrub's "a ").
  *  G  THE GET-ITEM SKIP'S CATEGORY (SoH 77f288351, upstream PR 6466), a source anchor:
  *     inside RandomizerOnPlayerUpdateForRCQueueHandler (hook_handlers.cpp) the junk-only
  *     animation skip reads Randomizer_AdjustItemCategory once and the raw
@@ -79,7 +91,8 @@
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 #include "soh/Enhancements/custom-message/CustomMessageTypes.h"
 
-#include "context.h" // src/common: Context_GetCurrentGame, Context_SetCurrentGame
+#include "context.h"       // src/common: Context_GetCurrentGame, Context_SetCurrentGame, gComboCtx (#1746)
+#include "foreign_items.h" // src/common: the resident world's generator stamp (#1746)
 #include "game.h"
 
 // At file scope, not inside an extern "C" block (see oot_shared_kokiri_sword_test.cpp).
@@ -97,6 +110,8 @@ void OoT_EnMs_Sell(EnMs* thisx, PlayState* play);
 
 // 3drando/menu.cpp: the headless generation bridge every rando row uses.
 extern "C" int Rando_HeadlessSeedTest(const char* seedStr);
+// Messages/MerchantMessages.cpp: the scrub offer's English text under the live settings (#1746 H7).
+extern "C" int OoT_Rando_ScrubOfferText(uint16_t rc, char* out, size_t cap);
 // hook_handlers.cpp: the handler RandomizerRegisterHooks registers on a randomizer load.
 void RandomizerOnVanillaBehaviorHandler(GIVanillaBehavior id, bool* should, va_list originalArgs);
 // Messages/MerchantMessages.cpp and Messages/StaticHints.cpp: the OnOpenText builders.
@@ -147,6 +162,22 @@ const uint32_t kMtfUnloaded = 0xA5A5A5A5u;   // the font's length before a build
 /** A colour control code as AutoFormat writes it (CustomMessageManager.h's QM_ codes). */
 std::string MtfColour(char code) {
     return std::string{ '\x05', code };
+}
+
+/** Whether `word` is inside a run of `text` coloured `code` (up to the next colour code). #1746: in a world this
+ *  generator made a merchant's and the Skulltula house's name brings its article ("the Zorbkey"), and a line break
+ *  may fall after the article, so the name is looked for in the coloured run, not right after the code. */
+bool MtfColoured(const std::string& text, char code, const std::string& word) {
+    const std::string colour = MtfColour(code);
+    for (size_t at = text.find(colour); at != std::string::npos; at = text.find(colour, at + 1)) {
+        const size_t start = at + colour.size();
+        const size_t end = text.find('\x05', start);
+        if (text.substr(start, end == std::string::npos ? std::string::npos : end - start).find(word) !=
+            std::string::npos) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool MtfHas(const std::string& text, const std::string& part) {
@@ -311,13 +342,13 @@ void MtfCheckMerchantTrap(Rando::Context& world, PlayState* play) {
     const MtfLoad blue = MtfRun(BuildMedigoronMessage, TEXT_MEDIGORON, play, LANGUAGE_ENG);
     MTF_CHECK(!blue.fromTable && MtfHas(blue.text, kMtfTrickName),
               "M1: Medigoron's offer does not name the trap's trick name");
-    MTF_CHECK(MtfHas(blue.text, MtfColour('\x43') + kMtfTrickName),
+    MTF_CHECK(MtfColoured(blue.text, '\x43', kMtfTrickName),
               "M1: a trap disguised as the Water Temple Boss Key is not named in blue (the old fixed green?)");
     MTF_CHECK(!MtfHas(blue.text, "Ice Trap"), "M1: Medigoron's offer names the trap as an Ice Trap");
 
     MtfPlaceTrap(world, RC_GC_MEDIGORON, RG_PROGRESSIVE_HOOKSHOT);
     const MtfLoad green = MtfRun(BuildMedigoronMessage, TEXT_MEDIGORON, play, LANGUAGE_ENG);
-    MTF_CHECK(MtfHas(green.text, MtfColour('\x42') + kMtfTrickName),
+    MTF_CHECK(MtfColoured(green.text, '\x42', kMtfTrickName),
               "M2: a trap disguised as a Progressive Hookshot is not named in the hookshot's green");
 }
 
@@ -328,7 +359,6 @@ void MtfCheckSkulltulaTrap(Rando::Context& world, PlayState* play, Actor* talkAc
     MtfSavedCheck saved100(world, RC_KAK_100_GOLD_SKULLTULA_REWARD);
     MtfPlaceTrap(world, RC_KAK_10_GOLD_SKULLTULA_REWARD, RG_FIRE_TEMPLE_BOSS_KEY);
     MtfPlaceTrap(world, RC_KAK_100_GOLD_SKULLTULA_REWARD, RG_FIRE_TEMPLE_BOSS_KEY);
-    const std::string red = MtfColour('\x41') + kMtfTrickName;
 
     talkActor->params = 1; // the cursed man of the 10 reward
     const struct {
@@ -354,14 +384,15 @@ void MtfCheckSkulltulaTrap(Rando::Context& world, PlayState* play, Actor* talkAc
 
     const MtfLoad hundred =
         MtfRun(Build100SkullsHintMessage, TEXT_SKULLTULA_PEOPLE_MAKE_YOU_VERY_RICH, play, LANGUAGE_ENG);
-    MTF_CHECK(!hundred.fromTable && MtfHas(hundred.text, red) && !MtfHas(hundred.text, "Ice Trap"),
+    MTF_CHECK(!hundred.fromTable && MtfColoured(hundred.text, '\x41', kMtfTrickName) &&
+                  !MtfHas(hundred.text, "Ice Trap"),
               "K2: the 100 reward's text does not name the trap by its trick name in red");
 
     world.overrides.erase(RC_KAK_100_GOLD_SKULLTULA_REWARD);
     const MtfLoad bare =
         MtfRun(Build100SkullsHintMessage, TEXT_SKULLTULA_PEOPLE_MAKE_YOU_VERY_RICH, play, LANGUAGE_ENG);
     const size_t created = world.overrides.count(RC_KAK_100_GOLD_SKULLTULA_REWARD);
-    MTF_CHECK(MtfHas(bare.text, MtfColour('\x42') + "Ice"),
+    MTF_CHECK(MtfColoured(bare.text, '\x42', "Ice"),
               "K3: a trap with no override is not named \"Ice Trap\" in green as before");
     MTF_CHECK(created == 0, "K3: reading the 100 reward's text created an override for it");
 }
@@ -424,6 +455,162 @@ struct MtfSavedOption {
     }
 };
 
+// ---- H: Hint Clarity for item hints (#1746, SoH ca38dba19, upstream PR 6477) ------------------------
+
+/** The run of `text` coloured `code` that holds `word`, or "" (MtfColoured's search, returning the run). */
+std::string MtfColouredRun(const std::string& text, char code, const std::string& word) {
+    const std::string colour = MtfColour(code);
+    for (size_t at = text.find(colour); at != std::string::npos; at = text.find(colour, at + 1)) {
+        const size_t start = at + colour.size();
+        const size_t end = text.find('\x05', start);
+        const std::string run = text.substr(start, end == std::string::npos ? std::string::npos : end - start);
+        if (run.find(word) != std::string::npos) {
+            return run;
+        }
+    }
+    return std::string();
+}
+
+/** An OoT item hint's English name for check `rc` under Hint Clarity `clarity`, through Hint::GetItemName
+ *  (GetItemHintText's gate). The hint is made at Clear, so its name draw takes the first entry of each list. */
+std::string MtfItemHintName(Rando::Context& world, RandomizerCheck rc, uint8_t clarity) {
+    Rando::ItemLocation* loc = world.GetItemLocation(rc);
+    const Rando::ItemLocation savedLoc = *loc; // the hint marks the check hinted; put that back
+    world.GetOption(RSK_HINT_CLARITY).Set(RO_HINT_CLARITY_CLEAR);
+    const Rando::Hint hint(RH_NONE, HINT_TYPE_ITEM, std::vector<RandomizerHintTextKey>{},
+                           std::vector<RandomizerCheck>{ rc }, std::vector<RandomizerArea>{ RA_GORON_CITY });
+    world.GetOption(RSK_HINT_CLARITY).Set(clarity);
+    const std::string name = hint.GetItemName(0).GetEnglish(MF_CLEAN);
+    world.GetOption(RSK_HINT_CLARITY).Set(RO_HINT_CLARITY_CLEAR);
+    *loc = savedLoc;
+    return name;
+}
+
+/** Re-stamp the resident world as generator `version` made it (the stamp every vintage gate reads). */
+void MtfStampGenerator(uint32_t version) {
+    gComboCtx.comboSettingsHash = Combo_ComputeComboSettingsHashForGeneratorEx2(
+        &gComboCtx.comboSettings, &gComboCtx.comboItemRules, Combo_ComboItemRules2Word(&gComboCtx.comboItemRules2),
+        gComboCtx.sharedRandoSettingsHash, gComboCtx.mmProfileDigest, version);
+}
+
+void MtfCheckHintClarity(Rando::Context& world, PlayState* play, Actor* talkActor) {
+    MtfSavedCheck savedMedigoron(world, RC_GC_MEDIGORON);
+    MtfSavedCheck saved10(world, RC_KAK_10_GOLD_SKULLTULA_REWARD);
+    MtfSavedCheck savedScrub(world, RC_LW_DEKU_SCRUB_NEAR_BRIDGE);
+    MtfSavedOption clarity(world, RSK_HINT_CLARITY);
+    MtfSavedOption merchantText(world, RSK_MERCHANT_TEXT_HINT);
+    MtfSavedOption scrubText(world, RSK_SCRUB_TEXT_HINT);
+    // The whole combo context, put back at the end: H8 may freeze a record to stamp (a headless world may not
+    // keep its frozen record resident) and re-stamps it.
+    std::unique_ptr<ComboContext> savedCombo = std::make_unique<ComboContext>(gComboCtx);
+    const int version = Combo_ResidentGeneratorVersion();
+    MTF_CHECK(version == (int)RSBS_GENERATOR_W8_DEFAULT_TEXT && Combo_ResidentWorldIsW8DefaultText(),
+              "H0: the generated world reads as generator %d, not %u: every H leg below would read the old text",
+              version, (unsigned)RSBS_GENERATOR_W8_DEFAULT_TEXT);
+    const Rando::Item& hookshot = Rando::StaticData::RetrieveItem(RG_PROGRESSIVE_HOOKSHOT);
+    const std::string legacyHookshot =
+        (CustomMessage(hookshot.GetArticle()) + CustomMessage(hookshot.GetName())).GetEnglish(MF_CLEAN);
+    const std::string clearHookshot = hookshot.GetHint().GetClear().GetEnglish(MF_CLEAN);      // "a Hookshot"
+    const std::string vagueHookshot = hookshot.GetHint().GetAmbiguous(0).GetEnglish(MF_CLEAN); // "something ..."
+
+    world.GetOption(RSK_HINT_CLARITY).Set(RO_HINT_CLARITY_CLEAR);
+    world.GetOption(RSK_MERCHANT_TEXT_HINT).Set(RO_GENERIC_ON);
+    world.GetOption(RSK_SCRUB_TEXT_HINT).Set(RO_GENERIC_ON);
+    world.GetItemLocation(RC_GC_MEDIGORON)->SetPlacedItem(RG_PROGRESSIVE_HOOKSHOT);
+    world.overrides.erase(RC_GC_MEDIGORON);
+    world.GetItemLocation(RC_KAK_10_GOLD_SKULLTULA_REWARD)->SetPlacedItem(RG_PROGRESSIVE_HOOKSHOT);
+    world.overrides.erase(RC_KAK_10_GOLD_SKULLTULA_REWARD);
+    world.GetItemLocation(RC_LW_DEKU_SCRUB_NEAR_BRIDGE)->SetPlacedItem(RG_PROGRESSIVE_HOOKSHOT);
+    world.GetItemLocation(RC_LW_DEKU_SCRUB_NEAR_BRIDGE)->SetPrice(10);
+
+    // H1: a gossip stone's item hint at Clear reads the item's hint text, not its article and item-table name.
+    const std::string h1 = MtfItemHintName(world, RC_GC_MEDIGORON, RO_HINT_CLARITY_CLEAR);
+    MTF_CHECK(h1 == clearHookshot && h1 != legacyHookshot,
+              "H1: the item hint names the hookshot \"%s\", not its hint text \"%s\"", h1.c_str(),
+              clearHookshot.c_str());
+    // H2: at Ambiguous it reads the item's first ambiguous name (Hint Clarity governs items, upstream PR 6477).
+    const std::string h2 = MtfItemHintName(world, RC_GC_MEDIGORON, RO_HINT_CLARITY_AMBIGUOUS);
+    MTF_CHECK(h2 == vagueHookshot && h2 != clearHookshot, "H2: at Ambiguous the item hint says \"%s\", not \"%s\"",
+              h2.c_str(), vagueHookshot.c_str());
+    world.GetOption(RSK_HINT_CLARITY).Set(RO_HINT_CLARITY_CLEAR);
+
+    // H3: an ice trap's item hint is its disguise: the trick name after the disguise's article at Clear, the
+    // disguise's own ambiguous name at Ambiguous, never "Ice Trap" (#1950).
+    MtfPlaceTrap(world, RC_GC_MEDIGORON, RG_WATER_TEMPLE_BOSS_KEY);
+    const Rando::Item& bossKey = Rando::StaticData::RetrieveItem(RG_WATER_TEMPLE_BOSS_KEY);
+    const std::string trapClear = CustomMessage(bossKey.GetArticle()).GetEnglish(MF_CLEAN) + kMtfTrickName;
+    const std::string h3 = MtfItemHintName(world, RC_GC_MEDIGORON, RO_HINT_CLARITY_CLEAR);
+    MTF_CHECK(h3 == trapClear, "H3: the trap's item hint at Clear is \"%s\", not \"%s\"", h3.c_str(),
+              trapClear.c_str());
+    const std::string h3b = MtfItemHintName(world, RC_GC_MEDIGORON, RO_HINT_CLARITY_AMBIGUOUS);
+    const std::string trapVague = bossKey.GetHint().GetAmbiguous(0).GetEnglish(MF_CLEAN);
+    MTF_CHECK(h3b == trapVague && h3b.find("Ice") == std::string::npos,
+              "H3: the trap's item hint at Ambiguous is \"%s\", not its disguise's \"%s\"", h3b.c_str(),
+              trapVague.c_str());
+    world.GetOption(RSK_HINT_CLARITY).Set(RO_HINT_CLARITY_CLEAR);
+    world.GetItemLocation(RC_GC_MEDIGORON)->SetPlacedItem(RG_PROGRESSIVE_HOOKSHOT);
+    world.overrides.erase(RC_GC_MEDIGORON);
+
+    // H4: Medigoron speaks in sentences: the hint text, article included, in the item's green.
+    const MtfLoad h4 = MtfRun(BuildMedigoronMessage, TEXT_MEDIGORON, play, LANGUAGE_ENG);
+    const std::string h4Run = MtfColouredRun(h4.text, '\x42', "Hookshot");
+    MTF_CHECK(h4Run == clearHookshot, "H4: Medigoron offers \"%s\", not the hint text \"%s\"", h4Run.c_str(),
+              clearHookshot.c_str());
+    // H5: a mysterious offer outside a shop gets its article.
+    world.GetOption(RSK_MERCHANT_TEXT_HINT).Set(RO_GENERIC_OFF);
+    const MtfLoad h5 = MtfRun(BuildMedigoronMessage, TEXT_MEDIGORON, play, LANGUAGE_ENG);
+    const std::string h5Run = MtfColouredRun(h5.text, '\x42', "Mysterious");
+    MTF_CHECK(h5Run.rfind("a ", 0) == 0, "H5: Medigoron's mysterious offer is \"%s\", with no \"a \"", h5Run.c_str());
+    world.GetOption(RSK_MERCHANT_TEXT_HINT).Set(RO_GENERIC_ON);
+
+    // H6: the Skulltula house reward: the hint text, without "my" (f35f134c9), in English and German.
+    talkActor->params = 1;
+    const MtfLoad h6 = MtfRun(BuildSkulltulaPeopleMessage, TEXT_SKULLTULA_PEOPLE_IM_CURSED, play, LANGUAGE_ENG);
+    MTF_CHECK(!h6.fromTable && !MtfHas(h6.text, "my ") && MtfColouredRun(h6.text, '\x42', "Hookshot") == clearHookshot,
+              "H6: the 10 reward's English text is not \"... give you %s\" (\"%s\")", clearHookshot.c_str(),
+              h6.text.c_str());
+    const MtfLoad h6de = MtfRun(BuildSkulltulaPeopleMessage, TEXT_SKULLTULA_PEOPLE_IM_CURSED, play, LANGUAGE_GER);
+    const std::string germanHookshot = hookshot.GetHint().GetClear().GetGerman(MF_CLEAN);
+    MTF_CHECK(MtfColouredRun(h6de.text, '\x42', "Fanghaken") == germanHookshot,
+              "H6: the 10 reward's German text does not name \"%s\"", germanHookshot.c_str());
+
+    // H7: the scrub's name brings its article, so its offer has none of its own.
+    char scrub[1024] = {};
+    OoT_Rando_ScrubOfferText(static_cast<uint16_t>(RC_LW_DEKU_SCRUB_NEAR_BRIDGE), scrub, sizeof(scrub));
+    std::string h7 = scrub;
+    for (char& c : h7) {
+        if (c == '\x01') {
+            c = ' '; // a line break the box put inside the name
+        }
+    }
+    MTF_CHECK(!MtfHas(h7, "sell you a ") && MtfColouredRun(h7, '\x42', "Hookshot") == clearHookshot,
+              "H7: the scrub's offer is \"%s\"", h7.c_str());
+
+    // H8: THE VINTAGE GATE. The same world stamped by a released generator (7) keeps every text it had.
+    if (!Combo_ComboSettingsFrozen()) {
+        ComboSettingsRecord rec;
+        Combo_ComboSettingsDefaults(&rec);
+        (void)Combo_FreezeComboSettingsEx2(&rec, NULL, 0u);
+    }
+    MtfStampGenerator(7u);
+    MTF_CHECK(Combo_ResidentGeneratorVersion() == 7 && !Combo_ResidentWorldIsW8DefaultText(),
+              "H8: a world stamped by generator 7 reads as generator %d", Combo_ResidentGeneratorVersion());
+    const std::string h8 = MtfItemHintName(world, RC_GC_MEDIGORON, RO_HINT_CLARITY_CLEAR);
+    MTF_CHECK(h8 == legacyHookshot, "H8: a released world's item hint is \"%s\", not \"%s\"", h8.c_str(),
+              legacyHookshot.c_str());
+    const std::string h8b = MtfItemHintName(world, RC_GC_MEDIGORON, RO_HINT_CLARITY_AMBIGUOUS);
+    MTF_CHECK(h8b == legacyHookshot, "H8: a released world's item hint follows Hint Clarity (\"%s\")", h8b.c_str());
+    world.GetOption(RSK_HINT_CLARITY).Set(RO_HINT_CLARITY_CLEAR);
+    const MtfLoad h8m = MtfRun(BuildMedigoronMessage, TEXT_MEDIGORON, play, LANGUAGE_ENG);
+    MTF_CHECK(MtfColouredRun(h8m.text, '\x42', "Hookshot").find("Progressive") != std::string::npos,
+              "H8: a released world's Medigoron does not offer the item-table name");
+    const MtfLoad h8s = MtfRun(BuildSkulltulaPeopleMessage, TEXT_SKULLTULA_PEOPLE_IM_CURSED, play, LANGUAGE_ENG);
+    MTF_CHECK(MtfHas(h8s.text, "my "), "H8: a released world's 10 reward lost its \"my\"");
+    OoT_Rando_ScrubOfferText(static_cast<uint16_t>(RC_LW_DEKU_SCRUB_NEAR_BRIDGE), scrub, sizeof(scrub));
+    MTF_CHECK(MtfHas(scrub, "sell you a "), "H8: a released world's scrub lost its \"a \" (\"%s\")", scrub);
+    gComboCtx = *savedCombo;
+}
+
 int MtfRunLegs(Rando::Context& world) {
     PlayState* play = (PlayState*)calloc(1, sizeof(PlayState));
     Player* player = (Player*)calloc(1, sizeof(Player));
@@ -468,6 +655,7 @@ int MtfRunLegs(Rando::Context& world) {
 
         world.GetOption(RSK_KAK_10_SKULLS_HINT).Set(RO_GENERIC_ON);
         MtfCheckSkulltulaTrap(world, play, talkActor);
+        MtfCheckHintClarity(world, play, talkActor);
     }
     OoT_gPlayState = priorPlay;
     if (mysteriousExisted) {

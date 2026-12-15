@@ -684,6 +684,36 @@ void Hint::logHint(oJson& jsonData) {
     }
 }
 
+#ifdef RSBS_SINGLE_EXECUTABLE
+HintText PlacedItemHintText(RandomizerCheck rc, RandomizerGet shown) {
+    auto ctx = Rando::Context::GetInstance();
+    if (shown == RG_ICE_TRAP) {
+        // #1950: the disguise, never "Ice Trap". find, not operator[]: a trap with no override names itself.
+        const auto trap = ctx->overrides.find(rc);
+        if (trap != ctx->overrides.end()) {
+            const Item& looks = StaticData::RetrieveItem(trap->second.LooksLike());
+            const CustomMessage clear =
+                CustomMessage(looks.GetArticle()) + CustomMessage({ trap->second.GetTrickName() });
+            const HintText base = looks.GetHintKey() != RHT_NONE ? looks.GetHint() : HintText();
+            return base.WithClear(clear);
+        }
+    }
+    const Item& item = StaticData::RetrieveItem(shown);
+    // #1560: under its frozen shared rule the Song of Soaring (OoT) is one item of both games, named without its tag
+    // at Clear (OoTMM's isItemAmbiguous); its vaguer names are its own.
+    if (const char* shared = Combo_SharedItemDisplayName((uint8_t)GAME_OOT, (uint16_t)shown)) {
+        const std::string plain(shared);
+        const HintText base = item.GetHintKey() != RHT_NONE ? item.GetHint() : HintText();
+        return base.WithClear(CustomMessage(item.GetArticle()) + CustomMessage(plain, plain, plain));
+    }
+    if (item.GetHintKey() == RHT_NONE) {
+        // No hint text of its own: its article and name, as every item hint read before #1746.
+        return HintText(CustomMessage(item.GetArticle()) + CustomMessage(item.GetName()));
+    }
+    return item.GetHint();
+}
+#endif
+
 const HintText Hint::GetItemHintText(uint8_t slot, bool mysterious) const {
     // RANDOTODO make unreliant on locations, or make Hint accept ItemLocation
     auto ctx = Rando::Context::GetInstance();
@@ -710,6 +740,15 @@ const HintText Hint::GetItemHintText(uint8_t slot, bool mysterious) const {
         Combo_SharedSongOffGiveBecomesJunk(GAME_OOT, (uint16_t)targetRG,
                                            (uint32_t)ctx->GetOption(RSK_SHUFFLE_SONGS).Get(), false)) {
         shownItem = &StaticData::RetrieveItem(RG_BLUE_RUPEE);
+    }
+    // #1746 (SoH ca38dba19, upstream PR 6477): in a world this generator made, an item hint reads the item's hint
+    // text, so Hint Clarity governs it as it governs areas. A world a released generator (7 or earlier) made keeps
+    // the text below, the one its stones were written with.
+    if (Combo_ResidentWorldIsW8DefaultText()) {
+        if (mysterious) {
+            return StaticData::hintTextTable[RHT_MYSTERIOUS_ITEM];
+        }
+        return PlacedItemHintText(hintedCheck, shownItem->GetRandomizerGet());
     }
 #endif
     CustomMessage msg;
