@@ -534,7 +534,7 @@ const OptionUi kOptionUi[] = {
     { RO_SHOP_PRICES, COMBO_MM_GROUP_SHUFFLE_SHOPS, COMBO_MM_WIDGET_COMBO,
       "Shop Prices",
       "Sets what Majora's Mask shops charge for shuffled items. Vanilla: each item's own price. Affordable: 10 Rupees. "
-      "Weighted Random: 0-500 Rupees, cheaper favored. Random: 0-500 Rupees.",
+      "Weighted Random (cheaper favored) and Random: 0-500 Rupees, 0-995 with Tycoon Wallet.",
       0, 0, kPriceLabels, UI_COUNT(kPriceLabels),
       // #1427, OoTMM's "MM Shop Prices" (priceMmShops), SoH's place for it: the
       // row after its shuffle, as SoH's Shops Prices follows Shop Shuffle. Read
@@ -552,8 +552,8 @@ const OptionUi kOptionUi[] = {
       COMBO_MM_LIVENESS_LIVE, "" },
     { RO_TINGLE_PRICES, COMBO_MM_GROUP_SHUFFLE_SHOPS, COMBO_MM_WIDGET_COMBO,
       "Tingle Prices",
-      "Sets what Tingle charges for a shuffled map, so it needs Shuffle Tingle Maps. Vanilla: his own prices. "
-      "Affordable: 10 Rupees. Weighted Random: 0-500 Rupees, cheaper favored. Random: 0-500 Rupees.",
+      "Sets Tingle's price for a shuffled map (needs Shuffle Tingle Maps). Vanilla: his prices. Affordable: 10 Rupees. "
+      "Weighted Random (cheaper favored) and Random: 0-500 Rupees, 0-995 with Tycoon Wallet.",
       0, 0, kPriceLabels, UI_COUNT(kPriceLabels),
       // #1427, OoTMM's "MM Tingle Prices" (priceMmTingle), the row after
       // Shuffle Tingle Maps. Generation-only for the Shop Prices row's reason.
@@ -678,6 +678,15 @@ const OptionUi kOptionUi[] = {
       "Shuffle Child's Wallet",
       "Adds the Child's Wallet to the item pool; Majora's Mask otherwise starts with it. No rupees can be carried "
       "until it is found. No effect under Vanilla logic.",
+      0, 0, nullptr, 0, COMBO_MM_LIVENESS_LIVE, "" },
+    // #1702 C4: 2Ship's Tycoon's Wallet row (upstream 6eda20817), labelled and told
+    // like SoH's Include Tycoon Wallet beside it in this menu. Frozen per file in
+    // randoSaveOptions and read from the half in play, so LIVE for paired and solo
+    // files. Directly after Shuffle Child's Wallet.
+    { RO_SHUFFLE_TYCOON_WALLET, COMBO_MM_GROUP_ADDITIONAL_ITEMS, COMBO_MM_WIDGET_CHECKBOX,
+      "Include Tycoon Wallet",
+      "Adds an extra Progressive Wallet to the pool and a new 999 capacity tier after the Giant's Wallet; random "
+      "prices can reach 995. In a paired file the tier is shared. No effect under Vanilla logic.",
       0, 0, nullptr, 0, COMBO_MM_LIVENESS_LIVE, "" },
     { RO_SHUFFLE_SKELETON_KEY, COMBO_MM_GROUP_ADDITIONAL_ITEMS, COMBO_MM_WIDGET_CHECKBOX,
       "Skeleton Key",

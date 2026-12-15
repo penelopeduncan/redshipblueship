@@ -3,6 +3,9 @@
 #include "ShopPrices.h"
 
 #include "2s2h/ShipUtils.h"
+#ifdef RSBS_SINGLE_EXECUTABLE
+#include "2s2h/Rando/Foreign.h" // #1702 C4: Rando::Foreign::IncludeTycoonWalletForWorld
+#endif
 
 #include <algorithm>
 
@@ -13,24 +16,27 @@ namespace ShopPrices {
 namespace {
 
 // OoTMM's randomPrice / randomPriceBeta range with colossalWallets off: a draw in
-// [0, kDrawSpan), times kDrawnPriceStep, so 0 to 500 Rupees (ShopPrices.h says
-// why the cap stays there although MM's shared tier 3 holds 999).
+// [0, kDrawSpan), times kDrawnPriceStep, so 0 to 500 Rupees.
 constexpr int32_t kDrawSpan = kMaxDrawnPrice / kDrawnPriceStep + 1;
 // betaApproxInt(random, alpha 2, beta 5, ...): the alpha-th lowest of
 // alpha + beta - 1 draws.
 constexpr int kWeightedDraws = 2 + 5 - 1;
 constexpr int kWeightedRank = 2 - 1;
+// #1702 C4: the same with colossalWallets on (price.ts randomPrice max 199,
+// randomPriceBeta beta 12), under MM's own Tycoon's Wallet: 0 to 995 Rupees.
+constexpr int32_t kDrawSpanTycoon = kMaxDrawnPriceTycoon / kDrawnPriceStep + 1;
+constexpr int kWeightedDrawsTycoon = 2 + 12 - 1;
 
-uint16_t RandomPrice() {
-    return (uint16_t)(Ship_Random(0, kDrawSpan) * kDrawnPriceStep);
+uint16_t RandomPrice(int32_t span) {
+    return (uint16_t)(Ship_Random(0, span) * kDrawnPriceStep);
 }
 
-uint16_t WeightedPrice() {
-    int32_t draws[kWeightedDraws];
-    for (int i = 0; i < kWeightedDraws; i++) {
-        draws[i] = Ship_Random(0, kDrawSpan);
+uint16_t WeightedPrice(int32_t span, int drawCount) {
+    int32_t draws[kWeightedDrawsTycoon];
+    for (int i = 0; i < drawCount; i++) {
+        draws[i] = Ship_Random(0, span);
     }
-    std::sort(draws, draws + kWeightedDraws);
+    std::sort(draws, draws + drawCount);
     return (uint16_t)(draws[kWeightedRank] * kDrawnPriceStep);
 }
 
@@ -91,13 +97,18 @@ const std::vector<Slot>& Slots() {
 // clang-format on
 
 uint16_t PriceForMode(uint32_t mode, uint16_t vanillaPrice) {
+    return PriceForMode(mode, vanillaPrice, false);
+}
+
+uint16_t PriceForMode(uint32_t mode, uint16_t vanillaPrice, bool tycoonWallet) {
+    const int32_t span = tycoonWallet ? kDrawSpanTycoon : kDrawSpan;
     switch (mode) {
         case RO_PRICES_AFFORDABLE:
             return kAffordablePrice;
         case RO_PRICES_WEIGHTED:
-            return WeightedPrice();
+            return WeightedPrice(span, tycoonWallet ? kWeightedDrawsTycoon : kWeightedDraws);
         case RO_PRICES_RANDOM:
-            return RandomPrice();
+            return RandomPrice(span);
         case RO_PRICES_VANILLA:
         default:
             return vanillaPrice;
@@ -107,6 +118,13 @@ uint16_t PriceForMode(uint32_t mode, uint16_t vanillaPrice) {
 void Assign(RandoSaveInfo& saveInfo, const std::vector<RandoCheckId>& checkPool) {
     const uint32_t shopMode = saveInfo.randoSaveOptions[RO_SHOP_PRICES];
     const uint32_t tingleMode = saveInfo.randoSaveOptions[RO_TINGLE_PRICES];
+#ifdef RSBS_SINGLE_EXECUTABLE
+    // #1702 C4: OoTMM's colossalWallets range under MM's own Tycoon's Wallet, chosen
+    // once for the pass; off, the draws are exactly the ones every world made before.
+    const bool tycoonWallet = Rando::Foreign::IncludeTycoonWalletForWorld(saveInfo.randoSaveOptions);
+#else
+    const bool tycoonWallet = false;
+#endif
     for (const Slot& slot : Slots()) {
         uint32_t mode = RO_PRICES_VANILLA;
         if (slot.kind == SlotKind::Shop) {
@@ -115,7 +133,7 @@ void Assign(RandoSaveInfo& saveInfo, const std::vector<RandoCheckId>& checkPool)
             mode = tingleMode;
         }
         // Drawn before the sold test, so every slot of a random mode draws.
-        const uint16_t modePrice = PriceForMode(mode, slot.vanillaPrice);
+        const uint16_t modePrice = PriceForMode(mode, slot.vanillaPrice, tycoonWallet);
         RandoSaveCheck& check = saveInfo.randoSaveChecks[slot.randoCheckId];
         const bool sold =
             check.skipped || std::find(checkPool.begin(), checkPool.end(), slot.randoCheckId) != checkPool.end();

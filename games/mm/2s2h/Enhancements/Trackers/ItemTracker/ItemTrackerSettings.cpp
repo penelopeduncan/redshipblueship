@@ -80,6 +80,13 @@ std::string GetItemTrackerItemName(TrackerItemType itemType, u32 itemId) {
             return "Shield (None)";
         } break;
         case TRACKER_ITEM_WALLET: {
+#ifdef RSBS_SINGLE_EXECUTABLE
+            // #1702 C4 (upstream 6eda20817): the tier, not the option, because
+            // Ocarina of Time's own Tycoon can raise the shared tier too.
+            if (CUR_UPG_VALUE(UPG_WALLET) >= 3) {
+                return Rando::StaticData::Items[RI_WALLET_TYCOON].name;
+            }
+#endif
             if (CUR_UPG_VALUE(UPG_WALLET) >= 2) {
                 return Rando::StaticData::Items[RI_WALLET_GIANT].name;
             }

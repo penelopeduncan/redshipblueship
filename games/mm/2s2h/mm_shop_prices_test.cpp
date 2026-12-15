@@ -173,6 +173,11 @@ constexpr int kExpectedCount = (int)(sizeof(kExpected) / sizeof(kExpected[0]));
 constexpr int32_t kDrawSpan = 101;
 constexpr uint16_t kStep = 5;
 constexpr uint16_t kMaxPrice = 500;
+// #1702 C4: OoTMM's colossalWallets range under MM's own Tycoon's Wallet: a draw in
+// [0, 200), times 5 (0-995); Weighted Random is randomPriceBeta(2, 12), 13 draws.
+constexpr int32_t kDrawSpanTycoon = 200;
+constexpr uint16_t kMaxPriceTycoon = 995;
+constexpr int kWeightedDrawsTycoon = 13;
 constexpr uint16_t kAffordablePrice = 10;
 // The draw that tells where a stream stands after a generation.
 constexpr int32_t kSentinelSpan = 0x7FFFFFFF;
@@ -309,10 +314,16 @@ int RunShopPrices() {
         failure = Fail(31, "the giant wallet holds %u Rupees, less than the %u a price can reach",
                        (unsigned)MM_gUpgradeCapacities[UPG_WALLET][2], (unsigned)kMaxPrice);
     }
-    for (int tier = 0; tier <= 2 && failure == 0; tier++) {
+    // #1702 C4: the Tycoon's Wallet (tier 3) holds the 995 a price can reach under it,
+    // and below it nothing above the Giant's 500 is affordable.
+    if (failure == 0 && MM_gUpgradeCapacities[UPG_WALLET][3] < kMaxPriceTycoon) {
+        failure = Fail(33, "the Tycoon's Wallet holds %u Rupees, less than the %u a price can reach under it",
+                       (unsigned)MM_gUpgradeCapacities[UPG_WALLET][3], (unsigned)kMaxPriceTycoon);
+    }
+    for (int tier = 0; tier <= 3 && failure == 0; tier++) {
         MM_Inventory_ChangeUpgrade(UPG_WALLET, (u32)tier);
         const uint16_t capacity = MM_gUpgradeCapacities[UPG_WALLET][tier];
-        for (uint16_t price = 0; price <= kMaxPrice && failure == 0; price += kStep) {
+        for (uint16_t price = 0; price <= kMaxPriceTycoon && failure == 0; price += kStep) {
             RANDO_SAVE_CHECKS[probe].price = price;
             const bool affordable = CAN_AFFORD(probe);
             if (affordable != (price <= capacity)) {
@@ -331,7 +342,7 @@ int RunShopPrices() {
 
     printf("[TEST] PASS: Shop Prices and Tingle Prices are OoTMM's four modes, Vanilla by default, drawn after their "
            "shuffles; %d checks are priced; logic asks for the wallet that holds each price up to %u\n",
-           kExpectedCount, (unsigned)kMaxPrice);
+           kExpectedCount, (unsigned)kMaxPriceTycoon);
     return 0;
 }
 
@@ -346,7 +357,8 @@ struct PoolRun {
 
 /** One pool generation over a fresh save info: every option at its default but
  *  the four named here, from a stream seeded with @p seed. */
-PoolRun GeneratePrices(uint64_t seed, bool shopsOn, bool tingleOn, uint32_t shopMode, uint32_t tingleMode) {
+PoolRun GeneratePrices(uint64_t seed, bool shopsOn, bool tingleOn, uint32_t shopMode, uint32_t tingleMode,
+                       bool tycoon = false) {
     auto info = std::make_unique<RandoSaveInfo>();
     memset(info.get(), 0, sizeof(RandoSaveInfo));
     for (auto& [randoOptionId, row] : Rando::StaticData::Options) {
@@ -357,6 +369,7 @@ PoolRun GeneratePrices(uint64_t seed, bool shopsOn, bool tingleOn, uint32_t shop
     info->randoSaveOptions[RO_SHUFFLE_TINGLE_SHOPS] = tingleOn ? RO_GENERIC_YES : RO_GENERIC_NO;
     info->randoSaveOptions[ShopOption()] = shopMode;
     info->randoSaveOptions[TingleOption()] = tingleMode;
+    info->randoSaveOptions[RO_SHUFFLE_TYCOON_WALLET] = tycoon ? RO_GENERIC_YES : RO_GENERIC_NO; // #1702 C4
     std::vector<RandoCheckId> checkPool;
     std::vector<RandoItemId> itemPool;
     Ship_Random_Seed(seed);
@@ -376,23 +389,26 @@ int32_t FreshSentinel(uint64_t seed) {
     return Ship_Random(0, kSentinelSpan);
 }
 
-/** OoTMM's formulas over one stream: randomPrice and randomPriceBeta(2, 5). */
-uint16_t OracleRandom() {
-    return (uint16_t)(Ship_Random(0, kDrawSpan) * kStep);
+/** OoTMM's formulas over one stream: randomPrice and randomPriceBeta(2, 5); under
+ *  @p tycoon (#1702 C4, colossalWallets) a span of 200 and randomPriceBeta(2, 12). */
+uint16_t OracleRandom(bool tycoon = false) {
+    return (uint16_t)(Ship_Random(0, tycoon ? kDrawSpanTycoon : kDrawSpan) * kStep);
 }
-uint16_t OracleWeighted() {
-    int32_t draws[6];
-    for (int i = 0; i < 6; i++) {
-        draws[i] = Ship_Random(0, kDrawSpan);
+uint16_t OracleWeighted(bool tycoon = false) {
+    int32_t draws[kWeightedDrawsTycoon];
+    const int count = tycoon ? kWeightedDrawsTycoon : 6;
+    for (int i = 0; i < count; i++) {
+        draws[i] = Ship_Random(0, tycoon ? kDrawSpanTycoon : kDrawSpan);
     }
-    std::sort(draws, draws + 6);
+    std::sort(draws, draws + count);
     return (uint16_t)(draws[1] * kStep);
 }
 
 /** The prices OoTMM's walk gives every shop and Tingle slot (merchants: 0, not
  *  drawn) under @p shopMode and @p tingleMode from @p seed, and where the stream
  *  ends. Only random modes may be passed. */
-PoolRun OraclePrices(uint64_t seed, uint32_t shopMode, uint32_t tingleMode, const std::vector<RandoCheckId>& ids) {
+PoolRun OraclePrices(uint64_t seed, uint32_t shopMode, uint32_t tingleMode, const std::vector<RandoCheckId>& ids,
+                     bool tycoon = false) {
     PoolRun run;
     run.prices.assign((size_t)RC_MAX, 0);
     Ship_Random_Seed(seed);
@@ -401,7 +417,7 @@ PoolRun OraclePrices(uint64_t seed, uint32_t shopMode, uint32_t tingleMode, cons
             continue;
         }
         const uint32_t mode = kExpected[i].kind == 'S' ? shopMode : tingleMode;
-        run.prices[(size_t)ids[(size_t)i]] = mode == kWeighted ? OracleWeighted() : OracleRandom();
+        run.prices[(size_t)ids[(size_t)i]] = mode == kWeighted ? OracleWeighted(tycoon) : OracleRandom(tycoon);
     }
     run.sentinel = Ship_Random(0, kSentinelSpan);
     return run;
@@ -517,6 +533,51 @@ int RunShopPricesPool() {
             if (mode == kWeighted && (mean < 100.0 || mean > 190.0)) {
                 return Fail(44, "Weighted Random: mean %.1f over %d prices; OoTMM's weighting favours low prices", mean,
                             samples);
+            }
+        }
+
+        // ---- (6) #1702 C4: the Tycoon's range ---------------------------------
+        // Under MM's own Tycoon's Wallet the walk is OoTMM's colossalWallets one (span
+        // 200, randomPriceBeta(2, 12)) over the same stream, and prices reach above the
+        // Giant's 500. Catches the option not read (the 101 span, every price within
+        // 500), the wrong span or draw count (the oracle differs), and a range past 995.
+        for (uint32_t mode : { kRandom, kWeighted }) {
+            const PoolRun got = GeneratePrices(kSeed, true, true, mode, mode, true);
+            const PoolRun want = OraclePrices(kSeed, mode, mode, ids, true);
+            for (int i = 0; i < kExpectedCount; i++) {
+                const size_t id = (size_t)ids[(size_t)i];
+                const uint16_t expected = kExpected[i].kind == 'M' ? kExpected[i].vanilla : want.prices[id];
+                if (got.prices[id] != expected) {
+                    return Fail(61, "Tycoon's Wallet, %s: %s costs %u, OoTMM's colossalWallets walk gives %u",
+                                kValueLabels[mode], kExpected[i].check, (unsigned)got.prices[id], (unsigned)expected);
+                }
+            }
+            if (got.sentinel != want.sentinel) {
+                return Fail(62, "Tycoon's Wallet, %s: the stream does not end where the table's walk ends",
+                            kValueLabels[mode]);
+            }
+        }
+        {
+            int aboveGiant = 0;
+            for (uint64_t seed = 1; seed <= 30; seed++) {
+                const PoolRun got = GeneratePrices(seed * 7919u, true, true, kRandom, kRandom, true);
+                for (int i = 0; i < kExpectedCount; i++) {
+                    const uint16_t price = got.prices[(size_t)ids[(size_t)i]];
+                    if (kExpected[i].kind == 'M') {
+                        continue;
+                    }
+                    if (price > kMaxPriceTycoon || price % kStep != 0) {
+                        return Fail(63, "Tycoon's Wallet, Random: %s costs %u, outside 0-%u in steps of %u",
+                                    kExpected[i].check, (unsigned)price, (unsigned)kMaxPriceTycoon, (unsigned)kStep);
+                    }
+                    aboveGiant += price > kMaxPrice ? 1 : 0;
+                }
+            }
+            if (aboveGiant == 0) {
+                return Fail(64,
+                            "Tycoon's Wallet, Random: no price over 30 seeds is above %u; the range is still the "
+                            "Giant's",
+                            (unsigned)kMaxPrice);
             }
         }
 

@@ -2402,6 +2402,17 @@ extern "C" uint16_t MM_ComboLogic_StartingHealth(void) {
     return (uint16_t)(RANDO_SAVE_OPTIONS[RO_STARTING_HEALTH] * 0x10);
 }
 
+/**
+ * #1702 C4: 1 when MM's FROZEN profile pools its own Tycoon's Wallet
+ * (Rando::Foreign::IncludeTycoonWalletForWorld over the save's resolved options),
+ * else 0. The compose guard's MM half (Combo_KeepWalletTierFor,
+ * combo_single_bag.c). Like MM_ComboLogic_StartingHealth, call it after the
+ * profile is resolved into the save.
+ */
+extern "C" int MM_ComboLogic_IncludesTycoonWallet(void) {
+    return Rando::Foreign::IncludeTycoonWalletForWorld(RANDO_SAVE_OPTIONS) ? 1 : 0;
+}
+
 // ============================================================================
 // THE POOL EXPORT (#645 increment 3, lane K9): MM's half of bag composition
 // ============================================================================
@@ -2883,6 +2894,7 @@ uint8_t MMFillClassSharedKind(RandoItemId ri) {
         case RI_PROGRESSIVE_WALLET:
         case RI_WALLET_ADULT:
         case RI_WALLET_GIANT:
+        case RI_WALLET_TYCOON: // #1702 C4: the third step under MM's own Tycoon's Wallet
             return RSBS_SHARED_RES_WALLET_TIER;
         case RI_PROGRESSIVE_MAGIC:
             return RSBS_SHARED_RES_MAGIC_LEVEL;

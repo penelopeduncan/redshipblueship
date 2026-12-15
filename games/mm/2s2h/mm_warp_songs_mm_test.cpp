@@ -78,12 +78,14 @@ constexpr RandoItemId kSongs[6] = { RI_SONG_MINUET,  RI_SONG_BOLERO,   RI_SONG_S
  *  id before them), 7 RI_MAX_TRAP, 8 RI_MAX, 9 RI_WOODFALL_STRAY_FAIRY,
  *  10 RI_SONG_SOARING, 11 RI_JUNK, 12 RI_MASK_GERUDO, 13 RI_DEKU_STICK_BAG and
  *  14 RI_DEKU_NUT_BAG (#1652 A2's two logic-only stand-ins, after RI_MAX_TRAP),
- *  15 RI_WALLET_CHILD (#1702 C3, after them); -1 past the table. */
+ *  15 RI_WALLET_CHILD (#1702 C3, after them), 16 RI_WALLET_TYCOON (#1702 C4, after
+ *  it); -1 past the table. */
 extern "C" int MM_WarpSongsTest_Id(int which) {
     static const int kIds[] = { RI_SONG_MINUET,   RI_SONG_BOLERO,          RI_SONG_SERENADE, RI_SONG_REQUIEM,
                                 RI_SONG_NOCTURNE, RI_SONG_PRELUDE,         RI_MASK_SPOOKY,   RI_MAX_TRAP,
                                 RI_MAX,           RI_WOODFALL_STRAY_FAIRY, RI_SONG_SOARING,  RI_JUNK,
-                                RI_MASK_GERUDO,   RI_DEKU_STICK_BAG,       RI_DEKU_NUT_BAG,  RI_WALLET_CHILD };
+                                RI_MASK_GERUDO,   RI_DEKU_STICK_BAG,       RI_DEKU_NUT_BAG,  RI_WALLET_CHILD,
+                                RI_WALLET_TYCOON };
     return (which >= 0 && which < (int)(sizeof(kIds) / sizeof(kIds[0]))) ? kIds[which] : -1;
 }
 

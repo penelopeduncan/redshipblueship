@@ -2982,6 +2982,12 @@ typedef enum {
     // so the pair's wallet tier stays a pure capacity step. Appended so every
     // saved id keeps its value.
     RI_WALLET_CHILD,
+    // RedShipBlueShip #1702 stage C4: Majora's Mask's own Tycoon's Wallet (2Ship's
+    // name), the third step of its Progressive Wallet under RO_SHUFFLE_TYCOON_WALLET
+    // (999 Rupees; the wallet tier is shared). Never a pool row: the pool carries one
+    // more RI_PROGRESSIVE_WALLET, and ConvertItem resolves it here. Appended so every
+    // saved id keeps its value.
+    RI_WALLET_TYCOON,
 #endif
     RI_MAX,
 } RandoItemId;
@@ -3437,6 +3443,11 @@ typedef enum {
     // option (3091256aa, upstream PR 1699). The identity strings fold it only
     // when it is on (off, 0, is the default).
     RO_HINTS_TRANSFORMATIONS,
+    // Appended for the same reason (#1702 stage C4): 2Ship's Tycoon's Wallet
+    // option (upstream 6eda20817), a yes/no (RO_GENERIC_*) adding a Progressive
+    // Wallet whose third step holds 999 here (the shared tier), not upstream's 5000.
+    // The identity strings fold it only when it is on (off, 0, is the default).
+    RO_SHUFFLE_TYCOON_WALLET,
     RO_MAX,
 } RandoOptionId;
 

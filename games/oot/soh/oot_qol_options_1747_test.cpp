@@ -7,7 +7,7 @@
  * src/common/test_runner.cpp.
  *
  * WHAT IT DRIVES. For each of the five new registrars
- * (Graphics/DisableLinkSpinWithGoronPot.cpp, DisableHeatHaze.cpp,
+ * (Graphics/DisableLinkSpinWithGoronPot.cpp, Graphics/DisableHeatHaze.cpp,
  * Graphics/SariaGestureFriendsForever.cpp, DropThrowOnlyActors.cpp,
  * TimeSavers/ImprovedRoll.cpp): find it in ShipInit's map by its registration
  * site under "*" and under each of its keys (so a registrar the linker dropped,

@@ -8,6 +8,9 @@
 #include "2s2h/BenGui/Notification.h"
 #include "2s2h/Rando/Spoiler/Spoiler.h"
 #include "2s2h/ShipUtils.h"
+#ifdef RSBS_SINGLE_EXECUTABLE
+#include "2s2h/Rando/Foreign.h" // #1702 C4: Rando::Foreign::IncludeTycoonWalletForWorld
+#endif
 
 #include "interface/icon_item_dungeon_static/icon_item_dungeon_static.h"
 #include "archives/icon_item_24_static/icon_item_24_static_yar.h"
@@ -59,7 +62,9 @@ constexpr u8 REG_PAGES_MAX = REG_PAGES;
 constexpr u8 REG_GROUPS_MAX = REG_GROUPS - 1;
 const char* MAGIC_LEVEL_NAMES[3] = { "No Magic", "Single Magic", "Double Magic" };
 constexpr int8_t MAGIC_LEVEL_MAX = 2;
-const char* WALLET_LEVEL_NAMES[3] = { "Child Wallet", "Adult Wallet", "Giant Wallet" };
+// #1702 C4 (upstream 6eda20817): a fourth name, so a tier-3 file (either game's
+// Tycoon's Wallet; the tier is shared) is not read out of bounds.
+const char* WALLET_LEVEL_NAMES[4] = { "Child Wallet", "Adult Wallet", "Giant Wallet", "Tycoon Wallet" };
 constexpr u8 WALLET_LEVEL_MAX = 2;
 ImVec4 colorTint;
 const char* songTooltip;
@@ -477,8 +482,19 @@ void DrawGeneralTab() {
 
     // Card 3: Currency
     UIWidgets::BeginCard("currencyCard");
+#ifdef RSBS_SINGLE_EXECUTABLE
+    // #1702 C4: the shared tier reaches 3 through either game's Tycoon's Wallet, so
+    // the slider always reaches it; Max Rupees never lowers the tier and raises it
+    // to the Tycoon's only under MM's own option.
+    static const u8 walletLevelMax = (u8)(WALLET_LEVEL_MAX + 1);
+    const u8 maxRupeesTier = (u8)MAX((u32)CUR_UPG_VALUE(UPG_WALLET),
+                                     Rando::Foreign::IncludeTycoonWalletForWorld(RANDO_SAVE_OPTIONS) ? 3u : 2u);
+#else
+    static const u8 walletLevelMax = WALLET_LEVEL_MAX;
+    const u8 maxRupeesTier = 2;
+#endif
     if (UIWidgets::Button("Max Rupees", { .size = UIWidgets::Sizes::Inline, .color = UIWidgets::Colors::Green })) {
-        MM_Inventory_ChangeUpgrade(UPG_WALLET, 2);
+        MM_Inventory_ChangeUpgrade(UPG_WALLET, maxRupeesTier);
         gSaveContext.save.saveInfo.playerData.rupees = CUR_CAPACITY(UPG_WALLET);
     }
     ImGui::SameLine();
@@ -489,7 +505,7 @@ void DrawGeneralTab() {
     }
     UIWidgets::PushStyleSlider(UIWidgets::Colors::Green);
     u8 currentWalletLevel = CUR_UPG_VALUE(UPG_WALLET);
-    if (ImGui::SliderScalar("##walletLevelSlider", ImGuiDataType_U8, &currentWalletLevel, &U8_ZERO, &WALLET_LEVEL_MAX,
+    if (ImGui::SliderScalar("##walletLevelSlider", ImGuiDataType_U8, &currentWalletLevel, &U8_ZERO, &walletLevelMax,
                             WALLET_LEVEL_NAMES[currentWalletLevel])) {
         MM_Inventory_ChangeUpgrade(UPG_WALLET, currentWalletLevel);
         gSaveContext.save.saveInfo.playerData.rupees =
