@@ -3460,7 +3460,7 @@ if(BUILD_TESTING)
     # defaults and an early win condition, two fixed seeds each) with fill.cpp's
     # paring probe armed: with every advancement item the pared playthrough does
     # not list hidden, each seed is still beatable. RSBS_PARING_SEEDS replaces the
-    # seeds for a sweep. Tier `rando` because it reads fills; four generations, so a
+    # seeds for a sweep. Tier `rando` because it reads fills; eight generations, so a
     # longer timeout than the row above. games/oot/soh/oot_upstream_generation_1736_test.cpp.
     redship_add_test(NAME OoTPlaythroughParing COMMAND redship --test oot-playthrough-paring
         LABEL rando
