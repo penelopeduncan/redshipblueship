@@ -124,12 +124,23 @@ void GsGanonHookLeg() {
     decltype(GsBossHooks::functionsForID) forId;
     decltype(GsBossHooks::functionsForPtr) forPtr;
     decltype(GsBossHooks::functionsForFilter) filters;
+    decltype(GsBossQueue::hooks) queue;
     decltype(GsBossQueue::hooksForID) queueForId;
-    functions.swap(GsBossHooks::functions);
-    forId.swap(GsBossHooks::functionsForID);
-    forPtr.swap(GsBossHooks::functionsForPtr);
-    filters.swap(GsBossHooks::functionsForFilter);
-    queueForId.swap(GsBossQueue::hooksForID);
+    decltype(GsBossQueue::hooksForPtr) queueForPtr;
+    decltype(GsBossQueue::hooksForFilter) queueForFilter;
+    // Every unregister queue is set aside too: the dispatch below drains each queue it reaches, and a live queue
+    // would lose its pending removals against the empty set-aside registry.
+    const auto swapAll = [&]() {
+        functions.swap(GsBossHooks::functions);
+        forId.swap(GsBossHooks::functionsForID);
+        forPtr.swap(GsBossHooks::functionsForPtr);
+        filters.swap(GsBossHooks::functionsForFilter);
+        queue.swap(GsBossQueue::hooks);
+        queueForId.swap(GsBossQueue::hooksForID);
+        queueForPtr.swap(GsBossQueue::hooksForPtr);
+        queueForFilter.swap(GsBossQueue::hooksForFilter);
+    };
+    swapAll();
 
     Expect(GsRunBossDefeatRegistrar() == 1, "leg 6: BossDefeatTimestamps.cpp's registrar is not in ShipInit's list");
     const auto ganon = GsBossHooks::functionsForID.find(ACTOR_BOSS_GANON2);
@@ -153,20 +164,28 @@ void GsGanonHookLeg() {
         Expect(gSaveContext.ship.stats.gameComplete, "leg 6: unpaired, Ganon's defeat did not complete the game");
     }
 
-    // Merge back: the hooks made here join the set-aside registry, the ids queued here join its queue.
+    // Merge back: the hooks made here join the set-aside registry, the ids queued here join its queues.
+    for (auto& hook : GsBossHooks::functions) {
+        functions[hook.first] = std::move(hook.second);
+    }
     for (auto& bucket : GsBossHooks::functionsForID) {
         for (auto& hook : bucket.second) {
             forId[bucket.first][hook.first] = std::move(hook.second);
         }
     }
+    for (const HOOK_ID id : GsBossQueue::hooks) {
+        queue.push_back(id);
+    }
     for (const HOOK_ID id : GsBossQueue::hooksForID) {
         queueForId.push_back(id);
     }
-    functions.swap(GsBossHooks::functions);
-    forId.swap(GsBossHooks::functionsForID);
-    forPtr.swap(GsBossHooks::functionsForPtr);
-    filters.swap(GsBossHooks::functionsForFilter);
-    queueForId.swap(GsBossQueue::hooksForID);
+    for (const HOOK_ID id : GsBossQueue::hooksForPtr) {
+        queueForPtr.push_back(id);
+    }
+    for (const HOOK_ID id : GsBossQueue::hooksForFilter) {
+        queueForFilter.push_back(id);
+    }
+    swapAll();
 }
 
 } // namespace

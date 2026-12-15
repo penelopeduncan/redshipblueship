@@ -709,7 +709,9 @@ namespace {
  * set-aside registry and the ids it queued for removal join the set-aside queues: the state an in-place re-run of the
  * same registrars leaves, so the COND_* statics name live hooks afterwards and the replaced ones go at their next
  * dispatch. The scope's registrars use only the general and ID buckets; the pointer and filter buckets are put back
- * as they were.
+ * as they were. All four unregister queues are set aside too: a dispatch inside the scope drains every queue it
+ * reaches (ExecuteHooksForFilter clears hooksForFilter), so a live queue would lose its pending removals against the
+ * empty set-aside buckets and the hooks they name would come back live.
  */
 template <typename H> struct UsfHooksAside {
     using Hooks = GameInteractor::RegisteredGameHooks<H>;
@@ -720,6 +722,8 @@ template <typename H> struct UsfHooksAside {
     decltype(Hooks::functionsForFilter) filters;
     decltype(Queue::hooks) queue;
     decltype(Queue::hooksForID) queueForId;
+    decltype(Queue::hooksForPtr) queueForPtr;
+    decltype(Queue::hooksForFilter) queueForFilter;
     UsfHooksAside() {
         Swap();
     }
@@ -738,6 +742,12 @@ template <typename H> struct UsfHooksAside {
         for (const HOOK_ID id : Queue::hooksForID) {
             queueForId.push_back(id);
         }
+        for (const HOOK_ID id : Queue::hooksForPtr) {
+            queueForPtr.push_back(id);
+        }
+        for (const HOOK_ID id : Queue::hooksForFilter) {
+            queueForFilter.push_back(id);
+        }
         Swap();
     }
     void Swap() {
@@ -747,6 +757,8 @@ template <typename H> struct UsfHooksAside {
         filters.swap(Hooks::functionsForFilter);
         queue.swap(Queue::hooks);
         queueForId.swap(Queue::hooksForID);
+        queueForPtr.swap(Queue::hooksForPtr);
+        queueForFilter.swap(Queue::hooksForFilter);
     }
 };
 
