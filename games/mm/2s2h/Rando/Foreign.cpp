@@ -123,8 +123,8 @@ std::string PairedInputSeedString() {
  *  drops (#1410), butterflies (#1407), the #1403 pool/song rows, Hookshot
  *  Anywhere (#1574, RO_HOOKSHOT_ANYWHERE_OFF), Shuffle Ocarina (#1671,
  *  RO_GENERIC_NO), the Song of Soaring and Bank Reward hints (#1754,
- *  RO_GENERIC_OFF) and Shuffle Child's Wallet (#1702 C3, RO_GENERIC_OFF) at 0,
- *  theirs. */
+ *  RO_GENERIC_OFF), Shuffle Child's Wallet (#1702 C3, RO_GENERIC_OFF), and
+ *  Transformation Mask hints (#1754, RO_GENERIC_OFF) at 0, theirs. */
 static bool IsAppendedOption(RandoOptionId randoOptionId) {
     return randoOptionId == RO_SHUFFLE_TREE_DROPS || randoOptionId == RO_SHOP_PRICES ||
            randoOptionId == RO_TINGLE_PRICES || randoOptionId == RO_PLACEMENT_BOSS_KEYS ||
@@ -137,7 +137,7 @@ static bool IsAppendedOption(RandoOptionId randoOptionId) {
            randoOptionId == RO_SHUFFLE_SONG_SUN || randoOptionId == RO_SHUFFLE_SONG_SARIA ||
            randoOptionId == RO_HOOKSHOT_ANYWHERE || randoOptionId == RO_SHUFFLE_OCARINA ||
            randoOptionId == RO_HINTS_SONG_OF_SOARING || randoOptionId == RO_HINTS_BANK_SIGN ||
-           randoOptionId == RO_SHUFFLE_CHILD_WALLET;
+           randoOptionId == RO_SHUFFLE_CHILD_WALLET || randoOptionId == RO_HINTS_TRANSFORMATIONS;
 }
 
 /** #1403/#1548: whether 0 in an appended option's persisted slot means "not yet
