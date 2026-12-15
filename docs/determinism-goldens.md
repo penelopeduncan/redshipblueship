@@ -1296,6 +1296,35 @@ to be beatable.
 The residual: the new option raises `RSK_MAX`, which every save records, so a
 build from before this change refuses a file that this build has written.
 
+2026-12-15: logic corrections, the Thieves' Hideout as a hint area and Hint
+Clarity for item hints (issues #1749 and #1746), still version 8, in the same
+unreleased window. Ship of Harkinian `efc4086c6` (upstream PR 6445) moves three
+region rules under Visible Collision (the Fire Temple Master Quest box cage, the
+Shadow Temple Master Quest Gold Skulltula after the wind, and the Stone Umbrella's
+way back to the lower huge pit); its crate hunks are inert here. `490e13616`
+(upstream PR 7051) stops an Ice Trap Percent of 0 drawing a roll per junk slot, so
+every world with junk room draws differently from that point of the fill on: the
+default settings move. `5a8c6d036` (upstream PR 7025) gives the Thieves' Hideout
+its own hint area (`RA_THIEVES_HIDEOUT`, `COMBO_AREA_OOT_THIEVES_HIDEOUT` = 36,
+layout revision 8, no byte moved), so hints naming its checks name it. `ca38dba19`
+(upstream PR 6477) names an item hint, a merchant's offer and a Skulltula house
+reward by the item's hint text, which Hint Clarity governs; the default (Clear)
+changes the text only, never a draw. `719bb87ed`, `1a46d2ec9` and `69ef35d25` are
+text.
+
+A world a released generator (7 or earlier) stamped keeps its Gerudo's Fortress
+and every item text it had: `Combo_ResidentWorldIsW8DefaultText` gates the
+combo-level area map and the item texts on the resident world's stamp.
+
+<which golden files were regenerated, and which fields of each moved>
+<which hand pins moved: RandoStaticHintOrder's kStaticHintTextDigest, ComboSingleBag's leg G, GoldenSeedsRoundBudget, CreationHeavyProfileBudget>
+<which seeds, if any, were re-chosen>
+
+The residual: a world made by an earlier build of generator 8 has the same
+identity as the one this build makes from the same seed, and can differ from it.
+A file this build writes may hold area 36, which a build from before this change
+does not know.
+
 ## Comparing two binaries by hand: never read a file a bare `--test` did not write
 
 The golden rows answer one question: does *this* binary still produce the pinned
