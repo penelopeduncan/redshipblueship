@@ -313,12 +313,16 @@ int Rf1749AmmoAfterFrame(Rf1749Stage& s, Rando::Context& world, u8 bagOption, u8
     INV_CONTENT(ITEM_BOMBCHU) = ITEM_BOMBCHU;
     AMMO(ITEM_BOMBCHU) = 5;
     world.GetOption(RSK_BOMBCHU_BAG).Set(bagOption);
-    world.GetLogic()->GetSaveContext()->ship.quest.data.randomizer.bombchuUpgradeLevel = bagLevel;
+    gSaveContext.ship.quest.data.randomizer.bombchuUpgradeLevel = bagLevel;
     OnGameFrameUpdateInfiniteAmmo();
     return AMMO(ITEM_BOMBCHU);
 }
 
 void Rf1749AmmoLegs(Rf1749Stage& s, Rando::Context& world) {
+    // The logic reads the live save, as after a file load (SaveManager.cpp). A fresh Logic has no save of its own, and
+    // the one GetSaveContext would make asks OTRGlobals::Instance, which a ROM-free row does not have.
+    SaveContext* const prevLogicSave = world.GetLogic()->mSaveContext;
+    world.GetLogic()->SetSaveContext(&gSaveContext);
     const int level1 = Rf1749AmmoAfterFrame(s, world, RO_BOMBCHU_BAG_PROGRESSIVE, 1);
     RF1749_CHECK(level1 == 20, "(b) progressive bag level 1: Infinite Ammo set %d bombchus, want 20", level1);
     const int level2 = Rf1749AmmoAfterFrame(s, world, RO_BOMBCHU_BAG_PROGRESSIVE, 2);
@@ -328,6 +332,7 @@ void Rf1749AmmoLegs(Rf1749Stage& s, Rando::Context& world) {
                  "(b) control, single bag: Infinite Ammo set %d bombchus, want 50 (the frame did not "
                  "reach the write, so the progressive legs prove nothing)",
                  single);
+    world.GetLogic()->SetSaveContext(prevLogicSave);
     printf("[TEST] oot-runtime-fixes-1749: (b) bombchus %d / %d / %d\n", level1, level2, single);
 }
 
@@ -725,12 +730,10 @@ extern "C" int OoT_RuntimeFixes1749_RunHeadless(const char* sourceDir) {
     const bool hadWorld = Rando::Context::GetInstance() != nullptr;
     std::shared_ptr<Rando::Context> world = Rando::Context::CreateInstance();
     u8 prevBagOption = 0;
-    u8 prevBagLevel = 0;
     if (world == nullptr) {
         Rf1749Fail("(b) could not create a Rando::Context");
     } else {
         prevBagOption = world->GetOption(RSK_BOMBCHU_BAG).Get();
-        prevBagLevel = world->GetLogic()->GetSaveContext()->ship.quest.data.randomizer.bombchuUpgradeLevel;
         Rf1749AmmoLegs(stage, *world);
     }
 
@@ -760,7 +763,6 @@ extern "C" int OoT_RuntimeFixes1749_RunHeadless(const char* sourceDir) {
     OoT_Tts_TestRestoreBanks();
     if (world != nullptr) {
         world->GetOption(RSK_BOMBCHU_BAG).Set(prevBagOption);
-        world->GetLogic()->GetSaveContext()->ship.quest.data.randomizer.bombchuUpgradeLevel = prevBagLevel;
         if (!hadWorld) {
             // Context and its Logic hold each other by shared_ptr; cut the back
             // edge first (oot_deku_theater_prize_test.cpp).
