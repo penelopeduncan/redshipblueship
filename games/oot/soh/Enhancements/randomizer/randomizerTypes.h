@@ -7921,6 +7921,10 @@ typedef enum {
     // RSK_SHUFFLE_MASTER_SWORD), appended after RSK_MASKS_AS_ADULT (286): a world saved before
     // it reads the missing entry as 0, Off, today's behaviour.
     RSK_SWORDLESS_EPONA_ITEMS,
+    // [RSBS] SoH 92a1d260d's Link's Pocket Reward Type (upstream PR 6213 sits it after
+    // RSK_LINKS_POCKET), appended after RSK_SWORDLESS_EPONA_ITEMS (287): a world saved before
+    // it reads the missing entry as 0, Dungeon Reward, today's behaviour.
+    RSK_LINKS_POCKET_REWARD,
     RSK_MAX
 } RandomizerSettingKey;
 
@@ -8358,6 +8362,13 @@ typedef enum {
     RO_LINKS_POCKET_ANYTHING,
     RO_LINKS_POCKET_NOTHING,
 } RandoOptionLinksPocket;
+
+// Link's Pocket Dungeon Reward Settings (dungeon reward, stone, medallion), SoH 92a1d260d
+typedef enum {
+    RO_LINKS_POCKET_REWARD,
+    RO_LINKS_POCKET_STONE,
+    RO_LINKS_POCKET_MEDALLION,
+} RandoOptionLinksPocketReward;
 
 // Logic (glitchless/no logic)
 typedef enum {

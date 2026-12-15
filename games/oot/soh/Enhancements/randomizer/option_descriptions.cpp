@@ -272,6 +272,14 @@ void Settings::CreateOptionDescriptions() {
         "\n"
         "When disabled, the B button is forced to the bow and the C buttons are disabled while swordless "
         "on Epona, blocking the glitch.";
+    // [RSBS] SoH 92a1d260d's Link's Pocket Reward Type (upstream PR 6213 shipped no description; this is
+    // upstream develop's later en_US text, limited to the three values this option has).
+    mOptionDescriptions[RSK_LINKS_POCKET_REWARD] =
+        "Dungeon Reward - Link starts with a random Spiritual Stone or Medallion.\n"
+        "\n"
+        "Stone - Link starts with a random Spiritual Stone.\n"
+        "\n"
+        "Medallion - Link starts with a random Medallion.";
     mOptionDescriptions[RSK_SHUFFLE_CHILD_WALLET] = "Enabling this shuffles the Child's Wallet into the item pool.\n"
                                                     "\n"
                                                     "You will not be able to carry any rupees until you find a wallet.";

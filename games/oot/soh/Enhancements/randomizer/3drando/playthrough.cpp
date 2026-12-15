@@ -616,6 +616,13 @@ static std::string FoldSettingsString(const std::shared_ptr<Rando::Context>& ctx
                         if (option->GetKey() == RSK_SWORDLESS_EPONA_ITEMS) {
                             continue;
                         }
+                        // [RSBS] SoH 92a1d260d's Link's Pocket Reward Type at its default (Dungeon Reward) is
+                        // the draw that existed before it (RandomizeDungeonRewards), so it folds nothing and a
+                        // world keeps its fingerprint; Stone or Medallion folds.
+                        if (option->GetKey() == RSK_LINKS_POCKET_REWARD &&
+                            ctx->GetOption(RSK_LINKS_POCKET_REWARD).Is(RO_LINKS_POCKET_REWARD)) {
+                            continue;
+                        }
 #endif
                         settingsStr += option->GetOptionText(ctx->GetOption(option->GetKey()).Get());
                     }

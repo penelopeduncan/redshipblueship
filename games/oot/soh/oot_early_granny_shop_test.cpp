@@ -263,6 +263,11 @@ int CountFoldLines(Rando::Context& world, bool grannyFolds) {
                 if (option->GetKey() == RSK_SWORDLESS_EPONA_ITEMS) {
                     continue;
                 }
+                // SoH 92a1d260d: Link's Pocket Reward Type folds nothing at its default.
+                if (option->GetKey() == RSK_LINKS_POCKET_REWARD &&
+                    world.GetOption(RSK_LINKS_POCKET_REWARD).Is(RO_LINKS_POCKET_REWARD)) {
+                    continue;
+                }
             }
             lines++;
         }

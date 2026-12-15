@@ -19,6 +19,8 @@ class Settings {
      * @brief Hides or Unhides the price UI of Shopsanity based on settings.
      */
     void HandleShopsanityPriceUI();
+    // [RSBS] SoH 92a1d260d: Link's Pocket Reward Type's shown/enabled state, one rule for both callbacks.
+    void HandleLinksPocketRewardUI();
 
     /**
      * @brief Hides or Unhides the UI of Mixed Entrance Pools
