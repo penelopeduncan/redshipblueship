@@ -916,6 +916,13 @@ static void PareDownPlaythrough(const std::vector<RandomizerCheck>& lateLocation
 // reached only after the win condition could stand in for a pared one). It works
 // out the hidden set on its own, without the late-location list PareDownPlaythrough
 // uses, and puts every item back. It draws no random number.
+// One exemption: a shop item the unpared playthrough left out because a buy item of
+// the same logic value was already listed (AddToPlaythrough lists each buy item
+// once) stays placed. Paring tests a listed buy item with every copy of its logic
+// value ignored, but a later non-shop item is tested with that unlisted copy still
+// placed, so upstream's paring may lean on it; that is upstream's buy-item grouping,
+// not the post-win-condition stand-in upstream PR 7275 fixes, and hiding it would
+// fail a seed whose paring matches upstream.
 static bool sRsbsParingProbeArmed = false;
 static int sRsbsParingProbeRuns = 0;
 static int sRsbsParingProbeBeatable = -1;
@@ -937,9 +944,14 @@ static void RsbsProbePairedDownPlaythrough(const std::vector<std::vector<Randomi
             keptCount++;
         }
     }
+    std::vector<LogicVal> listedBuyVals;
     for (const auto& sphere : unpared) {
         for (RandomizerCheck rc : sphere) {
             inUnpared.set(rc);
+            const Rando::Item& listed = ctx->GetItemLocation(rc)->GetPlacedItem();
+            if (listed.GetItemType() == ITEMTYPE_SHOP) {
+                listedBuyVals.push_back(listed.GetLogicVal());
+            }
         }
     }
     std::vector<RandomizerCheck> hidden;
@@ -948,6 +960,11 @@ static void RsbsProbePairedDownPlaythrough(const std::vector<std::vector<Randomi
         Rando::ItemLocation* il = ctx->GetItemLocation(rc);
         if (kept[rc] || il->GetPlacedRandomizerGet() == RG_NONE || !il->GetPlacedItem().IsAdvancement()) {
             continue;
+        }
+        if (!inUnpared[rc] && il->GetPlacedItem().GetItemType() == ITEMTYPE_SHOP &&
+            std::find(listedBuyVals.begin(), listedBuyVals.end(), il->GetPlacedItem().GetLogicVal()) !=
+                listedBuyVals.end()) {
+            continue; // an unlisted copy of a listed buy item (see above)
         }
         if (inUnpared[rc]) {
             hiddenUnpared++;

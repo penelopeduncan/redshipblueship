@@ -151,7 +151,10 @@ extern "C" int OoT_ForeignItem_Give(uint16_t rgId) {
     // #1736: under a Bombchu Bag a Bombchus pack is junk (upstream PR 6949) and,
     // before the bag, a blue rupee, OoT's own chest rule (CANT_OBTAIN_NEED_UPGRADE,
     // randomizer.cpp); OoT_Item_Give would grant the Bombchu slot with no bag. The
-    // shared bag's gate above answers first in a file that shares it.
+    // shared bag's gate above answers first in a file that shares it. A world made
+    // with this change never crosses such a pack (the export marks it FILLER and it
+    // stays in OoT), so what reaches this line is a netplay SOURCED grant or the
+    // crossing of a file made before it (OoT_AwardSharedItem, GameExports_SingleExe.cpp).
     if (BombchuRefillIsJunk((RandomizerGet)rgId) && INV_CONTENT(ITEM_BOMBCHU) == ITEM_NONE) {
         GiveLinkRupees(5);
         fprintf(stderr, "[OoT] foreign give: RG id=%u before OoT's Bombchu Bag, given as a blue rupee (#1736)\n",

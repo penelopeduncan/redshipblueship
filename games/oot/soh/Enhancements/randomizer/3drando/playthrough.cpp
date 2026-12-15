@@ -655,11 +655,9 @@ static std::string FoldSettingsString(const std::shared_ptr<Rando::Context>& ctx
 // context and options, or -1 with no context. The record of the last
 // generation's fold (OoT_Rando_LastSettingsFold) is put back afterwards. Read only
 // by the oot-early-granny-shop row (games/oot/soh/oot_early_granny_shop_test.cpp).
-extern "C" int OoT_Rando_TestFoldLines(void) {
-    const auto ctx = Rando::Context::GetInstance();
-    if (ctx == nullptr) {
-        return -1;
-    }
+// [RSBS #1736] The fold itself, run with every record put back; *outText gets the
+// folded text. Shared by the two bridges below.
+static int RsbsTestFoldRestoringRecord(const std::shared_ptr<Rando::Context>& ctx, std::string* outText) {
     const uint32_t savedTotal = sRsbsFoldTotalLines;
     uint32_t savedExclude[kRsbsFoldExcludeGroups];
     for (int i = 0; i < kRsbsFoldExcludeGroups; i++) {
@@ -681,7 +679,7 @@ extern "C" int OoT_Rando_TestFoldLines(void) {
     const uint32_t savedIciclesSkipped = sRsbsFoldIciclesSkipped;
     const uint32_t savedRedIceLines = sRsbsFoldRedIceLines;
     const uint32_t savedRedIceSkipped = sRsbsFoldRedIceSkipped;
-    FoldSettingsString(ctx);
+    *outText = FoldSettingsString(ctx);
     const int lines = (int)sRsbsFoldTotalLines;
     sRsbsFoldTotalLines = savedTotal;
     sRsbsFoldChestGameLines = savedChestGameLines;
@@ -704,6 +702,36 @@ extern "C" int OoT_Rando_TestFoldLines(void) {
         sRsbsFoldExcludeLines[i] = savedExclude[i];
     }
     return lines;
+}
+
+extern "C" int OoT_Rando_TestFoldLines(void) {
+    const auto ctx = Rando::Context::GetInstance();
+    if (ctx == nullptr) {
+        return -1;
+    }
+    std::string text;
+    return RsbsTestFoldRestoringRecord(ctx, &text);
+}
+
+// [RSBS #1736] The folded TEXT's length, with its 32-bit FNV-1a digest in *outDigest,
+// or -1 with no context. A line count cannot tell an option folded at both values
+// from one never folded; the text can (its "Off" and "On" differ). Read only by the
+// oot-swordless-epona-items row (games/oot/soh/oot_upstream_generation_1736_test.cpp).
+extern "C" int OoT_Rando_TestFoldDigest(uint32_t* outDigest) {
+    const auto ctx = Rando::Context::GetInstance();
+    if (ctx == nullptr) {
+        return -1;
+    }
+    std::string text;
+    (void)RsbsTestFoldRestoringRecord(ctx, &text);
+    uint32_t digest = 2166136261u;
+    for (const char c : text) {
+        digest = (digest ^ (uint32_t)(uint8_t)c) * 16777619u;
+    }
+    if (outDigest != nullptr) {
+        *outDigest = digest;
+    }
+    return (int)text.size();
 }
 #endif
 

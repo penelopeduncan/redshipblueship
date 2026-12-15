@@ -51,6 +51,7 @@ extern "C" int OoT_ForeignItem_Give(uint16_t rgId);
 extern "C" int OoT_ComboLogic_SongCheckJunkRow(uint16_t id);
 extern "C" int OoT_Rando_TestTempB(int which, int should);
 extern "C" int OoT_Rando_TestFoldLines(void);
+extern "C" int OoT_Rando_TestFoldDigest(uint32_t* outDigest);
 
 namespace {
 
@@ -350,10 +351,17 @@ extern "C" int OoT_SwordlessEponaItemsTest_Run(const char* sourceDir) {
                 row, "S1: it sits on the Logic section, after Slingshot/Bow Can Break Beehives, as upstream has it");
 
     // S2: the fold never reads it, whichever way it is set (every world keeps its seed).
+    // The folded TEXT is compared, not only its line count: with the skip removed the
+    // option folds one line at both values, so the counts still match, but the text
+    // ends in "Off" against "On" and its length and digest differ.
     ctx->GetOption(RSK_SWORDLESS_EPONA_ITEMS).Set(RO_GENERIC_OFF);
     const int linesOff = OoT_Rando_TestFoldLines();
+    uint32_t digestOff = 0u;
+    const int lengthOff = OoT_Rando_TestFoldDigest(&digestOff);
     ctx->GetOption(RSK_SWORDLESS_EPONA_ITEMS).Set(RO_GENERIC_ON);
     const int linesOn = OoT_Rando_TestFoldLines();
+    uint32_t digestOn = 0u;
+    const int lengthOn = OoT_Rando_TestFoldDigest(&digestOn);
     int foldedGroupsHolding = 0;
     for (size_t g = 0; g < RSG_MAX; g++) {
         const auto& group = settings->GetOptionGroup((RandomizerSettingGroupKey)g);
@@ -364,12 +372,15 @@ extern "C" int OoT_SwordlessEponaItemsTest_Run(const char* sourceDir) {
             foldedGroupsHolding += held == &option ? 1 : 0;
         }
     }
-    printf("[TEST] %s: S2: fold lines %d (off) and %d (on); the option is in %d folded group(s)\n", row, linesOff,
-           linesOn, foldedGroupsHolding);
+    printf("[TEST] %s: S2: fold lines %d (off) and %d (on); text %d bytes %08x (off) and %d bytes %08x (on); the "
+           "option is in %d folded group(s)\n",
+           row, linesOff, linesOn, lengthOff, (unsigned)digestOff, lengthOn, (unsigned)digestOn, foldedGroupsHolding);
     Ug1736Check(foldedGroupsHolding >= 1, row,
                 "S2: the fold's loop reaches the option (so its skip is what keeps it out)");
     Ug1736Check(linesOff > 0 && linesOff == linesOn, row,
                 "S2: the settings fold reads the same lines with the option off and on");
+    Ug1736Check(lengthOff > 0 && lengthOff == lengthOn && digestOff == digestOn, row,
+                "S2: the folded text is the same with the option off and on (the fold never reads it)");
 
     // S3: option off, a swordless child: the hooks block the glitch as before.
     ctx->GetOption(RSK_SWORDLESS_EPONA_ITEMS).Set(RO_GENERIC_OFF);

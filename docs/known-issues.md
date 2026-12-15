@@ -36,8 +36,11 @@ Everything below passed the automated gates. None of it has been checked by a pe
   that the option also keeps bombs and bombchus that are not shared. A build from before this change refuses a file
   created with either row off.
 - Three Ship of Harkinian generation changes (issue #1736) were tested without a running game only. With a Bombchu Bag
-  setting other than None, Bombchus packs are now junk (with Bombchu Drops on they can fill any junk spot), and a
-  pack found in Majora's Mask before Ocarina of Time's Bombchu Bag gives a blue rupee. The new Swordless Epona Items
+  setting other than None, Bombchus packs are now junk (with Bombchu Drops on they can fill any junk spot): in a new
+  world they stay in Ocarina of Time and never cross into Majora's Mask, and one found before the bag gives a blue
+  rupee, as before. In a file made before this change, an Ocarina of Time Bombchus pack placed in Majora's Mask, or
+  one sent by netplay, that arrives before Ocarina of Time's Bombchu Bag also gives a blue rupee now, unless it goes
+  to a shared Bombchu count. The new Swordless Epona Items
   option (Logic page, off by default) has not been played: nobody has ridden Epona without a sword with it on. A
   world made without Majora's Mask can list a different spoiler playthrough and give different Way of the Hero and
   foolish hints than before.
