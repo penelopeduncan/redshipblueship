@@ -820,8 +820,9 @@ int OoT_ComboLogic_Expand(void* self) {
     // THE WITHHELD HOSTS (ABI 6). The search harvests every placed item it
     // reaches, so a withheld host's item is lifted out for exactly the length of
     // the search and put back before anything else reads the location — the same
-    // copy-out / RG_NONE / put-back that OoT's own `IsBeatableWithout`
-    // (`fill.cpp`) does. The host is still reached (its `addedToPool` mark is set
+    // lift-out / put-back that OoT's own `IsBeatableWithout` (`fill.cpp`) does
+    // (there through `DelayItem` since upstream PR 7275, which leaves the price
+    // alone). The host is still reached (its `addedToPool` mark is set
     // by the search as for any empty location); it just yields nothing. The price
     // `SetPlacedItem` rewrites is put back too, so a lifted shop slot keeps its
     // price.
