@@ -36,12 +36,16 @@ Everything below passed the automated gates. None of it has been checked by a pe
   that the option also keeps bombs and bombchus that are not shared. A build from before this change refuses a file
   created with either row off.
 - Each game's top wallet in the shared wallet (issues #1932, #1933, #1936). Nobody has played a paired file with
-  Ocarina of Time's Include Tycoon Wallet on and Majora's Mask's off, or with Infinite Upgrades; tests cover the pool,
-  the pickups and the tracker rows. In such a world every wallet is now kept and each game's logic counts only its
-  own, so Ocarina of Time's logic no longer counts a Tycoon's Wallet that can only be found in Majora's Mask. A
-  wallet from the other game found after the shared wallet has reached that game's own top is sent to it instead of
-  raising the wallet: Majora's Mask gives its usual junk, Ocarina of Time gives its infinite wallet under Infinite
-  Upgrades or a blue rupee. Known limits:
+  Ocarina of Time's Include Tycoon Wallet on, Majora's Mask's off and a starting wallet, or with Infinite Upgrades;
+  tests cover the pool, the pickups and the tracker rows. In such a world every wallet is now kept and each game's
+  logic counts only its own, so Ocarina of Time's logic no longer counts a Tycoon's Wallet that can only be found in
+  Majora's Mask. An Ocarina of Time wallet found in Termina after the shared wallet has reached Ocarina of Time's own
+  top goes to Ocarina of Time instead of raising the wallet: its infinite wallet under Infinite Upgrades, else a blue
+  rupee. A Majora's Mask wallet found in Hyrule still raises the shared wallet up to the higher of the two games'
+  tops, and past that goes to Majora's Mask, which gives its usual junk. With the presets (Ocarina of Time's Tycoon's
+  Wallet on, Majora's Mask's off) the placements do not change, but both games' tracker wallet rows now show 999 as
+  the ceiling, and a wallet from the other game found once the shared wallet holds 999 now goes to its own game
+  instead of being absorbed. Known limits:
   - A file created by an older build with Ocarina of Time's Tycoon's Wallet on and a starting wallet keeps its old
     pool, so its logic can still count a Tycoon's Wallet that only Majora's Mask holds; play it as before.
   - An Ocarina of Time wallet found in Termina before this change may already have raised the shared wallet past
