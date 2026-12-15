@@ -609,9 +609,10 @@ bool Derive(const SaveContext* src, const RowDef& def, ComboItemRow* out) {
             out->have = !IS_RANDO || RandInfOf(src, RAND_INF_HAS_WALLET);
             out->count = gSaveContext.rupees;
             out->max = out->have ? CUR_CAPACITY(UPG_WALLET) : 0;
-            // #1143: SoH's maxCapacity, 500, or 999 with the Tycoon's Wallet in the pool; a snapshot cannot read
-            // the frozen option, so the tycoon's tier is the sign of it.
-            out->capacityMax = (int)CAPACITY(UPG_WALLET, tier >= 3 ? 3 : 2);
+            // #1143: SoH's maxCapacity, 500, or 999 with the Tycoon's Wallet in the pool. #1936: the pair's top
+            // (Combo_WalletPairTopTier: either game's own Tycoon's Wallet raises the shared tier to 999) while it
+            // is still to find; the tycoon's tier is the sign of it where no top is published.
+            out->capacityMax = (int)CAPACITY(UPG_WALLET, (tier >= 3 || Combo_WalletPairTopTier() >= 3) ? 3 : 2);
             return true;
         }
         case RK_HEART_CONT:

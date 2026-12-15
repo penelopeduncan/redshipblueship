@@ -1032,8 +1032,9 @@ bool Combo_SharedQuantityPolicyOf(uint8_t kind, ComboSharedQuantityPolicy* out) 
                 // option is on: OoT's reaches the tycoon's under Include Tycoon
                 // Wallet, MM's under RO_SHUFFLE_TYCOON_WALLET (#1702 C4, ConvertItem),
                 // and each pool then carries that copy, which the pool count raises
-                // the ceiling to. When only MM's does, the compose guard keeps the
-                // family whole (Combo_KeepWalletTierFor, KEEP_WALLET_TIER).
+                // the ceiling to. When the two games' tops differ, or OoT's infinite
+                // wallet is in play, the compose guard keeps the family whole
+                // (Combo_KeepWalletTierFor, KEEP_WALLET_TIER; #1932).
             case RSBS_SHARED_RES_MAGIC_LEVEL:
                 p.policy = RSBS_SHARED_QTY_TRIM_TO_SHARED_MAX;
                 p.budget = RSBS_SHARED_QTY_BUDGET_TIER;
@@ -1052,7 +1053,7 @@ bool Combo_SharedQuantityPolicyOf(uint8_t kind, ComboSharedQuantityPolicy* out) 
             case RSBS_SHARED_RES_BOMBCHU_BAG_TIER:
                 // [RSBS #1702 C7] The pair's one Bombchu Bag, 0..3 in both games
                 // (OoT's levels {0,20,30,50}; MM's flags 81-83). Armed only by the
-                // frozen 0x80 bit (below): until C8 writes it, KEEP_ALL.
+                // frozen 0x80 bit (below), which C8 writes; KEEP_ALL without it.
                 p.policy = RSBS_SHARED_QTY_TRIM_TO_SHARED_MAX;
                 p.budget = RSBS_SHARED_QTY_BUDGET_TIER;
                 p.ceilingOoT = 3u; // OOT_MAX_CHU_BAG_TIER
@@ -1170,10 +1171,10 @@ int Combo_SharedQuantityHealthBudget(uint16_t startingHealth, int piecesAvailabl
     return budget;
 }
 
-bool Combo_KeepWalletTierFor(uint8_t ootWalletTopTier, bool mmTycoon) {
-    // #1702 C4 (shared_items.h): the families count as one only when OoT's top
-    // wallet tier is the Tycoon's too.
-    return mmTycoon && ootWalletTopTier != 3u;
+bool Combo_KeepWalletTierFor(uint8_t ootWalletTopTier, uint8_t mmWalletTopTier, bool ootInfiniteWallet) {
+    // #1932 (shared_items.h): the families count as one only when both games' tops
+    // match and OoT's infinite wallet is not in play.
+    return ootWalletTopTier != mmWalletTopTier || ootInfiniteWallet;
 }
 
 int Combo_SharedQuantityTierBudget(const ComboSharedQuantityPolicy* policy, int ootCopies, int mmCopies) {
@@ -1254,7 +1255,8 @@ static SharedCreditStandIn sCreditStandIns[RSBS_SHARED_CREDIT_STAND_IN_CAP];
 static int sCreditStandInCount = 0;
 
 static bool SharedCreditStandInKindAllowed(uint8_t kind) {
-    return kind == (uint8_t)RSBS_SHARED_RES_STICK_TIER || kind == (uint8_t)RSBS_SHARED_RES_NUT_TIER;
+    return kind == (uint8_t)RSBS_SHARED_RES_STICK_TIER || kind == (uint8_t)RSBS_SHARED_RES_NUT_TIER ||
+           kind == (uint8_t)RSBS_SHARED_RES_BOMBCHU_BAG_TIER; // #1702 C8: the shared Bombchu Bag's stand-in
 }
 
 bool Combo_RegisterSharedCreditStandIn(uint8_t originGame, uint8_t kind, uint16_t id) {
@@ -1293,9 +1295,11 @@ uint16_t Combo_SharedCreditStandIn(uint8_t originGame, uint8_t kind) {
     }
     // THE FROZEN GATE (#1652): the bag is world identity, read from the record the
     // creation froze, never from a live setting.
-    const bool armed = (kind == (uint8_t)RSBS_SHARED_RES_STICK_TIER) ? Combo_ComboStickBagShuffled()
-                       : (kind == (uint8_t)RSBS_SHARED_RES_NUT_TIER) ? Combo_ComboNutBagShuffled()
-                                                                     : false;
+    // #1702 C8: the shared Bombchu Bag's by the frozen 0x80 marker.
+    const bool armed = (kind == (uint8_t)RSBS_SHARED_RES_STICK_TIER)         ? Combo_ComboStickBagShuffled()
+                       : (kind == (uint8_t)RSBS_SHARED_RES_NUT_TIER)         ? Combo_ComboNutBagShuffled()
+                       : (kind == (uint8_t)RSBS_SHARED_RES_BOMBCHU_BAG_TIER) ? Combo_ComboBombchuBagShared()
+                                                                             : false;
     if (!armed) {
         return 0u;
     }

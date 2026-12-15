@@ -532,6 +532,8 @@ const char* Combo_ComboItemRule2Name(uint32_t bit) {
             return "sharedChildWallet";
         case RSBS_XITEM2_OWN_CHILD_WALLETS: // derived; first written and read in stage C3
             return "ownChildWallets";
+        case RSBS_XITEM2_CHU_BAG_SINGLE: // #1702 C8, derived
+            return "chuBagSingle";
         // #1702 C6: ours, the inverses of OoTMM's sharedBombBags and sharedBombchu.
         case RSBS_XITEM2_SPLIT_BOMB_BAGS:
             return "splitBombBags";
@@ -645,17 +647,52 @@ uint32_t Combo_OwnChildWalletsMarkerFor(uint32_t rules2, bool ootShufflesChildWa
 }
 
 bool Combo_ComboBombchuBagShared(void) {
-    // #1702 C2, reserved: the frozen record only. 0x80 is unallocated until stage
-    // C8, so no file a pre-C8 build loads holds it (refused at load) and nothing
-    // writes it: false by construction until C8.
+    // #1702 C2, allocated in C8: the frozen record only. A file from before C8
+    // never holds it (a pre-C8 build refused it at load and nothing wrote it).
     return Combo_ComboSettingsFrozen() &&
            (gComboCtx.comboSettings.comboFlags & (uint8_t)RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG) != 0u;
 }
 
+uint8_t Combo_ComboBombchuBagSharedFlagFor(uint32_t rules2, bool ootBagNotNone) {
+    // #1702 C8 (ruling 2026-11-19): one Bombchu Bag for the pair exactly when OoT
+    // has a Bombchu Bag and Bombchus are shared (the split bit clear).
+    if (!ootBagNotNone || (rules2 & (uint32_t)RSBS_XITEM2_SPLIT_BOMBCHU) != 0u) {
+        return 0u;
+    }
+    return (uint8_t)RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG; // #1702 C8: the marker's writer
+}
+
+uint32_t Combo_ChuBagSingleMarkerFor(uint32_t rules2, bool ootBagNotNone, bool ootBagSingle) {
+    return (ootBagSingle && Combo_ComboBombchuBagSharedFlagFor(rules2, ootBagNotNone) != 0u)
+               ? (uint32_t)RSBS_XITEM2_CHU_BAG_SINGLE
+               : 0u;
+}
+
+bool Combo_ComboChuBagSingle(void) {
+    // #1702 C8: the frozen derived marker (Combo_ChuBagSingleMarkerFor writes it).
+    return Combo_ComboCrossItemRule2(RSBS_XITEM2_CHU_BAG_SINGLE);
+}
+
+uint8_t Combo_ComboChuBagRecordInconsistent(uint8_t comboFlags, uint32_t rules2) {
+    // #1702 C8: the combinations no build writes. 0x80 always stands beside 0x40
+    // (OoT has a bag) and without the Bombchu split bit, and the Single marker
+    // always stands beside 0x80.
+    const bool shared = (comboFlags & (uint8_t)RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG) != 0u;
+    if (shared && (comboFlags & (uint8_t)RSBS_COMBO_FLAG_SHUFFLED_BOMBCHU_BAG) == 0u) {
+        return 1u;
+    }
+    if (shared && (rules2 & (uint32_t)RSBS_XITEM2_SPLIT_BOMBCHU) != 0u) {
+        return 1u;
+    }
+    if (!shared && (rules2 & (uint32_t)RSBS_XITEM2_CHU_BAG_SINGLE) != 0u) {
+        return 1u;
+    }
+    return 0u;
+}
+
 uint8_t Combo_ComboFlagsUnallocated(uint8_t comboFlags) {
-    // [RSBS #1702 C7] Every bit outside this build's allocated set: today 0x80,
-    // which arms the shared Bombchu Bag tier. Follows the mask, so C8's move of
-    // 0x80 into RSBS_COMBO_FLAGS_ALL_V1 admits it here with no edit.
+    // [RSBS #1702 C7] Every bit outside this build's allocated set: none since
+    // C8 moved 0x80 into RSBS_COMBO_FLAGS_ALL_V1. Follows the mask.
     return (uint8_t)(comboFlags & (uint8_t)~RSBS_COMBO_FLAGS_ALL_V1);
 }
 
@@ -1441,6 +1478,12 @@ uint32_t Combo_ComboSettingsDivergenceForEx2(const ComboSettingsRecord* frozen, 
     live.comboFlags = (uint8_t)((live.comboFlags & (uint8_t)~RSBS_COMBO_FLAGS_CREATION_DERIVED) |
                                 (frozen->comboFlags & (uint8_t)RSBS_COMBO_FLAGS_CREATION_DERIVED));
     uint32_t bits = Combo_ComboSettingsDivergenceBetween(frozen, &live);
+    // #1702 C8: a Bombchu Bag record no build writes (0x80 without 0x40 or with the
+    // Bombchu split bit, the Single marker without 0x80) is damage or another
+    // build's: refused like an unallocated bit, at arrival and at a .redsave load.
+    if (Combo_ComboChuBagRecordInconsistent(frozen->comboFlags, frozenRules2) != 0u) {
+        bits |= RSBS_COMBO_DIVERGE_COMBO_FLAGS;
+    }
 
     // #976: the item rules against the session's. Deliberately NOT given the
     // pool-size treatment above (live := frozen): nothing in this build can

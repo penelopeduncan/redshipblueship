@@ -7,6 +7,12 @@
 #include "z_en_girla.h"
 #ifdef RSBS_SINGLE_EXECUTABLE
 #include "2s2h/Rando/StickNutBagGate.h" // #1652 A1: no sticks or nuts on a shelf before the pair's bag
+#include "2s2h/Rando/WalletChuGate.h"   // #1702 C8: MM_Combo_BombchuCapacity
+// #1702 C8: the Bombchu capacity is the pair's one Bombchu Bag in a file that shares
+// it, MM's own Bomb Bag in every other.
+#define MM_CHU_CAPACITY() MM_Combo_BombchuCapacity()
+#else
+#define MM_CHU_CAPACITY() CUR_CAPACITY(UPG_BOMB_BAG)
 #endif
 
 #define FLAGS (ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_FRIENDLY | ACTOR_FLAG_UPDATE_CULLING_DISABLED)
@@ -324,10 +330,10 @@ s32 EnGirlA_CanBuyBombBag30BombShop(PlayState* play, EnGirlA* this) {
 }
 
 s32 EnGirlA_CanBuyBombchus(PlayState* play, EnGirlA* this) {
-    if (GET_CUR_UPG_VALUE(UPG_BOMB_BAG) == 0) {
+    if (MM_CHU_CAPACITY() == 0) { // #1702 C8: shown and refused with nowhere to hold them
         return CANBUY_RESULT_CANNOT_GET_NOW;
     }
-    if (AMMO(ITEM_BOMBCHU) >= CUR_CAPACITY(UPG_BOMB_BAG)) {
+    if (AMMO(ITEM_BOMBCHU) >= MM_CHU_CAPACITY()) { // #1702 C8: the shelf's full test
         return CANBUY_RESULT_NO_ROOM;
     }
     if (gSaveContext.save.saveInfo.playerData.rupees < play->msgCtx.unk1206C) {

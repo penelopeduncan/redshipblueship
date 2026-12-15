@@ -49,6 +49,7 @@
 // overlay pass filtered host candidates by, is no longer called from here; #996.)
 #include "Rando/Logic/Logic.h"
 #include "Rando/StickNutBagGate.h" // #1788: MM_Combo_StickGated / MM_Combo_NutGated
+#include "Rando/WalletChuGate.h"   // #1702 C8: MM_Combo_ChuGated
 #include "2s2h/ShipUtils.h"
 // ResolvePairedProfile reads the option CVars (and asks CVarExists whether the
 // player ever set one) and logs which branch of the logic pin it took.
@@ -1596,6 +1597,9 @@ bool ForeignShelfItemLocked(RandoCheckId randoCheckId) {
     if (kind == (uint8_t)RSBS_SHARED_RES_NUT_TIER) {
         return MM_Combo_NutGated() != 0;
     }
+    if (kind == (uint8_t)RSBS_SHARED_RES_BOMBCHU_BAG_TIER) {
+        return MM_Combo_ChuGated() != 0; // #1702 C8: an OoT Bombchu pack on an MM shelf
+    }
     return false;
 }
 
@@ -2641,8 +2645,14 @@ extern "C" void MM_Rando_PublishProfileGiveCaps(int fromSave) {
     }
 
     Combo_PublishForeignGiveCaps((uint8_t)GAME_MM, caps);
-    fprintf(stderr, "[MM] profile: give capabilities published from %s (caps=%04X)\n",
-            fromSave != 0 ? "the save's frozen options" : "the creation-time resolution", (unsigned)caps);
+    // #1932: MM's top wallet tier, from the same two sources and the predicate the
+    // compose guard reads (MM_ComboLogic_IncludesTycoonWallet): RAM-only, like the
+    // caps, and read through Combo_WalletTopTierOf by both games.
+    const uint8_t walletTop = Rando::Foreign::IncludeTycoonWalletForWorld(values.data()) ? 3u : 2u;
+    Combo_PublishWalletTop((uint8_t)GAME_MM, walletTop);
+    fprintf(stderr, "[MM] profile: give capabilities published from %s (caps=%04X, wallet top %u)\n",
+            fromSave != 0 ? "the save's frozen options" : "the creation-time resolution", (unsigned)caps,
+            (unsigned)walletTop);
 }
 
 // ============================================================================

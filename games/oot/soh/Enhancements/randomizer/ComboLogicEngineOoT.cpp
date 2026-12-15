@@ -2728,7 +2728,7 @@ uint8_t OoTFillClassSharedKind(RandomizerGet rg) {
         case RG_KOKIRI_SWORD:
             return RSBS_SHARED_RES_KOKIRI_SWORD;
         // [RSBS #1702 C7] So a pickup of it steps the shared Bombchu Bag tier,
-        // armed only by the frozen comboFlags 0x80 (nothing writes it before C8).
+        // armed only by the frozen comboFlags 0x80 (written at creation since C8).
         // OoT is the kind's only source and its class stays its own; unarmed the
         // kind is KEEP_ALL and the pickup is not a credit, so the pool, the bag
         // and every crossing stay as they are.
@@ -3254,6 +3254,16 @@ extern "C" int OoT_ComboLogic_StartingInventoryHas(uint16_t rg) {
                : 0;
 }
 
+/**
+ * #1702 C8: Ocarina of Time's Bombchu Bag item id (RG_PROGRESSIVE_BOMBCHU_BAG, the
+ * one id both its Single and its Progressive bag use in the pool and the starting
+ * inventory), for the C start credit of the shared Bombchu Bag
+ * (combo_single_bag.c), which cannot see OoT's RG_* ids. A constant: ROM-free.
+ */
+extern "C" uint16_t OoT_ComboLogic_ChuBagItemId(void) {
+    return (uint16_t)RG_PROGRESSIVE_BOMBCHU_BAG; // #1702 C8: the start credit's probe id
+}
+
 /** Does this world hold back any OoT song for the single bag (above)? */
 static bool OoTComboLogicHoldsBackASong() {
     if (!OoT_ComboLogic_DeferGeneralPassWanted()) {
@@ -3360,10 +3370,32 @@ extern "C" uint16_t OoT_ComboLogic_StartingHealth(void) {
  * #1702 C4: OoT's top wallet tier, logic.cpp's own rule (ComboLogicProgressiveTopTier,
  * 3 under RSK_INCLUDE_TYCOON_WALLET, else 2), for the compose guard
  * (Combo_KeepWalletTierFor, combo_single_bag.c): the two games' wallet families
- * count as one only when both reach tier 3.
+ * count as one only when both reach the same top (#1932).
  */
 extern "C" uint8_t OoT_ComboLogic_WalletTopTier(void) {
     return (uint8_t)Rando::ComboLogicProgressiveTopTier(UPG_WALLET);
+}
+
+/**
+ * #1932: is OoT's infinite wallet in play? item_pool.cpp pools one wallet copy
+ * beyond the tier steps under Infinite Upgrades Progressive (infiniteProgressive),
+ * and OoT's Plentiful spare is one under Condensed Progressive; item.cpp gives
+ * RG_WALLET_INF from a copy at OoT's top under either. Condensed Progressive
+ * without Plentiful pools no such copy, so there is nothing a trim could take.
+ * The compose guard's third input (combo_single_bag.c).
+ */
+extern "C" int OoT_ComboLogic_WalletInfiniteForm(void) {
+    auto ctx = Rando::Context::GetInstance();
+    if (ctx == nullptr) {
+        return 0;
+    }
+    if (ctx->GetOption(RSK_INFINITE_UPGRADES).Is(RO_INF_UPGRADES_PROGRESSIVE)) {
+        return 1;
+    }
+    return (ctx->GetOption(RSK_INFINITE_UPGRADES).Is(RO_INF_UPGRADES_CONDENSED_PROGRESSIVE) &&
+            ctx->GetOption(RSK_ITEM_POOL).Is(RO_ITEM_POOL_PLENTIFUL))
+               ? 1
+               : 0;
 }
 
 /** How many copies RO_ITEM_POOL_PLENTIFUL put into the pool on the last

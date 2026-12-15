@@ -2493,7 +2493,8 @@ world moves.
   whatever the release order of C7 and C8. C8 moves the bit into both masks in the
   same change as its writer and reader. (A departure from the plan's item (2),
   which made ALL_V1 0xFF in C2.) After C8 the byte is full; later markers are
-  second-word derived bits.
+  second-word derived bits. (C8 did this; see "One Bombchu Bag for the pair"
+  below, 2026-12-15.)
 - **The arming.** `Combo_SharedPossessionArmed` arms the Child's Wallet slot from
   the frozen rule only and the Bombchu Bag slot from nothing, never from comboFlags
   0x20 / 0x40 (which keep their recorded meaning, "Ocarina of Time's option is
@@ -2631,6 +2632,69 @@ Locked by `ComboSettingsFormat` (`HIDDEN == 0`), `SharedSunSariaRule` (5a-5e),
 `MMSharedSongRowCoupled` ((m)), `MMChildWalletGate` ((j), (k)),
 `SharedTierPickup` ((M)), `ComboItemView`, `SharedQuantityPolicy` (W4) and
 `SharedChildWalletWorld` (rando tier, new).
+
+### 2026-12-15 -- One Bombchu Bag for the pair: comboFlags 0x80 allocated, a Single marker (#1702 stage C8, format note)
+
+Operator ruling 2026-11-19 on #1702 (the bomb items are shared when sharing is on,
+split otherwise) and the 2026-12-01 answers (20 / 30 / 50). In a paired file
+created with Shared Bombchu on and Ocarina of Time's Bombchu Bag not None, the
+Bombchu Bag and its levels are one item for both games. The layout, the generator
+version and the save version do not change.
+
+- **The marker (pinned).** `RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG` 0x80, reserved by
+  C2, is allocated: `RSBS_COMBO_FLAGS_ALL_V1` 0x7F -> **0xFF**,
+  `RSBS_COMBO_FLAGS_CREATION_DERIVED` 0x7C -> **0xFC**. The creation writes it
+  (`Combo_ComboBombchuBagSharedFlagFor`, `playthrough.cpp`) exactly when the
+  Bombchu split bit (`RSBS_XITEM2_SPLIT_BOMBCHU`) is clear and OoT's
+  `RSK_BOMBCHU_BAG` is not None, so it always stands beside 0x40. No key authors
+  it; the session compare copies it from the file.
+- **The Single marker.** `RSBS_XITEM2_CHU_BAG_SINGLE` 0x00100000, a second derived
+  bit beside `RSBS_XITEM2_OWN_CHILD_WALLETS` (`RSBS_XITEM2_DERIVED` 0x80000 ->
+  **0x180000**, `RSBS_XITEM2_ALL_V1` -> **0x1FFFFF**), written beside 0x80 when
+  OoT's bag is Single (`Combo_ChuBagSingleMarkerFor`). Under Single the bag holds
+  50 from its first copy; under Progressive 20 / 30 / 50.
+- **The guard.** `Combo_ComboChuBagRecordInconsistent` names the records no build
+  writes: 0x80 without 0x40, 0x80 with the Bombchu split bit, the Single marker
+  without 0x80. A seed package carrying one is refused at validation
+  (`RSBS_SEEDPKG_ERR_FORMAT`) and a `.redsave` load diverges at
+  `RSBS_COMBO_DIVERGE_COMBO_FLAGS`.
+- **One function answers capacity, one the licence.** Majora's Mask's
+  `MM_Combo_BombchuCapacity` (`Combo_SharedChuBagCapacityFor` over the frozen
+  marker, the Single marker, MM's thermometer flags 81-83 and the Bomb Bag) is read
+  by the give, `Inventory_ChangeAmmo`, obtainability, the vanilla shelf, the HUD
+  and pause screen, the Infinite Consumables cheat, the shared transport and the
+  item view's maximum; without the marker it is the Bomb Bag's capacity, so every
+  other file reads exactly what it read before. `MM_Combo_ChuGated` (marker and
+  tier 0) is read by the give's refusal, an unshuffled chest and both games'
+  shelves; it is 0 in every file without the marker.
+- **The Bomb Bag holds no Bombchus** under the marker: Rando's Bomb Bag give opens
+  no Bombchu slot, its removal keeps the Bombchus, the paired birth drops them, and
+  Majora's Mask's logic no longer counts Bombchus as a Bomb Bag for Honey and
+  Darling (`MM_BOMBCHUS_IN_BOMB_BAG`).
+- **The step and its fill.** OoT's Bombchu Bag found in Termina steps the shared
+  tier (C7), gives Majora's Mask the Bombchu slot and fills the bag (20 under
+  Single, the new capacity under Progressive), the fill entering the shared count
+  as a gain.
+- **The solver.** `RI_BOMBCHU_BAG`, a logic-only stand-in appended after
+  `RI_WALLET_TYCOON` (RI_MAX moves by one; nothing stores it), is registered for
+  the tier kind; under the marker OoT's Bombchu Bag rows credit it, and a started
+  bag credits it from the start (`RSBS_COMBO_LOGIC_START_CREDIT_CAP`).
+- **Released files are unchanged.** A file created before this stage never holds
+  0x80 (every older build refused it), including the 0x40 files whose Majora's Mask
+  holds flag 81 from C1 gives: every reader asks the frozen marker first. An older
+  build refuses a file holding 0x80 (its ALL_V1 is 0x7F), intact, not quarantined.
+
+Locked by `ComboSettingsFormat` and `ComboSettingsDivergence` (the pins and the
+session compare), `ComboBagShuffleFrozen` (legs 10, 11: the writers, the guard and
+the load), `ComboItemRulesSecondWord` and `SharedSunSariaRule` (the second word),
+`SharedQuantityPolicy` (Q7: the stand-in), `MMStickNutBagGate` (L9 re-pinned),
+`OoTMasksMMItems` and `MMWarpSongsItems` (the RI ordinals), `MMBombchuBagGate` (new),
+`SharedBombchuBagWorld` (rando tier, new: two paired creations, 0x80 and the Single
+marker frozen, every OoT copy credited to MM's stand-in, the started bag's start
+credit and capacity 50), `SharedStartCredit` (C8: the stand-in's start credit and
+the installer's bound), `MMComboLogicEngine` (leg 18: the stand-in's give and Honey
+and Darling's first day), `SharedBombchuPickup` (C8: banked before the bag, capped by
+it after) and `ComboItemView` (MM's Bombchu maximum).
 
 ### 2026-11-04 -- Ocarina of Time's Gerudo, Skull and Spooky Masks in Majora's Mask and their shared variants (#980)
 

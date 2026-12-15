@@ -847,7 +847,7 @@ uint32_t Combo_ItemClassArmedFromFrozen(uint8_t originGame);
 // trimmed; a conditionally shared capacity (armed per world by the frozen combo
 // record: the bottles under #970, the bomb bag tier unless the file froze its
 // bomb bags split (#1702 C6), the Bombchu Bag tier (#1702 C7, armed only by the
-// frozen 0x80 bit, which nothing writes before C8), the ocarina, never armed
+// frozen 0x80 bit, which the creation writes since C8), the ocarina, never armed
 // since #879 retired its rule) is trimmed only when armed, and an unarmed kind
 // keeps both pools (Combo_SharedQuantityPolicyOf); nothing else is. #1702 C3: a
 // file frozen without Shared Child's Wallet in which Ocarina of Time shuffles
@@ -866,7 +866,8 @@ uint32_t Combo_ItemClassArmedFromFrozen(uint8_t originGame);
 //   NUT_, HOOKSHOT_,                           bags split, Shared Bomb Bags off, #1702 C6)
 //   WALLET_TIER
 //   OCARINA_TIER            TRIM when armed    TIER; KEEP_ALL while unarmed, which is always since #879
-//   BOMBCHU_BAG_TIER        TRIM when armed    TIER; KEEP_ALL until #1702 C8 writes the frozen 0x80 bit
+//   BOMBCHU_BAG_TIER        TRIM when armed    TIER; KEEP_ALL in a file frozen without the 0x80 bit
+//                                              (#1702 C8 writes it: Shared Bombchu on, OoT's bag not None)
 //   BOTTLE_COUNT            TRIM when armed    SLOTS, fixed cap 4 (OoT's four slots; #970's Shared Bottles
 //                                              rule), Ruto's Letter a reserve counted against the four;
 //                                              KEEP_ALL while the rule is off
@@ -892,7 +893,7 @@ uint32_t Combo_ItemClassArmedFromFrozen(uint8_t originGame);
 // that copy (OoT's Include Tycoon Wallet, MM's own RO_SHUFFLE_TYCOON_WALLET since
 // #1702 C4), so a game's ceiling is raised to its own pool count where the pool
 // holds more; the compose guard (Combo_KeepWalletTierFor) keeps the family whole
-// when only MM's reaches it.
+// when the two games' top tiers differ or OoT's infinite wallet is in play (#1932).
 //
 // UNEQUAL CEILINGS ARE KEPT WHOLE, and this is a correctness rule, not caution.
 // A copy's give is an INCREMENT in its own game (`CurrentUpgrade + 1`, clamped at
@@ -1005,19 +1006,22 @@ int Combo_SharedQuantityHealthBudget(uint16_t startingHealth, int piecesAvailabl
 int Combo_SharedQuantityTierBudget(const ComboSharedQuantityPolicy* policy, int ootCopies, int mmCopies);
 
 /**
- * #1702 C4: THE COMPOSE GUARD's decision, a pure function: should the composer keep
- * every wallet-tier copy whole and credit none (RSBS_COMBO_QUANTITY_KEEP_WALLET_TIER,
- * combo_logic.h)? True exactly when Majora's Mask pools its own Tycoon's Wallet
- * (@p mmTycoon, RO_SHUFFLE_TYCOON_WALLET under non-Vanilla logic) while Ocarina of
- * Time's top wallet tier (@p ootWalletTopTier, logic.cpp's ComboLogicProgressiveTopTier)
- * is not 3: the two families count as one only when both games' wallets reach the
- * Tycoon's. With OoT's Infinite Upgrades on and its own Tycoon off, OoT's third copy
- * is the infinite wallet, not tier 3, yet the counts are 3 against 3, which the
- * ceilings alone would trim and credit both ways. With @p mmTycoon false it is
- * always false, so a world without MM's Tycoon composes as before.
+ * #1702 C4, #1932: THE COMPOSE GUARD's decision, a pure function: should the composer
+ * keep every wallet-tier copy whole and credit none (RSBS_COMBO_QUANTITY_KEEP_WALLET_TIER,
+ * combo_logic.h)? True when the two games' TOP wallet tiers differ (@p ootWalletTopTier,
+ * logic.cpp's ComboLogicProgressiveTopTier; @p mmWalletTopTier, 3 when Majora's Mask
+ * pools its own Tycoon's Wallet, else 2), or when Ocarina of Time's infinite wallet is in
+ * play (@p ootInfiniteWallet: Infinite Upgrades Progressive, or Condensed Progressive
+ * with OoT's Plentiful pool, which hands OoT a copy beyond its tier steps). The two
+ * families count as one only when a copy of either game is a step toward the same top
+ * in both. A credit across different tops would count a far copy as the Tycoon's Wallet
+ * a game cannot get from it (#1932), and the trim could drop the OoT copy that becomes
+ * the infinite wallet, which no MM copy can. The counts alone missed both: a starting
+ * wallet or the infinite wallet's extra copy makes the pools equal. With both tops 2 and
+ * no infinite wallet it is false, so the default world composes as before.
  * combo_single_bag.c ORs its answer into the request's quantityFlags.
  */
-bool Combo_KeepWalletTierFor(uint8_t ootWalletTopTier, bool mmTycoon);
+bool Combo_KeepWalletTierFor(uint8_t ootWalletTopTier, uint8_t mmWalletTopTier, bool ootInfiniteWallet);
 
 /**
  * THE SPREAD: split @p budget kept copies between the two games in proportion to

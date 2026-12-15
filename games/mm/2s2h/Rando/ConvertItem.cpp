@@ -327,6 +327,15 @@ bool Rando::IsItemObtainable(RandoItemId randoItemId, RandoCheckId randoCheckId)
         case RI_BOMBCHU:
         case RI_BOMBCHU_5:
         case RI_BOMBCHU_10:
+#ifdef RSBS_SINGLE_EXECUTABLE
+            // #1702 C8: Bombchus need somewhere to be held: the pair's one Bombchu Bag
+            // in a file that shares it (WalletChuGate.h), MM's Bomb Bag otherwise
+            // (MM_Combo_BombchuCapacity is the Bomb Bag's then, 0 exactly at level 0).
+            if (MM_Combo_BombchuCapacity() == 0) { // #1702 C8: a Bombchu pack converts to junk
+                return false;
+            }
+            break;
+#endif
         case RI_BOMBS_5:
         case RI_BOMBS_10:
             if (CUR_UPG_VALUE(UPG_BOMB_BAG) == 0) {

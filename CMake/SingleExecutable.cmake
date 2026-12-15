@@ -993,7 +993,7 @@ if(BUILD_TESTING)
     # more, the pair's one Child's Wallet / Bombchu Bag shuffle, the same way; and
     # #1702 C2's one-game leg (a released 0x20 / 0x40 file disarms, through a
     # .redsave), the hidden Shared Child's Wallet rule, the derived marker and the
-    # reserved comboFlags 0x80. ROM-free.
+    # comboFlags 0x80 (reserved by C2, allocated by C8 with its writers and guard). ROM-free.
     redship_add_test(NAME ComboBagShuffleFrozen COMMAND redship --test combo-bag-shuffle-frozen)
     # #1652 A1 / A3: under that frozen shuffle Majora's Mask is born without the
     # bag; its give, drops, shelves and checks refuse sticks and nuts until the
@@ -1011,6 +1011,12 @@ if(BUILD_TESTING)
     # removal, the fill class, the world predicate and the compose guard; the call
     # sites are checked from source (RSBS_SOURCE_DIR). ROM-free, no generation.
     redship_add_test(NAME MMTycoonWallet COMMAND redship --test mm-tycoon-wallet)
+    # #1702 C8: the pair's one Bombchu Bag: Majora's Mask's Bombchu capacity and
+    # licence in every world, the give, MM_Inventory_ChangeAmmo, obtainability and
+    # conversion, the chest and shelf answers, the birth, the Bomb Bag's give and
+    # removal, and the pickup step's fill; the call sites are checked from source
+    # (RSBS_SOURCE_DIR). ROM-free, no generation: default tier.
+    redship_add_test(NAME MMBombchuBagGate COMMAND redship --test mm-bombchu-bag-gate)
     redship_add_test(NAME SharedSwimPairs COMMAND redship --test shared-swim-pairs)
     redship_add_test(NAME SharedSwimArrival COMMAND redship --test shared-swim-arrival)
     # #968: Shared Fire, Ice and Light Arrows, three more families on the lens's
@@ -4191,6 +4197,32 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # the goal proven, the option frozen into MM's half, and all three of MM's
     # Progressive Wallets placed.
     redship_add_test(NAME MMTycoonWalletWorld COMMAND redship --test mm-tycoon-wallet-world
+        LABEL rando
+        TIMEOUT 600
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1702 C8: two paired generations with Shared Bombchu on. (a) OoT's Bombchu Bag
+    # Progressive, the Balanced pool: the goal proven, 0x80 frozen without the Single
+    # marker, every OoT copy credited to MM through the RI_BOMBCHU_BAG stand-in and none
+    # confined, the pair holding OoT's 3 copies, MM born with no Bombchus. (b) a started
+    # Single bag, the Minimal pool: no copy, the start credit, the Single marker, the goal
+    # proven, and MM's first arrival holding the bag with capacity 50. Two generations,
+    # so twice SharedChildWalletWorld's cost under the same timeout.
+    redship_add_test(NAME SharedBombchuBagWorld COMMAND redship --test shared-bombchu-bag-world
+        LABEL rando
+        TIMEOUT 600
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1932: one paired generation with OoT's Tycoon's Wallet and a starting Giant's
+    # Wallet (MM's Tycoon off): the tops 3 / 2 keep the wallet family whole, so
+    # OoT's one copy and MM's two are placed and none is credited (the old guard
+    # trimmed them to 2 and credited both). MMTycoonWalletWorld's cost and timeout.
+    redship_add_test(NAME OoTTycoonStartWalletWorld COMMAND redship --test oot-tycoon-start-wallet-world
+        LABEL rando
+        TIMEOUT 600
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1938: one paired generation under the Shared Child's Wallet rule with both
+    # Tycoon's Wallets and both Plentiful pools: 4 / 4 copies trimmed to 4, the
+    # spares to 4, all 8 credited. The same cost and timeout.
+    redship_add_test(NAME SharedWalletTycoonPlentifulWorld COMMAND redship --test shared-wallet-tycoon-plentiful-world
         LABEL rando
         TIMEOUT 600
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")

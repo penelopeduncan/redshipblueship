@@ -35,6 +35,21 @@ Everything below passed the automated gates. None of it has been checked by a pe
   Ocarina of Time is always kept and that the option also keeps the Powder Keg and the Magic Beans; it does not say
   that the option also keeps bombs and bombchus that are not shared. A build from before this change refuses a file
   created with either row off.
+- Each game's top wallet in the shared wallet (issues #1932, #1933, #1936). Nobody has played a paired file with
+  Ocarina of Time's Include Tycoon Wallet on, Majora's Mask's off and a starting wallet, or with Infinite Upgrades;
+  tests cover the pool, the pickups and the tracker rows. In such a world every wallet is now kept and each game's
+  logic counts only its own, so Ocarina of Time's logic no longer counts a Tycoon's Wallet that can only be found in
+  Majora's Mask. An Ocarina of Time wallet found in Termina after the shared wallet has reached Ocarina of Time's own
+  top goes to Ocarina of Time instead of raising the wallet: its infinite wallet under Infinite Upgrades, else a blue
+  rupee. A Majora's Mask wallet found in Hyrule still raises the shared wallet up to the higher of the two games'
+  tops, and past that goes to Majora's Mask, which gives its usual junk. With the presets (Ocarina of Time's Tycoon's
+  Wallet on, Majora's Mask's off) the placements do not change, but both games' tracker wallet rows now show 999 as
+  the ceiling, and a wallet from the other game found once the shared wallet holds 999 now goes to its own game
+  instead of being absorbed. Known limits:
+  - A file created by an older build with Ocarina of Time's Tycoon's Wallet on and a starting wallet keeps its old
+    pool, so its logic can still count a Tycoon's Wallet that only Majora's Mask holds; play it as before.
+  - A wallet found in the other game before this change may already have raised the shared wallet past the largest one
+    the file's settings allow (up to 999); that stays.
 - Majora's Mask's Shuffle Child's Wallet (issue #1702). Nobody has played a file with it on; tests cover the gate, the
   start, the rupee limits, the logic, the pool and the loading of files with and without it. Known limits (the first
   three are ruled and kept; the fourth is to be added later):
@@ -46,6 +61,18 @@ Everything below passed the automated gates. None of it has been checked by a pe
     on.
   - Majora's Mask's Starting Items list does not offer the Child's Wallet (issue #1900).
   - A build from before this change refuses any file this version has saved.
+- One Bombchu Bag for both games (issue #1702). In a paired file created with Shared Bombchu on and Ocarina of
+  Time's Bombchu Bag not None, the bag and its levels are one item: Majora's Mask holds Bombchus only in it (20, 30,
+  50; 50 under Single), never in its Bomb Bag, and has none before it. Nobody has played such a file; tests cover the
+  capacity, the gate, the give, the shelves, the birth, the Bomb Bag and the bag found in Termina, and one
+  randomizer-tier test generates two such worlds (Progressive at Balanced; a started Single bag at Minimal). Known
+  limits:
+  - Bombchus in the shared count before the bag is found stay there and appear, with the bag's fill on top, once it
+    is.
+  - A second or third Progressive Bombchu Bag found in Majora's Mask raises Majora's Mask's capacity only after the
+    next visit to Ocarina of Time.
+  - Infinite Bombchus from Infinite Upgrades apply in Ocarina of Time only.
+  - A build from before this change refuses a file created this way.
 - Shared Child's Wallet (issue #1702), a Cross-Game row, off by default. Nobody has played a file with it on; tests
   cover the row, both games' Shuffle Child's Wallet turned on, the pool, the first wallet found in either game, the
   tracker's shared Wallet row and one generated world. Known limits:
@@ -54,18 +81,17 @@ Everything below passed the automated gates. None of it has been checked by a pe
   - Majora's Mask's Starting Items list does not offer the Child's Wallet (issue #1900).
   - With exactly one game's Tycoon's Wallet on (Ocarina of Time's Include Tycoon Wallet, or Majora's Mask's own) the
     pair keeps every wallet (7 instead of 3), and each game's logic counts only its own. With both on, the pair keeps 4
-    of the 8, shared and counted by both games' logic. With neither on, under a Plentiful item pool the three wallets
-    stay shared and the Plentiful game's spares are added (4 or 6 in all). No automated test covers these wallet
-    counts with a Plentiful item pool.
+    of the 8, shared and counted by both games' logic; under a Plentiful item pool the spares are added, shared too
+    (5 with Ocarina of Time's, 8 with Majora's Mask's or both, issue #1938). With neither on, under a Plentiful item
+    pool the three wallets stay shared and the Plentiful game's spares are added (4 or 6 in all). A spare counts only
+    while the shared wallet is below the largest one the file's settings allow. After that a spare of Ocarina of
+    Time's gives a blue rupee (its infinite wallet under Infinite Upgrades), and one of Majora's Mask's gives junk.
   - With Ocarina of Time's Infinite Upgrades set to Progressive, Ocarina of Time's pool holds one more Progressive
     Wallet than Majora's Mask's, so the pair keeps every wallet, and each game's logic counts only its own.
   - A build from before this change refuses a file created with the row on.
 - Majora's Mask's Include Tycoon Wallet (issue #1702). It has not been checked in a running game. Known limits:
   - In a paired file with Ocarina of Time's Include Tycoon Wallet off, both games' wallet upgrades are all kept in the
     pools rather than trimmed, and each game's logic counts only its own.
-  - With the item tracker's numbers set to Current Capacity / Max Capacity, Ocarina of Time's wallet shows 500 as its
-    largest size until the shared wallet reaches the Tycoon's Wallet; Majora's Mask's shows 999 from the start. No
-    test checks these numbers.
 - Majora's Mask's Transformation Mask Hints (issue #1754). Nobody has read the sign in a running game; a test runs
   its text over test records. A mask placed in Ocarina of Time is still named by its Ocarina of Time area after you
   have collected it, where a mask placed in Majora's Mask reads "Link's pocket".
@@ -79,9 +105,7 @@ Everything below passed the automated gates. None of it has been checked by a pe
   - Ticking it while Mido or Saria has faded out shows them again, but by the code they cannot be targeted until it is
     turned off again or you leave and re-enter the area. This has not been checked in a running game.
 - Hide quests in File Select (issue #1747), carried over from Ship of Harkinian. Nobody has used the quest menu with
-  quests hidden, and no test drives the skip to the one quest left visible. A custom preset saved by an older version
-  and applied without its Randomizer section still names More Info and Enable Passage of Time by their old keys, so
-  applying it does not set those two.
+  quests hidden, and no test drives the skip to the one quest left visible.
 - Ocarina of Time's save states on Ship of Harkinian's newer code (issue #1752). A test saves and restores part of the
   data directly; no test makes or loads a state with F5 and F7 in a running game.
 - First-person custom equipment (issue #1750). It can only be seen with a mod pack that has those models, and no test
@@ -402,7 +426,7 @@ game's pool.
   and 2 Double Defense; the bag keeps 44, 6 and 1 (pieces and containers OoT 14 + 4, MM 30 + 2;
   the Double Defense from either game), and the bar stops at 20 hearts (PR [#744](https://github.com/penelopeduncan/redshipblueship/pull/744)). That is 42 trimmed heart and
   double-defense rows. Capacity families whose top tier is the same in both games (magic,
-  quiver, bomb bag, and the wallet when OoT has no tycoon's wallet) are trimmed to the
+  quiver, bomb bag, and the wallet when both games' top wallets match) are trimmed to the
   shared maximum the same way; with them, 51 rows (OoT 22, MM 29) become filler in their
   home game. Families whose top tiers differ keep every copy and cost a known dead pickup:
   the hookshot (OoT 2, MM 1) always. ~~And the ocarina when the frozen rules arm it.~~ The

@@ -7,6 +7,7 @@
 #ifdef RSBS_SINGLE_EXECUTABLE
 #include "foreign_items.h"       // src/common: Combo_ForeignPairingActive
 #include "mm_dev_tools_bridge.h" // src/common: MM_DevTools_FrameAdvanceEnabled
+#include "2s2h/Rando/WalletChuGate.h" // #1702 C8: MM_Combo_BombchuCapacity
 #endif
 
 extern "C" {
@@ -77,7 +78,12 @@ void SetSaveFileInfo() {
 
         gSaveContext.save.saveInfo.playerData.rupees = CUR_CAPACITY(UPG_WALLET);
         AMMO(ITEM_BOW) = CUR_CAPACITY(UPG_QUIVER);
+#ifdef RSBS_SINGLE_EXECUTABLE
+        AMMO(ITEM_BOMB) = CUR_CAPACITY(UPG_BOMB_BAG);
+        AMMO(ITEM_BOMBCHU) = MM_Combo_BombchuCapacity(); // #1702 C8: the debug save's chu capacity
+#else
         AMMO(ITEM_BOMB) = AMMO(ITEM_BOMBCHU) = CUR_CAPACITY(UPG_BOMB_BAG);
+#endif
         AMMO(ITEM_DEKU_STICK) = CUR_CAPACITY(UPG_DEKU_STICKS);
         AMMO(ITEM_DEKU_NUT) = CUR_CAPACITY(UPG_DEKU_NUTS);
         AMMO(ITEM_MAGIC_BEANS) = 20;

@@ -2988,6 +2988,12 @@ typedef enum {
     // more RI_PROGRESSIVE_WALLET, and ConvertItem resolves it here. Appended so every
     // saved id keeps its value.
     RI_WALLET_TYCOON,
+    // RedShipBlueShip #1702 stage C8: the pair's ONE Bombchu Bag (Ocarina of Time's
+    // RG_PROGRESSIVE_BOMBCHU_BAG under Shared Bombchu), as Majora's Mask's solver is
+    // credited it. LOGIC-ONLY like the two bags above: no StaticData::Items row,
+    // never pooled, placed, saved or shown. Appended so every saved id keeps its
+    // value.
+    RI_BOMBCHU_BAG,
 #endif
     RI_MAX,
 } RandoItemId;
@@ -2996,7 +3002,8 @@ typedef enum {
 /** #1652 A2: the one definition of "is a shared-credit stand-in", which every MM
  *  give gate that must refuse them reads. */
 inline bool Rando_IsSharedCreditStandIn(unsigned int id) {
-    return id == (unsigned int)RI_DEKU_STICK_BAG || id == (unsigned int)RI_DEKU_NUT_BAG;
+    return id == (unsigned int)RI_DEKU_STICK_BAG || id == (unsigned int)RI_DEKU_NUT_BAG ||
+           id == (unsigned int)RI_BOMBCHU_BAG; // #1702 C8
 }
 #endif
 
@@ -3624,7 +3631,8 @@ typedef enum {
     // RedShipBlueShip #1702 stage C7: the shared Bombchu Bag tier's thermometer.
     // RANDO_INF_OBTAINED_BOMBCHU_BAG is its first flag (the bag, tier >= 1), these
     // two its levels 2 and 3. Written only by the tier's apply while the frozen
-    // comboFlags 0x80 arms it; read by nothing in MM's gameplay until stage C8.
+    // comboFlags 0x80 arms it; read since stage C8 by MM's Bombchu capacity and
+    // licence.
     RANDO_INF_BOMBCHU_BAG_LEVEL_2,
     RANDO_INF_BOMBCHU_BAG_LEVEL_3,
 #endif

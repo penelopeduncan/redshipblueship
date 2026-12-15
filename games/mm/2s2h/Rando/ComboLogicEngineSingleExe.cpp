@@ -691,6 +691,18 @@ int sCounterClamps = 0; // copies a clamp absorbed; the lock reads it
 bool MmGiveBagStandIn(uint16_t riId) {
     s16 upgrade = 0;
     ItemId item = ITEM_NONE;
+    if ((RandoItemId)riId == RI_BOMBCHU_BAG) {
+        // #1702 C8: the pair's one Bombchu Bag: MM's first thermometer flag (81),
+        // the Bombchu slot and Bombchus to its capacity, as the runtime's tier
+        // apply and fill leave them (GameExports_SingleExe.cpp). Written directly:
+        // the give refuses Bombchus until the bag is held (MM_Combo_ChuGated).
+        gSaveContext.save.shipSaveInfo.rando.randoInf[RANDO_INF_OBTAINED_BOMBCHU_BAG >> 4] |=
+            (u16)(1u << (RANDO_INF_OBTAINED_BOMBCHU_BAG & 0xF)); // #1702 C8: the stand-in opens the bag
+        INV_CONTENT(ITEM_BOMBCHU) = ITEM_BOMBCHU;
+        AMMO(ITEM_BOMBCHU) = (s8)MM_Combo_BombchuCapacity();
+        sRound.copiesGranted++;
+        return true;
+    }
     switch ((RandoItemId)riId) {
         case RI_DEKU_STICK_BAG:
             upgrade = UPG_DEKU_STICKS;
@@ -2405,9 +2417,9 @@ extern "C" uint16_t MM_ComboLogic_StartingHealth(void) {
 /**
  * #1702 C4: 1 when MM's FROZEN profile pools its own Tycoon's Wallet
  * (Rando::Foreign::IncludeTycoonWalletForWorld over the save's resolved options),
- * else 0. The compose guard's MM half (Combo_KeepWalletTierFor,
- * combo_single_bag.c). Like MM_ComboLogic_StartingHealth, call it after the
- * profile is resolved into the save.
+ * else 0: MM's top wallet tier is then 3, else 2. The compose guard's MM half
+ * (Combo_KeepWalletTierFor, combo_single_bag.c; #1932). Like
+ * MM_ComboLogic_StartingHealth, call it after the profile is resolved into the save.
  */
 extern "C" int MM_ComboLogic_IncludesTycoonWallet(void) {
     return Rando::Foreign::IncludeTycoonWalletForWorld(RANDO_SAVE_OPTIONS) ? 1 : 0;
@@ -3117,6 +3129,9 @@ struct MMItemClassRegistrar {
         // STAND-INS). Armed only by the frozen bag shuffles.
         Combo_RegisterSharedCreditStandIn(GAME_MM, RSBS_SHARED_RES_STICK_TIER, (uint16_t)RI_DEKU_STICK_BAG);
         Combo_RegisterSharedCreditStandIn(GAME_MM, RSBS_SHARED_RES_NUT_TIER, (uint16_t)RI_DEKU_NUT_BAG);
+        // #1702 C8: MM has no Bombchu Bag of its own; OoT's reaches MM's solver
+        // through this logic-only id, armed only by the frozen 0x80 marker.
+        Combo_RegisterSharedCreditStandIn(GAME_MM, RSBS_SHARED_RES_BOMBCHU_BAG_TIER, (uint16_t)RI_BOMBCHU_BAG);
     }
 };
 const MMItemClassRegistrar gMMItemClassRegistrar;

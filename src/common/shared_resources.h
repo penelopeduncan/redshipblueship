@@ -184,7 +184,8 @@ RSBS_CTX_STATIC_ASSERT(RSBS_SHARED_RES_KIND_COUNT - 2u <= RSBS_SHARED_RESOURCE_T
  * RSBS_XITEM_SHARED_BOTTLES bit (Combo_ComboCrossItemRule).
  * RSBS_SHARED_RES_BOMBCHU_BAG_TIER (#1702 C7) is armed only by
  * Combo_SharedBombchuBagTierArmed (below): the FROZEN comboFlags
- * RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG bit, which nothing writes before C8.
+ * RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG bit, which only the creation writer sets
+ * (Combo_ComboBombchuBagSharedFlagFor, #1702 C8).
  *
  * THE GATE LIVES HERE, ONCE, AND BOTH ENTRY POINTS CONSULT IT. A gate written
  * into the four per-game call sites instead would be four chances to gate one
@@ -512,9 +513,79 @@ bool Combo_SharedResourceStepsAtPickup(uint8_t kind);
  * #1702 C7: false for a Bombchu Bag tier copy while the pool already holds the
  * bag, for the same reason: only the first copy is the bag in either OoT mode,
  * and a game that cannot read OoT's mode cannot tell a later copy's meaning.
+ *
+ * #1933: false for a wallet-tier copy while the pool already holds the copy's
+ * ceiling (Combo_WalletStepCeiling, here with no live OoT top).
  * True for every other kind.
  */
 bool Combo_SharedPickupStepAdmitted(SharedItem item, uint8_t kind);
+
+/*
+ * EACH GAME'S TOP WALLET TIER (#1932, #1933, #1936). The highest wallet tier a
+ * game's OWN progressive-wallet give reaches: 3 (the Tycoon's Wallet, 999
+ * Rupees) when that game pools its own Tycoon's Wallet (Ocarina of Time's
+ * Include Tycoon Wallet, logic.cpp's ComboLogicProgressiveTopTier; Majora's
+ * Mask's RO_SHUFFLE_TYCOON_WALLET, Rando::Foreign::IncludeTycoonWalletForWorld),
+ * else 2 (the Giant's Wallet, 500). A Child's Wallet rule, Infinite Upgrades and
+ * a starting wallet never change it.
+ *
+ * RAM-ONLY, LIKE THE GIVE CAPABILITIES (foreign_items.h, "THE VALUES-PUBLISHING
+ * SURFACE"): no .redsave field, because each top is re-derivable from the
+ * file's own frozen options. Published at the creation freeze (OoT's from its
+ * seed settings, MM's by MM_Rando_PublishProfileGiveCaps), at OoT's file load
+ * (OoT's loaded seed settings and MM's frozen half), and at MM's hydrating
+ * arrival (MM's frozen options); cleared wherever the give capabilities are.
+ * The generation never reads this record: its compose guard
+ * (Combo_KeepWalletTierFor, combo_single_bag.c) asks the same two functions
+ * directly.
+ *
+ * An UNKNOWN top (never published this process, or nothing frozen: a solo file)
+ * reads 2. That is the conservative answer: it can only make a far copy cross
+ * to its own game instead of stepping the shared tier, never give a tier no
+ * setting granted.
+ */
+
+/** Publish @p top (2 or 3; anything else retracts) as @p game's top wallet tier
+ *  (GAME_OOT or GAME_MM; any other game is ignored). */
+void Combo_PublishWalletTop(uint8_t game, uint8_t top);
+
+/** Retract both published tops (a new creation's rollback, a retracted world, a
+ *  seed package's world, OoT's file load before it republishes). */
+void Combo_ClearPublishedWalletTops(void);
+
+/** THE ONE ANSWER to "which top wallet tier does @p game allow": 3 only while a
+ *  paired record is frozen (Combo_ComboSettingsFrozen) and @p game published 3;
+ *  2 otherwise. */
+uint8_t Combo_WalletTopTierOf(uint8_t game);
+
+/** The higher of the two games' tops (Combo_WalletTopTierOf): the tier the pair
+ *  may reach, which both games' tracker rows show as the wallet's ceiling. */
+uint8_t Combo_WalletPairTopTier(void);
+
+/**
+ * THE CEILING OF A FAR WALLET COPY'S STEP (#1933). A wallet copy found in the
+ * other game steps the shared tier only while the pool is below this; at or
+ * above it the copy crosses, and its own game's give decides what it is.
+ *
+ * An Ocarina of Time copy: OoT's own top, raised to @p ootLiveWalletTop. OoT's
+ * copy has a form beyond its top (Infinite Upgrades' infinite wallet) that only
+ * OoT's give makes, so it never steps past what OoT's own give reaches.
+ * A Majora's Mask copy: the higher of both games' tops and @p ootLiveWalletTop.
+ * Its game has no such form, and the tier some game's setting grants the pair
+ * is the pair's (the shared Tycoon's tier, ruling 2026-12-01); OoT's live
+ * option keeps a file whose OoT top was never published stepping as before.
+ *
+ * @p ootLiveWalletTop is OoT's own top read from its live seed settings by OoT's
+ * step shim (OoT is running there, so they are this file's), or 0 where they
+ * are not readable (Majora's Mask's shim, the ROM-free tier).
+ */
+uint8_t Combo_WalletStepCeiling(uint8_t originGame, uint8_t ootLiveWalletTop);
+
+/** Combo_SharedPickupStepAdmitted with OoT's live top wallet tier (OoT's step
+ *  shim; see Combo_WalletStepCeiling). #1933: false for a wallet-tier copy while
+ *  the pool already holds the copy's ceiling. Combo_SharedPickupStepAdmitted is
+ *  this with @p ootLiveWalletTop 0. */
+bool Combo_SharedPickupStepAdmittedLive(SharedItem item, uint8_t kind, uint8_t ootLiveWalletTop);
 
 /**
  * STEP (step 2 above). Raise the pool's slot for a MONOTONIC @p kind by one
@@ -574,8 +645,9 @@ bool Combo_SharedWalletFillRule(void);
  * either game, opens both (A3: the tier steps at the pickup). Every decision of
  * that is one of these helpers, keyed on the frozen predicate and the capacity
  * tier, so a ROM-free row locks the decision and the games only ask. Each takes
- * the TIER kind (RSBS_SHARED_RES_STICK_TIER or _NUT_TIER) and answers false for
- * any other kind, and false whenever nothing is frozen or the bag is not
+ * the TIER kind (RSBS_SHARED_RES_STICK_TIER or _NUT_TIER; since #1702 C8 also
+ * RSBS_SHARED_RES_BOMBCHU_BAG_TIER, keyed on the frozen 0x80 marker) and answers
+ * false for any other kind, and false whenever nothing is frozen or the bag is not
  * shuffled: with both shuffles off nothing here changes anything.
  */
 
@@ -614,8 +686,9 @@ bool Combo_SharedBagLegacyGrantBlocked(uint8_t tierKind, bool ootBagOptionOn, ui
  * flags. Each game's shim calls these pure helpers, so ROM-free rows lock the
  * encodings and the games only ask.
  *
- * INERT IN C7: the kind is armed only by Combo_SharedBombchuBagTierArmed, which
- * reads the frozen comboFlags bit 0x80, and nothing writes that bit before C8.
+ * ARMED BY C8: the kind is armed only by Combo_SharedBombchuBagTierArmed, which
+ * reads the frozen comboFlags bit 0x80, set at creation by
+ * Combo_ComboBombchuBagSharedFlagFor (#1702 C8).
  * The transport stores a tier either way, so it does not depend on whether the
  * pair's levels end at 50 or 40.
  */
@@ -630,8 +703,9 @@ bool Combo_SharedBagLegacyGrantBlocked(uint8_t tierKind, bool ootBagOptionOn, ui
 
 /** [RSBS #1702 C7] Is the shared Bombchu Bag tier armed? The ONE place that
  *  names the kind's arming: the frozen comboFlags 0x80 bit
- *  (Combo_ComboBombchuBagShared). False while nothing is frozen, and for every
- *  world until C8 adds the creation writer. */
+ *  (Combo_ComboBombchuBagShared), set at creation by
+ *  Combo_ComboBombchuBagSharedFlagFor (#1702 C8). False while nothing is frozen,
+ *  and for every file created before C8. */
 bool Combo_SharedBombchuBagTierArmed(void);
 
 /** The tier Ocarina of Time's live state stands for under its Bombchu Bag
@@ -654,6 +728,15 @@ uint16_t Combo_SharedChuBagTierOfMM(bool f1, bool f2, bool f3);
 /** The thermometer flags for @p tier: bit 0 for tier >= 1, bit 1 for tier >= 2,
  *  bit 2 for tier >= 3. */
 uint8_t Combo_SharedChuBagMMFlagsFor(uint16_t tier);
+
+/** [RSBS #1702 C8] THE BOMBCHU CAPACITY of Majora's Mask, pure, so the live
+ *  game (MM_Combo_BombchuCapacity) and the tracker (over a save that is not the
+ *  live one) ask the same question. @p bagShared is the frozen 0x80 marker
+ *  (Combo_ComboBombchuBagShared): clear, the answer is @p bombBagCapacity, MM's
+ *  own Bomb Bag, exactly as before C8. Set, @p single (the frozen
+ *  RSBS_XITEM2_CHU_BAG_SINGLE) gives 50 from tier 1, else the shared levels
+ *  0 / 20 / 30 / 50 by @p tier (clamped to 3). */
+uint16_t Combo_SharedChuBagCapacityFor(bool bagShared, bool single, uint16_t tier, uint16_t bombBagCapacity);
 
 /**
  * Read the shared pool's value for `kind` (trackers / tests / the cycle-safe

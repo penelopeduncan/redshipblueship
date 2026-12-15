@@ -64,13 +64,14 @@ Player* OmPlayer() {
  *  id before them), 4 RI_MAX_TRAP, 5 RI_MAX, 6 RI_MASK_STONE, 7 RI_ABILITY_SWIM,
  *  8 RI_JUNK, 9 RI_DEKU_STICK_BAG and 10 RI_DEKU_NUT_BAG (#1652 A2's two logic-only
  *  stand-ins, after RI_MAX_TRAP), 11 RI_WALLET_CHILD (#1702 C3, after them),
- *  12 RI_WALLET_TYCOON (#1702 C4, after it); -1 past the table. */
+ *  12 RI_WALLET_TYCOON (#1702 C4, after it), 13 RI_BOMBCHU_BAG (#1702 C8's
+ *  logic-only stand-in, after that); -1 past the table. */
 extern "C" int MM_OoTMasksTest_Id(int which) {
     static const int kIds[] = { RI_MASK_GERUDO,          RI_MASK_SKULL,   RI_MASK_SPOOKY,
                                 RI_WOODFALL_STRAY_FAIRY, RI_MAX_TRAP,     RI_MAX,
                                 RI_MASK_STONE,           RI_ABILITY_SWIM, RI_JUNK,
                                 RI_DEKU_STICK_BAG,       RI_DEKU_NUT_BAG, RI_WALLET_CHILD,
-                                RI_WALLET_TYCOON };
+                                RI_WALLET_TYCOON,        RI_BOMBCHU_BAG };
     return (which >= 0 && which < (int)(sizeof(kIds) / sizeof(kIds[0]))) ? kIds[which] : -1;
 }
 

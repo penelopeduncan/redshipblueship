@@ -71,10 +71,25 @@ void MM_Combo_GiveChildWallet(void);
  *  rule (Combo_SharedWalletFillRule), and always in a solo file. */
 void MM_Combo_GiveTycoonWallet(void);
 /** 1 while this file shares one Bombchu Bag between the two games (the frozen
- *  comboFlags RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG, Combo_ComboBombchuBagShared).
- *  0 on every loadable file until stage C8 allocates the bit; C8 is the first
- *  to read it (MM's Bombchu licence and capacity). */
+ *  comboFlags RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG, Combo_ComboBombchuBagShared,
+ *  written since stage C8 when Shared Bombchu is on and OoT's Bombchu Bag is not
+ *  None). 0 in every file created before C8. */
 int MM_Combo_ChuBagShared(void);
+
+/** #1702 C8: THE ONE ANSWER to "how many Bombchus may MM hold now". Without
+ *  MM_Combo_ChuBagShared, MM's own Bomb Bag's capacity, exactly as before C8. With
+ *  it, the pair's one Bombchu Bag over MM's thermometer flags (81-83): 0 without
+ *  the bag, 50 for a Single bag, 20 / 30 / 50 by level for Progressive
+ *  (src/common's Combo_SharedChuBagCapacityFor). Every MM site that capped
+ *  Bombchus by the Bomb Bag reads this (the gives, Inventory_ChangeAmmo, the HUD
+ *  and pause colours, the vanilla shelf, the shared transport, the cheat). */
+int MM_Combo_BombchuCapacity(void);
+
+/** #1702 C8: THE ONE LICENCE: 1 while MM must refuse Bombchus, i.e. the file shares
+ *  one Bombchu Bag and the pair has not found it (MM's thermometer at tier 0). 0
+ *  in every other file, whatever flag 81 holds. The give, the conversion, the
+ *  chests and both shelves read it. */
+int MM_Combo_ChuGated(void);
 
 #ifdef __cplusplus
 }

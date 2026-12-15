@@ -6203,6 +6203,25 @@ extern "C" int OoT_BunnyHoodEffectModeFor(int own, int seedSettingOn, int shared
     return own;
 }
 
+// MM GameExports_SingleExe.cpp: MM's top wallet tier from its FROZEN half (#1932).
+extern "C" int MM_Combo_FrozenHalfWalletTop(void);
+
+// #1932: both games' top wallet tiers for the file SaveManager just loaded
+// (Combo_WalletTopTierOf, shared_resources.h): OoT's from the loaded seed
+// settings, MM's from its frozen half. Cleared first, so a file without a rando
+// half or a frozen MM half reads 2 there instead of the last file's top.
+extern "C" void OoT_Combo_PublishWalletTopsAtFileLoad(void) {
+    Combo_ClearPublishedWalletTops();
+    const std::shared_ptr<Rando::Context> ctx = Rando::Context::GetInstance();
+    if (IS_RANDO && ctx != nullptr) {
+        Combo_PublishWalletTop((uint8_t)GAME_OOT, ctx->GetOption(RSK_INCLUDE_TYCOON_WALLET).Is(true) ? 3u : 2u);
+    }
+    const int mmTop = MM_Combo_FrozenHalfWalletTop();
+    if (mmTop != 0) {
+        Combo_PublishWalletTop((uint8_t)GAME_MM, (uint8_t)mmTop);
+    }
+}
+
 // 1 while the loaded file is a randomizer file whose seed has Bunny Hood Effect on.
 extern "C" int OoT_BunnyHoodSeedSettingOn(void) {
     const std::shared_ptr<Rando::Context> ctx = Rando::Context::GetInstance();
@@ -7218,9 +7237,9 @@ static void OoT_HarvestSharedKind(uint8_t kind) {
             break;
         case RSBS_SHARED_RES_BOMBCHU_BAG_TIER: {
             // [RSBS #1702 C7] The pair's one Bombchu Bag, armed only by the frozen
-            // comboFlags 0x80 (Combo_SharedBombchuBagTierArmed; nothing writes it
-            // before C8). Unarmed, the tier harvest is a no-op at its gate and the
-            // count harvest below is not called at all.
+            // comboFlags 0x80 (Combo_SharedBombchuBagTierArmed; only the creation
+            // writes it, since C8). Unarmed, the tier harvest is a no-op at its
+            // gate and the count harvest below is not called at all.
             Combo_HarvestSharedResource(GAME_OOT, RSBS_SHARED_RES_BOMBCHU_BAG_TIER, OoT_ReadChuBagTier());
             const OoTSharedAmmo* chuRow = OoT_SharedBombchuRow();
             if (chuRow != nullptr && Combo_SharedBombchuBagTierArmed()) {
@@ -7502,7 +7521,8 @@ static void OoT_ApplySharedKind(uint8_t kind) {
         }
         case RSBS_SHARED_RES_BOMBCHU_BAG_TIER: {
             // [RSBS #1702 C7] The pair's one Bombchu Bag (monotonic 0..3), armed
-            // only by the frozen comboFlags 0x80, which nothing writes before C8.
+            // only by the frozen comboFlags 0x80, which only the creation writes
+            // (C8).
             // Progressive raises bombchuUpgradeLevel; Single only sets the item (a
             // held Single bag is tier 3, and Single's cap is 50 whatever the
             // level). The count is re-applied only when the tier applied, after
@@ -7591,7 +7611,8 @@ extern "C" void OoT_HarvestSharedResources(void) {
         }
     }
     // [RSBS #1702 C7] The Bombchu Bag tier, after the count it bounds; armed only
-    // by the frozen comboFlags 0x80 (a no-op at its gate until C8 writes it).
+    // by the frozen comboFlags 0x80, which the creation writes since C8 (a no-op
+    // at its gate without it).
     OoT_HarvestSharedKind(RSBS_SHARED_RES_BOMBCHU_BAG_TIER);
 
     OoT_HarvestSharedKind(RSBS_SHARED_RES_HOOKSHOT_TIER);
@@ -7698,7 +7719,13 @@ static void OoT_FillBagAfterStep(const OoTSharedAmmo* row, uint16_t tierBefore) 
  */
 static int OoT_StepSharedTierAtPickup(const SharedItem* item, uint8_t kind, uint16_t units) {
     OoT_HarvestSharedKind(kind);
-    if (!Combo_SharedPickupStepAdmitted(*item, kind)) {
+    // #1933: OoT's own top wallet tier from its live seed settings (OoT runs here,
+    // so they are this file's), for a wallet copy's step ceiling
+    // (Combo_WalletStepCeiling). 2 with no rando context (the ROM-free tier).
+    const std::shared_ptr<Rando::Context> rctx = Rando::Context::GetInstance();
+    const uint8_t ootLiveWalletTop =
+        (IS_RANDO && rctx != nullptr && rctx->GetOption(RSK_INCLUDE_TYCOON_WALLET).Is(true)) ? 3u : 2u;
+    if (!Combo_SharedPickupStepAdmittedLive(*item, kind, ootLiveWalletTop)) {
         fprintf(stderr, "[OoT] shared pickup step: %s id=%u crosses, the pool already holds shared kind %u (#1145)\n",
                 Game_ToString((GameId)item->originGame), (unsigned)item->id, (unsigned)kind);
         return 0;

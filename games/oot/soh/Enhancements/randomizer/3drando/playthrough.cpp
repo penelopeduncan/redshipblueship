@@ -1040,6 +1040,7 @@ int Playthrough_Init(uint32_t seed, std::set<RandomizerCheck> excludedLocations,
         gComboCtx.mmKeepItemsReset = rsbsPriorMmKeepItemsReset;
         Combo_RestoreCreationRecords(&rsbsPriorCreationRecords);
         Combo_ClearForeignGiveCaps();
+        Combo_ClearPublishedWalletTops(); // #1932: unknown until the next file load republishes them
         if (rsbsPriorGiveCapsPublished) {
             Combo_PublishForeignGiveCaps((uint8_t)GAME_MM, rsbsPriorGiveCaps);
         }
@@ -1196,6 +1197,10 @@ int Playthrough_Init(uint32_t seed, std::set<RandomizerCheck> excludedLocations,
         Combo_ComboSettingsApplyCreationWalletChuShuffles(
             &comboSettings, ctx->GetOption(RSK_SHUFFLE_CHILD_WALLET).IsNot(RO_GENERIC_OFF),
             ctx->GetOption(RSK_BOMBCHU_BAG).IsNot(RO_BOMBCHU_BAG_NONE));
+        // #1702 C8 (ruling 2026-11-19): the pair's ONE Bombchu Bag, when OoT has a
+        // Bombchu Bag and Shared Bombchu is on (the split bit clear in the word
+        // above). Every other world freezes exactly what it did before.
+        comboSettings.comboFlags |= Combo_ComboBombchuBagSharedFlagFor(rsbsItemRules2, ctx->GetOption(RSK_BOMBCHU_BAG).IsNot(RO_BOMBCHU_BAG_NONE));
         // #1169 XW2: the second rules word freezes in the same act. The gate above
         // refused any word it names, so this holds no bit of RSBS_XITEM2_HIDDEN. It
         // also carries the creation's split bits (#1702 C6): 0x00060000 by default,
@@ -1208,10 +1213,14 @@ int Playthrough_Init(uint32_t seed, std::set<RandomizerCheck> excludedLocations,
         // when either game shuffles its own Child's Wallet and the Shared Child's
         // Wallet rule is off. A world neither game shuffles it in freezes exactly
         // what it did before.
+        // #1702 C8: and the derived Single Bombchu Bag marker beside 0x80, so
+        // Majora's Mask holds 50 at the bag's first tier without OoT's options.
         const uint32_t rsbsFrozenRules2 =
             rsbsItemRules2 | Combo_OwnChildWalletsMarkerFor(rsbsItemRules2,
                                                             ctx->GetOption(RSK_SHUFFLE_CHILD_WALLET).IsNot(RO_GENERIC_OFF),
-                                                            MM_Rando_ResolveOwnChildWalletShuffle(/*fromSave=*/0) != 0);
+                                                            MM_Rando_ResolveOwnChildWalletShuffle(/*fromSave=*/0) != 0) |
+            Combo_ChuBagSingleMarkerFor(rsbsItemRules2, ctx->GetOption(RSK_BOMBCHU_BAG).IsNot(RO_BOMBCHU_BAG_NONE),
+                                        ctx->GetOption(RSK_BOMBCHU_BAG).Is(RO_BOMBCHU_BAG_SINGLE));
         Combo_FreezeComboSettingsEx2(&comboSettings, &comboItemRules, rsbsFrozenRules2);
         // #1369: publish MM's give capabilities again, now that the record they
         // read the pair's one shuffle from is this world's (the publish above may
@@ -1222,6 +1231,10 @@ int Playthrough_Init(uint32_t seed, std::set<RandomizerCheck> excludedLocations,
         // reads the pair's answer, never OoT's seed settings. A creation record:
         // the rollback below restores it with the others.
         Combo_FreezeFillWalletsAtCreation(ctx->GetOption(RSK_FULL_WALLETS).IsNot(RO_GENERIC_OFF));
+        // #1932: OoT's top wallet tier (logic.cpp's ComboLogicProgressiveTopTier rule),
+        // published RAM-only beside MM's (MM_Rando_PublishProfileGiveCaps above) so
+        // the pickup step and the trackers read this world's tops (Combo_WalletTopTierOf).
+        Combo_PublishWalletTop((uint8_t)GAME_OOT, ctx->GetOption(RSK_INCLUDE_TYCOON_WALLET).Is(true) ? 3u : 2u);
         SPDLOG_INFO("Paired identity: combo settings frozen at creation (fingerprint {:08X})",
                     gComboCtx.comboSettingsHash);
     }

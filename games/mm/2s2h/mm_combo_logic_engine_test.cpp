@@ -46,6 +46,10 @@
  *   - LEG 17 is new (#1652 stage A2): the logic-only Deku Stick Bag / Deku Nut
  *     Bag stand-ins the coordinator credits OoT's bag as. Their give writes the
  *     save directly (MmGiveBagStandIn), never through GiveItem.
+ *   - LEG 18 is new (#1702 C8): the logic-only Bombchu Bag stand-in
+ *     (RI_BOMBCHU_BAG) the coordinator credits OoT's Bombchu Bag as, and Honey
+ *     and Darling's first-day game, which Bombchus open only where they ride in
+ *     the Bomb Bag.
  *   - leg 5 parked the whole region graph into a function-local and restored it
  *     after four early-returning assertions. It is a scope guard now.
  *
@@ -547,6 +551,92 @@ Leg17BagObservation Leg17BagRound(const std::vector<uint16_t>& assume) {
             std::vector<uint16_t> buf((size_t)regionTotal, 0);
             MM_ComboLogic_TestRoundRegions(buf.data(), nullptr, regionTotal);
             obs.eastReached = std::find(buf.begin(), buf.end(), (uint16_t)RR_CLOCK_TOWN_EAST) != buf.end() ? 1 : 0;
+        }
+    }
+    gEngine->restore(gEngine->self);
+    gEngine->endQuery(gEngine->self);
+    return obs;
+}
+
+// ============================================================================
+// Leg 18's helpers: #1702 C8's Bombchu Bag stand-in and Honey and Darling
+// ============================================================================
+
+/** Leg 18: no Bomb Bag, no bombs, no Bombchus and none of the Bombchu Bag's
+ *  thermometer flags (81-83), on top of leg 17's strip (no bow: Honey and Darling's
+ *  third day needs it). With these gone RC_CLOCK_TOWN_EAST_HONEY_DARLING_ANY_DAY
+ *  (Central.cpp: MM_HAS_WALLET and one of the three days' events) has no day left:
+ *  day 1 needs a bomb or (Bombchus where they ride in the Bomb Bag), day 2 a bomb,
+ *  day 3 the bow. randoInf is written directly, as SetResetKit writes it. */
+void Leg18StripBombs() {
+    MM_Inventory_ChangeUpgrade(UPG_BOMB_BAG, 0);
+    INV_CONTENT(ITEM_BOMB) = ITEM_NONE;
+    AMMO(ITEM_BOMB) = 0;
+    INV_CONTENT(ITEM_BOMBCHU) = ITEM_NONE;
+    AMMO(ITEM_BOMBCHU) = 0;
+    const int flags[3] = { RANDO_INF_OBTAINED_BOMBCHU_BAG, RANDO_INF_BOMBCHU_BAG_LEVEL_2,
+                           RANDO_INF_BOMBCHU_BAG_LEVEL_3 };
+    for (int flag : flags) {
+        gSaveContext.save.shipSaveInfo.rando.randoInf[flag >> 4] &= (u16) ~(1u << (flag & 0xF));
+    }
+}
+
+/** Leg 18: freeze the default combo settings the way a paired creation with OoT's
+ *  Bombchu Bag not None does (comboFlags 0x40, Combo_ComboSettingsApplyCreationWalletChuShuffles),
+ *  plus the shared bag's 0x80 (Combo_ComboBombchuBagSharedFlagFor over a second word
+ *  without the Bombchu split bit, i.e. Shared Bombchu on) when @p shared. Without it
+ *  the record is every released 0x40 file's. The caller's ComboCtxGuard puts the
+ *  record back. */
+void Leg18FreezeChuBag(bool shared) {
+    ComboSettingsRecord rec;
+    Combo_ComboSettingsDefaults(&rec);
+    Combo_ComboSettingsApplyCreationWalletChuShuffles(&rec, false, true);
+    if (shared) {
+        rec.comboFlags |= Combo_ComboBombchuBagSharedFlagFor(0u, true);
+    }
+    ComboItemRulesRecord rules;
+    memset(&rules, 0, sizeof(rules));
+    (void)Combo_FreezeComboSettingsEx2(&rec, &rules, 0u);
+}
+
+/** What one round over @p assume shows leg 18: the Bombchu state after the assumes
+ *  (before the first expand), and whether Honey and Darling's shop region and its
+ *  any-day check were reached. */
+struct Leg18ChuObservation {
+    int beganOk = 0;
+    int flag81 = 0;
+    int held = 0;
+    int ammo = 0;
+    int shopReached = 0;
+    int anyDayReached = 0;
+};
+
+Leg18ChuObservation Leg18ChuRound(const std::vector<uint16_t>& assume) {
+    Leg18ChuObservation obs;
+    if (!gEngine->snapshot(gEngine->self)) {
+        return obs;
+    }
+    obs.beganOk = gEngine->beginQuery(gEngine->self);
+    if (obs.beganOk) {
+        for (uint16_t id : assume) {
+            gEngine->assumeOwnItem(gEngine->self, id);
+        }
+        const int flag = RANDO_INF_OBTAINED_BOMBCHU_BAG;
+        obs.flag81 = (gSaveContext.save.shipSaveInfo.rando.randoInf[flag >> 4] & (1u << (flag & 0xF))) != 0 ? 1 : 0;
+        obs.held = INV_CONTENT(ITEM_BOMBCHU) == ITEM_BOMBCHU ? 1 : 0;
+        obs.ammo = (int)AMMO(ITEM_BOMBCHU);
+        for (int i = 0; i < RSBS_COMBO_LOGIC_MAX_ROUND_ITERATIONS; ++i) {
+            if (!gEngine->expand(gEngine->self)) {
+                break;
+            }
+        }
+        obs.anyDayReached =
+            gEngine->checkReached(gEngine->self, (uint16_t)RC_CLOCK_TOWN_EAST_HONEY_DARLING_ANY_DAY) != 0 ? 1 : 0;
+        const int regionTotal = MM_ComboLogic_TestRoundRegions(nullptr, nullptr, 0);
+        if (regionTotal > 0) {
+            std::vector<uint16_t> buf((size_t)regionTotal, 0);
+            MM_ComboLogic_TestRoundRegions(buf.data(), nullptr, regionTotal);
+            obs.shopReached = std::find(buf.begin(), buf.end(), (uint16_t)RR_HONEY_AND_DARLING) != buf.end() ? 1 : 0;
         }
     }
     gEngine->restore(gEngine->self);
@@ -2025,6 +2115,86 @@ int RunLegs() {
     }
     CE_ASSERT(!Combo_ComboStickBagShuffled() && !Combo_ComboNutBagShuffled(), 17,
               "leg 17e left a bag shuffle frozen on for the rest of the process");
+
+    // ---- Leg 18: #1702 C8's BOMBCHU BAG STAND-IN (RI_BOMBCHU_BAG) and HONEY AND DARLING ----
+    //
+    // Under the frozen 0x80 (one Bombchu Bag for the pair) the coordinator credits
+    // Ocarina of Time's Bombchu Bag to MM's solver as RI_BOMBCHU_BAG.
+    //   18a MM's registrar names it for the tier kind; assuming it sets the bag's
+    //       first thermometer flag (81) and the Bombchu slot, filled to the bag's
+    //       capacity: Combo_SharedChuBagCapacityFor(shared, Progressive, tier 1, -)
+    //       = 20 (MmGiveBagStandIn);
+    //   18b Honey and Darling's first-day game (RE_HONEY_DARLING_REWARD_DAY1,
+    //       Central.cpp) refuses Link without a Bomb Bag on days 1 and 2 (z_en_fu.c),
+    //       so under the marker Bombchus alone (the stand-in's) do not reach
+    //       RC_CLOCK_TOWN_EAST_HONEY_DARLING_ANY_DAY, the Bomb Bag beside them does,
+    //       and without the marker Bombchus alone reach it, as before C8;
+    //   the bare stripped save reaches the shop and not the check either way, so the
+    //   halves above measure the Bombchus and the Bomb Bag, not the region.
+    // The save is a randomizer save, as the creation's round save is
+    // (MM_ComboLogic_ApplyShippedProfile): MM_Combo_BombchuCapacity reads the
+    // thermometer only under IS_RANDO.
+    {
+        ComboCtxGuard leg18Combo;
+        {
+            SaveGuard leg18Save;
+            PlacementsGuard leg18Placements;
+            gSaveContext.save.shipSaveInfo.saveType = SAVETYPE_RANDO;
+            Leg17StripBagsAndWeapons();
+            Leg18StripBombs();
+
+            // ---- 18a. Catches: the registrar dropped, MmGiveBagStandIn's
+            // `case RI_BOMBCHU_BAG` body (the flag line, the slot, the fill), the
+            // stand-in refused by AssumeOwnItem's giveable test (nothing moves).
+            CE_ASSERT(Combo_SharedCreditStandInRegistered((uint8_t)GAME_MM, RSBS_SHARED_RES_BOMBCHU_BAG_TIER) ==
+                          (uint16_t)RI_BOMBCHU_BAG,
+                      18, "MM's registrar does not name RI_BOMBCHU_BAG for the Bombchu Bag tier");
+            Leg18FreezeChuBag(true);
+            CE_ASSERT(Combo_ComboBombchuBagShared(), 18, "the leg could not freeze the shared Bombchu Bag (0x80)");
+            const Leg18ChuObservation bare = Leg18ChuRound({});
+            const Leg18ChuObservation chus = Leg18ChuRound({ (uint16_t)RI_BOMBCHU_BAG });
+            printf("[TEST] mm-combo-logic-engine: leg 18 under the marker: bare save shop %d any-day %d; with "
+                   "RI_BOMBCHU_BAG flag 81 %d, slot %d, %d Bombchus, shop %d, any-day %d (expected 1 0; 1, 1, 20, 1, "
+                   "0)\n",
+                   bare.shopReached, bare.anyDayReached, chus.flag81, chus.held, chus.ammo, chus.shopReached,
+                   chus.anyDayReached);
+            CE_ASSERT(bare.beganOk != 0 && bare.shopReached == 1 && bare.anyDayReached == 0, 18,
+                      "the stripped save does not reach Honey and Darling's shop, or reaches its any-day check with "
+                      "no bomb, Bombchu or bow - 18b would measure something else");
+            CE_ASSERT(chus.beganOk != 0 && chus.flag81 == 1 && chus.held == 1 && chus.ammo == 20, 18,
+                      "RI_BOMBCHU_BAG did not give the pair's bag (flag 81, the Bombchu slot, 20 Bombchus)");
+
+            // ---- 18b. Catches: Central.cpp's day-1 event without
+            // `&& MM_BOMBCHUS_IN_BOMB_BAG` (Bombchus alone reach the check under the
+            // marker), and MM_BOMBCHUS_IN_BOMB_BAG ignoring the marker (the control
+            // below goes dark).
+            CE_ASSERT(chus.shopReached == 1 && chus.anyDayReached == 0, 18,
+                      "under the shared Bombchu Bag, Bombchus alone opened Honey and Darling's first day - the game "
+                      "refuses Link without a Bomb Bag, and the pair's bag is not one");
+            MM_Inventory_ChangeUpgrade(UPG_BOMB_BAG, 1);
+            INV_CONTENT(ITEM_BOMB) = ITEM_BOMB;
+            const Leg18ChuObservation withBag = Leg18ChuRound({ (uint16_t)RI_BOMBCHU_BAG });
+            Leg18StripBombs();
+            Leg18FreezeChuBag(false);
+            CE_ASSERT(!Combo_ComboBombchuBagShared(), 18, "the released record still reads the shared Bombchu Bag");
+            const Leg18ChuObservation clearBare = Leg18ChuRound({});
+            INV_CONTENT(ITEM_BOMBCHU) = ITEM_BOMBCHU;
+            AMMO(ITEM_BOMBCHU) = 10;
+            const Leg18ChuObservation clearChus = Leg18ChuRound({});
+            printf("[TEST] mm-combo-logic-engine: leg 18 Honey and Darling's any-day check: marker with the Bomb Bag "
+                   "%d; no marker bare %d, Bombchus alone %d (expected 1; 0, 1)\n",
+                   withBag.anyDayReached, clearBare.anyDayReached, clearChus.anyDayReached);
+            CE_ASSERT(withBag.beganOk != 0 && withBag.anyDayReached == 1, 18,
+                      "under the shared Bombchu Bag the Bomb Bag beside the Bombchus did not open Honey and Darling");
+            CE_ASSERT(clearBare.beganOk != 0 && clearBare.anyDayReached == 0, 18,
+                      "without the marker the stripped save reaches Honey and Darling's any-day check with nothing");
+            CE_ASSERT(clearChus.beganOk != 0 && clearChus.anyDayReached == 1, 18,
+                      "without the marker Bombchus alone no longer open Honey and Darling's first day - every file "
+                      "without the shared bag must answer as before C8");
+        }
+    }
+    CE_ASSERT(!Combo_ComboBombchuBagShared(), 18,
+              "leg 18 left the shared Bombchu Bag frozen for the rest of the process");
 
     return 0;
 }
