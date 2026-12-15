@@ -2330,6 +2330,14 @@ if(BUILD_TESTING)
     # ROM-free.
     redship_add_test(NAME OoTLakeHyliaMinimap COMMAND redship --test oot-lake-hylia-minimap)
 
+    # SoH 7b7b799fa, upstream PR 6492 (#1749): in a randomizer file the adult
+    # water switch moves Lake Hylia's water up to 10 units a frame, not 1. The
+    # row runs the REAL BgSpot06Objects_WaterPlaneCutsceneLower and _Rise on a
+    # fake water plane and collision header until each hands the plane over:
+    # randomizer lower and rise about 100 frames (about 690 before); the vanilla
+    # rise keeps its pace. Display-free and ROM-free.
+    redship_add_test(NAME OoTLakeHyliaWaterSpeed COMMAND redship --test oot-lake-hylia-water-speed)
+
     # SoH a089fa60b (#1747): Hover Fishing skipped every cast check; it now
     # restores NTSC 1.0 (only the rod-in-wall check, and Link keeps his speed)
     # through VB_NOT_CAST_FISHING and VB_FISHING_ZERO_XZ. The row runs
@@ -2345,6 +2353,37 @@ if(BUILD_TESTING)
     # guMtxIdent, checks the exact S15.16 identity words and guMtxL2F round-trip,
     # and locks guMtxF2L/guMtxL2F on -1.5f and 0.25f. Display-free and ROM-free.
     redship_add_test(NAME OoTGuMtxIdent COMMAND redship --test oot-gu-mtx-ident)
+
+    # SoH 5494a81eb, upstream PR 6440 (#1749): Market Sneak replaced text 0x7003
+    # for every night guard. The row runs MarketSneak.cpp's registrar out of
+    # ShipInit's map, then the REAL OnOpenText dispatch with a fake play state:
+    # Kakariko Village -> vanilla text; Market Entrance at night -> the walk
+    # offer; no play state or the option off -> vanilla. Display-free and
+    # ROM-free.
+    redship_add_test(NAME OoTMarketSneakScene COMMAND redship --test oot-market-sneak-scene)
+
+    # SoH 37db03481, upstream PR 6567 (#1749): the injected Gold Skulltula count
+    # said "1 tokens". The row runs InjectItemCounts.cpp's registrar, then the
+    # REAL OnOpenText dispatch on a vanilla file: 1 -> "token", 2 -> "tokens",
+    # French "symbole" / "symboles"; the option off -> vanilla. Display-free and
+    # ROM-free.
+    redship_add_test(NAME OoTSkulltulaTokenCount COMMAND redship --test oot-skulltula-token-count)
+
+    # SoH 25eb09180, 3be7eff02, 38e12a33c; upstream PRs 6490, 6532, 6686
+    # (#1749): Arrow Cycle's rewrite. The row reads ArrowCycle.cpp's own
+    # decisions through two test seams and runs the REAL
+    # VB_PLAYER_ARROW_MAGIC_CONSUMPTION dispatch: child Link, the Shooting
+    # Gallery and minigames cannot cycle; the cycle skips magic arrows the
+    # magic cannot pay for; short of magic the draw keeps the vanilla check.
+    # Display-free and ROM-free.
+    redship_add_test(NAME OoTArrowCycleMagic COMMAND redship --test oot-arrow-cycle-magic)
+
+    # SoH d097e0f60, upstream PR 7592 (#1917): the screen reader's scene bank
+    # named the Ganon's Castle interior (13) "Ganon's Castle" and left the
+    # grounds (100) empty. The row reads the three source banks through
+    # RSBS_SOURCE_DIR: English 13 "Inside Ganon's Castle", 100 in English,
+    # French and German set. Display-free and ROM-free.
+    redship_add_test(NAME OoTTtsSceneNames COMMAND redship --test oot-tts-scene-names)
 
     # #1737 (SoH 2af5d2112 #6322): Reworked Targeting. Enhancements/QoL/ReworkedTargeting.cpp answers
     # VB_TOGGLE_Z_TARGET_SWITCH_TARGETS and VB_TOGGLE_Z_TARGET_SWITCH_DIRECTION only while the setting is on. The row
