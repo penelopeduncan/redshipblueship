@@ -291,7 +291,7 @@ static RegisterShipInitFunc initFunc([]() {
             // and the compass room but no longer the chest. OoTMM great_bay_temple.yml:118 kills the Bio Baba
             // with arrows or Blast + Hookshot (open item for the operator).
             CONNECTION(RR_GREAT_BAY_TEMPLE_BABA_CHEST_ROOM,         (CAN_BE_ZORA && CAN_USE_ABILITY(SWIM)) || (HAS_ITEM(ITEM_BOMBCHU) && MM_TRICK(MMRT_GBT_BABA_ENTRY_BOMBCHU) && SHORT_HOOK_ANYWHERE && CAN_USE_ABILITY(SWIM)) || (HAS_ITEM(ITEM_MASK_BLAST) && SHORT_HOOK_ANYWHERE && CAN_USE_ABILITY(SWIM))),
-            CONNECTION(RR_GREAT_BAY_TEMPLE_CENTRAL_ROOM,            CAN_BE_ZORA && GBT_CAN_REVERSE_WATER_FLOW),
+            CONNECTION(RR_GREAT_BAY_TEMPLE_CENTRAL_ROOM,            CAN_BE_ZORA && CAN_USE_ABILITY(SWIM) && GBT_CAN_REVERSE_WATER_FLOW),
             CONNECTION(RR_GREAT_BAY_TEMPLE_RED_PIPE_SWITCH_ROOM,    CAN_USE_MAGIC_ARROW(ICE)),
         },
     };

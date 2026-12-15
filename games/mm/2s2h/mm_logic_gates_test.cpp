@@ -1071,6 +1071,20 @@ extern "C" int MM_LogicGates_RunHeadless(void) {
         M3Expect("D1c the Zora Mask and Swim", "the Great Bay Temple Baba chest", baba, kAll, true,
                  "Zora and Swim do not kill the Bio Baba");
 
+        const M3Cond* mapToCentral = M3ConnRow(RR_GREAT_BAY_TEMPLE_MAP_ROOM, RR_GREAT_BAY_TEMPLE_CENTRAL_ROOM);
+        ResetSave();
+        Give(ITEM_MASK_ZORA);
+        Give(ITEM_HOOKSHOT);
+        RANDO_EVENTS[RE_GREAT_BAY_RED_SWITCH_1] = 1;
+        RANDO_EVENTS[RE_GREAT_BAY_RED_SWITCH_2] = 1;
+        M3Expect("D1d Zora, the Hookshot and both red switches, no Swim",
+                 "the Great Bay Temple map room to the central room", mapToCentral, kAll, false,
+                 "the Zora Mask without Swim reaches the central room (upstream PR 2022)");
+        M3GiveSwim();
+        M3Expect("D1e Zora, Swim, the Hookshot and both red switches",
+                 "the Great Bay Temple map room to the central room", mapToCentral, kAll, true,
+                 "Zora and Swim with the water flow reversed do not reach the central room");
+
         M3ExpectStay("D2a the Milk Bar at Night 1 21:00", RR_MILK_BAR, Rando::Logic::TIME_NIGHT1_PM_09_00, 1,
                      "the Milk Bar's stay limit is 21:00, matching its door (upstream PR 2022)");
         M3ExpectStay("D2b the Milk Bar at Night 3 21:00", RR_MILK_BAR, Rando::Logic::TIME_NIGHT3_PM_09_00, 1,
