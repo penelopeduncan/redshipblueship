@@ -2696,6 +2696,12 @@ if(BUILD_TESTING)
         LABEL rando
         TIMEOUT 180
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1;RSBS_DIAG_CVARS=gRandoSettings.ShuffleSongs=3")
+    # 490e13616 (#1749): rando-gen's Ice Trap Percent leg at 50%, where every junk item draws one roll, so the
+    # counter that RandoGen's default world asserts at zero is shown to count.
+    redship_add_test(NAME RandoGenIceTrapPercent COMMAND redship --test rando-gen
+        LABEL rando
+        TIMEOUT 180
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1;RSBS_DIAG_CVARS=gRandoSettings.IceTrapPercent=50")
 
     # #510: the reverse foreign pool over a REAL OoT fill. In the `rando` tier
     # rather than the display-free one for a correctness reason, not a
