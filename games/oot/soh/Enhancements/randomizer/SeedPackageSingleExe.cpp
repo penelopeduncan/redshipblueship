@@ -66,6 +66,7 @@
 #include "rsbs_version.h"
 #include "save.h" // RsbsSave_BuildWatermark / RsbsSave_WatermarkExceedsBuild: identity.json's watermark (format 2)
 #include "seed_package.h"
+#include "shared_resources.h" // Combo_ClearPublishedWalletTops: a package carries no wallet tops (#1932)
 
 extern "C" {
 // ForeignItemsSingleExe.cpp: the completion and the completed world.
@@ -716,6 +717,7 @@ int ApplyComboState(const StagedPackage& p) {
         return RSBS_SEEDPKG_ERR_APPLY;
     }
     Combo_ClearForeignGiveCaps();
+    Combo_ClearPublishedWalletTops(); // #1932: not in a package; the file load republishes them
     if (p.giveCapsPublished) {
         Combo_PublishForeignGiveCaps((uint8_t)GAME_MM, p.giveCaps);
     }

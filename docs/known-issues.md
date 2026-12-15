@@ -35,6 +35,21 @@ Everything below passed the automated gates. None of it has been checked by a pe
   Ocarina of Time is always kept and that the option also keeps the Powder Keg and the Magic Beans; it does not say
   that the option also keeps bombs and bombchus that are not shared. A build from before this change refuses a file
   created with either row off.
+- Each game's top wallet in the shared wallet (issues #1932, #1933, #1936). Nobody has played a paired file with
+  Ocarina of Time's Include Tycoon Wallet on, Majora's Mask's off and a starting wallet, or with Infinite Upgrades;
+  tests cover the pool, the pickups and the tracker rows. In such a world every wallet is now kept and each game's
+  logic counts only its own, so Ocarina of Time's logic no longer counts a Tycoon's Wallet that can only be found in
+  Majora's Mask. An Ocarina of Time wallet found in Termina after the shared wallet has reached Ocarina of Time's own
+  top goes to Ocarina of Time instead of raising the wallet: its infinite wallet under Infinite Upgrades, else a blue
+  rupee. A Majora's Mask wallet found in Hyrule still raises the shared wallet up to the higher of the two games'
+  tops, and past that goes to Majora's Mask, which gives its usual junk. With the presets (Ocarina of Time's Tycoon's
+  Wallet on, Majora's Mask's off) the placements do not change, but both games' tracker wallet rows now show 999 as
+  the ceiling, and a wallet from the other game found once the shared wallet holds 999 now goes to its own game
+  instead of being absorbed. Known limits:
+  - A file created by an older build with Ocarina of Time's Tycoon's Wallet on and a starting wallet keeps its old
+    pool, so its logic can still count a Tycoon's Wallet that only Majora's Mask holds; play it as before.
+  - A wallet found in the other game before this change may already have raised the shared wallet past the largest one
+    the file's settings allow (up to 999); that stays.
 - Majora's Mask's Shuffle Child's Wallet (issue #1702). Nobody has played a file with it on; tests cover the gate, the
   start, the rupee limits, the logic, the pool and the loading of files with and without it. Known limits (the first
   three are ruled and kept; the fourth is to be added later):
@@ -54,8 +69,11 @@ Everything below passed the automated gates. None of it has been checked by a pe
   - Majora's Mask's Starting Items list does not offer the Child's Wallet (issue #1900).
   - With exactly one game's Tycoon's Wallet on (Ocarina of Time's Include Tycoon Wallet, or Majora's Mask's own) the
     pair keeps every wallet (7 instead of 3), and each game's logic counts only its own. With both on, the pair keeps 4
-    of the 8, shared and counted by both games' logic. With neither on, under a Plentiful item pool the three wallets
-    stay shared and the Plentiful game's spares are added (4 or 6 in all).
+    of the 8, shared and counted by both games' logic; under a Plentiful item pool the spares are added, shared too
+    (5 with Ocarina of Time's, 8 with Majora's Mask's or both, issue #1938). With neither on, under a Plentiful item
+    pool the three wallets stay shared and the Plentiful game's spares are added (4 or 6 in all). A spare counts only
+    while the shared wallet is below the largest one the file's settings allow. After that a spare of Ocarina of
+    Time's gives a blue rupee (its infinite wallet under Infinite Upgrades), and one of Majora's Mask's gives junk.
   - A build from before this change refuses a file created with the row on.
 - Shorter grass check names (issue #1746). An Ocarina of Time spoiler log written by an older version no longer loads
   (the Plandomizer shows "Invalid Spoiler Log Format"), and a saved hint that names a renamed check loads disabled.
@@ -369,7 +387,7 @@ game's pool.
   and 2 Double Defense; the bag keeps 44, 6 and 1 (pieces and containers OoT 14 + 4, MM 30 + 2;
   the Double Defense from either game), and the bar stops at 20 hearts (PR [#744](https://github.com/penelopeduncan/redshipblueship/pull/744)). That is 42 trimmed heart and
   double-defense rows. Capacity families whose top tier is the same in both games (magic,
-  quiver, bomb bag, and the wallet when OoT has no tycoon's wallet) are trimmed to the
+  quiver, bomb bag, and the wallet when both games' top wallets match) are trimmed to the
   shared maximum the same way; with them, 51 rows (OoT 22, MM 29) become filler in their
   home game. Families whose top tiers differ keep every copy and cost a known dead pickup:
   the hookshot (OoT 2, MM 1) always. ~~And the ocarina when the frozen rules arm it.~~ The

@@ -512,9 +512,79 @@ bool Combo_SharedResourceStepsAtPickup(uint8_t kind);
  * #1702 C7: false for a Bombchu Bag tier copy while the pool already holds the
  * bag, for the same reason: only the first copy is the bag in either OoT mode,
  * and a game that cannot read OoT's mode cannot tell a later copy's meaning.
+ *
+ * #1933: false for a wallet-tier copy while the pool already holds the copy's
+ * ceiling (Combo_WalletStepCeiling, here with no live OoT top).
  * True for every other kind.
  */
 bool Combo_SharedPickupStepAdmitted(SharedItem item, uint8_t kind);
+
+/*
+ * EACH GAME'S TOP WALLET TIER (#1932, #1933, #1936). The highest wallet tier a
+ * game's OWN progressive-wallet give reaches: 3 (the Tycoon's Wallet, 999
+ * Rupees) when that game pools its own Tycoon's Wallet (Ocarina of Time's
+ * Include Tycoon Wallet, logic.cpp's ComboLogicProgressiveTopTier; Majora's
+ * Mask's RO_SHUFFLE_TYCOON_WALLET, Rando::Foreign::IncludeTycoonWalletForWorld),
+ * else 2 (the Giant's Wallet, 500). A Child's Wallet rule, Infinite Upgrades and
+ * a starting wallet never change it.
+ *
+ * RAM-ONLY, LIKE THE GIVE CAPABILITIES (foreign_items.h, "THE VALUES-PUBLISHING
+ * SURFACE"): no .redsave field, because each top is re-derivable from the
+ * file's own frozen options. Published at the creation freeze (OoT's from its
+ * seed settings, MM's by MM_Rando_PublishProfileGiveCaps), at OoT's file load
+ * (OoT's loaded seed settings and MM's frozen half), and at MM's hydrating
+ * arrival (MM's frozen options); cleared wherever the give capabilities are.
+ * The generation never reads this record: its compose guard
+ * (Combo_KeepWalletTierFor, combo_single_bag.c) asks the same two functions
+ * directly.
+ *
+ * An UNKNOWN top (never published this process, or nothing frozen: a solo file)
+ * reads 2. That is the conservative answer: it can only make a far copy cross
+ * to its own game instead of stepping the shared tier, never give a tier no
+ * setting granted.
+ */
+
+/** Publish @p top (2 or 3; anything else retracts) as @p game's top wallet tier
+ *  (GAME_OOT or GAME_MM; any other game is ignored). */
+void Combo_PublishWalletTop(uint8_t game, uint8_t top);
+
+/** Retract both published tops (a new creation's rollback, a retracted world, a
+ *  seed package's world, OoT's file load before it republishes). */
+void Combo_ClearPublishedWalletTops(void);
+
+/** THE ONE ANSWER to "which top wallet tier does @p game allow": 3 only while a
+ *  paired record is frozen (Combo_ComboSettingsFrozen) and @p game published 3;
+ *  2 otherwise. */
+uint8_t Combo_WalletTopTierOf(uint8_t game);
+
+/** The higher of the two games' tops (Combo_WalletTopTierOf): the tier the pair
+ *  may reach, which both games' tracker rows show as the wallet's ceiling. */
+uint8_t Combo_WalletPairTopTier(void);
+
+/**
+ * THE CEILING OF A FAR WALLET COPY'S STEP (#1933). A wallet copy found in the
+ * other game steps the shared tier only while the pool is below this; at or
+ * above it the copy crosses, and its own game's give decides what it is.
+ *
+ * An Ocarina of Time copy: OoT's own top, raised to @p ootLiveWalletTop. OoT's
+ * copy has a form beyond its top (Infinite Upgrades' infinite wallet) that only
+ * OoT's give makes, so it never steps past what OoT's own give reaches.
+ * A Majora's Mask copy: the higher of both games' tops and @p ootLiveWalletTop.
+ * Its game has no such form, and the tier some game's setting grants the pair
+ * is the pair's (the shared Tycoon's tier, ruling 2026-12-01); OoT's live
+ * option keeps a file whose OoT top was never published stepping as before.
+ *
+ * @p ootLiveWalletTop is OoT's own top read from its live seed settings by OoT's
+ * step shim (OoT is running there, so they are this file's), or 0 where they
+ * are not readable (Majora's Mask's shim, the ROM-free tier).
+ */
+uint8_t Combo_WalletStepCeiling(uint8_t originGame, uint8_t ootLiveWalletTop);
+
+/** Combo_SharedPickupStepAdmitted with OoT's live top wallet tier (OoT's step
+ *  shim; see Combo_WalletStepCeiling). #1933: false for a wallet-tier copy while
+ *  the pool already holds the copy's ceiling. Combo_SharedPickupStepAdmitted is
+ *  this with @p ootLiveWalletTop 0. */
+bool Combo_SharedPickupStepAdmittedLive(SharedItem item, uint8_t kind, uint8_t ootLiveWalletTop);
 
 /**
  * STEP (step 2 above). Raise the pool's slot for a MONOTONIC @p kind by one

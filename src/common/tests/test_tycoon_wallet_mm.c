@@ -29,7 +29,8 @@
  *   (h) the fill classification: RI_WALLET_TYCOON is the shared wallet tier;
  *   (i) the world predicate: off, Vanilla logic and a null array say no;
  *       MM_ComboLogic_IncludesTycoonWallet reads the live save's options;
- *   (k) the compose guard: kept whole only when MM reaches 3 and OoT does not;
+ *   (k) the compose guard (#1932): kept whole when the two games' top tiers
+ *       differ or OoT's infinite wallet is in play;
  *   (j) the source anchors, searched inside the function each names.
  *
  * And the rando row mm-tycoon-wallet-world (MMTycoonWalletWorld_Run, one paired
@@ -38,12 +39,23 @@
  * the single-bag fill proves the goal, MM's half froze the option, and all three
  * of MM's Progressive Wallets are placed, never RI_WALLET_TYCOON itself.
  *
+ * #1932: the rando row oot-tycoon-start-wallet-world (OoTTycoonStartWalletWorld_Run):
+ * OoT's Tycoon's Wallet on with a starting Giant's Wallet, MM's off. The pools are
+ * 1 / 2, equal ceilings, which the old guard trimmed to 2 and credited, so OoT's
+ * logic counted an MM copy as its Tycoon's Wallet. Now the tops differ (3 / 2):
+ * every copy is placed and none is credited.
+ * #1938: the rando row shared-wallet-tycoon-plentiful-world
+ * (SharedWalletTycoonPlentifulWorld_Run): the Shared Child's Wallet rule, both
+ * Tycoon's Wallets and both Plentiful pools: 4 / 4 required copies trimmed to 4,
+ * the spares to max(1, 4) = 4, every one credited: 8 placed.
+ *
  * Linkage note: #included into test_runner.cpp at FILE SCOPE (compiled as C++),
  * after test_child_wallet_gate_mm.c; every symbol under test is C-linkage and every
  * file-local name carries the Tywd prefix.
  */
 
 #include "../combo_logic.h"
+#include "../combo_settings_view.h"
 #include "../combo_single_bag.h"
 #include "../context.h"
 #include "../foreign_items.h"
@@ -81,6 +93,12 @@ int MM_TywTest_CanAfford(int price);
 int MM_TywTest_IncludeFor(int option, int vanillaLogic, int useNull);
 const char* MM_TywTest_OptionKey(void);
 int MM_TywTest_OptionFrozen(void);
+const char* MM_TywTest_PlentifulKey(void);
+// games/oot/soh/oot_settings_fold_test.cpp (#1932): OoT's wallet-family CVars and
+// what the last generation made of OoT's Child's Wallet options.
+const char* OoT_Rando_TestStartingWalletCVar(void);
+const char* OoT_Rando_TestWalletOptionCVar(int which);
+int OoT_Rando_TestGeneratedChildWalletOptions(int* startingWallet);
 // The paired creation (test_runner.cpp, the games' headless seams).
 int Rando_HeadlessSeedTest(const char* seedStr);
 int MM_Rando_HeadlessPairedHalf(void);
@@ -342,20 +360,28 @@ TestResult MMTycoonWallet_Run(void) {
                    bridgeOff);
     }
 
-    // ---- (k) The compose guard ----------------------------------------------------------------
-    // Catches the guard keeping the family whole with MM's option off (an option-off world
-    // would move), or when OoT also reaches 3 (equal ceilings: the shared trim applies), and
-    // not keeping it when only MM reaches 3 (the trim would credit OoT a third wallet).
+    // ---- (k) The compose guard (#1932) ---------------------------------------------------------
+    // Catches the guard keeping the family whole with equal tops and no infinite wallet
+    // (a default world would move: 2 / 2, and both Tycoons: 3 / 3), and not keeping it
+    // when the tops differ either way (OoT 3 / MM 2 is #1932: a credited MM copy counted
+    // as OoT's Tycoon's Wallet; OoT 2 / MM 3 is C4's case) or when OoT's infinite wallet
+    // is in play (the trim could drop the OoT copy that becomes it).
     {
-        const bool offOff = Combo_KeepWalletTierFor(2u, false);
-        const bool offOn = Combo_KeepWalletTierFor(3u, false);
-        const bool onOff = Combo_KeepWalletTierFor(2u, true);
-        const bool onOn = Combo_KeepWalletTierFor(3u, true);
-        printf("[TEST] (k) keep the wallet tier whole: OoT 2 / MM off %d, OoT 3 / MM off %d, OoT 2 / MM on %d, OoT 3 / "
-               "MM on %d (want 0 0 1 0)\n",
-               offOff ? 1 : 0, offOn ? 1 : 0, onOff ? 1 : 0, onOn ? 1 : 0);
-        TYWD_CHECK(!offOff && !offOn && onOff && !onOn, "(k) Combo_KeepWalletTierFor reads %d %d %d %d; want 0 0 1 0",
-                   offOff ? 1 : 0, offOn ? 1 : 0, onOff ? 1 : 0, onOn ? 1 : 0);
+        const bool eq2 = Combo_KeepWalletTierFor(2u, 2u, false);
+        const bool eq3 = Combo_KeepWalletTierFor(3u, 3u, false);
+        const bool ootOnly = Combo_KeepWalletTierFor(3u, 2u, false);
+        const bool mmOnly = Combo_KeepWalletTierFor(2u, 3u, false);
+        const bool inf2 = Combo_KeepWalletTierFor(2u, 2u, true);
+        const bool inf3 = Combo_KeepWalletTierFor(3u, 3u, true);
+        printf("[TEST] (k) keep the wallet tier whole: tops 2/2 %d, 3/3 %d, OoT 3 / MM 2 %d, OoT 2 / MM 3 %d; with "
+               "OoT's infinite wallet 2/2 %d, 3/3 %d (want 0 0 1 1 1 1)\n",
+               eq2 ? 1 : 0, eq3 ? 1 : 0, ootOnly ? 1 : 0, mmOnly ? 1 : 0, inf2 ? 1 : 0, inf3 ? 1 : 0);
+        TYWD_CHECK(!eq2 && !eq3, "(k) equal tops without the infinite wallet keep the family whole (%d %d)",
+                   eq2 ? 1 : 0, eq3 ? 1 : 0);
+        TYWD_CHECK(ootOnly && mmOnly, "(k) unequal tops trim and credit the family (OoT 3 / MM 2 %d, OoT 2 / MM 3 %d)",
+                   ootOnly ? 1 : 0, mmOnly ? 1 : 0);
+        TYWD_CHECK(inf2 && inf3, "(k) OoT's infinite wallet does not keep the family whole (%d %d)", inf2 ? 1 : 0,
+                   inf3 ? 1 : 0);
     }
 
     // ---- (j) The source anchors -----------------------------------------------------------
@@ -366,13 +392,45 @@ TestResult MMTycoonWallet_Run(void) {
         const std::string pools = TywdReadSource("games/mm/2s2h/Rando/Logic/GeneratePools.cpp");
         const std::string prices = TywdReadSource("games/mm/2s2h/Rando/Logic/ShopPrices.cpp");
         const std::string soh = TywdReadSource("games/oot/soh/Enhancements/randomizer/randomizer.cpp");
-        TYWD_CHECK(!bag.empty() && !logic.empty() && !pools.empty() && !prices.empty() && !soh.empty(),
+        const std::string give = TywdReadSource("games/oot/soh/Enhancements/randomizer/ForeignItemsSingleExe.cpp");
+        const std::string ootExports = TywdReadSource("games/oot/soh/GameExports_SingleExe.cpp");
+        TYWD_CHECK(!bag.empty() && !logic.empty() && !pools.empty() && !prices.empty() && !soh.empty() &&
+                       !give.empty() && !ootExports.empty(),
                    "the checkout's sources could not be read (RSBS_SOURCE_DIR)");
+        // #1932: the guard's three inputs, the tops and OoT's infinite wallet.
         TYWD_CHECK(TywdBefore(TywdBody(bag, "int Combo_SingleBag_Run("),
                               "Combo_KeepWalletTierFor(OoT_ComboLogic_WalletTopTier(), "
-                              "MM_ComboLogic_IncludesTycoonWallet() != 0)",
-                              "RSBS_COMBO_QUANTITY_KEEP_WALLET_TIER"),
-                   "Combo_SingleBag_Run does not set KEEP_WALLET_TIER from the compose guard");
+                              "MM_ComboLogic_IncludesTycoonWallet() != 0 ? 3u : 2u,",
+                              "OoT_ComboLogic_WalletInfiniteForm() != 0)") &&
+                       TywdBefore(TywdBody(bag, "int Combo_SingleBag_Run("), "OoT_ComboLogic_WalletInfiniteForm()",
+                                  "RSBS_COMBO_QUANTITY_KEEP_WALLET_TIER"),
+                   "Combo_SingleBag_Run does not set KEEP_WALLET_TIER from the compose guard's tops");
+        // #1933: OoT's redemption of a crossed wallet asks OoT's obtainability after
+        // the context check and before the give resolves the item (a Giant's give at a
+        // shared tier 3 would lower it), and the TU sees randomizer.h for it.
+        TYWD_CHECK(TywdBefore(TywdBody(give, "extern \"C\" int OoT_ForeignItem_Give("),
+                              "Rando::Context::GetInstance()->GetLogic() == nullptr",
+                              "GetItemObtainabilityFromRandomizerGet(RG_PROGRESSIVE_WALLET)") &&
+                       TywdBefore(TywdBody(give, "extern \"C\" int OoT_ForeignItem_Give("),
+                                  "GetItemObtainabilityFromRandomizerGet(RG_PROGRESSIVE_WALLET)",
+                                  "GetGIEntry_Copy()") &&
+                       give.find("#include \"soh/Enhancements/randomizer/randomizer.h\"") != std::string::npos,
+                   "OoT_ForeignItem_Give does not refuse a crossed wallet OoT can no longer use");
+        // #1936: SoH's own item tracker window shows 999 while the pair's top is the
+        // Tycoon's (either game's), not only under OoT's own option (no ROM-free leg
+        // can draw that window).
+        const std::string sohTracker =
+            TywdReadSource("games/oot/soh/Enhancements/randomizer/randomizer_item_tracker.cpp");
+        TYWD_CHECK(TywdBefore(TywdBody(sohTracker, "ItemTrackerNumbers GetItemCurrentAndMax("),
+                              "Combo_WalletPairTopTier() >= 3", ": 500;"),
+                   "SoH's item tracker window does not read the pair's top wallet tier");
+        // #1933: OoT's step reads its own top from the live seed settings through the
+        // context, never gRandomizer (an incomplete type in that TU).
+        const std::string stepBody = TywdBody(ootExports, "static int OoT_StepSharedTierAtPickup(");
+        TYWD_CHECK(TywdBefore(stepBody, "GetOption(RSK_INCLUDE_TYCOON_WALLET)",
+                              "Combo_SharedPickupStepAdmittedLive(*item, kind, ootLiveWalletTop)") &&
+                       stepBody.find("gRandomizer->") == std::string::npos,
+                   "OoT_StepSharedTierAtPickup does not admit a wallet step by OoT's live top");
         TYWD_CHECK(TywdBefore(TywdBody(logic, "static void ComboTrimSharedQuantities("),
                               "(req->quantityFlags & RSBS_COMBO_QUANTITY_KEEP_WALLET_TIER) != 0u", "continue;"),
                    "ComboTrimSharedQuantities does not keep the wallet tier whole under KEEP_WALLET_TIER");
@@ -464,5 +522,172 @@ TestResult MMTycoonWalletWorld_Run(void) {
     Combo_SingleBag_Forget();
     ComboContext_Init();
     printf("[TEST] mm-tycoon-wallet-world: %s\n", sTywdFailures == 0 ? "PASS" : "FAIL");
+    return sTywdFailures == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+namespace {
+
+/** #1932: the pair's wallet-tier placements over both hosts, by origin, and how many
+ *  carry a shared-quantity credit (p.credit set). */
+struct TywdWalletPlacements {
+    int oot = 0;
+    int mm = 0;
+    int credited = 0;
+};
+
+TywdWalletPlacements TywdCountWalletPlacements() {
+    TywdWalletPlacements w;
+    for (GameId host : { GAME_OOT, GAME_MM }) {
+        for (int i = 0; i < Combo_Logic_PlacementCount(host); i++) {
+            ComboLogicPlacement p;
+            if (!Combo_Logic_PlacementAt(host, i, &p) ||
+                Combo_ItemClassSharedKind(p.item) != (uint8_t)RSBS_SHARED_RES_WALLET_TIER) {
+                continue;
+            }
+            w.oot += p.item.originGame == (uint8_t)GAME_OOT ? 1 : 0;
+            w.mm += p.item.originGame == (uint8_t)GAME_MM ? 1 : 0;
+            w.credited += p.credit.originGame != (uint8_t)GAME_NONE ? 1 : 0;
+        }
+    }
+    return w;
+}
+
+/** #1932: every key the wallet world rows read, or false (named) when one is missing. */
+bool TywdWalletKeysReady(const char* const* keys, int count, const char* row) {
+    for (int i = 0; i < count; i++) {
+        if (keys[i] == nullptr || keys[i][0] == '\0') {
+            printf("[TEST] FAIL: %s needs the single-exe OoT and MM seams (key %d)\n", row, i);
+            return false;
+        }
+    }
+    return MM_TywTest_Id(0) >= 0;
+}
+
+} // namespace
+
+TestResult OoTTycoonStartWalletWorld_Run(void) {
+    printf("[TEST] oot-tycoon-start-wallet-world: with Ocarina of Time's Tycoon's Wallet and a starting Giant's "
+           "Wallet (Majora's Mask's Tycoon off) the two games' tops differ, so every wallet copy is placed and none "
+           "is credited (#1932)\n");
+    sTywdFailures = 0;
+    const char* keys[] = { MM_TywTest_OptionKey(), OoT_Rando_TestStartingWalletCVar(),
+                           OoT_Rando_TestWalletOptionCVar(0), OoT_Rando_TestWalletOptionCVar(1),
+                           OoT_Rando_TestWalletOptionCVar(2) };
+    if (!TywdWalletKeysReady(keys, (int)(sizeof(keys) / sizeof(keys[0])), "oot-tycoon-start-wallet-world")) {
+        return TEST_FAIL;
+    }
+    Combo_SingleBag_Forget(); // no earlier creation is rolled back over this one
+    ComboContext_Init();
+    Combo_ClearPublishedWalletTops();
+    CVarClear(keys[0]);         // MM's own Tycoon's Wallet off
+    CVarSetInteger(keys[1], 2); // OoT starts with the Giant's Wallet
+    CVarSetInteger(keys[2], 1); // OoT's Include Tycoon Wallet on
+    CVarClear(keys[3]);         // no Child's Wallet shuffle (it would zero the start)
+    CVarClear(keys[4]);         // Infinite Upgrades off
+    const int gen = Rando_HeadlessSeedTest("RSBS1932TYCOONSTART");
+    TYWD_CHECK(gen == 0, "the paired OoT generation failed with OoT's Tycoon's Wallet and a starting wallet");
+    int startingWallet = -1;
+    const int ootShuffles = gen == 0 ? OoT_Rando_TestGeneratedChildWalletOptions(&startingWallet) : -1;
+    // The creation's publish (playthrough.cpp, MM_Rando_PublishProfileGiveCaps).
+    const uint8_t ootTop = Combo_WalletTopTierOf((uint8_t)GAME_OOT);
+    const uint8_t mmTop = Combo_WalletTopTierOf((uint8_t)GAME_MM);
+    const int mmHalf = gen == 0 ? MM_Rando_HeadlessPairedHalf() : -1;
+    TYWD_CHECK(mmHalf == 0, "MM's creation-time half did not produce a rando world");
+    if (gen == 0 && mmHalf == 0) {
+        const ComboSingleBagReport bag = *Combo_SingleBag_LastReport();
+        const TywdWalletPlacements w = TywdCountWalletPlacements();
+        printf("[TEST] oot-tycoon-start-wallet-world: OoT shuffles its Child's Wallet %d, starts at %d; tops OoT %u "
+               "MM %u; goal proven %d; wallet-tier copies placed OoT %d MM %d, credited %d (expected 0 2; 3 2; 1; "
+               "1 2, 0)\n",
+               ootShuffles, startingWallet, (unsigned)ootTop, (unsigned)mmTop, bag.fill.goalProven ? 1 : 0, w.oot, w.mm,
+               w.credited);
+        // Catches: the settings not reaching the generation (no start, or a shuffle
+        // that zeroes it), so the row would not test the #1932 class at all.
+        TYWD_CHECK(ootShuffles == 0 && startingWallet == 2,
+                   "OoT's generation did not keep the starting Giant's Wallet (shuffle %d, start %d)", ootShuffles,
+                   startingWallet);
+        // Catches the creation's OoT publish dropped (OoT's top read as 2 in Termina:
+        // its wallet found there would cross instead of stepping to 3) or MM's top
+        // published from the wrong option.
+        TYWD_CHECK(ootTop == 3u && mmTop == 2u, "the creation published wallet tops OoT %u MM %u; want 3 and 2",
+                   (unsigned)ootTop, (unsigned)mmTop);
+        TYWD_CHECK(bag.status == RSBS_COMBO_LOGIC_OK && bag.fill.goalProven,
+                   "the single-bag fill did not prove the GOAL with OoT's Tycoon's Wallet and a starting wallet");
+        // THE #1932 LOCK. With the old guard (only MM's Tycoon kept the family whole)
+        // the 1 / 2 family trimmed to 2 and both kept copies carried a credit, so
+        // OoT's logic counted an MM copy as its Tycoon's Wallet. Catches the guard
+        // reading anything but the two tops.
+        TYWD_CHECK(w.oot == 1 && w.mm == 2 && w.credited == 0,
+                   "the pair placed OoT %d and MM %d wallet-tier copies, %d credited; want 1 and 2, none credited",
+                   w.oot, w.mm, w.credited);
+        TYWD_CHECK(OoT_Creation_FinishPairedHalf(0) >= 0, "OoT's side of the creation tail did not finish the pair");
+    }
+    for (const char* key : keys) {
+        CVarClear(key);
+    }
+    Combo_ClearPublishedWalletTops();
+    Combo_SingleBag_Forget();
+    ComboContext_Init();
+    printf("[TEST] oot-tycoon-start-wallet-world: %s\n", sTywdFailures == 0 ? "PASS" : "FAIL");
+    return sTywdFailures == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+TestResult SharedWalletTycoonPlentifulWorld_Run(void) {
+    printf("[TEST] shared-wallet-tycoon-plentiful-world: under the Shared Child's Wallet rule with both Tycoon's "
+           "Wallets and both Plentiful pools the pair places 8 wallet-tier copies, every one credited (#1938)\n");
+    sTywdFailures = 0;
+    const char* keys[] = { MM_TywTest_OptionKey(),
+                           MM_TywTest_PlentifulKey(),
+                           OoT_Rando_TestWalletOptionCVar(0),
+                           OoT_Rando_TestWalletOptionCVar(3),
+                           OoT_Rando_TestStartingWalletCVar(),
+                           OoT_Rando_TestWalletOptionCVar(2) };
+    if (!TywdWalletKeysReady(keys, (int)(sizeof(keys) / sizeof(keys[0])), "shared-wallet-tycoon-plentiful-world")) {
+        return TEST_FAIL;
+    }
+    Combo_SingleBag_Forget(); // no earlier creation is rolled back over this one
+    ComboContext_Init();
+    Combo_ClearPublishedWalletTops();
+    Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_NONE); // the production mask
+    TYWD_CHECK(Combo_ComboSettingSet(COMBO_SETTING_SHARED_CHILD_WALLET, 1) == 1,
+               "the writer refused the Shared Child's Wallet key");
+    CVarSetInteger(keys[0], 1); // MM's own Tycoon's Wallet on
+    CVarSetInteger(keys[1], 1); // MM's Plentiful on
+    CVarSetInteger(keys[2], 1); // OoT's Include Tycoon Wallet on
+    CVarSetInteger(keys[3], 0); // OoT's Item Pool: Plentiful (RO_ITEM_POOL_PLENTIFUL)
+    CVarClear(keys[4]);         // no starting wallet (the rule zeroes it anyway)
+    CVarClear(keys[5]);         // Infinite Upgrades off
+    const int gen = Rando_HeadlessSeedTest("RSBS1938WALLETPLENTY");
+    TYWD_CHECK(gen == 0, "the paired OoT generation failed with both Tycoon's Wallets and both Plentiful pools");
+    const int mmHalf = gen == 0 ? MM_Rando_HeadlessPairedHalf() : -1;
+    TYWD_CHECK(mmHalf == 0, "MM's creation-time half did not produce a rando world");
+    if (gen == 0 && mmHalf == 0) {
+        const ComboSingleBagReport bag = *Combo_SingleBag_LastReport();
+        const TywdWalletPlacements w = TywdCountWalletPlacements();
+        printf("[TEST] shared-wallet-tycoon-plentiful-world: goal proven %d; wallet-tier copies placed OoT %d MM %d "
+               "(total %d), credited %d (expected 1; 8 in all, 8 credited)\n",
+               bag.fill.goalProven ? 1 : 0, w.oot, w.mm, w.oot + w.mm, w.credited);
+        TYWD_CHECK(bag.status == RSBS_COMBO_LOGIC_OK && bag.fill.goalProven,
+                   "the single-bag fill did not prove the GOAL with both Tycoon's Wallets and both Plentiful pools");
+        // #1938's table row (R on, both Tycoons, both Plentiful): 4 / 4 required
+        // copies trim to 4 and the spares to max(OoT's 0 or 1, MM's 4) = 4, so 8
+        // whether or not OoT's spare found room. Catches a spare kept per game (9),
+        // MM's Tycoon's push dropped (the guard still sees tops 3 / 3, but the
+        // counts 4 / 3 are unequal: 10 or 11 placed, none credited), the family kept
+        // whole (12 or 13), and the credit lost.
+        TYWD_CHECK(w.oot + w.mm == 8 && w.credited == 8,
+                   "the pair placed %d wallet-tier copies, %d credited; want 8, every one credited", w.oot + w.mm,
+                   w.credited);
+        TYWD_CHECK(OoT_Creation_FinishPairedHalf(0) >= 0, "OoT's side of the creation tail did not finish the pair");
+    }
+    Combo_ComboSettingClear(COMBO_SETTING_SHARED_CHILD_WALLET);
+    for (const char* key : keys) {
+        CVarClear(key);
+    }
+    Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_NONE);
+    Combo_ClearPublishedWalletTops();
+    Combo_SingleBag_Forget();
+    ComboContext_Init();
+    printf("[TEST] shared-wallet-tycoon-plentiful-world: %s\n", sTywdFailures == 0 ? "PASS" : "FAIL");
     return sTywdFailures == 0 ? TEST_PASS : TEST_FAIL;
 }

@@ -95,6 +95,11 @@
  *            rupees pooled arrives in each game holding the wallet AND the 99
  *            (the possession is given before the rupee cap is read); rule off,
  *            an owned bit gives nothing.
+ *   (N) #1933, a far wallet steps only below its ceiling (Combo_WalletStepCeiling):
+ *       at pool tier 2, under published tops 2/2, 3/2 and 2/3, OoT's wallet in
+ *       Termina and MM's in Hyrule step to 3 or cross as the rule says; (N5) the
+ *       ceiling helper over every origin, pair of tops and OoT live top; (N6) the
+ *       published tops read 2 with nothing frozen and after a clear.
  */
 
 #include <stdio.h>
@@ -1323,6 +1328,143 @@ TestResult Test_SharedTierPickup(void) {
         }
     }
 
+    // ---- (N) #1933: a far wallet steps only below its ceiling ----------------------
+    // The pool at tier 2 (each game's Giant's Wallet), one far wallet found, under
+    // each pair of published tops (OoT, MM). In this TU OoT's live Include Tycoon
+    // Wallet reads off (no seed context sets it), so OoT's step shim passes 2.
+    //   N1 tops 2/2, OoT's wallet in Termina: crosses (before #1933 it stepped to 3:
+    //      999 Rupees with neither game's Tycoon's Wallet, and OoT's infinite wallet
+    //      eaten as a tier step). N2 the mirror, MM's wallet in Hyrule: crosses.
+    //   N3 tops 3/2: OoT's wallet in Termina steps to 3 (its own Tycoon's); MM's in
+    //      Hyrule steps to 3 (the pair's top: the shared Tycoon's tier).
+    //   N4 tops 2/3: OoT's wallet in Termina crosses at 2 (OoT's give decides: its
+    //      infinite wallet or a blue rupee); MM's in Hyrule steps to 3.
+    // Catches the admission dropped (N1, N2 step), an OoT copy ceilinged at the
+    // pair's top (N4 steps) and an MM copy ceilinged at OoT's top alone (N4 crosses).
+    {
+        struct StWalletTops {
+            uint8_t oot;
+            uint8_t mm;
+            bool ootStepsInTermina;
+            bool mmStepsInHyrule;
+        };
+        static const StWalletTops kStWalletTops[] = {
+            { 2u, 2u, false, false },
+            { 3u, 2u, true, true },
+            { 2u, 3u, false, true },
+        };
+        for (const StWalletTops& row : kStWalletTops) {
+            // OoT's wallet on an MM check, MM at the Giant's Wallet.
+            StFreezeWorld(false);
+            Combo_ClearPublishedWalletTops();
+            Combo_PublishWalletTop((uint8_t)GAME_OOT, row.oot);
+            Combo_PublishWalletTop((uint8_t)GAME_MM, row.mm);
+            ST_CHECK(Combo_SetForeignPlacement(mmHost1, ootWallet) >= 0, "could not place OoT's wallet on an MM check");
+            MM_SharedTierTest_ArmLive();
+            MM_SharedTierTest_SetWallet(2, 0);
+            MM_HarvestSharedResources();
+            MM_ApplySharedResources();
+            const int mmRecorded = MM_Rando_Foreign_RecordPickup(mmHost1);
+            const int mmTier = MM_SharedTierTest_WalletTier();
+            const int mmPool = StPool(kWallet);
+            const int ootCrossings = Combo_CountSharedItems(GAME_OOT, /*includeRedeemed=*/true);
+
+            // MM's wallet on an OoT check, OoT at the Giant's Wallet.
+            StFreezeWorld(false);
+            Combo_ClearPublishedWalletTops();
+            Combo_PublishWalletTop((uint8_t)GAME_OOT, row.oot);
+            Combo_PublishWalletTop((uint8_t)GAME_MM, row.mm);
+            ST_CHECK(Combo_SetForeignPlacementOoT(kStOoTHost[8], mmWallet) >= 0,
+                     "could not place MM's wallet on an OoT check");
+            OoT_SharedWalletTest_ArmLive(2, 0, 1);
+            OoT_HarvestSharedResources();
+            OoT_ApplySharedResources();
+            const int ootRecorded = OoT_Rando_Foreign_RecordPickup(kStOoTHost[8]);
+            const int ootTier = OoT_SharedWalletTest_Tier();
+            const int ootPool = StPool(kWallet);
+            const int mmCrossings = Combo_CountSharedItems(GAME_MM, /*includeRedeemed=*/true);
+
+            const int wantMM = row.ootStepsInTermina ? 3 : 2;
+            const int wantOoT = row.mmStepsInHyrule ? 3 : 2;
+            printf("[TEST] (N) tops OoT %u MM %u, pool 2: OoT's wallet in Termina: pickup %d, MM tier %d, pool %d, OoT "
+                   "crossings %d (expected 1, %d, %d, %d); MM's wallet in Hyrule: pickup %d, OoT tier %d, pool %d, MM "
+                   "crossings %d (expected 1, %d, %d, %d)\n",
+                   (unsigned)row.oot, (unsigned)row.mm, mmRecorded, mmTier, mmPool, ootCrossings, wantMM, wantMM,
+                   row.ootStepsInTermina ? 0 : 1, ootRecorded, ootTier, ootPool, mmCrossings, wantOoT, wantOoT,
+                   row.mmStepsInHyrule ? 0 : 1);
+            ST_CHECK(mmRecorded == 1 && mmTier == wantMM && mmPool == wantMM &&
+                         ootCrossings == (row.ootStepsInTermina ? 0 : 1),
+                     "(N) tops %u/%u: OoT's wallet in Termina left MM tier %d, pool %d, %d crossing(s)",
+                     (unsigned)row.oot, (unsigned)row.mm, mmTier, mmPool, ootCrossings);
+            ST_CHECK(ootRecorded == 1 && ootTier == wantOoT && ootPool == wantOoT &&
+                         mmCrossings == (row.mmStepsInHyrule ? 0 : 1),
+                     "(N) tops %u/%u: MM's wallet in Hyrule left OoT tier %d, pool %d, %d crossing(s)",
+                     (unsigned)row.oot, (unsigned)row.mm, ootTier, ootPool, mmCrossings);
+        }
+    }
+
+    // ---- (N5) #1933: the ceiling helper, by origin x tops x OoT's live top --------
+    // Catches an OoT copy reading MM's top (OoT 2 / MM 3 gives 3), an MM copy not
+    // reading the pair's top (OoT 3 / MM 2 gives 2), and OoT's live top ignored.
+    {
+        StFreezeWorld(false);
+        bool ceilingsOk = true;
+        for (int oot = 2; oot <= 3; oot++) {
+            for (int mm = 2; mm <= 3; mm++) {
+                for (int live = 0; live <= 3; live += 3) {
+                    Combo_PublishWalletTop((uint8_t)GAME_OOT, (uint8_t)oot);
+                    Combo_PublishWalletTop((uint8_t)GAME_MM, (uint8_t)mm);
+                    const int wantOoT = (live > oot) ? live : oot;
+                    const int pair = (oot > mm) ? oot : mm;
+                    const int wantMM = (live > pair) ? live : pair;
+                    const int gotOoT = (int)Combo_WalletStepCeiling((uint8_t)GAME_OOT, (uint8_t)live);
+                    const int gotMM = (int)Combo_WalletStepCeiling((uint8_t)GAME_MM, (uint8_t)live);
+                    if (gotOoT != wantOoT || gotMM != wantMM) {
+                        printf("[TEST] (N5) tops %d/%d live %d: ceilings OoT copy %d MM copy %d (expected %d %d)\n",
+                               oot, mm, live, gotOoT, gotMM, wantOoT, wantMM);
+                        ceilingsOk = false;
+                    }
+                }
+            }
+        }
+        ST_CHECK(ceilingsOk, "(N5) Combo_WalletStepCeiling disagrees with the rule (lines above)");
+    }
+
+    // ---- (N6) #1932: the published tops are RAM-only and frozen-gated -------------
+    // Catches a reader answering a published 3 with nothing frozen (a solo file
+    // after a paired one would read the paired file's Tycoon's Wallet), the
+    // clear not retracting (a retracted world's tops outliving it), and a publish
+    // of something that is not a top leaving the last one in place.
+    {
+        StFreezeWorld(false);
+        Combo_PublishWalletTop((uint8_t)GAME_OOT, 3u);
+        Combo_PublishWalletTop((uint8_t)GAME_MM, 3u);
+        const int frozenOoT = Combo_WalletTopTierOf((uint8_t)GAME_OOT);
+        const int frozenPair = Combo_WalletPairTopTier();
+        ComboContext_Init(); // nothing frozen: a solo file
+        const int soloOoT = Combo_WalletTopTierOf((uint8_t)GAME_OOT);
+        const int soloPair = Combo_WalletPairTopTier();
+        StFreezeWorld(false);
+        Combo_ClearPublishedWalletTops();
+        const int clearedOoT = Combo_WalletTopTierOf((uint8_t)GAME_OOT);
+        const int clearedMM = Combo_WalletTopTierOf((uint8_t)GAME_MM);
+        Combo_PublishWalletTop((uint8_t)GAME_MM, 3u);
+        const int againMM = Combo_WalletTopTierOf((uint8_t)GAME_MM);
+        Combo_PublishWalletTop((uint8_t)GAME_MM, 7u); // not a top: retracts the 3
+        const int badMM = Combo_WalletTopTierOf((uint8_t)GAME_MM);
+        printf("[TEST] (N6) published 3/3: frozen OoT %d pair %d; nothing frozen OoT %d pair %d; cleared %d %d; MM "
+               "again %d, then a bad top %d (expected 3 3; 2 2; 2 2; 3, 2)\n",
+               frozenOoT, frozenPair, soloOoT, soloPair, clearedOoT, clearedMM, againMM, badMM);
+        ST_CHECK(frozenOoT == 3 && frozenPair == 3, "(N6) a published 3 reads %d / pair %d in a frozen world",
+                 frozenOoT, frozenPair);
+        ST_CHECK(soloOoT == 2 && soloPair == 2, "(N6) with nothing frozen a published 3 reads %d / pair %d", soloOoT,
+                 soloPair);
+        ST_CHECK(clearedOoT == 2 && clearedMM == 2, "(N6) cleared tops read %d %d; want 2 2", clearedOoT, clearedMM);
+        ST_CHECK(againMM == 3 && badMM == 2, "(N6) MM's top reads %d after a 3 and %d after a bad top; want 3 2",
+                 againMM, badMM);
+    }
+    Combo_ClearPublishedWalletTops();
+
     MM_ForeignItem_TestResetPending();
     Combo_ClearSharedItemOutbox();
     ComboContext_Init();
@@ -1354,8 +1496,9 @@ TestResult Test_SharedTierPickup(void) {
  *       picked up: tier 1, no crossing, and after the next harvest OoT holds the
  *       new cap (200) and so does the pool;
  *   (2) rule ON, a second copy: tier 2, filled to 500;
- *   (3) rule ON at the top tier (OoT tier 3 holding 400): the copy is absorbed,
- *       the tier does not rise, nothing fills (400 stays 400);
+ *   (3) rule ON at the top tier (OoT tier 3 holding 400): the copy crosses
+ *       (#1933: the pool is at its ceiling, Combo_WalletStepCeiling), the tier
+ *       does not rise, nothing fills (400 stays 400);
  *   (4) rule OFF: tier 1, no fill (130, as (G));
  *   (5) the frozen byte is a creation record: a failed generation's rollback
  *       restores it, a retraction clears it, the file-create invalidation KEEPs
@@ -1451,8 +1594,12 @@ TestResult Test_SharedWalletFillHyrule(void) {
                  rupees, StPool(kRupees));
     }
 
-    // ---- (3) rule ON at the top tier: absorbed, nothing fills -----------------
+    // ---- (3) rule ON at the top tier: the copy crosses, nothing fills ---------
+    // #1933 flipped "absorbed" to "crosses": no top is published here and OoT's live
+    // Include Tycoon Wallet reads off, so the MM copy's ceiling is 2 and a pool at 3
+    // sends it to Majora's Mask, whose own give decides (junk past its own top).
     StFreezeWalletFillWorld(true);
+    Combo_ClearPublishedWalletTops();
     ST_CHECK(Combo_SetForeignPlacementOoT(kStOoTHost[2], mmWallet) >= 0, "could not place MM's wallet on an OoT check");
     OoT_SharedWalletTest_ArmLive(3, 400, 1); // tier 3, cap 999
     OoT_HarvestSharedResources();
@@ -1460,14 +1607,17 @@ TestResult Test_SharedWalletFillHyrule(void) {
     {
         const int recorded = OoT_Rando_Foreign_RecordPickup(kStOoTHost[2]);
         const int tier = OoT_SharedWalletTest_Tier();
+        const int crossings = Combo_CountSharedItems(GAME_MM, /*includeRedeemed=*/true);
         OoT_HarvestSharedResources();
         const int rupees = OoT_SharedWalletTest_Rupees();
-        printf("[TEST] (3) rule ON, OoT at tier 3 holding 400, MM's wallet absorbed: pickup %d, tier %d, rupees %d, "
-               "pool rupees %d (expected 1, 3, 400, 400)\n",
-               recorded, tier, rupees, StPool(kRupees));
-        ST_CHECK(recorded == 1 && tier == 3, "the absorbed step changed: pickup %d, tier %d", recorded, tier);
+        printf("[TEST] (3) rule ON, OoT at tier 3 holding 400, MM's wallet crosses: pickup %d, tier %d, MM crossings "
+               "%d, rupees %d, pool rupees %d (expected 1, 3, 1, 400, 400)\n",
+               recorded, tier, crossings, rupees, StPool(kRupees));
+        ST_CHECK(recorded == 1 && tier == 3, "the top-tier pickup changed: pickup %d, tier %d", recorded, tier);
+        // Catches the #1933 admission dropped: the copy was absorbed at the cap.
+        ST_CHECK(crossings == 1, "MM's wallet at the pool's ceiling recorded %d crossing(s), expected 1", crossings);
         ST_CHECK(rupees == 400 && StPool(kRupees) == 400,
-                 "a copy absorbed at the cap filled: OoT %d, pool %d, expected 400 kept", rupees, StPool(kRupees));
+                 "a copy at the ceiling filled: OoT %d, pool %d, expected 400 kept", rupees, StPool(kRupees));
     }
 
     // ---- (4) rule OFF: no fill ----------------------------------------------

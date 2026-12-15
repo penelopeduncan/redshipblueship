@@ -2102,8 +2102,8 @@ typedef struct {
 /** `ComboLogicComposeRequest.quantityFlags` (#1702 C4): keep every wallet-tier copy
  *  (RSBS_SHARED_RES_WALLET_TIER), surplus included, and credit none of them, as for
  *  unequal ceilings; every other kind trims as stated above. The creation sets it
- *  when Majora's Mask pools its own Tycoon's Wallet and Ocarina of Time's top wallet
- *  tier is not 3 (Combo_KeepWalletTierFor, shared_items.h). */
+ *  when the two games' top wallet tiers differ or Ocarina of Time's infinite wallet
+ *  is in play (Combo_KeepWalletTierFor, shared_items.h; #1932). */
 #define RSBS_COMBO_QUANTITY_KEEP_WALLET_TIER 0x0002u
 #define RSBS_COMBO_QUANTITY_FLAGS_KNOWN (RSBS_COMBO_QUANTITY_KEEP_ALL | RSBS_COMBO_QUANTITY_KEEP_WALLET_TIER)
 

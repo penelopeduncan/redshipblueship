@@ -138,6 +138,11 @@ extern "C" const char* MM_TywTest_OptionKey(void) {
     return Rando::StaticData::Options[RO_SHUFFLE_TYCOON_WALLET].cvar;
 }
 
+/** #1938: MM's Plentiful option's key, for shared-wallet-tycoon-plentiful-world. */
+extern "C" const char* MM_TywTest_PlentifulKey(void) {
+    return Rando::StaticData::Options[RO_PLENTIFUL_ITEMS].cvar;
+}
+
 /** 1 when MM's live save froze its own Tycoon's Wallet on (the half just made). */
 extern "C" int MM_TywTest_OptionFrozen(void) {
     return RANDO_SAVE_OPTIONS[RO_SHUFFLE_TYCOON_WALLET] != RO_GENERIC_NO ? 1 : 0;

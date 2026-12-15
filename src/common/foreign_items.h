@@ -1882,6 +1882,14 @@ int Combo_ComboSettingsHashGeneratorVersionEx2(const ComboSettingsRecord* rec, c
  *     Both rows ship off, so DEFAULT paired worlds move (every golden is
  *     re-pinned); a paired world created with both rows on does not, and solo
  *     worlds never do.
+ *     Also on 8 (the same unreleased window, #1932): a paired world whose two
+ *     games reach different top wallet tiers, or with Ocarina of Time's Infinite
+ *     Upgrades in play (Progressive, or Condensed Progressive with OoT's
+ *     Plentiful pool), keeps every wallet and credits none, so such a world
+ *     created with OoT's Tycoon's Wallet and a starting wallet, or with Infinite
+ *     Upgrades, can move. No default world moves: every shipped preset starts
+ *     with no wallet and has Infinite Upgrades off, and its wallets were already
+ *     kept whole.
  */
 #define RSBS_GENERATOR_VERSION 8u
 
