@@ -612,7 +612,12 @@ void BgSpot06Objects_WaterPlaneCutsceneRise(BgSpot06Objects* this, PlayState* pl
             play->roomCtx.unk_74[0] = 0; // Apply the moving under water texture to lake hylia ground
         }
     } else {
-        OoT_Math_SmoothStepToF(&this->lakeHyliaWaterLevel, 1.0f, 0.1f, IS_RANDO ? 10.0f : 1.0f, 0.001f);
+        // SoH 7b7b799fa: the randomizer's water switch raises the water 10x faster. The cutscene after the Water Temple
+        // shares this function and keeps the vanilla pace, as upstream's later 847e3cd32 has it: the cutscene sets the
+        // flag before the water moves, the switch only once it has arrived.
+        f32 step = (IS_RANDO && !OoT_Flags_GetEventChkInf(EVENTCHKINF_RAISED_LAKE_HYLIA_WATER)) ? 10.0f : 1.0f;
+
+        OoT_Math_SmoothStepToF(&this->lakeHyliaWaterLevel, 1.0f, 0.1f, step, 0.001f);
         play->colCtx.colHeader->waterBoxes[LHWB_GERUDO_VALLEY_RIVER_LOWER].ySurface = WATER_LEVEL_RIVER_LOWERED;
         play->colCtx.colHeader->waterBoxes[LHWB_MAIN_1].ySurface = this->dyna.actor.world.pos.y;
         play->colCtx.colHeader->waterBoxes[LHWB_MAIN_2].ySurface = this->dyna.actor.world.pos.y;
