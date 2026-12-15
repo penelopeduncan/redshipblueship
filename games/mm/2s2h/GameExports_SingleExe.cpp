@@ -325,11 +325,14 @@ static_assert(RO_HOOKSHOT_ANYWHERE == 65 && RO_SHUFFLE_OCARINA == 66,
 static_assert(RO_HINTS_SONG_OF_SOARING == 67 && RO_HINTS_BANK_SIGN == 68,
               "MM's #1754 hint options are ids 67 and 68, after RO_SHUFFLE_OCARINA");
 // #1702 C3: Majora's Mask's own Shuffle Child's Wallet is id 69, after RO_HINTS_BANK_SIGN.
-static_assert(RO_SHUFFLE_CHILD_WALLET == 69 && RO_MAX == 71,
+static_assert(RO_SHUFFLE_CHILD_WALLET == 69,
               "MM's #1702 C3 Shuffle Child's Wallet option is id 69, after RO_HINTS_BANK_SIGN");
-// #1702 C4: Majora's Mask's own Tycoon's Wallet is id 70, after RO_SHUFFLE_CHILD_WALLET.
-static_assert(RO_SHUFFLE_TYCOON_WALLET == 70 && RO_MAX == 71,
-              "MM's #1702 C4 Tycoon's Wallet option is id 70, after RO_SHUFFLE_CHILD_WALLET");
+// #1754: the Transformation Mask hint option is id 70, after RO_SHUFFLE_CHILD_WALLET.
+static_assert(RO_HINTS_TRANSFORMATIONS == 70,
+              "MM's #1754 Transformation Mask hint option is id 70, after RO_SHUFFLE_CHILD_WALLET");
+// #1702 C4: Majora's Mask's own Tycoon's Wallet is id 71, after RO_HINTS_TRANSFORMATIONS.
+static_assert(RO_SHUFFLE_TYCOON_WALLET == 71 && RO_MAX == 72,
+              "MM's #1702 C4 Tycoon's Wallet option is id 71, after RO_HINTS_TRANSFORMATIONS");
 // THE LAYOUT PINS (src/common/save_layout_pins.h): 0 until measured, then exact.
 RSBS_LAYOUT_PIN_ASSERT(RSBS_PIN_MM_SAVE_CONTEXT_SIZEOF, sizeof(SaveContext));
 RSBS_LAYOUT_PIN_ASSERT(RSBS_PIN_MM_RANDO_SAVE_INFO_SIZEOF, sizeof(RandoSaveInfo));
@@ -7821,9 +7824,9 @@ extern "C" void MM_RegisterSharedResourceCycleHooks(void) {
                 AMMO(kMMCycleKeptLocalAmmo[i]) = sPreCycleLocalAmmo[i];
             }
         }
-        // Same reasoning as the rupee notice: four of the five shared counts
-        // have a "you lost it" flag that the cycle stamps before wiping, and
-        // leaving them set makes the game report a loss that no longer
+        // Same reasoning as the rupee notice: the arrows, bombs, sticks and nuts
+        // each have a "you lost it" flag that the cycle stamps before wiping,
+        // and leaving them set makes the game report a loss that no longer
         // happened. Bombchus have no such flag in vanilla. The bomb notice stays
         // when the bombs really were lost (#1702 C6).
         CLEAR_EVENTINF(EVENTINF_THREEDAYRESET_LOST_ARROW_AMMO);

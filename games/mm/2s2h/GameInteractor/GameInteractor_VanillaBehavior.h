@@ -2449,6 +2449,14 @@ typedef enum {
     // #### `args`
     // - `s32` (torch burn time)
     VB_JUMPING_GAME_TORCH_RUN_OUT,
+
+    // #### `result`
+    // ```c
+    // pauseCtx->state == PAUSE_STATE_OWL_WARP_SELECT
+    // ```
+    // #### `args`
+    // - None
+    VB_OWL_WARP_MENU_USE_LINEAR_CURSOR,
 } GIVanillaBehavior;
 
 #endif

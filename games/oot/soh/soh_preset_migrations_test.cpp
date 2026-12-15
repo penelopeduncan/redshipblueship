@@ -7,10 +7,11 @@
  *
  * Legs:
  *   1. SOH::GetConfigVersion parses uint ConfigVersion or returns the default.
- *   2. SOH::GetLatestConfigVersion() == 11 (GetVersionUpdaters list).
- *   3. SOH::RunVersionUpdatesFrom runs updaters > fromVersion only (11 -> no-op;
- *      10 -> version 11 retires SkipChildZelda/KakarikoGate into
- *      StartingZeldasLetter + RO_WEIRD_EGG_SKIP_TALON), restoring all 4 CVars.
+ *   2. SOH::GetLatestConfigVersion() == 12 (GetVersionUpdaters list).
+ *   3. SOH::RunVersionUpdatesFrom runs updaters > fromVersion only (11 -> runs
+ *      only version 12; 10 -> version 11 retires SkipChildZelda/KakarikoGate
+ *      into StartingZeldasLetter + RO_WEIRD_EGG_SKIP_TALON), restoring all 4
+ *      CVars.
  *   4. All nine shipped built-in presets under games/oot/assets/custom/presets/
  *      parse and carry ConfigVersion == 11.
  *   5. DeletePreset via Presets_DeleteInFolderForTest deletes the target file
@@ -141,10 +142,10 @@ extern "C" int Soh_PresetMigrations_RunHeadless(const char* sourceDir) {
         PM_ASSERT(false, "leg 1: unexpected non-std exception");
     }
 
-    // Leg 2: SOH::GetLatestConfigVersion() == 11 (from GetVersionUpdaters, the list InitOTRImpl registers).
+    // Leg 2: SOH::GetLatestConfigVersion() == 12 (from GetVersionUpdaters, the list InitOTRImpl registers).
     const uint32_t latestVersion = SOH::GetLatestConfigVersion();
-    PM_ASSERT(latestVersion == 11,
-              "leg 2: expected GetLatestConfigVersion() == 11 (matching GetVersionUpdaters registered by InitOTRImpl), "
+    PM_ASSERT(latestVersion == 12,
+              "leg 2: expected GetLatestConfigVersion() == 12 (matching GetVersionUpdaters registered by InitOTRImpl), "
               "got %u",
               latestVersion);
 

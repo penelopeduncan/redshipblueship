@@ -4,6 +4,7 @@
 #include "soh/Enhancements/audio/AudioEditor.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
+#include "soh/Enhancements/savestate_serialize.h"
 #ifdef RSBS_SINGLE_EXECUTABLE
 // #1169 XW6: OoT's Song of Soaring (src/common/warp_song_soaring.h). The matcher
 // in func_800ED200 asks soh/Enhancements/randomizer/SongOfSoaringOoT.cpp whether
@@ -856,23 +857,23 @@ s32 sOcarinaA4BtnMap = BTN_CRIGHT;
 s32 sOcarinaF4BtnMap = BTN_CDOWN;
 s32 sOcarinaD4BtnMap = BTN_A;
 u8 sOcarinaInpEnabled = 0;
-s8 D_80130F10 = 0; // "OCA", ocarina active?
+static s8 D_80130F10 = 0; // "OCA", ocarina active?
 u8 sCurOcarinaBtnVal = 0xFF;
 u8 sPrevOcarinaNoteVal = 0;
-u8 sCurOcarinaBtnIdx = 0; // note index?
+static u8 sCurOcarinaBtnIdx = 0; // note index?
 u8 sLearnSongLastBtn = 0;
-f32 D_80130F24 = 1.0f;
+static f32 D_80130F24 = 1.0f;
 f32 D_80130F28 = 87.0f / 127.0f;
 s8 D_80130F2C = 0; // pitch?
-s8 D_80130F30 = 0x57;
-s8 D_80130F34 = 0;
-u8 OoT_sPlaybackState = 0; // 80130F38
+static s8 D_80130F30 = 0x57;
+static s8 D_80130F34 = 0;
+static u8 OoT_sPlaybackState = 0; // 80130F38
 u32 D_80130F3C = 0;    // "SEQ"
-u32 sNotePlaybackTimer = 0;
-u16 OoT_sPlaybackNotePos = 0;
-u16 sStaffPlaybackPos = 0;
+static u32 sNotePlaybackTimer = 0;
+static u16 OoT_sPlaybackNotePos = 0;
+static u16 sStaffPlaybackPos = 0;
 u16 D_80130F4C = 0;
-u8 sDisplayedNoteValue = 0xFF; // Note to display on screen?
+static u8 sDisplayedNoteValue = 0xFF; // Note to display on screen?
 u8 OoT_sNotePlaybackVolume = 0;
 u8 OoT_sNotePlaybackVibrato = 0;
 s8 sNotePlaybackTone = 0;
@@ -1239,10 +1240,10 @@ typedef struct {
 } OcarinaStick;
 OcarinaStick sCurOcaStick;
 u32 sCurOcarinaBtnPress;
-u32 D_8016BA10;
-u32 sPrevOcarinaBtnPress;
-s32 D_8016BA18;
-s32 D_8016BA1C;
+static u32 D_8016BA10;
+static u32 sPrevOcarinaBtnPress;
+static s32 D_8016BA18;
+static s32 D_8016BA1C;
 u8 sCurOcarinaSong[8];
 u8 sOcarinaSongAppendPos;
 u8 OoT_sOcarinaHasStartedSong;
@@ -1254,9 +1255,123 @@ u16 sLearnSongPos[0x10];
 u16 D_8016BA50[0x10];
 u16 D_8016BA70[0x10];
 u8 sLearnSongExpectedNote[0x10];
-OcarinaNote D_8016BAA0;
-u8 sAudioHasMalonBgm;
-f32 sAudioMalonBgmDist;
+static OcarinaNote D_8016BAA0;
+static u8 sAudioHasMalonBgm;
+static f32 sAudioMalonBgmDist;
+
+#define AUDIOOCARINA_SHIP_SAVESTATE_FIELDS(F)   \
+    F(sOcarinaSongs[OCARINA_SONG_MEMORY_GAME]) \
+    F(sOcarinaSongs[OCARINA_SONG_SCARECROW])   \
+    F(sOcaMinigameAppendPos)                    \
+    F(sOcaMinigameEndPos)                       \
+    F(D_801305B0)                               \
+    F(D_801305B4)                               \
+    F(D_801305B8)                               \
+    F(D_801305BC)                               \
+    F(D_801305C0)                               \
+    F(OoT_sAudioIncreasingTranspose)            \
+    F(OoT_sPrevChargeLevel)                     \
+    F(D_801305F4)                               \
+    F(D_80130600)                               \
+    F(D_80130608)                               \
+    F(OoT_sAudioCutsceneFlag)                   \
+    F(OoT_sSpecReverb)                          \
+    F(OoT_sAudioEnvReverb)                      \
+    F(OoT_sAudioCodeReverb)                     \
+    F(OoT_sPrevSeqMode)                         \
+    F(sAudioEnemyDist)                          \
+    F(sAudioEnemyVol)                           \
+    F(OoT_sPrevMainBgmSeqId)                    \
+    F(D_8013062C)                               \
+    F(D_80130630)                               \
+    F(OoT_sNumFramesStill)                      \
+    F(OoT_sNumFramesMoving)                     \
+    F(OoT_sAudioBaseFilter)                     \
+    F(OoT_sAudioExtraFilter)                    \
+    F(OoT_sAudioBaseFilter2)                    \
+    F(OoT_sAudioExtraFilter2)                   \
+    F(sSariaBgmPtr)                             \
+    F(D_80130650)                               \
+    F(D_8016B7A8)                               \
+    F(D_8016B7AC)                               \
+    F(D_8016B7B0)                               \
+    F(D_8016B7B4)                               \
+    F(OoT_sRiverFreqScaleLerp)                  \
+    F(OoT_sWaterfallFreqScaleLerp)              \
+    F(D_8016B7D8)                               \
+    F(D_8016B7DC)                               \
+    F(D_8016B7E0)                               \
+    F(D_8016B8B0)                               \
+    F(D_8016B8B1)                               \
+    F(D_8016B8B2)                               \
+    F(D_8016B8B3)                               \
+    F(sAudioGanonDistVol)                       \
+    F(OoT_sSfxChannelState)                     \
+    F(D_8016B9D8)                               \
+    F(D_8016B9F2)                               \
+    F(D_8016B9F3)                               \
+    F(D_8016B9F4)                               \
+    F(D_8016B9F6)                               \
+    F(OoT_sRecordingState)                      \
+    F(OoT_sRecordSongPos)                       \
+    F(D_80131860)                               \
+    F(D_80131864)                               \
+    F(D_80131868)                               \
+    F(D_8013186C)                               \
+    F(D_80131870)                               \
+    F(D_80131874)                               \
+    F(D_80131878)                               \
+    F(D_8013187C)                               \
+    F(OoT_sOcarinaDropInputTimer)               \
+    F(OoT_sPlayingStaff)                        \
+    F(sDisplayedStaff)                          \
+    F(OoT_sRecordingStaff)                      \
+    F(OoT_sNotePlaybackVolume)                  \
+    F(OoT_sNotePlaybackVibrato)                 \
+    F(sNotePlaybackTone)                        \
+    F(sNormalizedNotePlaybackTone)              \
+    F(sNormalizedNotePlaybackVolume)            \
+    F(D_80130F68)                               \
+    F(D_80130F4C)                               \
+    F(D_8016BA04)                               \
+    F(sCurOcaStick)                             \
+    F(sOcarinaInpEnabled)                      \
+    F(D_80130F10)                               \
+    F(sCurOcarinaBtnVal)                        \
+    F(sPrevOcarinaNoteVal)                      \
+    F(sCurOcarinaBtnIdx)                        \
+    F(sLearnSongLastBtn)                        \
+    F(D_80130F24)                               \
+    F(D_80130F28)                               \
+    F(D_80130F2C)                               \
+    F(D_80130F30)                               \
+    F(D_80130F34)                               \
+    F(OoT_sPlaybackState)                       \
+    F(D_80130F3C)                               \
+    F(sNotePlaybackTimer)                       \
+    F(OoT_sPlaybackNotePos)                     \
+    F(sStaffPlaybackPos)                        \
+    F(sCurOcarinaBtnPress)                      \
+    F(D_8016BA10)                               \
+    F(sPrevOcarinaBtnPress)                     \
+    F(D_8016BA18)                               \
+    F(D_8016BA1C)                               \
+    F(sCurOcarinaSong)                          \
+    F(sOcarinaSongAppendPos)                    \
+    F(OoT_sOcarinaHasStartedSong)               \
+    F(sOcarinaSongNoteStartIdx)                 \
+    F(sOcarinaSongCnt)                          \
+    F(sOcarinaAvailSongs)                       \
+    F(sStaffPlayingPos)                         \
+    F(sLearnSongPos)                            \
+    F(D_8016BA50)                               \
+    F(D_8016BA70)                               \
+    F(sLearnSongExpectedNote)                   \
+    F(D_8016BAA0)                               \
+    F(sAudioHasMalonBgm)                        \
+    F(sAudioMalonBgmDist)                       \
+    F(sDisplayedNoteValue)
+SHIP_SAVESTATE_DEFINE(AudioOcarina, AUDIOOCARINA_SHIP_SAVESTATE_FIELDS)
 
 // Start debug bss
 u32 sDebugPadHold;

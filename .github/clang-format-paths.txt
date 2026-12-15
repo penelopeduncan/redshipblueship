@@ -44,6 +44,7 @@ games/mm/2s2h/Enhancements/Equipment/ActiveItemOnB.cpp
 games/mm/2s2h/Enhancements/FrameInterpolation/FrameInterpolation.h
 games/mm/2s2h/Enhancements/Items/AmmoBuybackPrice.h
 games/mm/2s2h/Enhancements/Items/HotWaterNeverCools.cpp
+games/mm/2s2h/Enhancements/Songs/BetterOwlWarpMenu.cpp
 games/mm/2s2h/Enhancements/Player/FasterHookshot.cpp
 games/mm/2s2h/Enhancements/Items/PictoBoxOnCUp.cpp
 games/mm/2s2h/Enhancements/Timesavers/AlwaysShowShrineFeathers.cpp
@@ -213,6 +214,7 @@ games/oot/soh/oot_xml_skeleton_empty_limb_test.cpp
 games/oot/soh/oot_custom_message_text_test.cpp
 games/oot/soh/oot_trick_text_1746_test.cpp
 games/oot/soh/oot_grass_names_1746_test.cpp
+games/oot/soh/oot_warnings_tail_1746_test.cpp
 games/oot/soh/oot_master_sword_respawn_test.cpp
 games/oot/soh/oot_menu_robustness_test.cpp
 games/oot/soh/oot_warp_arrival_test.cpp
@@ -290,6 +292,7 @@ games/mm/2s2h/mm_shared_bottles_test.cpp
 games/oot/soh/oot_shared_bottles_test.cpp
 games/oot/soh/oot_shared_wallet_test.cpp
 games/oot/soh/oot_debug_save_flags_test.cpp
+games/oot/soh/oot_file_select_hide_quests_test.cpp
 games/oot/soh/oot_load_reconcile_test.cpp
 games/mm/2s2h/mm_shared_tier_test.cpp
 games/oot/soh/oot_shared_tier_test.cpp
@@ -351,7 +354,9 @@ games/oot/soh/Enhancements/randomizer/BlastMaskOoT.cpp
 games/oot/soh/oot_blast_mask_test.cpp
 games/mm/2s2h/mm_runtime_parity_test.cpp
 games/mm/2s2h/mm_upstream_fixes_1754_test.cpp
+games/mm/2s2h/mm_better_owl_warp_menu_test.cpp
 games/mm/2s2h/mm_hint_options_1754_test.cpp
+games/mm/2s2h/mm_transformation_mask_hints_test.cpp
 games/mm/2s2h/Rando/ActorBehavior/EnTimeTag.cpp
 games/mm/2s2h/Rando/MiscBehavior/BankSignHint.cpp
 games/mm/2s2h/mm_cutscene_skips_test.cpp
@@ -409,6 +414,7 @@ games/oot/soh/oot_save_editor_name_input_test.cpp
 games/oot/soh/oot_dev_tools_1752_test.cpp
 games/oot/soh/oot_vanilla_magic_boundary_test.cpp
 games/oot/soh/oot_qol_options_1747_test.cpp
+games/oot/soh/oot_kokiri_fade_test.cpp
 games/oot/soh/oot_items_text_hookify_test.cpp
 games/oot/soh/oot_cutscene_time_test.cpp
 games/oot/soh/oot_minigame_hookify_test.cpp

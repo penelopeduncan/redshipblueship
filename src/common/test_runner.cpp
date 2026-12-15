@@ -387,11 +387,18 @@ int MM_RuntimeParity_RunHeadless(void);
 // Auto Bank Deposit's milestones and Fix Deku Butler Shock Animation. Needs the display-free
 // shared bring-up first. Returns 0 on pass, non-zero on fail.
 int MM_UpstreamFixes1754_RunHeadless(void);
+// #1883 (tracker #1754): MM Better Owl Warp Menu (2Ship 2a9dd1da1, upstream PR 1572). Display-free and ROM-free;
+// body in games/mm/2s2h/mm_better_owl_warp_menu_test.cpp.
+int MM_BetterOwlWarpMenu_RunHeadless(void);
 // #1754: Song of Soaring (2Ship e3bfae008 + 74e519def) and Bank Reward (2Ship 2056ebc7a) hint
 // options (games/mm/2s2h/mm_hint_options_1754_test.cpp): descriptors, HintSources Listed and
 // Resolve, Legacy/Textbox parity, and OnOpenText hooks. Needs the display-free shared bring-up
 // first. Returns 0 on pass, non-zero on fail.
 int MM_HintOptions1754_RunHeadless(void);
+// #1754 / #1853: Transformation Mask Hints option (games/mm/2s2h/mm_transformation_mask_hints_test.cpp):
+// descriptor, HintSources Listed/Resolve/Legacy parity, and EnTalk 0x1C18 OnOpenText hook.
+// Needs the display-free shared bring-up first. Returns 0 on pass, non-zero on fail.
+int MM_TransformationMaskHints_RunHeadless(void);
 // #1587 stage A (games/mm/2s2h/mm_shared_saria_test.cpp): under the frozen Shared Sun's
 // Song / Shared Saria's Song MM's GeneratePools pools no copy of its own, and a shared
 // Saria's Song runs none of 2Ship's prompt, hint or removal. Need the display-free
@@ -729,6 +736,11 @@ int OoT_TrickText1746Test_Run(void);
 // spoiler names, locationNameToEnum lookup and ParseExcludedLocationsJson (SoH
 // 7899b6a04). Body in games/oot/soh/oot_grass_names_1746_test.cpp. Return 0 on pass.
 int OoT_GrassNames1746Test_Run(void);
+// #1906 (slice of #1746): Progressive Ocarina int32_t count, Fire Arrows clear
+// cast, and a source-text check that debugconsole set_slot carries the 0..2
+// bounds check (SoH 490e13616 / upstream PR 7051).
+// Body in games/oot/soh/oot_warnings_tail_1746_test.cpp. Return 0 on pass.
+int OoT_WarningsTail1746_RunHeadless(const char* sourceDir);
 // #1556: MM's CustomMessage::AddLineBreaks places its newlines and box breaks where
 // the font widths say. Body in games/mm/2s2h/mm_custom_message_line_breaks_test.cpp.
 // Return 0 on pass.
@@ -1201,6 +1213,12 @@ extern "C" int MM_VolumeLiveApply_RunHeadless(void);
 // through RSBS_SOURCE_DIR and verifies the ported fallback, sword lookup,
 // child hand DL, and dummy-player checks.
 #include "tests/test_oot_custom_equipment_fallback.c"
+
+// #1881 (SoH 8c4d4738c, 30dcd7946) OoT custom equipment cleanup and FPS model
+// source lock. FILE SCOPE (compiled as C++): reuses Cef* helpers from
+// test_oot_custom_equipment_fallback.c to verify customequipment.cpp and
+// object_custom_equip.h via RSBS_SOURCE_DIR.
+#include "tests/test_oot_custom_equipment_fps.c"
 
 // #987 ArchiveManager::AddArchive de-duplication lock. FILE SCOPE (compiled as
 // C++): the ROM-free row drives the C++-linkage ArchiveManager over two
@@ -2007,8 +2025,9 @@ static TestResult Test_OoTItemsTextHookify(void) {
     return OoT_ItemsTextHookify_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
-// Backport #1847 (slice of #1751; SoH 1c58bcc3e, 65ffd5445): IvanCoop.cpp
-// ShipInit hooks, immediate kill on toggle-off, and ShouldActorUpdate distance
+// Backport #1847 and #1882 (slice of #1751; SoH 1c58bcc3e, 65ffd5445,
+// b09c0733e, upstream PR 6815): IvanCoop.cpp ShipInit hooks, lazy ActorDB
+// registration, immediate kill on toggle-off, and ShouldActorUpdate distance
 // patch/clamp. Body in games/oot/soh/oot_ivan_coop_test.cpp; return 0 on pass.
 extern "C" int OoT_IvanCoop_RunHeadless(void);
 static TestResult Test_OoTIvanCoop(void) {
@@ -2097,6 +2116,12 @@ static TestResult Test_OoTBowBodyCosmetic(void) {
 // src/common/tests/test_oot_custom_equipment_fallback.c; display-free and ROM-free, no Context needed.
 static TestResult Test_OoTCustomEquipmentFallback(void) {
     return OoTCustomEquipmentFallback_Run();
+}
+
+// SoH 8c4d4738c, 30dcd7946 (#1881): OoT custom equipment cleanup and FPS model source lock.
+// Body in src/common/tests/test_oot_custom_equipment_fps.c; display-free and ROM-free, no Context needed.
+static TestResult Test_OoTCustomEquipmentFps(void) {
+    return OoTCustomEquipmentFps_Run();
 }
 
 // SoH 847e3cd32 (#1747): Lake Hylia's minimap follows the raised-water flag. Body in
@@ -2215,6 +2240,18 @@ static TestResult Test_OoTQolOptions1747(void) {
         return TEST_FAIL;
     }
     return OoT_QolOptions1747_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// #1909 (upstream PR 6305): Kokiri fade hookify (VB_FADE_KOKIRI). Body in games/oot/soh/oot_kokiri_fade_test.cpp;
+// return 0 on pass. Display-free shared Context bring-up (writes/clears DisableKokiriDrawDistance in memory only).
+extern "C" int OoT_KokiriFade_RunHeadless(void);
+static TestResult Test_OoTKokiriFade(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_KokiriFade_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
 // #1747 (SoH ad7d0a66d, upstream PR 7235): CutsceneTime_SimulateScript clock stepping. Body in
@@ -4322,6 +4359,31 @@ TestResult Test_OoTGrassNames1746(void) {
 
     int rc = OoT_GrassNames1746Test_Run();
     printf("[TEST] %s: oot grass names 1746 rc=%d\n", rc == 0 ? "PASS" : "FAIL", rc);
+    return rc == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// Progressive Ocarina int32_t count, Fire Arrows clear cast, and a source-text
+// check that debugconsole set_slot carries the 0..2 bounds check (the handler is
+// not called; SoH 490e13616 / upstream PR 7051). Same bring-up as
+// Test_OoTTrickText1746. Assertions in games/oot/soh/oot_warnings_tail_1746_test.cpp.
+TestResult Test_OoTWarningsTail1746(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+
+    static char arg0[] = "redship";
+    static char* fakeArgv[] = { arg0, nullptr };
+    InitOTRForMMFirstBoot(1, fakeArgv);
+
+#ifdef RSBS_SOURCE_DIR
+    const std::string sourceDir = RSBS_SOURCE_DIR;
+#else
+    const std::string sourceDir;
+#endif
+    int rc = OoT_WarningsTail1746_RunHeadless(sourceDir.c_str());
+    printf("[TEST] %s: oot warnings tail 1746 rc=%d\n", rc == 0 ? "PASS" : "FAIL", rc);
     return rc == 0 ? TEST_PASS : TEST_FAIL;
 }
 
@@ -8264,6 +8326,21 @@ static TestResult Test_MMUpstreamFixes1754(void) {
     return MM_UpstreamFixes1754_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// #1883 (tracker #1754): MM Better Owl Warp Menu (display-free shared bring-up for ShipInit and CVars).
+static TestResult Test_MMBetterOwlWarpMenu(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    if (OoT_InitSharedContextSubsystems() != 0) {
+        printf("[TEST] FAIL: shared bring-up reported failure\n");
+        return TEST_FAIL;
+    }
+
+    return MM_BetterOwlWarpMenu_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // #1754: Song of Soaring and Bank Reward hint options. Same display-free shared bring-up as
 // mm-upstream-fixes-1754: reads CVars and registers EnTimeTag/BankSignHint hooks, restoring
 // everything it touches (including re-running both Init functions under the restored save).
@@ -8279,6 +8356,23 @@ static TestResult Test_MMHintOptions1754(void) {
     }
 
     return MM_HintOptions1754_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// #1754 / #1853: Transformation Mask Hints option. Same display-free shared bring-up as
+// mm-hint-options-1754: reads CVars and registers EnTalk 0x1C18 hook, restoring everything
+// it touches (including re-running InitEnTalkBehavior under the restored save).
+static TestResult Test_MMTransformationMaskHints(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    if (OoT_InitSharedContextSubsystems() != 0) {
+        printf("[TEST] FAIL: shared bring-up reported failure\n");
+        return TEST_FAIL;
+    }
+
+    return MM_TransformationMaskHints_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
 // #1587 stage A. Same display-free shared bring-up as mm-upstream-fixes-1754: MM's
@@ -8968,6 +9062,23 @@ TestResult Test_OoTDebugSaveFlags(void) {
     static char* dsfArgv[] = { dsfArg0, nullptr };
     InitOTRForMMFirstBoot(1, dsfArgv);
     return OoT_DebugSaveFlags_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// games/oot/soh/oot_file_select_hide_quests_test.cpp (#1907, upstream PR 7093 +
+// upstream PR 7210): File Select quest visibility, NextVisibleQuest seam,
+// ConfigVersion 12 migration, and FileSelect.* ShipInit registrars.
+extern "C" int OoT_FileSelectHideQuests_RunHeadless(void);
+
+TestResult Test_OoTFileSelectHideQuests(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    static char fshqArg0[] = "redship";
+    static char* fshqArgv[] = { fshqArg0, nullptr };
+    InitOTRForMMFirstBoot(1, fshqArgv);
+    return OoT_FileSelectHideQuests_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
 // Unified Item Tracker overlay (#458 U2). The Gui bridges' bring-up (GuiWindow
@@ -11732,6 +11843,9 @@ const TestDescriptor gTests[] = {
       "Debug saves (attract, mode 1, maxed mode 2) set rando ability flags and bean souls while mode 0 stays "
       "normal (upstream PR 7311, #1879)",
       Test_OoTDebugSaveFlags },
+    { "oot-file-select-hide-quests",
+      "File Select quest visibility, NextVisibleQuest seam, version 12 migration, and registrars (#1907)",
+      Test_OoTFileSelectHideQuests },
     { "combo-item-tracker-window",
       "Item Tracker overlay registers de-collided; inert under every game and while unpaused; draws the view (#458)",
       Test_ComboItemTrackerWindow },
@@ -12126,11 +12240,20 @@ const TestDescriptor gTests[] = {
     { "mm-upstream-fixes-1754",
       "Pause Owl Warp asks for the Ocarina and its buttons, and seven more 2Ship fixes hold (#1754, #1755)",
       Test_MMUpstreamFixes1754 },
+    // #1883 (tracker #1754): Better Owl Warp Menu (after mm-registrar-coverage; restores CVars, MM_gPlayState, hooks).
+    { "mm-better-owl-warp-menu",
+      "Better Owl Warp Menu follows stick direction and mirrors cleanly (2Ship upstream PR 1572)",
+      Test_MMBetterOwlWarpMenu },
     // #1754: Song of Soaring and Bank Reward hint options. After mm-registrar-coverage (it
     // registers hooks while it runs); restores everything it touches.
     { "mm-hint-options-1754",
       "Song of Soaring and Bank Reward hint options: descriptors, HintSources resolver, and OnOpenText hooks (#1754)",
       Test_MMHintOptions1754 },
+    // #1754 / #1853: Transformation Mask Hints option. After mm-registrar-coverage (it registers
+    // hooks while it runs); restores everything it touches.
+    { "mm-transformation-mask-hints",
+      "Transformation Mask Hints option: descriptor, HintSources resolver, and EnTalk 0x1C18 hook (#1754, #1853)",
+      Test_MMTransformationMaskHints },
     // #1587 stage A: after mm-registrar-coverage (the hooks row registers hooks while it
     // runs); both restore everything they touch.
     { "mm-shared-song-pool-skip",
@@ -12425,11 +12548,13 @@ const TestDescriptor gTests[] = {
       "hooks handle text crawl, quicktext, softlock fix, and owl choice (SoH e628cf057, d9ebce9f9, 412b60a02, "
       "b81d47d79)",
       Test_OoTItemsTextHookify },
-    // Backport #1847 (slice of #1751): display-free and ROM-free; restores
-    // IvanCoopModeEnabled, OoT_gPlayState, the hooks and the current game.
+    // Backport #1847 and #1882 (slice of #1751): display-free and ROM-free;
+    // restores IvanCoopModeEnabled, OoT_gPlayState, RandomizedEnemies,
+    // gMapLoading, gGameInfo, owned ActorDB, the hooks and the current game.
     { "oot-ivan-coop",
-      "IvanCoop.cpp registers under '*' and IvanCoopModeEnabled, kills Ivan on toggle-off, and patches/clamps "
-      "ShouldActorUpdate distances for far pots and crates (SoH 1c58bcc3e, 65ffd5445)",
+      "IvanCoop.cpp registers under '*' and IvanCoopModeEnabled, lazily registers En_Partner in ActorDB on first "
+      "spawn, kills Ivan on toggle-off, and patches/clamps ShouldActorUpdate distances (SoH 1c58bcc3e, 65ffd5445, "
+      "b09c0733e, upstream PR 6815)",
       Test_OoTIvanCoop },
     // SoH c93b6188c: display-free, ROM-free, no global state.
     { "oot-swim-void-respawn-room",
@@ -12471,6 +12596,11 @@ const TestDescriptor gTests[] = {
       "OoT custom equipment resolves custom-only DLs, follows the equipped sword, uses child fist for BGS, and checks "
       "IsDummyPlayer (SoH 6e4c010ff)",
       Test_OoTCustomEquipmentFallback },
+    // #1881: display-free and ROM-free source lock; reads customequipment.cpp and object_custom_equip.h.
+    { "oot-custom-equipment-fps",
+      "OoT custom equipment folds guards, moves registrar to EOF, and resolves FPS bow/slingshot/hookshot/longshot "
+      "DLs (SoH 8c4d4738c, 30dcd7946)",
+      Test_OoTCustomEquipmentFps },
     // SoH 847e3cd32: display-free, ROM-free; restores the gSaveContext fields it writes.
     { "oot-lake-hylia-minimap",
       "In a randomizer file Lake Hylia's minimap shows the lowered-water map exactly when the raised-water flag is "
@@ -12536,6 +12666,12 @@ const TestDescriptor gTests[] = {
       "Goron Pot spin, heat haze, Saria's gesture, dropping throw-only actors, roll chaining and roll steering follow "
       "their options and are vanilla with them off (SoH #6138, #6663, #6569, #7023, #6604)",
       Test_OoTQolOptions1747 },
+    // #1909 (upstream PR 6305): display-free and ROM-free; restores DisableKokiriDrawDistance (cleared, never stored,
+    // when unset), registrar state, OoT_gPlayState, gDbgCamEnabled and the current game.
+    { "oot-kokiri-fade",
+      "Kokiri and Mido fade follow Disable Kokiri Fade and the Kokiri table radius with it off "
+      "(Saria in-game only; upstream PR 6305)",
+      Test_OoTKokiriFade },
     // #1747 (SoH ad7d0a66d, upstream PR 7235): display-free, ROM-free, no global state.
     { "oot-cutscene-time",
       "CutsceneTime_SimulateScript simulates day/night speed, fadeInFrames, textbox pauses, CS_CMD_SETTIME, "
@@ -13077,6 +13213,10 @@ const TestDescriptor gTests[] = {
       "OoT Market/Graveyard/LH grass and Market Guard House GS short names, spoiler names, locationNameToEnum lookup, "
       "and ParseExcludedLocationsJson match SoH 7899b6a04 (#1844)",
       Test_OoTGrassNames1746 },
+    { "oot-warnings-tail-1746",
+      "OoT Progressive Ocarina int32_t count and Fire Arrows clear cast match SoH 490e13616, and debugconsole "
+      "set_slot source carries the 0..2 bounds check (#1906)",
+      Test_OoTWarningsTail1746 },
     { "mm-custom-message-line-breaks",
       "MM's AddLineBreaks wraps at spaces, makes every fourth wrap a box break, restarts the count at an explicit "
       "one, adds no width for an overflowing space, and loses no letter (#1556)",
@@ -13963,6 +14103,7 @@ int TestRunner_Run(const char* testName) {
                 strcmp(gTests[i].name, "combo-crossing-views-world") == 0 ||
                 strcmp(gTests[i].name, "combo-item-view-new-file") == 0 ||
                 strcmp(gTests[i].name, "oot-debug-save-flags") == 0 ||
+                strcmp(gTests[i].name, "oot-file-select-hide-quests") == 0 ||
                 strcmp(gTests[i].name, "mm-creation-new-file-world") == 0 ||
                 // Also skipped for a second reason: it is a diagnostic whose
                 // intended outcome on a bad id is a process abort, so it must never
@@ -13979,6 +14120,7 @@ int TestRunner_Run(const char* testName) {
                 strcmp(gTests[i].name, "master-sword-respawn") == 0 ||
                 strcmp(gTests[i].name, "oot-trick-text-1746") == 0 ||
                 strcmp(gTests[i].name, "oot-grass-names-1746") == 0 ||
+                strcmp(gTests[i].name, "oot-warnings-tail-1746") == 0 ||
                 strcmp(gTests[i].name, "rando-warp-arrival") == 0 || strcmp(gTests[i].name, "rando-grotto-void") == 0 ||
                 strcmp(gTests[i].name, "shuffled-fairy-no-heal") == 0 ||
                 strcmp(gTests[i].name, "shuffled-fairy-bottle-guard") == 0 ||

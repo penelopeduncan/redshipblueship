@@ -752,9 +752,9 @@ if(BUILD_TESTING)
     # checked from source (RSBS_SOURCE_DIR). The generated half is ComboSingleBag
     # D2's P8 (rando tier).
     redship_add_test(NAME WothHints COMMAND redship --test woth-hints)
-    # #1475 (lane H1): the combined Hint Tracker's MM side, ROM-free: MM's 76 hint
-    # sources (58 stone placements, scene versions apart, and 18 fixed hints since
-    # #1754; 4 of the read record's 80 bits are left), the resolver's
+    # #1475 (lane H1): the combined Hint Tracker's MM side, ROM-free: MM's 79 hint
+    # sources (58 stone placements, scene versions apart, and 21 fixed hints since
+    # #1754; 1 of the read record's 80 bits is left), the resolver's
     # caller-held stream against Ship_Random, the read record carved at
     # .redsave 929 (cleared by a new file, round-tripped by a .redsave and an
     # OoT -> MM -> OoT crossing pair through the real switch commits), the masked
@@ -1060,6 +1060,15 @@ if(BUILD_TESTING)
     # Rando tier: Save_InitFile reads OTRGlobals and SaveManager::Instance.
     # games/oot/soh/oot_debug_save_flags_test.cpp.
     redship_add_test(NAME OoTDebugSaveFlags COMMAND redship --test oot-debug-save-flags
+        LABEL rando
+        TIMEOUT 180
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1907 (upstream PR 7093 `2dd51f128` + upstream PR 7210 `01a4f3693`, tracker #1747):
+    # SohFileSelect_IsQuestHidden, SohFileSelect_CountVisibleQuests, NextVisibleQuest
+    # via OoT_FileChoose_NextVisibleQuestForTest, RSBS config version 12 migration,
+    # and FileSelect.MoreInfo / FileSelect.TimeFlow ShipInit registrars.
+    # games/oot/soh/oot_file_select_hide_quests_test.cpp.
+    redship_add_test(NAME OoTFileSelectHideQuests COMMAND redship --test oot-file-select-hide-quests
         LABEL rando
         TIMEOUT 180
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
@@ -1850,11 +1859,20 @@ if(BUILD_TESTING)
     # Fix Deku Butler Shock Animation keeps the shock loop (f7ccda83a). Over a calloc'd play
     # state. Pure (no display, no ROM); games/mm/2s2h/mm_upstream_fixes_1754_test.cpp.
     redship_add_test(NAME MMUpstreamFixes1754 COMMAND redship --test mm-upstream-fixes-1754)
+    # #1883 (tracker #1754): MM Better Owl Warp Menu (2Ship 2a9dd1da1, upstream PR 1572).
+    # BetterOwlWarp_NextCursorPoint, BetterOwlWarp_IsCutoffOnSide, and VB_OWL_WARP_MENU_USE_LINEAR_CURSOR over a
+    # calloc'd stand-in PlayState. Pure (no display, no ROM); games/mm/2s2h/mm_better_owl_warp_menu_test.cpp.
+    redship_add_test(NAME MMBetterOwlWarpMenu COMMAND redship --test mm-better-owl-warp-menu)
     # #1754: Song of Soaring (2Ship e3bfae008 + 74e519def) and Bank Reward (2Ship 2056ebc7a)
     # hint options: live checkbox descriptors, HintSources Listed/Resolve/Legacy parity, and
     # EnTimeTag/BankSignHint OnOpenText hooks over a calloc'd play state with a three-row
     # messageTableNES. Pure (no display, no ROM); games/mm/2s2h/mm_hint_options_1754_test.cpp.
     redship_add_test(NAME MMHintOptions1754 COMMAND redship --test mm-hint-options-1754)
+    # #1754 / #1853: Transformation Mask Hints (2Ship 3091256aa): live checkbox descriptor,
+    # HintSources Listed/Resolve/Legacy parity (1/2/0/shared placements), ComboHintMMFixedNamesArea,
+    # and EnTalk.cpp 0x1C18 OnOpenText hook over a calloc'd play state. Pure (no display, no ROM);
+    # games/mm/2s2h/mm_transformation_mask_hints_test.cpp.
+    redship_add_test(NAME MMTransformationMaskHints COMMAND redship --test mm-transformation-mask-hints)
     # #1587 stage A: under the frozen Shared Sun's Song / Shared Saria's Song MM's real
     # GeneratePools pools no copy of its own (the red gate for that skip: the bag's pair
     # pass would trim a second copy and hide it end to end), and a shared Saria's Song
@@ -2057,7 +2075,7 @@ if(BUILD_TESTING)
     redship_add_test(NAME PresetsSkipNonJson COMMAND redship --test presets-skip-non-json)
     # #1842 (backport #1733): ConfigVersion migrations on presets and dropped
     # configs (upstream PR 7312) and custom preset DeletePreset (upstream PR
-    # 5994). Checks GetConfigVersion, GetLatestConfigVersion == 11,
+    # 5994). Checks GetConfigVersion, GetLatestConfigVersion == 12,
     # RunVersionUpdatesFrom (v11 SkipChildZelda -> StartingZeldasLetter +
     # ShuffleWeirdEgg), the nine shipped built-in preset stamps, DeletePreset
     # via its seam, and source call sites. Display-free and ROM-free.
@@ -2281,6 +2299,12 @@ if(BUILD_TESTING)
     # EquipmentAlwaysVisible hand-swap block. Display-free and ROM-free.
     redship_add_test(NAME OoTCustomEquipmentFallback COMMAND redship --test oot-custom-equipment-fallback)
 
+    # SoH 8c4d4738c, upstream PR 6396; 30dcd7946, upstream PR 6543 (#1881):
+    # custom equipment cleanup (extern "C" include block, folded guards,
+    # end-of-file registrar) and first-person bow/slingshot/hookshot/longshot
+    # custom DL resolvers with third-person fallback. Display-free and ROM-free.
+    redship_add_test(NAME OoTCustomEquipmentFps COMMAND redship --test oot-custom-equipment-fps)
+
     # SoH 847e3cd32 (#1747, the z_map_exp.c hunk only): in a randomizer file
     # Lake Hylia's minimap keyed the lowered-water map on the Water Temple blue
     # warp, so it showed raised water after the floor switch lowered it. The row
@@ -2354,6 +2378,10 @@ if(BUILD_TESTING)
     # OoT_Player_CanThrowCarriedActor), roll chaining and roll steering.
     # Display-free and ROM-free.
     redship_add_test(NAME OoTQolOptions1747 COMMAND redship --test oot-qol-options-1747)
+
+    # #1909 (upstream PR 6305): DisableKokiriDrawDistance.cpp registrar, VB_FADE_KOKIRI,
+    # EnKo table appearDist + fade, and EnMd fade under func_80AAB5A4. Display-free and ROM-free.
+    redship_add_test(NAME OoTKokiriFade COMMAND redship --test oot-kokiri-fade)
 
     # #1747 (SoH ad7d0a66d, upstream PR 7235): CutsceneTime_SimulateScript steps
     # dayTime through empty day/night scripts, fadeInFrames, CS_CMD_TEXTBOX
@@ -4299,6 +4327,13 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # after porting SoH 7899b6a04. Same bring-up as OoTTrickText1746: rando tier.
     # games/oot/soh/oot_grass_names_1746_test.cpp.
     redship_add_test(NAME OoTGrassNames1746 COMMAND redship --test oot-grass-names-1746
+        LABEL rando
+        TIMEOUT 300
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1906 (slice of #1746): Progressive Ocarina int32_t count, Fire Arrows clear
+    # cast, and debugconsole set_slot 0..2 bounds (SoH 490e13616 / upstream PR 7051).
+    # Same bring-up as OoTTrickText1746: rando tier. games/oot/soh/oot_warnings_tail_1746_test.cpp.
+    redship_add_test(NAME OoTWarningsTail1746 COMMAND redship --test oot-warnings-tail-1746
         LABEL rando
         TIMEOUT 300
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
