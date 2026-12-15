@@ -563,7 +563,58 @@ bool Combo_SharedResourceStepsAtPickup(uint8_t kind) {
     }
 }
 
+// #1932: each game's published top wallet tier (shared_resources.h), 0 = unknown.
+// RAM-only, like the give capabilities: never saved, re-derived from each file's
+// own frozen options.
+static uint8_t sComboWalletTop[2];
+
+static int WalletTopSlotOf(uint8_t game) {
+    return game == (uint8_t)GAME_OOT ? 0 : game == (uint8_t)GAME_MM ? 1 : -1;
+}
+
+void Combo_PublishWalletTop(uint8_t game, uint8_t top) {
+    const int slot = WalletTopSlotOf(game);
+    if (slot >= 0) {
+        sComboWalletTop[slot] = (top == 2u || top == 3u) ? top : 0u;
+    }
+}
+
+void Combo_ClearPublishedWalletTops(void) {
+    sComboWalletTop[0] = 0u;
+    sComboWalletTop[1] = 0u;
+}
+
+uint8_t Combo_WalletTopTierOf(uint8_t game) {
+    // A solo file freezes nothing, and a top never published is unknown: both
+    // read the Giant's 2, which can only make a far copy cross (see the header).
+    const int slot = WalletTopSlotOf(game);
+    return (slot >= 0 && Combo_ComboSettingsFrozen() && sComboWalletTop[slot] == 3u) ? 3u : 2u;
+}
+
+uint8_t Combo_WalletPairTopTier(void) {
+    const uint8_t oot = Combo_WalletTopTierOf((uint8_t)GAME_OOT);
+    const uint8_t mm = Combo_WalletTopTierOf((uint8_t)GAME_MM);
+    return oot > mm ? oot : mm;
+}
+
+uint8_t Combo_WalletStepCeiling(uint8_t originGame, uint8_t ootLiveWalletTop) {
+    // #1933: an OoT copy stops at OoT's own top (its infinite wallet is OoT's give
+    // alone); an MM copy may reach the pair's top (the shared Tycoon's tier).
+    uint8_t ceiling = Combo_WalletTopTierOf((uint8_t)GAME_OOT);
+    if (ootLiveWalletTop > ceiling) {
+        ceiling = ootLiveWalletTop;
+    }
+    if (originGame == (uint8_t)GAME_MM && Combo_WalletTopTierOf((uint8_t)GAME_MM) > ceiling) {
+        ceiling = Combo_WalletTopTierOf((uint8_t)GAME_MM);
+    }
+    return ceiling;
+}
+
 bool Combo_SharedPickupStepAdmitted(SharedItem item, uint8_t kind) {
+    return Combo_SharedPickupStepAdmittedLive(item, kind, 0u);
+}
+
+bool Combo_SharedPickupStepAdmittedLive(SharedItem item, uint8_t kind, uint8_t ootLiveWalletTop) {
     if (kind == (uint8_t)RSBS_SHARED_RES_STICK_TIER || kind == (uint8_t)RSBS_SHARED_RES_NUT_TIER) {
         // #1652 A3: only the copy that finds the pool without the bag is the bag
         // (OoT's own resolution at its tier 0 under the shuffle, item.cpp). A later
@@ -589,6 +640,14 @@ bool Combo_SharedPickupStepAdmitted(SharedItem item, uint8_t kind) {
         // there (Combo_SharedQuantityPolicyOf).
         return false;
     }
+    if (kind == (uint8_t)RSBS_SHARED_RES_WALLET_TIER) {
+        // #1933: a far wallet copy steps only below its ceiling; at or above it the
+        // copy crosses and its own game's give decides (OoT: its infinite wallet, or
+        // a blue rupee; MM: ConvertItem). A never-shared slot reads as tier 0.
+        uint16_t held = 0u;
+        (void)Combo_GetSharedResource(kind, &held);
+        return held < Combo_WalletStepCeiling(item.originGame, ootLiveWalletTop);
+    }
     if (kind != (uint8_t)RSBS_SHARED_RES_KOKIRI_SWORD || item.originGame != (uint8_t)GAME_MM) {
         return true;
     }
@@ -602,7 +661,9 @@ bool Combo_SharedPickupStepAdmitted(SharedItem item, uint8_t kind) {
 // ceilings, as the kind's quantity policy publishes them (shared_items.c; 0 for
 // a kind without a tier budget, e.g. the health quarters), raised to the
 // finder's own apply cap. See Combo_StepSharedTier's doc for why the finder's
-// cap alone under-caps the hookshot.
+// cap alone under-caps the hookshot. Never the wallet's bound: its admission
+// (Combo_WalletStepCeiling, #1933) lets a copy step only below its ceiling, so
+// a wallet step is always one tier under this cap.
 static uint16_t StepCapOf(uint8_t kind, uint16_t finderCap) {
     ComboSharedQuantityPolicy policy;
     uint16_t cap = finderCap;

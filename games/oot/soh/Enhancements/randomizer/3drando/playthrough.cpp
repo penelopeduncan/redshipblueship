@@ -1040,6 +1040,7 @@ int Playthrough_Init(uint32_t seed, std::set<RandomizerCheck> excludedLocations,
         gComboCtx.mmKeepItemsReset = rsbsPriorMmKeepItemsReset;
         Combo_RestoreCreationRecords(&rsbsPriorCreationRecords);
         Combo_ClearForeignGiveCaps();
+        Combo_ClearPublishedWalletTops(); // #1932: unknown until the next file load republishes them
         if (rsbsPriorGiveCapsPublished) {
             Combo_PublishForeignGiveCaps((uint8_t)GAME_MM, rsbsPriorGiveCaps);
         }
@@ -1230,6 +1231,10 @@ int Playthrough_Init(uint32_t seed, std::set<RandomizerCheck> excludedLocations,
         // reads the pair's answer, never OoT's seed settings. A creation record:
         // the rollback below restores it with the others.
         Combo_FreezeFillWalletsAtCreation(ctx->GetOption(RSK_FULL_WALLETS).IsNot(RO_GENERIC_OFF));
+        // #1932: OoT's top wallet tier (logic.cpp's ComboLogicProgressiveTopTier rule),
+        // published RAM-only beside MM's (MM_Rando_PublishProfileGiveCaps above) so
+        // the pickup step and the trackers read this world's tops (Combo_WalletTopTierOf).
+        Combo_PublishWalletTop((uint8_t)GAME_OOT, ctx->GetOption(RSK_INCLUDE_TYCOON_WALLET).Is(true) ? 3u : 2u);
         SPDLOG_INFO("Paired identity: combo settings frozen at creation (fingerprint {:08X})",
                     gComboCtx.comboSettingsHash);
     }

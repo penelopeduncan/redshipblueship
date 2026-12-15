@@ -112,6 +112,7 @@
 #include "../combo_item_view.h"
 #include "../combo_ui.h"
 #include "../context.h"
+#include "../foreign_items.h" // #1936: the frozen record the wallet rows' pair top reads
 #include "../game.h"
 #include "../shared_resources.h"
 #include "../test_runner.h"
@@ -1804,6 +1805,73 @@ bool CitwAdapterRow(const ComboItemOps* ops, const void* buf, const char* name, 
     return false;
 }
 
+/** #1936: the first row of `ops` over `buf` whose name names a wallet. */
+bool CitwWalletRowOf(const ComboItemOps* ops, const void* buf, ComboItemRow& out) {
+    const int rows = ops->countFor != nullptr ? ops->countFor(buf) : ops->count();
+    for (int i = 0; i < rows; i++) {
+        ComboItemRow r = {};
+        if (ops->rowAt(buf, i, &r) && r.name != nullptr && strstr(r.name, "Wallet") != nullptr) {
+            out = r;
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * #1936: both games' wallet rows show the pair's top as the ceiling while the
+ * Tycoon's Wallet is still to find. Over each game's shadow world (an Adult's
+ * Wallet, not a randomizer file, so neither row's own option reads on) in a
+ * frozen paired record: with no top published both rows read 500 (the control,
+ * CitwLockCountRows' number); with OoT's top published 3 both read 999 (MM's row
+ * ignored OoT's Tycoon's Wallet before); with MM's published 3 both read 999
+ * (OoT's row showed 500 as full before). Catches either adapter's pair-top term
+ * dropped, and a pair top read without the frozen gate (the control reads 999).
+ */
+int CitwLockWalletPairTop(const ComboItemOps* oot, const ComboItemOps* mm) {
+    std::vector<uint8_t> savedCtx(sizeof(gComboCtx));
+    memcpy(savedCtx.data(), &gComboCtx, sizeof(gComboCtx));
+    ComboContext_Init();
+    gComboCtx.sourceIsRando = true;
+    gComboCtx.sharedRandoSeed = 0x19360001u;
+    gComboCtx.sharedRandoSettingsHash = 0x19360002u;
+    gComboCtx.mmProfileDigest = 0x19360003u;
+    ComboSettingsRecord rec;
+    Combo_ComboSettingsDefaults(&rec);
+    (void)Combo_FreezeComboSettings(&rec);
+    bool read = true;
+    int ootCap[3] = { -1, -1, -1 };
+    int mmCap[3] = { -1, -1, -1 };
+    for (int c = 0; c < 3; c++) {
+        Combo_ClearPublishedWalletTops();
+        if (c == 1) {
+            Combo_PublishWalletTop((uint8_t)GAME_OOT, 3u);
+        } else if (c == 2) {
+            Combo_PublishWalletTop((uint8_t)GAME_MM, 3u);
+        }
+        ComboItemRow r = {};
+        std::vector<uint8_t> buf((size_t)OOT_SAVE_CONTEXT_SIZE, 0);
+        read = read && OoT_ItemAdapter_TestAuthorSave(buf.data(), buf.size(), 0) == 1 &&
+               CitwAdapterRow(oot, buf.data(), "Adult's Wallet", r);
+        ootCap[c] = r.capacityMax;
+        r = {};
+        buf.assign((size_t)MM_SAVE_CONTEXT_SIZE, 0);
+        read =
+            read && MM_ItemAdapter_TestAuthorSave(buf.data(), buf.size(), 0) == 1 && CitwWalletRowOf(mm, buf.data(), r);
+        mmCap[c] = r.capacityMax;
+    }
+    Combo_ClearPublishedWalletTops();
+    memcpy(&gComboCtx, savedCtx.data(), sizeof(gComboCtx));
+    printf("[TEST] combo-item-tracker-window #1936: wallet ceilings OoT/MM with no top %d/%d, OoT's top 3 %d/%d, MM's "
+           "top 3 %d/%d (expected 500/500, 999/999, 999/999)\n",
+           ootCap[0], mmCap[0], ootCap[1], mmCap[1], ootCap[2], mmCap[2]);
+    CITW_ASSERT(read);
+    CITW_ASSERT(ootCap[0] == 500 && mmCap[0] == 500);
+    CITW_ASSERT(ootCap[1] == 999 && mmCap[1] == 999);
+    CITW_ASSERT(ootCap[2] == 999 && mmCap[2] == 999);
+    return TEST_PASS;
+}
+
 /**
  * The numbers SoH's count settings read, as both adapters fill them (#1143):
  * each growable row's capacity ceiling, the static rows none, MM's small keys
@@ -2506,6 +2574,9 @@ extern "C" int Combo_ItemTrackerWindow_RunHeadless(void) {
     }
     if (overlay == TEST_PASS) {
         overlay = CitwLockCountRows(oot, mm);
+    }
+    if (overlay == TEST_PASS) {
+        overlay = CitwLockWalletPairTop(oot, mm); // #1936
     }
 
     // ---- 2-4 ---------------------------------------------------------------

@@ -2417,9 +2417,9 @@ extern "C" uint16_t MM_ComboLogic_StartingHealth(void) {
 /**
  * #1702 C4: 1 when MM's FROZEN profile pools its own Tycoon's Wallet
  * (Rando::Foreign::IncludeTycoonWalletForWorld over the save's resolved options),
- * else 0. The compose guard's MM half (Combo_KeepWalletTierFor,
- * combo_single_bag.c). Like MM_ComboLogic_StartingHealth, call it after the
- * profile is resolved into the save.
+ * else 0: MM's top wallet tier is then 3, else 2. The compose guard's MM half
+ * (Combo_KeepWalletTierFor, combo_single_bag.c; #1932). Like
+ * MM_ComboLogic_StartingHealth, call it after the profile is resolved into the save.
  */
 extern "C" int MM_ComboLogic_IncludesTycoonWallet(void) {
     return Rando::Foreign::IncludeTycoonWalletForWorld(RANDO_SAVE_OPTIONS) ? 1 : 0;

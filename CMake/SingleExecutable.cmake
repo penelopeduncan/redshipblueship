@@ -4211,6 +4211,21 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
         LABEL rando
         TIMEOUT 600
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1932: one paired generation with OoT's Tycoon's Wallet and a starting Giant's
+    # Wallet (MM's Tycoon off): the tops 3 / 2 keep the wallet family whole, so
+    # OoT's one copy and MM's two are placed and none is credited (the old guard
+    # trimmed them to 2 and credited both). MMTycoonWalletWorld's cost and timeout.
+    redship_add_test(NAME OoTTycoonStartWalletWorld COMMAND redship --test oot-tycoon-start-wallet-world
+        LABEL rando
+        TIMEOUT 600
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1938: one paired generation under the Shared Child's Wallet rule with both
+    # Tycoon's Wallets and both Plentiful pools: 4 / 4 copies trimmed to 4, the
+    # spares to 4, all 8 credited. The same cost and timeout.
+    redship_add_test(NAME SharedWalletTycoonPlentifulWorld COMMAND redship --test shared-wallet-tycoon-plentiful-world
+        LABEL rando
+        TIMEOUT 600
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     redship_add_test(NAME SharedWarpSongsEdges COMMAND redship --test shared-warp-songs-edges
         LABEL rando
         TIMEOUT 1200

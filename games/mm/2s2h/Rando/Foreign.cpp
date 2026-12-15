@@ -2645,8 +2645,14 @@ extern "C" void MM_Rando_PublishProfileGiveCaps(int fromSave) {
     }
 
     Combo_PublishForeignGiveCaps((uint8_t)GAME_MM, caps);
-    fprintf(stderr, "[MM] profile: give capabilities published from %s (caps=%04X)\n",
-            fromSave != 0 ? "the save's frozen options" : "the creation-time resolution", (unsigned)caps);
+    // #1932: MM's top wallet tier, from the same two sources and the predicate the
+    // compose guard reads (MM_ComboLogic_IncludesTycoonWallet): RAM-only, like the
+    // caps, and read through Combo_WalletTopTierOf by both games.
+    const uint8_t walletTop = Rando::Foreign::IncludeTycoonWalletForWorld(values.data()) ? 3u : 2u;
+    Combo_PublishWalletTop((uint8_t)GAME_MM, walletTop);
+    fprintf(stderr, "[MM] profile: give capabilities published from %s (caps=%04X, wallet top %u)\n",
+            fromSave != 0 ? "the save's frozen options" : "the creation-time resolution", (unsigned)caps,
+            (unsigned)walletTop);
 }
 
 // ============================================================================

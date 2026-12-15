@@ -777,6 +777,98 @@ TestResult Test_SharedQuantityPolicy(void) {
                    "T4 (#1702 C4): only MM's pool at the Tycoon's (2 / 3) keeps all 5 wallets, uncredited");
     }
 
+    // ---- T5: #1932 / #1938, the wallet family over every combination -------------
+    // The pools each game's generator builds (item_pool.cpp: OoT's 2 + Shared Child's
+    // Wallet rule + its Tycoon's Wallet - its starting wallet, one PLENTIFUL spare;
+    // GeneratePools.cpp: MM's 2 + rule + its Tycoon's Wallet, one PLENTIFUL copy per
+    // pool entry), composed with the flag the creation sets from the two tops
+    // (Combo_KeepWalletTierFor, Infinite Upgrades off). The expected numbers are
+    // #1938's table plus OoT's starting Adult's (1) and Giant's (2) Wallet, checked
+    // by hand: kept copies and credited copies for Plentiful none / OoT / MM / both.
+    // Catches the guard reading pool counts instead of tops (the start rows with
+    // only OoT's Tycoon's Wallet, which the old guard trimmed to 2 / 3 / 4 / 4 and
+    // credited: OoT's logic then counted an MM copy as its Tycoon's Wallet), a spare
+    // per game instead of the larger, and the credit given to a game with no row.
+    // Then OoT's infinite wallet (Progressive, starting Adult's: 2 / 2) keeps all
+    // 4 uncredited, where equal tops alone would trim to 2 and credit them.
+    {
+        struct SqpWalletCase {
+            int rule;      // the Shared Child's Wallet rule
+            int ootTycoon; // OoT's Include Tycoon Wallet
+            int mmTycoon;  // MM's RO_SHUFFLE_TYCOON_WALLET
+            int start;     // OoT's starting wallet (0 under the rule)
+            int kept[4];   // Plentiful none / OoT / MM / both
+            int credit[4];
+        };
+        static const SqpWalletCase kSqpWalletCases[] = {
+            // #1938's table (no start)
+            { 0, 0, 0, 0, { 2, 3, 4, 4 }, { 2, 3, 4, 4 } },
+            { 0, 1, 0, 0, { 5, 6, 7, 8 }, { 0, 0, 0, 0 } },
+            { 0, 0, 1, 0, { 5, 6, 8, 9 }, { 0, 0, 0, 0 } },
+            { 0, 1, 1, 0, { 3, 4, 6, 6 }, { 3, 4, 6, 6 } },
+            { 1, 0, 0, 0, { 3, 4, 6, 6 }, { 3, 4, 6, 6 } },
+            { 1, 1, 0, 0, { 7, 8, 10, 11 }, { 0, 0, 0, 0 } },
+            { 1, 0, 1, 0, { 7, 8, 11, 12 }, { 0, 0, 0, 0 } },
+            { 1, 1, 1, 0, { 4, 5, 8, 8 }, { 4, 5, 8, 8 } },
+            // OoT's starting Adult's Wallet
+            { 0, 0, 0, 1, { 2, 3, 4, 4 }, { 2, 3, 4, 4 } },
+            { 0, 1, 0, 1, { 4, 5, 6, 7 }, { 0, 0, 0, 0 } }, // #1932: was 2 / 3 / 4 / 4, credited
+            { 0, 0, 1, 1, { 4, 5, 7, 8 }, { 0, 0, 0, 0 } },
+            { 0, 1, 1, 1, { 5, 6, 8, 9 }, { 0, 0, 0, 0 } },
+            // OoT's starting Giant's Wallet (OoT has no required copy without a Tycoon's)
+            { 0, 0, 0, 2, { 2, 3, 4, 4 }, { 0, 3, 0, 4 } },
+            { 0, 1, 0, 2, { 3, 4, 5, 6 }, { 0, 0, 0, 0 } }, // #1932: was 2 / 3 / 4 / 4, credited
+            { 0, 0, 1, 2, { 3, 4, 6, 7 }, { 0, 0, 0, 0 } },
+            { 0, 1, 1, 2, { 4, 5, 7, 8 }, { 0, 0, 0, 0 } },
+        };
+        int failures = 0;
+        for (const SqpWalletCase& wc : kSqpWalletCases) {
+            for (int plenty = 0; plenty < 4; plenty++) {
+                const bool ootPlenty = (plenty & 1) != 0;
+                const bool mmPlenty = (plenty & 2) != 0;
+                SqpFreezeRules2(wc.rule != 0 ? (uint32_t)RSBS_XITEM2_SHARED_CHILD_WALLET : 0u);
+                const int nO = 2 + wc.rule + wc.ootTycoon - wc.start;
+                const int nM = 2 + wc.rule + wc.mmTycoon;
+                SqpPool pool;
+                pool.Add(O, kSqpWallet, nO);
+                pool.Add(O, kSqpWallet, ootPlenty ? 1 : 0, RSBS_COMBO_POOL_PLENTIFUL);
+                pool.Add(M, kSqpWallet, nM);
+                pool.Add(M, kSqpWallet, mmPlenty ? nM : 0, RSBS_COMBO_POOL_PLENTIFUL);
+                const bool keepWhole =
+                    Combo_KeepWalletTierFor(wc.ootTycoon != 0 ? 3u : 2u, wc.mmTycoon != 0 ? 3u : 2u, false);
+                const SqpComposed c =
+                    SqpCompose(pool, 0x1932u, keepWhole ? (uint16_t)RSBS_COMBO_QUANTITY_KEEP_WALLET_TIER : 0u);
+                const int kept = SqpBoth(c, kSqpWallet);
+                const int credited =
+                    SqpCredited(c, O, kSqpWallet, kSqpWallet) + SqpCredited(c, M, kSqpWallet, kSqpWallet);
+                if (c.status != RSBS_COMBO_LOGIC_OK || kept != wc.kept[plenty] || credited != wc.credit[plenty]) {
+                    printf("[TEST] T5 FAIL: rule %d, Tycoon OoT %d MM %d, OoT start %d, Plentiful OoT %d MM %d: status "
+                           "%d kept %d credited %d (expected %d %d)\n",
+                           wc.rule, wc.ootTycoon, wc.mmTycoon, wc.start, ootPlenty ? 1 : 0, mmPlenty ? 1 : 0, c.status,
+                           kept, credited, wc.kept[plenty], wc.credit[plenty]);
+                    failures++;
+                }
+            }
+        }
+        // OoT's infinite wallet: Progressive with a starting Adult's Wallet (3 - 1 = 2
+        // copies) against MM's 2, both tops 2.
+        SqpFreezeRules2(0u);
+        SqpPool inf;
+        inf.Add(O, kSqpWallet, 2);
+        inf.Add(M, kSqpWallet, 2);
+        const bool infKeep = Combo_KeepWalletTierFor(2u, 2u, true);
+        const SqpComposed ci = SqpCompose(inf, 0x1932u, infKeep ? (uint16_t)RSBS_COMBO_QUANTITY_KEEP_WALLET_TIER : 0u);
+        const int infKept = SqpBoth(ci, kSqpWallet);
+        const int infCredited = SqpCredited(ci, O, kSqpWallet, kSqpWallet) + SqpCredited(ci, M, kSqpWallet, kSqpWallet);
+        printf("[TEST] T5 (#1932, #1938) wallet table: %d of %d combinations wrong (expected 0); OoT's infinite "
+               "wallet 2 / 2 keeps %d credits %d (expected 4 0)\n",
+               failures, (int)(sizeof(kSqpWalletCases) / sizeof(kSqpWalletCases[0])) * 4, infKept, infCredited);
+        SQP_ASSERT(failures == 0, "T5 (#1932, #1938): the wallet family's kept and credited copies follow the table");
+        SQP_ASSERT(ci.status == RSBS_COMBO_LOGIC_OK && infKept == 4 && infCredited == 0,
+                   "T5 (#1932): OoT's infinite wallet keeps every wallet copy and credits none");
+        SqpFreeze(false);
+    }
+
     // ---- Q2: the budgets ---------------------------------------------------------
     {
         int pc = -1;

@@ -635,14 +635,16 @@ int Combo_SingleBag_Run(const uint16_t* mmItems, const uint16_t* mmFlags, const 
         creq.composeFlags = RSBS_COMBO_COMPOSE_ADMIT_CONFINED_HOME;
         // THE SHARED-QUANTITY TRIM (combo_logic.h): ON, never KEEP_ALL. Both
         // starting bars come from the frozen settings; the composer refuses a
-        // zero rather than guessing one. #1702 C4: the wallet tier is kept whole
-        // when only Majora's Mask's wallet reaches the Tycoon's (the compose guard,
-        // Combo_KeepWalletTierFor); 0 with MM's Tycoon off, so no such world moves.
+        // zero rather than guessing one. #1932: the wallet tier is kept whole when
+        // the two games' top wallet tiers differ or OoT's infinite wallet is in
+        // play (the compose guard, Combo_KeepWalletTierFor); 0 with both tops 2 and
+        // Infinite Upgrades off, so no default world moves.
         creq.trimSeed = Combo_SingleBag_TrimSeed();
         creq.startingHealthOoT = OoT_ComboLogic_StartingHealth();
         creq.startingHealthMM = MM_ComboLogic_StartingHealth();
         creq.quantityFlags =
-            Combo_KeepWalletTierFor(OoT_ComboLogic_WalletTopTier(), MM_ComboLogic_IncludesTycoonWallet() != 0)
+            Combo_KeepWalletTierFor(OoT_ComboLogic_WalletTopTier(), MM_ComboLogic_IncludesTycoonWallet() != 0 ? 3u : 2u,
+                                    OoT_ComboLogic_WalletInfiniteForm() != 0)
                 ? (uint16_t)RSBS_COMBO_QUANTITY_KEEP_WALLET_TIER
                 : (uint16_t)0u;
         // THE SHARED PAIR (ABI 7, #976): empty unless a frozen rule arms one.

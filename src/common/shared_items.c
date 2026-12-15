@@ -1032,8 +1032,9 @@ bool Combo_SharedQuantityPolicyOf(uint8_t kind, ComboSharedQuantityPolicy* out) 
                 // option is on: OoT's reaches the tycoon's under Include Tycoon
                 // Wallet, MM's under RO_SHUFFLE_TYCOON_WALLET (#1702 C4, ConvertItem),
                 // and each pool then carries that copy, which the pool count raises
-                // the ceiling to. When only MM's does, the compose guard keeps the
-                // family whole (Combo_KeepWalletTierFor, KEEP_WALLET_TIER).
+                // the ceiling to. When the two games' tops differ, or OoT's infinite
+                // wallet is in play, the compose guard keeps the family whole
+                // (Combo_KeepWalletTierFor, KEEP_WALLET_TIER; #1932).
             case RSBS_SHARED_RES_MAGIC_LEVEL:
                 p.policy = RSBS_SHARED_QTY_TRIM_TO_SHARED_MAX;
                 p.budget = RSBS_SHARED_QTY_BUDGET_TIER;
@@ -1170,10 +1171,10 @@ int Combo_SharedQuantityHealthBudget(uint16_t startingHealth, int piecesAvailabl
     return budget;
 }
 
-bool Combo_KeepWalletTierFor(uint8_t ootWalletTopTier, bool mmTycoon) {
-    // #1702 C4 (shared_items.h): the families count as one only when OoT's top
-    // wallet tier is the Tycoon's too.
-    return mmTycoon && ootWalletTopTier != 3u;
+bool Combo_KeepWalletTierFor(uint8_t ootWalletTopTier, uint8_t mmWalletTopTier, bool ootInfiniteWallet) {
+    // #1932 (shared_items.h): the families count as one only when both games' tops
+    // match and OoT's infinite wallet is not in play.
+    return ootWalletTopTier != mmWalletTopTier || ootInfiniteWallet;
 }
 
 int Combo_SharedQuantityTierBudget(const ComboSharedQuantityPolicy* policy, int ootCopies, int mmCopies) {

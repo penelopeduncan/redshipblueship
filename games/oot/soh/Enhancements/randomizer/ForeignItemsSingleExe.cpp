@@ -49,6 +49,7 @@
 #include "soh/Enhancements/randomizer/item.h"
 #include "soh/Enhancements/randomizer/SeedContext.h"
 #include "soh/Enhancements/randomizer/logic.h"
+#include "soh/Enhancements/randomizer/randomizer.h" // GetItemObtainabilityFromRandomizerGet: the wallet redemption (#1933)
 #include "soh/Enhancements/randomizer/savefile.h"            // Randomizer_InitSaveFile: runs AFTER the creation event
 #include "soh/Enhancements/game-interactor/GameInteractor.h" // IsSaveLoaded: the hint text's gate (#575 H3b)
 // ReachabilitySearch — the reverse pass's reachability gate (#656). The same
@@ -154,6 +155,18 @@ extern "C" int OoT_ForeignItem_Give(uint16_t rgId) {
         Rando::Context::GetInstance() == nullptr || Rando::Context::GetInstance()->GetLogic() == nullptr) {
         fprintf(stderr, "[OoT] foreign give unavailable (rando context not live), RG id=%u\n", (unsigned)rgId);
         return 0;
+    }
+
+    // #1933: a crossed Progressive Wallet OoT can no longer use is a blue rupee, as
+    // OoT's own check gives one (the #1652 rule above). Without this the give
+    // resolves the Giant's Wallet at a shared tier of 3 (item.cpp), whose
+    // OoT_Item_Give LOWERS the tier to 2 and fills 500 Rupees under Full Wallets.
+    // Its infinite wallet, and its Child's Wallet under C3, stay obtainable.
+    if (rgId == (uint16_t)RG_PROGRESSIVE_WALLET &&
+        OTRGlobals::Instance->gRandomizer->GetItemObtainabilityFromRandomizerGet(RG_PROGRESSIVE_WALLET) != CAN_OBTAIN) {
+        GiveLinkRupees(5);
+        fprintf(stderr, "[OoT] foreign give: a Progressive Wallet past OoT's own top, given as a blue rupee (#1933)\n");
+        return 2;
     }
 
     const GetItemEntry entry = Rando::StaticData::RetrieveItem((RandomizerGet)rgId).GetGIEntry_Copy();
@@ -1425,6 +1438,7 @@ static void RetractPairedWorld(void) {
     Combo_ClearForeignPlacements();
     Combo_ClearForeignPlacementsOoT();
     Combo_ClearForeignGiveCaps();
+    Combo_ClearPublishedWalletTops(); // #1932: RAM-only, cleared with the give capabilities
     // The single bag's own artifacts (lane K11): no crossings for a world that
     // was not created, and no engine record that a later fill could "restore".
     Combo_Crossings_Clear();
