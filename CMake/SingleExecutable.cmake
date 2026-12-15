@@ -3446,6 +3446,16 @@ if(BUILD_TESTING)
         LABEL rando
         TIMEOUT 300
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1736 (SoH 31c0d8554, upstream PR 7275): four real OoT generations (shipped
+    # defaults and an early win condition, two fixed seeds each) with fill.cpp's
+    # paring probe armed: with every advancement item the pared playthrough does
+    # not list hidden, each seed is still beatable. RSBS_PARING_SEEDS replaces the
+    # seeds for a sweep. Tier `rando` because it reads fills; four generations, so a
+    # longer timeout than the row above. games/oot/soh/oot_upstream_generation_1736_test.cpp.
+    redship_add_test(NAME OoTPlaythroughParing COMMAND redship --test oot-playthrough-paring
+        LABEL rando
+        TIMEOUT 600
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     # #800 pass 1, MM side: a real paired creation (OoT generation + MM's creation
     # half, as the determinism rows run them) with OoT shopsanity and MM Shuffle
     # Shops set by the dispatch itself, pinned to a seed on which at least one OoT
@@ -4744,6 +4754,10 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # Bombchu Bag Single with no bomb bag, and cancels a bomb drop under None.
     # Drives z_en_item00.c's func_8001F404 against OTRGlobals' randomizer
     # context. games/oot/soh/oot_shared_bombchu_test.cpp.
+    # #1736 (upstream PR 6949), the row's second half: under a Bombchu Bag a
+    # Bombchus pack is junk (the junk list, Link's Pocket, the paired export, a
+    # leftover song check) and a blue rupee before the bag. No generation.
+    # games/oot/soh/oot_upstream_generation_1736_test.cpp.
     redship_add_test(NAME BombchuDropRule COMMAND redship --test bombchu-drop-rule
         LABEL rando
         TIMEOUT 300
@@ -4834,6 +4848,16 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # the settings fold skips the option, so default worlds keep their fingerprint.
     # games/oot/soh/oot_early_granny_shop_test.cpp.
     redship_add_test(NAME OoTEarlyGrannyShop COMMAND redship --test oot-early-granny-shop
+        LABEL rando
+        TIMEOUT 300
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1736 (SoH 360f4882d, upstream PR 6727): Swordless Epona Items, upstream's
+    # option on the Logic page. Its four temporary-B hooks through the real
+    # handler with the option off and on, the #1327 sword guard, the callers from
+    # source, and the settings fold reading the same lines either way. No
+    # generation; same bring-up as the row above.
+    # games/oot/soh/oot_upstream_generation_1736_test.cpp.
+    redship_add_test(NAME OoTSwordlessEponaItems COMMAND redship --test oot-swordless-epona-items
         LABEL rando
         TIMEOUT 300
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")

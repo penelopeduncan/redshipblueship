@@ -748,6 +748,13 @@ int MM_CustomMessageLineBreaks_RunHeadless(void);
 // #1164 green pin: SoH's bombchu drop rule under the Bombchu Bag setting. Body in
 // games/oot/soh/oot_shared_bombchu_test.cpp. Return 0 on pass.
 int OoT_BombchuDropRuleTest_Run(void);
+// #1736 (SoH 44909ab23, upstream PR 6949): Bombchus packs are junk under a Bombchu
+// Bag; the second half of the same row. Body in
+// games/oot/soh/oot_upstream_generation_1736_test.cpp. Return 0 on pass.
+int OoT_JunkChuRefillsTest_Run(const char* sourceDir);
+// #1736 (SoH 31c0d8554, upstream PR 7275): the pared playthrough beats each seed by
+// itself. Body in games/oot/soh/oot_upstream_generation_1736_test.cpp. Return 0 on pass.
+int OoT_PlaythroughParingTest_Run(void);
 // #1218: a respawn out of the Ganon's Tower collapse keeps a shuffled, unfound
 // Master Sword ungiven. Body in games/oot/soh/oot_master_sword_respawn_test.cpp.
 // Return 0 on pass.
@@ -2987,6 +2994,26 @@ TestResult Test_RandoEntrancePin(void) {
     return rc == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// #1736 (SoH 31c0d8554, upstream PR 7275): real OoT generations with fill.cpp's
+// paring probe armed; the pared playthrough must beat each seed by itself. Same
+// bring-up as the row above, and skipped by `--test all` for the same reason.
+// Assertions in games/oot/soh/oot_upstream_generation_1736_test.cpp.
+TestResult Test_OoTPlaythroughParing(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+
+    static char arg0[] = "redship";
+    static char* fakeArgv[] = { arg0, nullptr };
+    InitOTRForMMFirstBoot(1, fakeArgv);
+
+    int rc = OoT_PlaythroughParingTest_Run();
+    printf("[TEST] %s: playthrough paring rc=%d\n", rc == 0 ? "PASS" : "FAIL", rc);
+    return rc == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // #800 pass 1, MM side: a REAL paired creation with both shop shuffles on puts at
 // least one OoT item in an MM shop slot on a fixed seed. The OoT generation and
 // MM's creation-time half are the ones the determinism rows run, with OoT's
@@ -4432,7 +4459,10 @@ TestResult Test_BombchuDropRule(void) {
 
     int rc = OoT_BombchuDropRuleTest_Run();
     printf("[TEST] %s: bombchu drop rule rc=%d\n", rc == 0 ? "PASS" : "FAIL", rc);
-    return rc == 0 ? TEST_PASS : TEST_FAIL;
+    // #1736: the junk rule for Bombchus packs under the same setting (upstream PR 6949).
+    const int junk = OoT_JunkChuRefillsTest_Run(RSBS_SOURCE_DIR);
+    printf("[TEST] %s: Bombchus packs as junk rc=%d\n", junk == 0 ? "PASS" : "FAIL", junk);
+    return (rc == 0 && junk == 0) ? TEST_PASS : TEST_FAIL;
 }
 
 // #1218: under Shuffle Master Sword, a respawn out of the Ganon's Tower collapse
@@ -10672,6 +10702,17 @@ TestResult Test_OoTEarlyGrannyShop(void) {
     }
     return OoT_EarlyGrannyShopTest_Run() == 0 ? TEST_PASS : TEST_FAIL;
 }
+// #1736 (SoH 360f4882d, upstream PR 6727): Swordless Epona Items, its four
+// temporary-B hooks through the real handler, and the settings fold that never
+// reads it. Same bring-up as the row above; body in
+// games/oot/soh/oot_upstream_generation_1736_test.cpp.
+extern "C" int OoT_SwordlessEponaItemsTest_Run(const char* sourceDir);
+TestResult Test_OoTSwordlessEponaItems(void) {
+    if (!TrackerReachabilityBringUp()) {
+        return TEST_FAIL;
+    }
+    return OoT_SwordlessEponaItemsTest_Run(RSBS_SOURCE_DIR) == 0 ? TEST_PASS : TEST_FAIL;
+}
 // #1364 / #1530: Shuffle Treasure Chest Game (SoH 6706b49d1, 4868b0712): the options,
 // the settings fold over default and enabled paired generations, and the shopkeeper's
 // real wait action. Same bring-up as the row above; body in
@@ -12772,6 +12813,10 @@ const TestDescriptor gTests[] = {
       Test_MenuMmRandomizerPages },
     { "rando-entrance-pin", "A generated seed with interior shuffle ON keeps the mask-shop door vanilla (#661)",
       Test_RandoEntrancePin },
+    { "oot-playthrough-paring",
+      "The pared playthrough beats each generated seed by itself; no item past the win condition stands in for a "
+      "pared one (#1736, upstream PR 7275)",
+      Test_OoTPlaythroughParing },
     // #800 pass 1, MM side: a real paired creation with both shop shuffles on
     // crosses an OoT item into an MM shop slot.
     { "rando-shop-crossings-mm",
@@ -13601,7 +13646,8 @@ const TestDescriptor gTests[] = {
       Test_MapCompassText },
     { "bombchu-drop-rule",
       "SoH's drop rule turns a bomb drop into a bombchu drop under Bombchu Bag Single with no bomb bag, and cancels "
-      "it under None (#1164)",
+      "it under None (#1164); under a Bombchu Bag a Bombchus pack is junk, joins the junk list with drops on, and is "
+      "a blue rupee before the bag (#1736)",
       Test_BombchuDropRule },
     { "master-sword-respawn",
       "Under Shuffle Master Sword, dying, voiding out or running out the escape timer in the Ganon's Tower collapse "
@@ -13650,6 +13696,11 @@ const TestDescriptor gTests[] = {
       "shuffled item; off, or under Shuffle Adult Trade, nothing changes and the settings fingerprint does not fold "
       "it (#1414)",
       Test_OoTEarlyGrannyShop },
+    { "oot-swordless-epona-items",
+      "Swordless Epona Items: off, a swordless player on Epona keeps the forced B and no C items as before; on, the "
+      "vanilla glitch is theirs; a sword on B survives the restore, and the settings fingerprint never folds it "
+      "(#1736, upstream PR 6727)",
+      Test_OoTSwordlessEponaItems },
     // #1364 / #1530. Two real generations; skipped by `--test all` below like its siblings.
     { "oot-chest-game-shuffle",
       "Shuffle Chest Minigame ships off and enabled, a default world's settings fold reads none of the lines it "
@@ -14201,6 +14252,7 @@ int TestRunner_Run(const char* testName) {
                 // run inside a suite whose result is a pass/fail count.
                 strcmp(gTests[i].name, "combo-logic-give-probe") == 0 ||
                 strcmp(gTests[i].name, "rando-entrance-pin") == 0 ||
+                strcmp(gTests[i].name, "oot-playthrough-paring") == 0 ||
                 strcmp(gTests[i].name, "rando-shop-crossings-mm") == 0 ||
                 strcmp(gTests[i].name, "rando-static-hint-order") == 0 ||
                 strcmp(gTests[i].name, "oot-logic-export") == 0 ||
@@ -14220,6 +14272,7 @@ int TestRunner_Run(const char* testName) {
                 strcmp(gTests[i].name, "oot-butterfly-fairy-hooks") == 0 ||
                 strcmp(gTests[i].name, "oot-time-travel-sword") == 0 ||
                 strcmp(gTests[i].name, "oot-early-granny-shop") == 0 ||
+                strcmp(gTests[i].name, "oot-swordless-epona-items") == 0 ||
                 strcmp(gTests[i].name, "oot-chest-game-shuffle") == 0 ||
                 strcmp(gTests[i].name, "oot-shuffle-silver") == 0 ||
                 strcmp(gTests[i].name, "oot-chest-silver-paired") == 0 ||

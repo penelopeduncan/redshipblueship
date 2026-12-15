@@ -2661,6 +2661,23 @@ extern "C" int OoT_Rando_TestGrannyGates(void) {
     RandomizerTestVanillaBehavior(VB_OFFER_BLUE_POTION, &offers, (void*)nullptr);
     return (EnDs_RandoCanGetGrannyItem() ? 1 : 0) | (offers ? 2 : 0);
 }
+
+// #1736 (SoH 360f4882d, upstream PR 6727): one of the four temporary-B cases through
+// the real handler, as z_parameter.c asks it: 0 VB_TEMP_B_TREAT_AS_OCCUPIED,
+// 1 VB_TEMP_B_STASH_SWORDLESS, 2 VB_TEMP_B_SHOULD_RESTORE, 3 VB_TEMP_B_RESTORE_SWORDLESS.
+// @p should is the vanilla value; returns the answer, or -1 for an unknown case. No
+// play state is read (the two cases that take one get null). Read by
+// games/oot/soh/oot_upstream_generation_1736_test.cpp.
+extern "C" int OoT_Rando_TestTempB(int which, int should) {
+    static const GIVanillaBehavior kIds[] = { VB_TEMP_B_TREAT_AS_OCCUPIED, VB_TEMP_B_STASH_SWORDLESS,
+                                              VB_TEMP_B_SHOULD_RESTORE, VB_TEMP_B_RESTORE_SWORDLESS };
+    if (which < 0 || which > 3) {
+        return -1;
+    }
+    bool answer = should != 0;
+    RandomizerTestVanillaBehavior(kIds[which], &answer, (PlayState*)nullptr);
+    return answer ? 1 : 0;
+}
 #endif
 
 void RandomizerOnSceneInitHandler(int16_t sceneNum) {

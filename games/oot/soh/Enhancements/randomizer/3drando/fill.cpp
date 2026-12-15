@@ -906,6 +906,105 @@ static void PareDownPlaythrough(const std::vector<RandomizerCheck>& lateLocation
     }
 }
 
+#ifdef RSBS_SINGLE_EXECUTABLE
+// [RSBS #1736] TEST SEAM for the rando row `oot-playthrough-paring`
+// (games/oot/soh/oot_upstream_generation_1736_test.cpp). Armed only by that row:
+// production never runs the probe. After PareDownPlaythrough it hides the item of
+// EVERY location that holds an advancement item and is not in the pared
+// playthrough, then asks CheckBeatable: the pared playthrough alone must still
+// beat the seed, which is what upstream PR 7275 makes true (before it, an item
+// reached only after the win condition could stand in for a pared one). It works
+// out the hidden set on its own, without the late-location list PareDownPlaythrough
+// uses, and puts every item back. It draws no random number.
+static bool sRsbsParingProbeArmed = false;
+static int sRsbsParingProbeRuns = 0;
+static int sRsbsParingProbeBeatable = -1;
+static int sRsbsParingProbeHidden = 0;
+static int sRsbsParingProbeHiddenUnpared = 0;
+static int sRsbsParingProbeKept = 0;
+
+static void RsbsProbePairedDownPlaythrough(const std::vector<std::vector<RandomizerCheck>>& unpared) {
+    if (!sRsbsParingProbeArmed) {
+        return;
+    }
+    auto ctx = Rando::Context::GetInstance();
+    std::bitset<RC_MAX> kept;
+    std::bitset<RC_MAX> inUnpared;
+    int keptCount = 0;
+    for (const auto& sphere : ctx->playthroughLocations) {
+        for (RandomizerCheck rc : sphere) {
+            kept.set(rc);
+            keptCount++;
+        }
+    }
+    for (const auto& sphere : unpared) {
+        for (RandomizerCheck rc : sphere) {
+            inUnpared.set(rc);
+        }
+    }
+    std::vector<RandomizerCheck> hidden;
+    int hiddenUnpared = 0;
+    for (RandomizerCheck rc : ctx->allLocations) {
+        Rando::ItemLocation* il = ctx->GetItemLocation(rc);
+        if (kept[rc] || il->GetPlacedRandomizerGet() == RG_NONE || !il->GetPlacedItem().IsAdvancement()) {
+            continue;
+        }
+        if (inUnpared[rc]) {
+            hiddenUnpared++;
+        }
+        il->DelayItem();
+        hidden.push_back(rc);
+    }
+    const bool priorBeatable = ctx->playthroughBeatable;
+    logic->Reset();
+    const bool beatable = CheckBeatable();
+    for (RandomizerCheck rc : hidden) {
+        ctx->GetItemLocation(rc)->SaveDelayedItem();
+    }
+    ctx->playthroughBeatable = priorBeatable;
+    logic->Reset();
+    sRsbsParingProbeRuns++;
+    sRsbsParingProbeBeatable = beatable ? 1 : 0;
+    sRsbsParingProbeHidden = (int)hidden.size();
+    sRsbsParingProbeHiddenUnpared = hiddenUnpared;
+    sRsbsParingProbeKept = keptCount;
+}
+
+/** Arm (1) or disarm (0) the probe; arming clears its record. Returns the prior state. */
+extern "C" int OoT_Fill_TestArmParingProbe(int armed) {
+    const int prior = sRsbsParingProbeArmed ? 1 : 0;
+    sRsbsParingProbeArmed = (armed != 0);
+    if (armed != 0) {
+        sRsbsParingProbeRuns = 0;
+        sRsbsParingProbeBeatable = -1;
+        sRsbsParingProbeHidden = 0;
+        sRsbsParingProbeHiddenUnpared = 0;
+        sRsbsParingProbeKept = 0;
+    }
+    return prior;
+}
+
+/** The last probe: returns 1 when the pared playthrough alone beat the seed, 0 when
+ *  it did not, -1 when no probe ran. The out-parameters (each may be null) take the
+ *  probe count, the hidden locations, the hidden ones the unpared playthrough held
+ *  (pared items) and the kept playthrough locations. */
+extern "C" int OoT_Fill_TestParingProbeResult(int* runs, int* hidden, int* hiddenUnpared, int* kept) {
+    if (runs != nullptr) {
+        *runs = sRsbsParingProbeRuns;
+    }
+    if (hidden != nullptr) {
+        *hidden = sRsbsParingProbeHidden;
+    }
+    if (hiddenUnpared != nullptr) {
+        *hiddenUnpared = sRsbsParingProbeHiddenUnpared;
+    }
+    if (kept != nullptr) {
+        *kept = sRsbsParingProbeKept;
+    }
+    return sRsbsParingProbeBeatable;
+}
+#endif
+
 // Very similar to PareDownPlaythrough except it sets WotH candidacy of Way of the Hero items
 // Way of the Hero items are more specific than playthrough items in that they are items which *must*
 //  be obtained to logically be able to complete the seed, rather than playthrough items which
@@ -1753,7 +1852,15 @@ int Fill() {
         if (ctx->playthroughBeatable && !placementFailure) {
             SPDLOG_INFO("Calculating Playthrough...");
             StartPerformanceTimer(PT_PARE_DOWN_PLAYTHROUGH);
+#ifdef RSBS_SINGLE_EXECUTABLE
+            // [RSBS #1736] The unpared playthrough, for the test-only probe below (empty unless armed).
+            const std::vector<std::vector<RandomizerCheck>> rsbsUnpared =
+                sRsbsParingProbeArmed ? ctx->playthroughLocations : std::vector<std::vector<RandomizerCheck>>{};
+#endif
             PareDownPlaythrough(lateLocations);
+#ifdef RSBS_SINGLE_EXECUTABLE
+            RsbsProbePairedDownPlaythrough(rsbsUnpared);
+#endif
             StopPerformanceTimer(PT_PARE_DOWN_PLAYTHROUGH);
 
             StartPerformanceTimer(PT_WOTH);
