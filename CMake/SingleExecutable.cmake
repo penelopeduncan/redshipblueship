@@ -3048,19 +3048,23 @@ if(BUILD_TESTING)
         # seed-digest-default, each pinning an input no row above varies.
         # Excludes and tricks, both games: every golden above generates with
         # EMPTY exclude and trick sets. The OoT keys are RandomizerCheck and
-        # RandomizerTrick ids in the menu's own CVar form, parsed by the Generate
+        # trick keys in the menu's own CVar form, parsed by the Generate
         # button's code (ReadGoldenProfileSets, 3drando/menu.cpp): excluded
         # 24 RC_KF_MIDOS_TOP_LEFT_CHEST, 44 RC_LW_TARGET_IN_WOODS,
         # 144 RC_KAK_10_GOLD_SKULLTULA_REWARD, 194 RC_GC_DARUNIAS_JOY,
-        # 301 RC_LH_SUN; tricks 1 RT_GROTTOS_WITHOUT_AGONY,
-        # 2 RT_FEWER_TUNIC_REQUIREMENTS, 16 RT_LW_BRIDGE, 21 RT_KAK_TOWER_GS,
-        # 24 RT_GY_POH. MM's excluded checks are RandoCheckId ids in
-        # gRando.ExcludedChecks form (26 RC_CLOCK_TOWN_EAST_TREASURE_CHEST_GAME_GORON,
+        # 301 RC_LH_SUN; tricks NoSoA RT_GROTTOS_WITHOUT_AGONY,
+        # FTR RT_FEWER_TUNIC_REQUIREMENTS, 16 RT_LW_BRIDGE, 21 RT_KAK_TOWER_GS,
+        # GYPoHRng RT_GY_POH: name tags and frozen legacy numbers mixed, so both
+        # forms of #1749's reader stay covered (the same five tricks as the
+        # numbers 1,2,16,21,24 this row pinned before). MM's excluded checks are
+        # RandoCheckId ids in gRando.ExcludedChecks form
+        # (26 RC_CLOCK_TOWN_EAST_TREASURE_CHEST_GAME_GORON,
         # 77 RC_GREAT_BAY_COAST_FISHERMAN_MINIGAME, 211 RC_ROMANI_RANCH_ALIENS);
-        # MM's tricks are their own gRando.Tricks.MMRT_* CVars. An id moved by an
-        # enum insertion moves this golden: read the [golden-profile] log lines,
-        # which name every OoT key, before re-pinning.
-        "GoldenSeedDigestExcludesTricks|seed-digest-excludes-tricks|rando-determinism|RSBS_SEED_DIGEST_OUT|ON|RSBS_GOLDEN_EXCLUDES=24,44,144,194,301^RSBS_GOLDEN_TRICKS=1,2,16,21,24^RSBS_GOLDEN_MM_EXCLUDES=26,77,211^RSBS_DIAG_CVARS=gRando.Tricks.MMRT_LENS=1,gRando.Tricks.MMRT_SCT_NOTHING=1,gRando.Tricks.MMRT_BANK_ONE_WALLET=1"
+        # MM's tricks are their own gRando.Tricks.MMRT_* CVars. OoT trick numbers
+        # are frozen (StaticData::trickToEnum), so an enum insertion no longer
+        # moves this golden; an exclude id moved by an insertion still does: read
+        # the [golden-profile] log lines, which name every OoT key, before re-pinning.
+        "GoldenSeedDigestExcludesTricks|seed-digest-excludes-tricks|rando-determinism|RSBS_SEED_DIGEST_OUT|ON|RSBS_GOLDEN_EXCLUDES=24,44,144,194,301^RSBS_GOLDEN_TRICKS=NoSoA,FTR,16,21,GYPoHRng^RSBS_GOLDEN_MM_EXCLUDES=26,77,211^RSBS_DIAG_CVARS=gRando.Tricks.MMRT_LENS=1,gRando.Tricks.MMRT_SCT_NOTHING=1,gRando.Tricks.MMRT_BANK_ONE_WALLET=1"
         # OoT shopsanity with drawn prices (four items a shop, Balanced): under
         # every profile above OoT's prices are fixed (ootPriceDigest 2F60E6D1 in
         # all of them), so the stream-drawn price path of 3drando/shops.cpp is
@@ -4380,6 +4384,15 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # OTRGlobals::Instance (same as MasterSwordRespawn): rando tier.
     # games/oot/soh/oot_trick_text_1746_test.cpp.
     redship_add_test(NAME OoTTrickText1746 COMMAND redship --test oot-trick-text-1746
+        LABEL rando
+        TIMEOUT 300
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1749: OoT tricks saved by name tag (SoH 4cae79fd8 / upstream PR 6267): the
+    # stored list's reader and writer, the frozen legacy numbers, every trick's
+    # round trip. Same bring-up as OoTTrickText1746 (CreateOptions registers the
+    # tags): rando tier, no generation (on the --test all skip list for its
+    # bring-up). games/oot/soh/oot_trick_name_tags_test.cpp.
+    redship_add_test(NAME OoTTrickNameTags COMMAND redship --test oot-trick-name-tags
         LABEL rando
         TIMEOUT 300
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
