@@ -589,7 +589,9 @@ bool MMItemDerive(const SaveContext* src, const MMItemRowDef& def, ComboItemRow*
             out->count = gSaveContext.save.saveInfo.playerData.rupees;
             out->max = gated ? 0 : (int)CUR_CAPACITY(UPG_WALLET);
             // #1143: the Giant's 500, or OoT's Tycoon's 999 once the shared tier reaches it (#1283), as OoT's row.
-            out->capacityMax = (int)CAPACITY(UPG_WALLET, tier >= 3 ? 3 : 2);
+            // #1702 C4: 999 from the start when MM's own Tycoon's Wallet is in this file's pool.
+            const bool tycoonPooled = IS_RANDO && Rando::Foreign::IncludeTycoonWalletForWorld(RANDO_SAVE_OPTIONS);
+            out->capacityMax = (int)CAPACITY(UPG_WALLET, (tier >= 3 || tycoonPooled) ? 3 : 2);
             return true;
         }
         case MMRK_HEART_PIECES: {

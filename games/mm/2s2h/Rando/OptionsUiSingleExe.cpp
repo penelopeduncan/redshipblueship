@@ -534,7 +534,7 @@ const OptionUi kOptionUi[] = {
     { RO_SHOP_PRICES, COMBO_MM_GROUP_SHUFFLE_SHOPS, COMBO_MM_WIDGET_COMBO,
       "Shop Prices",
       "Sets what Majora's Mask shops charge for shuffled items. Vanilla: each item's own price. Affordable: 10 Rupees. "
-      "Weighted Random: 0-500 Rupees, cheaper favored. Random: 0-500 Rupees.",
+      "Weighted Random (cheaper favored) and Random: 0-500 Rupees, 0-995 with Tycoon Wallet.",
       0, 0, kPriceLabels, UI_COUNT(kPriceLabels),
       // #1427, OoTMM's "MM Shop Prices" (priceMmShops), SoH's place for it: the
       // row after its shuffle, as SoH's Shops Prices follows Shop Shuffle. Read
@@ -552,8 +552,8 @@ const OptionUi kOptionUi[] = {
       COMBO_MM_LIVENESS_LIVE, "" },
     { RO_TINGLE_PRICES, COMBO_MM_GROUP_SHUFFLE_SHOPS, COMBO_MM_WIDGET_COMBO,
       "Tingle Prices",
-      "Sets what Tingle charges for a shuffled map, so it needs Shuffle Tingle Maps. Vanilla: his own prices. "
-      "Affordable: 10 Rupees. Weighted Random: 0-500 Rupees, cheaper favored. Random: 0-500 Rupees.",
+      "Sets Tingle's price for a shuffled map (needs Shuffle Tingle Maps). Vanilla: his prices. Affordable: 10 Rupees. "
+      "Weighted Random (cheaper favored) and Random: 0-500 Rupees, 0-995 with Tycoon Wallet.",
       0, 0, kPriceLabels, UI_COUNT(kPriceLabels),
       // #1427, OoTMM's "MM Tingle Prices" (priceMmTingle), the row after
       // Shuffle Tingle Maps. Generation-only for the Shop Prices row's reason.

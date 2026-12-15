@@ -394,6 +394,14 @@ TestResult MMTycoonWallet_Run(void) {
                               "CUR_UPG_VALUE(UPG_WALLET) >= 3 && infiniteUpgrades != RO_INF_UPGRADES_OFF &&",
                               "return CUR_UPG_VALUE(UPG_WALLET) < numWallets ? CAN_OBTAIN : CANT_OBTAIN_ALREADY_HAVE;"),
                    "OoT's Progressive Wallet obtainability does not offer its infinite wallet above a shared tier 3");
+        // Review finding 1: with split Child's Wallets MM can raise the shared tier
+        // to numWallets before OoT finds its own Child's Wallet; the copy must stay
+        // obtainable while OoT's possession flag is clear.
+        TYWD_CHECK(TywdBefore(TywdBody(soh, "ItemObtainability Randomizer::GetItemObtainabilityFromRandomizerGet("),
+                              "GetRandoSettingValue(RSK_SHUFFLE_CHILD_WALLET) && "
+                              "!Flags_GetRandomizerInf(RAND_INF_HAS_WALLET)",
+                              "return CUR_UPG_VALUE(UPG_WALLET) < numWallets ? CAN_OBTAIN : CANT_OBTAIN_ALREADY_HAVE;"),
+                   "OoT's Progressive Wallet is refused at a shared tier MM raised before OoT's own Child's Wallet");
     }
 
     MM_TywTest_Disarm();

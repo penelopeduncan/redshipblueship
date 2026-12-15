@@ -604,6 +604,14 @@ ItemObtainability Randomizer::GetItemObtainabilityFromRandomizerGet(RandomizerGe
             return CUR_UPG_VALUE(UPG_STRENGTH) < 3 ? CAN_OBTAIN : CANT_OBTAIN_ALREADY_HAVE;
         case RG_PROGRESSIVE_WALLET:
 #ifdef RSBS_SINGLE_EXECUTABLE
+            // RedShipBlueShip #1702 C4: in a file whose games each have their own
+            // Child's Wallet the shared tier rises without OoT's possession flag, so
+            // Majora's Mask's wallets (three with its Tycoon's Wallet) can reach
+            // numWallets first. OoT's next copy is then still its Child's Wallet
+            // (item.cpp gives RG_CHILD_WALLET while the flag is clear): never refuse it.
+            if (GetRandoSettingValue(RSK_SHUFFLE_CHILD_WALLET) && !Flags_GetRandomizerInf(RAND_INF_HAS_WALLET)) {
+                return CAN_OBTAIN;
+            }
             // RedShipBlueShip #1702 C4: the wallet tier is shared, so Majora's Mask's
             // own Tycoon's Wallet can raise it to 3 while OoT's Tycoon is off. Under
             // Infinite Upgrades OoT's third copy is then still its infinite wallet
