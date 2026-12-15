@@ -788,6 +788,17 @@ void SaveManager::LoadRandomizer() {
                     SaveManager::Instance->LoadData("german", randoContext->GetItemOverride(i).GetTrickName().german);
                     SaveManager::Instance->LoadData("french", randoContext->GetItemOverride(i).GetTrickName().french);
                 });
+                // SoH 404ec05fc (upstream PR 7044). Only when the file has the key: a file made before it reads its
+                // article from the trick name table (GetIceTrapArticle), and an absent key must not read as "".
+                if (SaveManager::Instance->currentJsonContext->contains("trickArticle")) {
+                    Text article;
+                    SaveManager::Instance->LoadStruct("trickArticle", [&]() {
+                        SaveManager::Instance->LoadData("english", article.english);
+                        SaveManager::Instance->LoadData("german", article.german);
+                        SaveManager::Instance->LoadData("french", article.french);
+                    });
+                    randoContext->GetItemOverride(i).SetTrickArticle(article);
+                }
             }
             uint16_t price = 0;
             SaveManager::Instance->LoadData("price", price, (uint16_t)0);
@@ -927,6 +938,15 @@ void SaveManager::SaveRandomizer(const SaveContext& saveContext, int sectionID, 
                     SaveManager::Instance->SaveData("french",
                                                     randoContext->GetItemOverride(i).GetTrickName().GetFrench());
                 });
+                // SoH 404ec05fc, raw slots (an empty slot is "no article"); a trap with no article writes no key.
+                if (randoContext->GetItemOverride(i).HasTrickArticle()) {
+                    SaveManager::Instance->SaveStruct("trickArticle", [&]() {
+                        const Text& article = randoContext->GetItemOverride(i).GetTrickArticle();
+                        SaveManager::Instance->SaveData("english", article.english);
+                        SaveManager::Instance->SaveData("german", article.german);
+                        SaveManager::Instance->SaveData("french", article.french);
+                    });
+                }
             }
             if (randoContext->GetItemLocation(i)->IsExcluded()) {
                 SaveManager::Instance->SaveData("excluded", true);
