@@ -1772,6 +1772,7 @@ bool Combo_Logic_StartCreditAt(int index, SharedItem* out);
 //   TRAP         -               -          -> TRAP          its own game's trap pass (counted)
 //   JUNK         -               -          -> JUNK          its own game's junk pass (counted)
 //   RENEWABLE    -               -          -> RENEWABLE     its own game's junk pass (counted)
+//   PROGRESSION  (FILLER mark)   -          -> RENEWABLE     its own game's junk pass (counted; #1736)
 //   PROGRESSION  a bit unarmed   -          -> CONFINED      its own game (OoT: a restricted pass
 //                                                              or fixed placement; see below)
 //   PROGRESSION  all armed       yes        -> SURPLUS       the coordinator, AFTER the proof
@@ -2017,7 +2018,14 @@ typedef struct {
 /** `ComboLogicPoolRow.poolFlags`: this copy was added by its port's PLENTIFUL
  *  setting — beyond what the frozen settings' non-plentiful pool would hold. */
 #define RSBS_COMBO_POOL_PLENTIFUL 0x0001u
-#define RSBS_COMBO_POOL_FLAGS_KNOWN RSBS_COMBO_POOL_PLENTIFUL
+/** `ComboLogicPoolRow.poolFlags`: this copy is junk its port drew, whatever its
+ *  item's class (#1736: OoT's Bombchus packs under any Bombchu Bag setting but
+ *  None, which upstream PR 6949 adds to OoT's junk list and which open nothing in
+ *  logic there). A PROGRESSION row with the mark is RENEWABLE: it stays home for
+ *  its own game's junk pass and never enters the bag (combo_single_bag.h: filler
+ *  never enters). */
+#define RSBS_COMBO_POOL_FILLER 0x0002u
+#define RSBS_COMBO_POOL_FLAGS_KNOWN (RSBS_COMBO_POOL_PLENTIFUL | RSBS_COMBO_POOL_FILLER)
 
 /** One copy in one game's exported pool. */
 typedef struct {

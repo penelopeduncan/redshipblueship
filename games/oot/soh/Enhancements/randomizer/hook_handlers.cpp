@@ -1391,6 +1391,23 @@ void RandomizerOnDialogMessageHandler() {
 
 extern "C" void func_80A5475C(EnHeishi2* CastleGuard, PlayState* play);
 
+// buttonStatus[0] doubles as "B disabled" (BTN_DISABLED == 255 == ITEM_NONE) and as temp-B
+// storage during minigames/Epona. We use ITEM_NONE_FE (254) as a sentinel so a swordless rando
+// player can be funneled through that same temp-B machinery and restored to an empty B later.
+#define SWORDLESS_STATUS ITEM_NONE_FE
+
+// true when a swordless player should be funneled through temporary-B force path
+// (so their empty B is treated as "occupied", blocking swordless-on-Epona item glitch).
+static bool RandoCanTrackSwordless(PlayState* play) {
+    // [RSBS #1736] Upstream PR 6727 also reads GET_PLAYER(play) into an unused local; it is left out.
+    (void)play;
+    // Child is always assumed swordless until the Kokiri Sword is found; adult only with MS shuffle.
+    bool isSwordless = (LINK_IS_CHILD || RAND_GET_OPTION(RSK_SHUFFLE_MASTER_SWORD)) &&
+                       gSaveContext.equips.buttonItems[0] == ITEM_NONE && OoT_Flags_GetInfTable(INFTABLE_SWORDLESS);
+    bool wasSwordlessBefore = gSaveContext.buttonStatus[0] == SWORDLESS_STATUS;
+    return isSwordless && !wasSwordlessBefore && !RAND_GET_OPTION(RSK_SWORDLESS_EPONA_ITEMS);
+}
+
 void RandomizerOnVanillaBehaviorHandler(GIVanillaBehavior id, bool* should, va_list originalArgs) {
     va_list args;
     va_copy(args, originalArgs);
@@ -1959,6 +1976,32 @@ void RandomizerOnVanillaBehaviorHandler(GIVanillaBehavior id, bool* should, va_l
             }
             break;
         }
+        case VB_TEMP_B_TREAT_AS_OCCUPIED:
+            // Treat a swordless player's empty B as occupied so they enter the temp-B force path.
+            *should = *should || RandoCanTrackSwordless(va_arg(args, PlayState*));
+            break;
+        case VB_TEMP_B_STASH_SWORDLESS:
+            // Relocate the just-stashed temp-B to the swordless sentinel for later restoration.
+            if (RandoCanTrackSwordless(va_arg(args, PlayState*))) {
+                gSaveContext.buttonStatus[0] = SWORDLESS_STATUS;
+            }
+            break;
+        case VB_TEMP_B_SHOULD_RESTORE:
+            // Also restore the B button when a swordless sentinel was stashed.
+            *should = *should || gSaveContext.buttonStatus[0] == SWORDLESS_STATUS;
+            break;
+        case VB_TEMP_B_RESTORE_SWORDLESS:
+            // Convert the swordless sentinel back into an empty (swordless) B button.
+            if (gSaveContext.buttonStatus[0] == SWORDLESS_STATUS) {
+                // [RSBS #1327] Keep a sword already on B (SoH 9cd7bf7e7's guard, which upstream
+                // develop also keeps inside this case): only a non-sword B goes back to empty.
+                u8 bItem = gSaveContext.equips.buttonItems[0];
+                if (!((bItem >= ITEM_SWORD_KOKIRI && bItem <= ITEM_SWORD_BGS) || bItem == ITEM_SWORD_KNIFE)) {
+                    gSaveContext.equips.buttonItems[0] = ITEM_NONE;
+                }
+                gSaveContext.buttonStatus[0] = BTN_ENABLED;
+            }
+            break;
         case VB_TRADE_POCKET_CUCCO: {
             EnNiwLady* enNiwLady = va_arg(args, EnNiwLady*);
             Flags_UnsetRandomizerInf(RAND_INF_ADULT_TRADES_HAS_POCKET_CUCCO);
@@ -2617,6 +2660,23 @@ extern "C" int OoT_Rando_TestGrannyGates(void) {
     bool offers = Flags_GetItemGetInf(ITEMGETINF_30) != 0;
     RandomizerTestVanillaBehavior(VB_OFFER_BLUE_POTION, &offers, (void*)nullptr);
     return (EnDs_RandoCanGetGrannyItem() ? 1 : 0) | (offers ? 2 : 0);
+}
+
+// #1736 (SoH 360f4882d, upstream PR 6727): one of the four temporary-B cases through
+// the real handler, as z_parameter.c asks it: 0 VB_TEMP_B_TREAT_AS_OCCUPIED,
+// 1 VB_TEMP_B_STASH_SWORDLESS, 2 VB_TEMP_B_SHOULD_RESTORE, 3 VB_TEMP_B_RESTORE_SWORDLESS.
+// @p should is the vanilla value; returns the answer, or -1 for an unknown case. No
+// play state is read (the two cases that take one get null). Read by
+// games/oot/soh/oot_upstream_generation_1736_test.cpp.
+extern "C" int OoT_Rando_TestTempB(int which, int should) {
+    static const GIVanillaBehavior kIds[] = { VB_TEMP_B_TREAT_AS_OCCUPIED, VB_TEMP_B_STASH_SWORDLESS,
+                                              VB_TEMP_B_SHOULD_RESTORE, VB_TEMP_B_RESTORE_SWORDLESS };
+    if (which < 0 || which > 3) {
+        return -1;
+    }
+    bool answer = should != 0;
+    RandomizerTestVanillaBehavior(kIds[which], &answer, (PlayState*)nullptr);
+    return answer ? 1 : 0;
 }
 #endif
 

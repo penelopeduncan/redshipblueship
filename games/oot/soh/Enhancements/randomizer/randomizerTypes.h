@@ -7904,6 +7904,10 @@ typedef enum {
     // [RSBS] SoH eca767dcb's Masks as Adult (upstream sits it after RSK_BUNNY_HOOD), appended
     // after RSK_BUNNY_HOOD (285): a world saved before it reads the missing entry as 0, Off.
     RSK_MASKS_AS_ADULT,
+    // [RSBS #1736] SoH 360f4882d's Swordless Epona Items (upstream PR 6727 sits it after
+    // RSK_SHUFFLE_MASTER_SWORD), appended after RSK_MASKS_AS_ADULT (286): a world saved before
+    // it reads the missing entry as 0, Off, today's behaviour.
+    RSK_SWORDLESS_EPONA_ITEMS,
     RSK_MAX
 } RandomizerSettingKey;
 

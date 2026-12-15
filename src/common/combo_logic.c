@@ -3333,6 +3333,10 @@ int Combo_Logic_ComposeDisposition(SharedItem item, uint16_t poolFlags, uint32_t
         default:
             return RSBS_COMBO_COMPOSE_UNCLASSIFIED;
     }
+    // #1736: a copy its port drew as junk stays home whatever its class says.
+    if ((poolFlags & RSBS_COMBO_POOL_FILLER) != 0u) {
+        return RSBS_COMBO_COMPOSE_RENEWABLE;
+    }
     if ((Combo_ItemClassArmedBy(item) & ~armed) != 0u) {
         return RSBS_COMBO_COMPOSE_CONFINED;
     }

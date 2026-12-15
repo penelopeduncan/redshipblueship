@@ -134,6 +134,7 @@
 #include "soh/Enhancements/randomizer/logic.h"
 #include "soh/Enhancements/randomizer/SeedContext.h"
 #include "3drando/fill.hpp"
+#include "3drando/item_pool.hpp" // #1736: BombchuRefillIsJunk, a Bombchus pack under a Bombchu Bag is filler
 #include "3drando/random.hpp"
 #include "3drando/spoiler_log.hpp"
 #include "3drando/starting_inventory.hpp" // #1552: StartingInventory, the started shared families
@@ -820,8 +821,9 @@ int OoT_ComboLogic_Expand(void* self) {
     // THE WITHHELD HOSTS (ABI 6). The search harvests every placed item it
     // reaches, so a withheld host's item is lifted out for exactly the length of
     // the search and put back before anything else reads the location — the same
-    // copy-out / RG_NONE / put-back that OoT's own `IsBeatableWithout`
-    // (`fill.cpp`) does. The host is still reached (its `addedToPool` mark is set
+    // lift-out / put-back that OoT's own `IsBeatableWithout` (`fill.cpp`) does
+    // (there through `DelayItem` since upstream PR 7275, which leaves the price
+    // alone). The host is still reached (its `addedToPool` mark is set
     // by the search as for any empty location); it just yields nothing. The price
     // `SetPlacedItem` rewrites is put back too, so a lifted shop slot keeps its
     // price.
@@ -1820,6 +1822,11 @@ extern "C" int OoT_ComboLogic_SongCheckJunkRow(uint16_t id) {
         return 0;
     }
     if (row.fillClass == RSBS_FILL_CLASS_RENEWABLE) {
+        return 1;
+    }
+    // #1736: a Bombchus pack under a Bombchu Bag is junk (upstream PR 6949), though
+    // its class stays PROGRESSION (item_list.cpp marks it advancement).
+    if (BombchuRefillIsJunk((RandomizerGet)id)) {
         return 1;
     }
     return (row.fillClass == RSBS_FILL_CLASS_JUNK &&
@@ -3488,6 +3495,13 @@ extern "C" int OoT_ComboLogic_ExportPool(int source, uint16_t* outItems, uint16_
         if (left > 0) {
             flags[i] = RSBS_COMBO_POOL_PLENTIFUL;
             left--;
+        }
+    }
+    // #1736: under a Bombchu Bag every Bombchus pack is junk OoT drew (upstream PR
+    // 6949, item_pool.cpp) and opens nothing in logic, so it stays home as filler.
+    for (size_t i = 0; i < items.size(); ++i) {
+        if (BombchuRefillIsJunk((RandomizerGet)items[i])) {
+            flags[i] |= RSBS_COMBO_POOL_FILLER;
         }
     }
 

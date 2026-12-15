@@ -3046,6 +3046,17 @@ TestResult ClComposeLeg(void) {
               "C1: a confined family joins the bag exactly when its setting hands it to the general pass");
     CL_ASSERT(Combo_Logic_ComposeDisposition(pool[5].item, 0u, 0xFFFFFFFFu) == RSBS_COMBO_COMPOSE_TRAP,
               "C1: a trap is a trap under every armed word");
+    // #1736: a copy its port marks FILLER (OoT's Bombchus pack under a Bombchu Bag, upstream PR 6949's junk)
+    // stays home as a renewable whatever its class and whatever is armed; the same row unmarked is required,
+    // and the mark never turns a trap into anything else.
+    CL_ASSERT(
+        Combo_Logic_ComposeDisposition(pool[0].item, 0u, 0u) == RSBS_COMBO_COMPOSE_REQUIRED &&
+            Combo_Logic_ComposeDisposition(pool[0].item, RSBS_COMBO_POOL_FILLER, 0u) == RSBS_COMBO_COMPOSE_RENEWABLE &&
+            Combo_Logic_ComposeDisposition(pool[0].item, RSBS_COMBO_POOL_FILLER | P, 0xFFFFFFFFu) ==
+                RSBS_COMBO_COMPOSE_RENEWABLE &&
+            Combo_Logic_ComposeDisposition(pool[2].item, RSBS_COMBO_POOL_FILLER, 0u) == RSBS_COMBO_COMPOSE_RENEWABLE &&
+            Combo_Logic_ComposeDisposition(pool[5].item, RSBS_COMBO_POOL_FILLER, 0u) == RSBS_COMBO_COMPOSE_TRAP,
+        "C1: a FILLER-marked progression copy is renewable, never in the bag (#1736)");
 
     // C2. ARMING, per ORIGIN: keysanity arms OoT's key; the souls cap arms MM's
     //     soul row; neither word arms the other game's row.

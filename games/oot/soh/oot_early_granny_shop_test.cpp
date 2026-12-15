@@ -255,6 +255,10 @@ int CountFoldLines(Rando::Context& world, bool grannyFolds) {
                 if (option->GetKey() == RSK_MASKS_AS_ADULT && world.GetOption(RSK_MASKS_AS_ADULT).Is(RO_GENERIC_OFF)) {
                     continue;
                 }
+                // #1736: Swordless Epona Items never folds (it changes no world).
+                if (option->GetKey() == RSK_SWORDLESS_EPONA_ITEMS) {
+                    continue;
+                }
             }
             lines++;
         }

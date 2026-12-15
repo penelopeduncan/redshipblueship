@@ -42,6 +42,14 @@ Everything below passed the automated gates. None of it has been checked by a pe
   before the change keeps its world, but its trackers use the corrected rules, so a check that counted as reachable
   may no longer count, or the other way round. A build from before the change refuses a file that a newer build has
   saved.
+- Three Ship of Harkinian generation changes (issue #1736) were tested without a running game only. With a Bombchu Bag
+  setting other than None, Bombchus packs are now junk (with Bombchu Drops on they can fill any junk spot): in a new
+  world they stay in Ocarina of Time and never cross into Majora's Mask, and one found before the bag gives a blue
+  rupee, as before. In a file made before this change, an Ocarina of Time Bombchus pack placed in Majora's Mask, or
+  one sent by netplay, that arrives before Ocarina of Time's Bombchu Bag also gives a blue rupee now, unless it goes
+  to a shared Bombchu count. The new Swordless Epona Items option (Randomizer > Logic/Access, off by default) has not
+  been played: nobody has ridden Epona without a sword with it on. A world made without Majora's Mask can list a
+  different spoiler playthrough and give different Way of the Hero and foolish hints than before.
 - Each game's top wallet in the shared wallet (issues #1932, #1933, #1936). Nobody has played a paired file with
   Ocarina of Time's Include Tycoon Wallet on, Majora's Mask's off and a starting wallet, or with Infinite Upgrades;
   tests cover the pool, the pickups and the tracker rows. In such a world every wallet is now kept and each game's
