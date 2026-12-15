@@ -63,6 +63,13 @@
  *     row lambdas: both grass rows are out of logic with no way to light a torch
  *     from another (an empty save, or Fire Arrows without magic) and in logic
  *     with a Deku Stick or with Fire Arrows.
+ *  E, D, W. #1917's 2Ship rows, on the row lambdas: rooms that lock until the
+ *     enemies die need a kill, the Song of Time or Soaring (815584836, upstream
+ *     PR 2034), Soaring only once some owl is active in the Secret Shrine and
+ *     the Ocean Spider House and never in Igos's throne room (E); the dungeon
+ *     room and kick-out time corrections of dc83294ff, upstream PR 2022 (D); the
+ *     Goron and the well hot spring water as two events, f799f59b4, upstream
+ *     PR 2023, with HAS_BOTTLE on the Termina Field ice (W).
  *
  * Every "not reached" leg is paired with a "reached" leg on the same save plus
  * one thing, and each names a region or check that must be reached, so a probe
@@ -222,6 +229,43 @@ const M3Cond* M3EventRow(RandoRegionId region, RandoEvent event) {
         }
     }
     return nullptr;
+}
+
+/** A region-to-region CONNECTION row (Logic.h RandoRegion::connections). */
+const M3Cond* M3ConnRow(RandoRegionId from, RandoRegionId to) {
+    auto it = Rando::Logic::Regions.find(from);
+    if (it == Rando::Logic::Regions.end() || !it->second.connections.contains(to)) {
+        return nullptr;
+    }
+    return &it->second.connections.at(to).first;
+}
+
+/** One STAY row of a region: 1 when the region turns the player out at @p slice
+ *  (the row is present and its condition false), 0 when it lets them stay, -1 when
+ *  the region has no row at that slice (or the region is missing). */
+int M3StayKicks(RandoRegionId region, Rando::Logic::TimeSlice slice) {
+    auto it = Rando::Logic::Regions.find(region);
+    if (it == Rando::Logic::Regions.end() || !it->second.timeStayRestrictions.contains(slice)) {
+        return -1;
+    }
+    return it->second.timeStayRestrictions.at(slice)() ? 0 : 1;
+}
+
+void M3ExpectStay(const char* leg, RandoRegionId region, Rando::Logic::TimeSlice slice, int expected, const char* why) {
+    const int got = M3StayKicks(region, slice);
+    if (got != expected) {
+        GateFail("%s: region %d at slice %d: expected %s, got %s: %s", leg, (int)region, (int)slice,
+                 expected < 0 ? "no stay row" : (expected ? "turned out" : "may stay"),
+                 got < 0 ? "no stay row" : (got ? "turned out" : "may stay"), why);
+        return;
+    }
+    printf("[TEST]   ok: %s: %s\n", leg, got < 0 ? "no stay row" : (got ? "turned out" : "may stay"));
+}
+
+/** Every ocarina button and the Ocarina of Time: what CAN_PLAY_SONG needs besides the song. */
+void M3GiveOcarina() {
+    Give(ITEM_OCARINA_OF_TIME);
+    GiveEveryOcarinaButton();
 }
 
 const M3Cond* M3ExitRow(RandoRegionId region, s32 entrance) {
@@ -941,6 +985,253 @@ extern "C" int MM_LogicGates_RunHeadless(void) {
             gSaveContext.save.saveInfo.playerData.isMagicAcquired = true;
             M3Expect("T4 Fire Arrows", row.name, grass, kAll, true, "Fire Arrows do not light the torch");
         }
+    }
+
+    // ---- E: fight rooms need a kill or a way out (2Ship 815584836, upstream PR 2034) ----
+    // Every leg holds the Ocarina and every button, so a song leg differs from its
+    // sibling by the song alone. Soaring leaves a dungeon or boss room by the
+    // entrance warp, but leaves the Secret Shrine and the Ocean Spider House only
+    // once some owl is active (CAN_SOAR_OUT_OF_ROOM, a departure from upstream).
+    {
+        const M3Cond* grass = M3CheckRow(RR_SECRET_SHRINE, RC_SECRET_SHRINE_DINOLFOS_GRASS_01);
+        ResetSave();
+        M3GiveOcarina();
+        M3Expect("E1 ocarina, no song, no weapon", "the Secret Shrine Dinolfos grass", grass, kAll, false,
+                 "the grass behind the Dinolfos fight needs a kill or a way out (upstream PR 2034)");
+        SET_QUEST_ITEM(QUEST_SONG_TIME);
+        M3Expect("E2a the Song of Time", "the Secret Shrine Dinolfos grass", grass, kAll, true,
+                 "the Song of Time does not lead out of the fight");
+        ResetSave();
+        M3GiveOcarina();
+        SET_QUEST_ITEM(QUEST_SONG_SOARING);
+        M3Expect("E2b Soaring, no owl active", "the Secret Shrine Dinolfos grass", grass, kAll, false,
+                 "Soaring leaves the Secret Shrine with no owl active, but the game refuses the song there");
+        SET_OWL_WARP(OWL_WARP_CLOCK_TOWN);
+        M3Expect("E2c Soaring and the Clock Town owl", "the Secret Shrine Dinolfos grass", grass, kAll, true,
+                 "Soaring with an owl active does not lead out of the fight");
+        ResetSave();
+        Give(ITEM_BOW);
+        M3Expect("E3 the Bow", "the Secret Shrine Dinolfos grass", grass, kAll, true,
+                 "the Bow kills the Dinolfos but the grass is out of logic");
+
+        const M3Cond* throne = M3CheckRow(RR_IKANA_CASTLE_THRONE_ROOM, RC_ANCIENT_CASTLE_OF_IKANA_BOSS_POT_05);
+        ResetSave();
+        M3GiveOcarina();
+        M3Expect("E4a ocarina, no song", "the Ikana throne room pot 5", throne, kAll, false,
+                 "the pot behind Igos's fight needs a kill or the Song of Time (upstream PR 2034)");
+        SET_QUEST_ITEM(QUEST_SONG_SOARING);
+        SET_OWL_WARP(OWL_WARP_CLOCK_TOWN);
+        M3Expect("E4b Soaring and an owl", "the Ikana throne room pot 5", throne, kAll, false,
+                 "Soaring counts in the throne room, whose scene refuses it");
+        SET_QUEST_ITEM(QUEST_SONG_TIME);
+        M3Expect("E4c the Song of Time", "the Ikana throne room pot 5", throne, kAll, true,
+                 "the Song of Time does not lead out of Igos's room");
+
+        const M3Cond* wart = M3CheckRow(RR_GREAT_BAY_TEMPLE_WART, RC_GREAT_BAY_TEMPLE_WART_POT_01);
+        ResetSave();
+        M3GiveOcarina();
+        M3Expect("E5a ocarina, no song", "the Great Bay Temple Wart pot 1", wart, kAll, false,
+                 "the pot behind Wart's fight needs a kill or a way out (upstream PR 2034)");
+        SET_QUEST_ITEM(QUEST_SONG_SOARING);
+        M3Expect("E5b Soaring, no owl active", "the Great Bay Temple Wart pot 1", wart, kAll, true,
+                 "Soaring from a dungeon room (the entrance warp, no owl needed) does not lead out");
+
+        const M3Cond* spider = M3ConnRow(RR_OCEAN_SPIDER_HOUSE_ENTRANCE_UPPER, RR_OCEAN_SPIDER_HOUSE_ENTRANCE_LOWER);
+        ResetSave();
+        M3GiveOcarina();
+        Give(ITEM_BOMB);
+        M3Expect("E6a bombs, no song", "the Ocean Spider House's way down", spider, kAll, false,
+                 "the lower entrance's fight needs Goron or a way out (upstream PR 2034)");
+        Give(ITEM_MASK_GORON);
+        M3Expect("E6b bombs and the Goron Mask", "the Ocean Spider House's way down", spider, kAll, true,
+                 "the Goron Mask does not take the lower entrance");
+        ResetSave();
+        M3GiveOcarina();
+        Give(ITEM_BOMB);
+        SET_QUEST_ITEM(QUEST_SONG_SOARING);
+        M3Expect("E6c bombs and Soaring, no owl active", "the Ocean Spider House's way down", spider, kAll, false,
+                 "Soaring leaves the Ocean Spider House with no owl active, but the game refuses the song there");
+        SET_OWL_WARP(OWL_WARP_CLOCK_TOWN);
+        M3Expect("E6d bombs, Soaring and an owl", "the Ocean Spider House's way down", spider, kAll, true,
+                 "Soaring with an owl active does not leave the Ocean Spider House");
+    }
+
+    // ---- D: dungeon rooms and kick-out times (2Ship dc83294ff, upstream PR 2022) ----
+    {
+        const M3Cond* baba = M3CheckRow(RR_GREAT_BAY_TEMPLE_BABA_CHEST_ROOM, RC_GREAT_BAY_TEMPLE_BABA_CHEST);
+        ResetSave();
+        Give(ITEM_BOW);
+        M3Expect("D1a the Bow", "the Great Bay Temple Baba chest", baba, kAll, false,
+                 "a projectile opens the chest, which needs the Bio Baba killed (Zora + Swim, upstream PR 2022)");
+        ResetSave();
+        Give(ITEM_MASK_ZORA);
+        M3Expect("D1b the Zora Mask, no Swim", "the Great Bay Temple Baba chest", baba, kAll, false,
+                 "the Zora Mask without Swim kills the Bio Baba");
+        M3GiveSwim();
+        M3Expect("D1c the Zora Mask and Swim", "the Great Bay Temple Baba chest", baba, kAll, true,
+                 "Zora and Swim do not kill the Bio Baba");
+
+        M3ExpectStay("D2a the Milk Bar at Night 1 21:00", RR_MILK_BAR, Rando::Logic::TIME_NIGHT1_PM_09_00, 1,
+                     "the Milk Bar's stay limit is 21:00, matching its door (upstream PR 2022)");
+        M3ExpectStay("D2b the Milk Bar at Night 3 21:00", RR_MILK_BAR, Rando::Logic::TIME_NIGHT3_PM_09_00, 1,
+                     "the Milk Bar's stay limit is 21:00, matching its door (upstream PR 2022)");
+        M3ExpectStay("D2c the Milk Bar at Night 1 22:00", RR_MILK_BAR, Rando::Logic::TIME_NIGHT1_PM_10_00, -1,
+                     "the Milk Bar still turns the player out at 22:00 rather than 21:00");
+        M3ExpectStay("D3a the Treasure Chest Shop at Night 1 22:00", RR_TREASURE_SHOP,
+                     Rando::Logic::TIME_NIGHT1_PM_10_00, 1,
+                     "the Treasure Chest Shop closes at 22:00 (upstream PR 2022)");
+        M3ExpectStay("D3b the Treasure Chest Shop at Night 2 22:00", RR_TREASURE_SHOP,
+                     Rando::Logic::TIME_NIGHT2_PM_10_00, 1,
+                     "the Treasure Chest Shop closes at 22:00 (upstream PR 2022)");
+
+        const M3Cond* pinnacle = M3ConnRow(RR_PINNACLE_ROCK_ENTRANCE, RR_PINNACLE_ROCK_INNER);
+        ResetSave();
+        Give(ITEM_MASK_ZORA);
+        RANDO_EVENTS[RE_ACCESS_SEAHORSE] = 1;
+        M3Expect("D4a the seahorse event and Zora, no bottle", "Pinnacle Rock's crossing", pinnacle, kAll, false,
+                 "the seahorse crosses with no bottle to carry it in (upstream PR 2022)");
+        Give(ITEM_BOTTLE);
+        M3Expect("D4b the seahorse event, Zora and a bottle", "Pinnacle Rock's crossing", pinnacle, kAll, true,
+                 "the bottled seahorse does not guide the crossing");
+        ResetSave();
+        Give(ITEM_MASK_ZORA);
+        SetTrick(MMRT_NO_SEAHORSE, true);
+        M3Expect("D4c MMRT_NO_SEAHORSE and Zora, no seahorse, no bottle", "Pinnacle Rock's crossing", pinnacle, kAll,
+                 true, "the bottle reached the trick's leg, which crosses without the seahorse");
+
+        const M3Cond* upper = M3ConnRow(RR_WOODFALL_TEMPLE_MAIN_ROOM, RR_WOODFALL_TEMPLE_MAIN_ROOM_UPPER);
+        const M3Cond* preBoss = M3ConnRow(RR_WOODFALL_TEMPLE_MAIN_ROOM_UPPER, RR_WOODFALL_TEMPLE_PRE_BOSS_ROOM);
+        ResetSave();
+        Give(ITEM_HOOKSHOT);
+        M3Expect("D5a the Hookshot, no torch", "Woodfall's main room to its upper ledge", upper, kAll, false,
+                 "the Hookshot skips the torch (upstream PR 2022 dropped it)");
+        RANDO_EVENTS[RE_WOODFALL_LIGHT_CORNER_TORCH] = 1;
+        M3Expect("D5b the corner torch only", "Woodfall's main room to its upper ledge", upper, kAll, false,
+                 "the corner torch opens the upper ledge; the middle one does (upstream PR 2022 swapped them)");
+        M3Expect("D5c the corner torch only", "Woodfall's upper ledge to the pre-boss room", preBoss, kAll, true,
+                 "the corner torch does not open the pre-boss door");
+        ResetSave();
+        RANDO_EVENTS[RE_WOODFALL_LIGHT_MIDDLE_TORCH] = 1;
+        M3Expect("D5d the middle torch only", "Woodfall's main room to its upper ledge", upper, kAll, true,
+                 "the middle torch does not open the upper ledge");
+        M3Expect("D5e the middle torch only", "Woodfall's upper ledge to the pre-boss room", preBoss, kAll, false,
+                 "the middle torch opens the pre-boss door; the corner one does (upstream PR 2022 swapped them)");
+
+        const M3Cond* rupee6 =
+            M3CheckRow(RR_WOODFALL_TEMPLE_PRE_BOSS_ROOM, RC_WOODFALL_TEMPLE_PRE_BOSS_FREESTANDING_RUPEE_06);
+        ResetSave();
+        Give(ITEM_MASK_DEKU);
+        Give(ITEM_BOMB);
+        M3Expect("D6a Deku and bombs", "Woodfall's pre-boss rupee 6", rupee6, kAll, false,
+                 "a bomb jump reaches the rupee in logic (upstream PR 2022 dropped it)");
+        ResetSave();
+        Give(ITEM_MASK_ZORA);
+        Give(ITEM_HOOKSHOT);
+        M3Expect("D6b Zora and the Hookshot", "Woodfall's pre-boss rupee 6", rupee6, kAll, true,
+                 "Zora and the Hookshot do not reach the rupee");
+
+        const M3Cond* pillars =
+            M3CheckRow(RR_SNOWHEAD_TEMPLE_PILLARS_ROOM_UPPER, RC_SNOWHEAD_TEMPLE_PILLARS_ROOM_CHEST);
+        ResetSave();
+        Give(ITEM_MASK_DEKU);
+        M3Expect("D7a Deku only", "the Snowhead pillars room chest", pillars, kAll, false,
+                 "the chest opens without the Freezard killed (upstream PR 2022)");
+        Give(ITEM_HOOKSHOT);
+        M3Expect("D7b the Hookshot", "the Snowhead pillars room chest", pillars, kAll, true,
+                 "the Hookshot kills the Freezard but the chest is out of logic");
+    }
+
+    // ---- W: the hot spring water split (2Ship f799f59b4, upstream PR 2023) ----
+    {
+        // The bean from the observatory balcony (CAN_GROW_BEAN_PLANT). Reachability-
+        // neutral in a world (every hot water site also grants spring water), but the
+        // macro reads spring water only, as upstream's does.
+        const M3Cond* bean = M3ConnRow(RR_ASTRAL_OBSERVATORY_OUTSIDE, RR_TERMINA_FIELD);
+        ResetSave();
+        Give(ITEM_MAGIC_BEANS);
+        Give(ITEM_BOTTLE);
+        RANDO_EVENTS[RE_ACCESS_GORON_HOT_SPRING_WATER] = 1;
+        M3Expect("W1a beans, a bottle and the Goron hot water", "the observatory balcony bean", bean, kAll, false,
+                 "the bean macro still reads hot water (upstream PR 2023 reads spring water only)");
+        ResetSave();
+        Give(ITEM_MAGIC_BEANS);
+        Give(ITEM_BOTTLE);
+        RANDO_EVENTS[RE_ACCESS_WELL_HOT_SPRING_WATER] = 1;
+        M3Expect("W1b beans, a bottle and the well's hot water", "the observatory balcony bean", bean, kAll, false,
+                 "the bean macro reads the well's hot water");
+        RANDO_EVENTS[RE_ACCESS_SPRING_WATER] = 1;
+        M3Expect("W1c beans, a bottle and spring water", "the observatory balcony bean", bean, kAll, true,
+                 "spring water does not grow the bean");
+
+        const M3Cond* cow = M3ConnRow(RR_BENEATH_THE_WELL_RIGHT_FIRE_KEESE, RR_BENEATH_THE_WELL_COW_ROOM);
+        ResetSave();
+        Give(ITEM_MASK_GIBDO);
+        Give(ITEM_BOTTLE);
+        RANDO_EVENTS[RE_ACCESS_GORON_HOT_SPRING_WATER] = 1;
+        M3Expect("W2a the Goron hot water, no Soaring", "the well's cow room", cow, kAll, false,
+                 "the Goron hot spring's water reaches the well without Soaring to Ikana Canyon (upstream PR 2023)");
+        M3GiveOcarina();
+        SET_QUEST_ITEM(QUEST_SONG_SOARING);
+        SET_OWL_WARP(OWL_WARP_IKANA_CANYON);
+        M3Expect("W2b the Goron hot water, Soaring and the Ikana Canyon owl", "the well's cow room", cow, kAll, true,
+                 "the Goron hot spring's water carried by Soaring does not melt the well's ice");
+        ResetSave();
+        Give(ITEM_MASK_GIBDO);
+        Give(ITEM_BOTTLE);
+        RANDO_EVENTS[RE_ACCESS_WELL_HOT_SPRING_WATER] = 1;
+        M3Expect("W2c the well's hot water", "the well's cow room", cow, kAll, true,
+                 "the well's own hot water does not reach its cow room");
+
+        const M3Cond* north = M3ConnRow(RR_TERMINA_FIELD, RR_TERMINA_FIELD_BEFORE_PATH_TO_MOUNTAIN_VILLAGE);
+        ResetSave();
+        Give(ITEM_BOTTLE);
+        RANDO_EVENTS[RE_ACCESS_GORON_HOT_SPRING_WATER] = 1;
+        M3GiveOcarina();
+        SET_QUEST_ITEM(QUEST_SONG_SOARING);
+        SET_OWL_WARP(OWL_WARP_CLOCK_TOWN);
+        M3Expect("W3a a bottle, hot water, Soaring and the Clock Town owl", "Termina Field's north ice", north, kAll,
+                 true, "hot water carried by Soaring to Clock Town does not melt the north ice (upstream PR 2023)");
+        INV_CONTENT(ITEM_BOTTLE) = ITEM_NONE;
+        M3Expect("W3b hot water, Soaring and the owl, no bottle", "Termina Field's north ice", north, kAll, false,
+                 "the water melts the ice with no bottle to carry it (the HAS_BOTTLE departure)");
+        Give(ITEM_BOTTLE);
+        CLEAR_OWL_WARP(OWL_WARP_CLOCK_TOWN);
+        M3Expect("W3c a bottle, hot water and Soaring, no Clock Town owl", "Termina Field's north ice", north, kAll,
+                 false, "the water reaches the ice with no owl to Soar to");
+
+        const M3Cond* smithy = M3EventRow(RR_MOUNTAIN_SMITHY, RE_ACCESS_SMITHY);
+        ResetSave();
+        Give(ITEM_BOTTLE);
+        RANDO_EVENTS[RE_ACCESS_WELL_HOT_SPRING_WATER] = 1;
+        M3GiveOcarina();
+        SET_QUEST_ITEM(QUEST_SONG_SOARING);
+        M3Expect("W4a the well's hot water and Soaring, no Mountain Village owl", "the Smithy's furnace", smithy, kAll,
+                 false, "the well's water reaches the Smithy with no owl to Soar to");
+        SET_OWL_WARP(OWL_WARP_MOUNTAIN_VILLAGE);
+        M3Expect("W4b the well's hot water, Soaring and the Mountain Village owl", "the Smithy's furnace", smithy, kAll,
+                 true, "the well's water carried by Soaring does not thaw the Smithy (upstream PR 2023)");
+
+        // Which room writes which event.
+        ResetSave();
+        Give(ITEM_BOW);
+        M3Expect("W5a the Dexihand room's well water, with the Bow", "the well's hot water event",
+                 M3EventRow(RR_BENEATH_THE_WELL_DEXIHAND_ROOM, RE_ACCESS_WELL_HOT_SPRING_WATER), kAll, true,
+                 "the Dexihand room does not write the well's hot water event");
+        if (M3EventRow(RR_BENEATH_THE_WELL_DEXIHAND_ROOM, RE_ACCESS_GORON_HOT_SPRING_WATER) != nullptr) {
+            GateFail("W5b the Dexihand room writes the Goron hot spring water event (upstream PR 2023 split them)");
+        } else {
+            printf("[TEST]   ok: W5b the Dexihand room writes no Goron hot spring water event\n");
+        }
+        Give(ITEM_MASK_GORON);
+        M3Expect("W5c the Goron graveyard's water, as Goron", "the Goron hot water event",
+                 M3EventRow(RR_GORON_GRAVEYARD, RE_ACCESS_GORON_HOT_SPRING_WATER), kAll, true,
+                 "the graveyard does not write the Goron hot water event");
+        M3Expect("W5d the hot spring grotto's water", "the Goron hot water event",
+                 M3EventRow(RR_PATH_TO_GORON_VILLAGE_HOT_SPRING_GROTTO, RE_ACCESS_GORON_HOT_SPRING_WATER), kAll, true,
+                 "the grotto does not write the Goron hot water event");
+        M3Expect("W5e the hot spring grotto's spring water", "the spring water event",
+                 M3EventRow(RR_PATH_TO_GORON_VILLAGE_HOT_SPRING_GROTTO, RE_ACCESS_SPRING_WATER), kAll, true,
+                 "the grotto does not write spring water (upstream PR 2023 added it)");
     }
 
     memcpy(&gSaveContext, saved.get(), sizeof(SaveContext));
