@@ -4200,6 +4200,17 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
         LABEL rando
         TIMEOUT 600
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1702 C8: two paired generations with Shared Bombchu on. (a) OoT's Bombchu Bag
+    # Progressive, the Balanced pool: the goal proven, 0x80 frozen without the Single
+    # marker, every OoT copy credited to MM through the RI_BOMBCHU_BAG stand-in and none
+    # confined, the pair holding OoT's 3 copies, MM born with no Bombchus. (b) a started
+    # Single bag, the Minimal pool: no copy, the start credit, the Single marker, the goal
+    # proven, and MM's first arrival holding the bag with capacity 50. Two generations,
+    # so twice SharedChildWalletWorld's cost under the same timeout.
+    redship_add_test(NAME SharedBombchuBagWorld COMMAND redship --test shared-bombchu-bag-world
+        LABEL rando
+        TIMEOUT 600
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     redship_add_test(NAME SharedWarpSongsEdges COMMAND redship --test shared-warp-songs-edges
         LABEL rando
         TIMEOUT 1200

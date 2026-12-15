@@ -65,6 +65,11 @@
  *    only while the frozen rule is on; and a live game's own tiers and counts
  *    reach the Shared row before the next harvest.
  *
+ * 2'. MM'S BOMBCHU MAXIMUM (#1702 C8). Over a handed MM save (a level-2 Bomb
+ *    Bag, 13 Bombchus), the Bombchus row's maximum is the pair's one Bombchu
+ *    Bag's capacity under the frozen 0x80 (20 / 50 by the save's own thermometer,
+ *    50 under the Single marker) and the Bomb Bag's 30 without it.
+ *
  * 5c'. THE RUNNING GAME'S BAG GATE (#1652 D). While OoT runs and its own
  *    gate keeps the pool's sticks and nuts out of its save (Shuffle Deku Stick /
  *    Nut Bag, the bag not found), the Shared Deku Sticks and Deku Nuts rows and
@@ -176,6 +181,10 @@ extern "C" void OoT_SharedWalletTest_ArmLive(int tier, int rupees, int hasWallet
 extern "C" void OoT_SharedWalletTest_ArmLiveVanilla(int tier, int rupees);
 extern "C" void OoT_SharedWalletTest_SnapshotLive(void);
 extern "C" void OoT_SharedWalletTest_RestoreLive(void);
+// #1702 C8: the variant-3 MM save (a level-2 Bomb Bag, 30, and 13 Bombchus) as a
+// randomizer file holding the Bombchu Bag thermometer `chuFlags` (1 flag 81, 2 flag
+// 82, 4 flag 83) (games/mm/2s2h/mm_chu_bag_test.cpp).
+extern "C" int MM_McbTest_AuthorViewSave(void* buf, size_t size, int chuFlags);
 
 #define CIV_ASSERT(cond)                                                   \
     do {                                                                   \
@@ -2704,6 +2713,58 @@ static int CivXw11SoaringLayout(const ComboItemGridStyle& grid, const std::vecto
     return TEST_PASS;
 }
 
+// ---- #1702 C8: MM's Bombchu maximum under the pair's one Bombchu Bag ----------------------
+//
+// MMItemChuCapacity (Rando/ItemAdapterSingleExe.cpp) answers
+// Combo_SharedChuBagCapacityFor(frozen 0x80, frozen Single marker, the thermometer of the
+// HANDED save, its Bomb Bag's capacity). Over the variant-3 save (Bomb Bag level 2: 30;
+// 13 Bombchus in their slot):
+//   - a released 0x40 file with flag 81 (no 0x80): the Bomb Bag's 30;
+//   - 0x80, Progressive, flag 81 (tier 1): 20; flags 81-83 (tier 3): 50;
+//   - 0x80 with the Single marker, flag 81: 50.
+// Catches the row's maximum reading the Bomb Bag under the marker (30, 30, 30) and the
+// helper's marker test lost (20 in the released file). The record is frozen here; the
+// caller puts the context back.
+static void CivFreezeChuBag(bool shared, bool single) {
+    ComboContext_Init();
+    ComboSettingsRecord rec;
+    Combo_ComboSettingsDefaults(&rec);
+    Combo_ComboSettingsApplyCreationWalletChuShuffles(&rec, false, true);
+    if (shared) {
+        rec.comboFlags |= Combo_ComboBombchuBagSharedFlagFor(0u, true);
+    }
+    Combo_FreezeComboSettingsEx2(&rec, NULL, Combo_ChuBagSingleMarkerFor(0u, shared, single));
+}
+
+static int CivChuBagMaxLegs(const ComboItemOps* mmOps) {
+    static const struct {
+        bool shared;
+        bool single;
+        int flags;
+        int wantMax;
+        const char* what;
+    } kCivChuRows[] = {
+        { false, false, 1, 30, "released 0x40, flag 81" },
+        { true, false, 1, 20, "shared Progressive, tier 1" },
+        { true, false, 7, 50, "shared Progressive, tier 3" },
+        { true, true, 1, 50, "shared Single, tier 1" },
+    };
+    for (const auto& r : kCivChuRows) {
+        CivFreezeChuBag(r.shared, r.single);
+        std::vector<uint8_t> buf((size_t)MM_SAVE_CONTEXT_SIZE, 0);
+        CIV_ASSERT(MM_McbTest_AuthorViewSave(buf.data(), buf.size(), r.flags) == 1);
+        const std::vector<ComboItemRow> rows = CivRowsOf(mmOps, buf.data());
+        const int i = CivIndexOfKey(rows, "bombchus");
+        const int have = i < 0 ? -1 : (rows[(size_t)i].have ? 1 : 0);
+        const int count = i < 0 ? -1 : rows[(size_t)i].count;
+        const int max = i < 0 ? -1 : rows[(size_t)i].max;
+        printf("[TEST] combo-item-view: MM Bombchus, %s: have=%d count=%d max=%d (expected 1, 13, %d)\n", r.what, have,
+               count, max, r.wantMax);
+        CIV_ASSERT(have == 1 && count == 13 && max == r.wantMax);
+    }
+    return TEST_PASS;
+}
+
 static void CivFreezeRules2(uint32_t rules2) {
     ComboContext_Init();
     ComboSettingsRecord rec;
@@ -3437,6 +3498,20 @@ extern "C" int Combo_ItemView_RunHeadless(void) {
         if (CivMMGroupVisibilityLegs(mmOps) != TEST_PASS) {
             result = TEST_FAIL;
             break;
+        }
+
+        // ---- 2 for MM's Bombchu maximum under the pair's one Bombchu Bag (#1702 C8) --
+        // The leg freezes its own worlds and reads only the buffers it authors; the
+        // legs after it get back the context they had.
+        {
+            static ComboContext sChuCtxBefore;
+            sChuCtxBefore = gComboCtx;
+            const int chuResult = CivChuBagMaxLegs(mmOps);
+            gComboCtx = sChuCtxBefore;
+            if (chuResult != TEST_PASS) {
+                result = TEST_FAIL;
+                break;
+            }
         }
 
         // ---- 5. the Shared group -----------------------------------------

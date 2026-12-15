@@ -45,6 +45,16 @@
  *   (8) Hyrule names MM's counted packs by their count, as OoTMM does: "1
  *       Bombchu", "5 Bombchus", "10 Bombchus", with no article (MM's own text and
  *       the hint describer keep MM's names).
+ *
+ * ONE BOMBCHU BAG FOR THE PAIR (#1702 C8). In a file frozen with comboFlags 0x80
+ * MM holds Bombchus only in the pair's Bombchu Bag, never in its Bomb Bag:
+ *
+ *   (C8a) MM with a level-3 Bomb Bag (40) and no Bombchu Bag picks up OoT's 10-pack:
+ *         the pool banks 10, MM holds none and no slot, nothing crosses, and MM's
+ *         harvest keeps the 10;
+ *   (C8b) once the pair holds the bag at level 1 (20) and the pool holds 30, MM's
+ *         arrival holds 20, the bag's capacity, not the 30 its Bomb Bag would let it
+ *         hold, with the slot and flag 81, and MM's harvest keeps the pool at 30.
  */
 
 #include <stdio.h>
@@ -77,6 +87,12 @@ void MM_ForeignItem_TestResetPending(void);
 void MM_SharedBombchuTest_GiveBombBag20(void);
 int MM_SharedBombchuTest_PackIdOf(int units);
 int OoT_SharedTierTest_BombBagId(void);
+// #1702 C8 (games/mm/2s2h/mm_chu_bag_test.cpp): MM's live save as a randomizer
+// file, so MM's Bombchu Bag thermometer (randoInf 81-83) is read.
+void MM_McbTest_Arm(int rando, int bombBagTier, int chuFlags, int held, int ammo);
+int MM_McbTest_Ammo(void);
+int MM_McbTest_Held(void);
+int MM_McbTest_Flags(void);
 #ifdef __cplusplus
 }
 #endif
@@ -394,6 +410,92 @@ TestResult Test_SharedBombchuPickup(void) {
                  "(S) with Shared Bombchu off OoT's pack in Termina must cross to OoT (pickup %d, MM %d, OoT crossings "
                  "%d, pool %d)",
                  splitMMRecorded, splitMM, splitToOoT, SbPool());
+    }
+
+    // ---- (C8) #1702 C8: the pair's one Bombchu Bag --------------------------------
+    // Frozen as the creation freezes a file with Shared Bombchu on and OoT's Bombchu
+    // Bag not None: 0x40 (Combo_ComboSettingsApplyCreationWalletChuShuffles), 0x80
+    // (Combo_ComboBombchuBagSharedFlagFor over a second word without the Bombchu split
+    // bit), Progressive (no Single marker). MM's Bombchu capacity is then
+    // Combo_SharedChuBagCapacityFor(shared, Progressive, tier, -): 0 at tier 0, 20 at
+    // tier 1, whatever its Bomb Bag (level 3: 40). Catches MM_AmmoCapacity's Bombchu
+    // row reading the Bomb Bag (MM_Combo_BombchuCapacity's line in
+    // GameExports_SingleExe.cpp): (C8a) MM would hold the 10, (C8b) 30.
+    {
+        ComboContext_Init();
+        Combo_ResetSharedResourceWatermarks();
+        Combo_ClearSharedItemOutbox();
+        MM_ForeignItem_TestResetPending();
+        Combo_ClearForeignPlacements();
+        gComboCtx.sourceIsRando = true;
+        gComboCtx.sharedRandoSeed = 0x1702C8B0u;
+        gComboCtx.sharedRandoSettingsHash = 0x1061CA5Eu;
+        gComboCtx.mmProfileDigest = 0x1061D16Eu;
+        ComboSettingsRecord rec;
+        Combo_ComboSettingsDefaults(&rec);
+        Combo_ComboSettingsApplyCreationWalletChuShuffles(&rec, false, true);
+        rec.comboFlags |= Combo_ComboBombchuBagSharedFlagFor(0u, true);
+        Combo_FreezeComboSettingsEx2(&rec, NULL, 0u);
+        SB_CHECK(Combo_ComboBombchuBagShared() && Combo_ComboBombchuShared(),
+                 "(C8) the world did not freeze the shared Bombchu Bag (%d) with the Bombchu count shared (%d)",
+                 Combo_ComboBombchuBagShared() ? 1 : 0, Combo_ComboBombchuShared() ? 1 : 0);
+        SB_CHECK(Combo_SetForeignPlacement(mmHostCheck, ootPack) >= 0,
+                 "(C8) could not place OoT's pack on an MM check");
+
+        // (C8a) Before the bag: banked. OoT departs with no bag and no Bombchus (the
+        // pool learns 0 and tier 0), MM arrives with a level-3 Bomb Bag.
+        OoT_SharedBombchuTest_ArmLive(0);
+        OoT_HarvestSharedResources();
+        MM_McbTest_Arm(1, 3, 0, 0, 0);
+        MM_ApplySharedResources();
+        const int recordedA = MM_Rando_Foreign_RecordPickup(mmHostCheck);
+        const int poolA = SbPool();
+        const int mmA = MM_McbTest_Ammo();
+        const int heldA = MM_McbTest_Held();
+        const int crossingsA = Combo_CountSharedItems(GAME_OOT, /*includeRedeemed=*/true);
+        MM_HarvestSharedResources();
+        const int poolAfterA = SbPool();
+        printf("[TEST] (C8a) Bomb Bag 3, no Bombchu Bag, OoT 10-pack picked up in Termina: pickup %d, pool %d, MM %d, "
+               "slot %d, OoT crossings %d, pool after MM's harvest %d (expected 1, 10, 0, 0, 0, 10)
+               ",
+               recordedA,
+               poolA, mmA, heldA, crossingsA, poolAfterA);
+        SB_CHECK(recordedA == 1 && poolA == 10 && crossingsA == 0,
+                 "(C8a) OoT's pack found before the bag must be banked in the pool (pickup %d, pool %d, crossings %d; "
+                 "want 1, 10, 0)",
+                 recordedA, poolA, crossingsA);
+        SB_CHECK(
+            mmA == 0 && heldA == 0,
+            "(C8a) MM holds %d Bombchus (slot %d) before the pair's bag; want 0 and no slot, whatever its Bomb Bag",
+            mmA, heldA);
+        SB_CHECK(poolAfterA == 10, "(C8a) MM's harvest moved the banked pool to %d; want 10", poolAfterA);
+
+        // (C8b) After the bag: OoT's harvest of its level-1 bag steps the tier to 1, and
+        // 20 more Bombchus reach the pool (a gain, as a pack's credit is).
+        Combo_HarvestSharedResource(GAME_OOT, RSBS_SHARED_RES_BOMBCHU_BAG_TIER, 1);
+        SB_CHECK(Combo_CreditSharedResource(RSBS_SHARED_RES_BOMBCHU_COUNT, 20),
+                 "(C8b) the pool refused a credit of 20 Bombchus");
+        const int poolB = SbPool();
+        MM_McbTest_Arm(1, 3, 0, 0, 0);
+        MM_ApplySharedResources();
+        const int mmB = MM_McbTest_Ammo();
+        const int heldB = MM_McbTest_Held();
+        const int flagsB = MM_McbTest_Flags();
+        MM_HarvestSharedResources();
+        const int poolAfterB = SbPool();
+        printf("[TEST] (C8b) the pair's bag at level 1, pool %d, MM arrives with Bomb Bag 3: MM %d, slot %d, flags %d, "
+               "pool after MM's harvest %d (expected 30; 20, 1, 1, 30)
+               ",
+               poolB,
+               mmB, heldB, flagsB, poolAfterB);
+        SB_CHECK(poolB == 30, "(C8b) the pool holds %d before MM's arrival; want 30", poolB);
+        SB_CHECK(mmB == 20 && heldB == 1 && (flagsB & 1) != 0,
+                 "(C8b) MM holds %d Bombchus (slot %d, flags %d); want 20 with the slot and flag 81: the bag's "
+                 "capacity, not its Bomb Bag's 40",
+                 mmB, heldB, flagsB);
+        SB_CHECK(poolAfterB == 30, "(C8b) MM's harvest moved the pool to %d; want 30 (the 10 above the bag stay)",
+                 poolAfterB);
+        Combo_ClearForeignPlacements();
     }
 
     MM_ForeignItem_TestResetPending();

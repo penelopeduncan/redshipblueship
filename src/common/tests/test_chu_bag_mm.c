@@ -38,12 +38,28 @@
  *       Bombchu item in MM's slot with 0;
  *   (A) the source anchors, each searched inside the function it names.
  *
+ * And the rando row shared-bombchu-bag-world (SharedBombchuBagWorld_Run, two
+ * paired generations, shared-child-wallet-world's bring-up):
+ *   (a) Shared Bombchu on, OoT's Bombchu Bag Progressive, the Balanced (Standard)
+ *       pool: the goal proven, 0x80 frozen with the Single marker clear, every OoT
+ *       Bombchu Bag copy credited to MM's solver through the stand-in
+ *       RI_BOMBCHU_BAG and none armed by a condition or CONFINED, the pair holding
+ *       exactly the copies OoT's pool made (3), and MM born with no Bombchu, no
+ *       slot and no thermometer flag;
+ *   (b) the Single bag, the Minimal pool, a started bag: no copy anywhere, the
+ *       stand-in's start credit installed, the Single marker frozen, the goal
+ *       proven, and MM's first arrival (OoT's started bag harvested) holding the
+ *       bag with capacity 50.
+ *
  * Linkage note: #included into test_runner.cpp at FILE SCOPE (compiled as C++),
  * after test_tycoon_wallet_mm.c; every symbol under test is C-linkage and every
  * file-local name carries the Mcbg prefix.
  */
 
 #include "../combo_item_view.h"
+#include "../combo_logic.h"
+#include "../combo_settings_view.h"
+#include "../combo_single_bag.h"
 #include "../context.h"
 #include "../foreign_items.h"
 #include "../shared_items.h"
@@ -94,6 +110,17 @@ void MM_ForeignItem_TestResetPending(void);
 int MM_Rando_Foreign_RecordPickup(uint16_t randoCheckId);
 void MM_HarvestSharedResources(void);
 void MM_ApplySharedResources(void);
+// The world row (test_runner.cpp, the games' headless seams; OoT's world copies,
+// games/oot/soh/oot_shared_songs_test.cpp; OoT's live save for the simulated first
+// switch, games/oot/soh/oot_shared_tier_test.cpp).
+int Rando_HeadlessSeedTest(const char* seedStr);
+int MM_Rando_HeadlessPairedHalf(void);
+int OoT_Creation_FinishPairedHalf(int writeSpoiler);
+int OoT_SharedSongsTest_WorldCopies(int rg);
+void OoT_SharedTierTest_ArmLive(void);
+void OoT_SharedTierTest_SetChuBagMode(int mode);
+void OoT_SharedTierTest_SetChuBag(int level, int holds, int chus);
+void OoT_HarvestSharedResources(void);
 #ifdef __cplusplus
 }
 #endif
@@ -265,6 +292,89 @@ int McbgCount(const std::string& text, const char* needle) {
         n++;
     }
     return n;
+}
+
+// ---- the world row (shared-bombchu-bag-world) -----------------------------------------
+
+// OoT's generation options, as SoH's settings.cpp names them (CVAR_RANDOMIZER_SETTING).
+const char* const kMcbgChuBagKey = "gRandoSettings.BombchuBag";              // RSK_BOMBCHU_BAG
+const char* const kMcbgItemPoolKey = "gRandoSettings.ItemPool";              // RSK_ITEM_POOL
+const char* const kMcbgStartChuBagKey = "gRandoSettings.StartingBombchuBag"; // RSK_STARTING_BOMBCHU_BAG
+const int kMcbgChuBagSingle = 1;                                             // RO_BOMBCHU_BAG_SINGLE
+const int kMcbgChuBagProgressive = 2;                                        // RO_BOMBCHU_BAG_PROGRESSIVE
+const int kMcbgItemPoolMinimal = 3;                                          // RO_ITEM_POOL_MINIMAL
+
+/** Puts back everything the world row sets, however it is left: no world left to
+ *  roll back and nothing frozen (Combo_ComboSettingClear refuses while a record is
+ *  frozen, so the record goes first), OoT's three options and the Shared Bombchu key
+ *  CLEARED (never stored with a default), OoT's Bombchu Bag mode stand-in back to
+ *  reading the seed, and the production reveal mask. */
+struct McbgWorldGuard {
+    McbgWorldGuard() = default;
+    McbgWorldGuard(const McbgWorldGuard&) = delete;
+    McbgWorldGuard& operator=(const McbgWorldGuard&) = delete;
+    ~McbgWorldGuard() {
+        Combo_SingleBag_Forget();
+        ComboContext_Init();
+        Combo_ResetSharedResourceWatermarks();
+        CVarClear(kMcbgChuBagKey);
+        CVarClear(kMcbgItemPoolKey);
+        CVarClear(kMcbgStartChuBagKey);
+        if (Combo_ComboSettingClear(COMBO_SETTING_SHARED_BOMBCHU) != 1) {
+            printf("[TEST] shared-bombchu-bag-world: the Shared Bombchu key could not be cleared\n");
+        }
+        OoT_SharedTierTest_SetChuBagMode(-1);
+        Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_NONE);
+    }
+};
+
+/** What the coordinator's tables hold of OoT's Bombchu Bag after a fill. */
+struct McbgWorldCopies {
+    int rows;       // placements of {GAME_OOT, OoT's bag id}, both hosts
+    int onMM;       // ... of them on an MM host
+    int credited;   // ... whose far copy is {GAME_MM, the stand-in}
+    int armedBy;    // ... whose item class is armed by a condition (Combo_ItemClassArmedBy != 0)
+    int confined;   // ... whose disposition under the frozen OoT arming is CONFINED
+    int otherFeeds; // any other placement feeding the Bombchu Bag tier
+};
+
+McbgWorldCopies McbgCountWorldCopies(uint16_t ootBag, uint16_t standIn) {
+    McbgWorldCopies out = { 0, 0, 0, 0, 0, 0 };
+    // Combo_SingleBag_Run's own armed word for OoT-origin rows.
+    const uint32_t armedOoT = OoT_ComboLogic_ConfinementArmed() | Combo_ItemClassArmedFromFrozen((uint8_t)GAME_OOT);
+    for (GameId host : { GAME_OOT, GAME_MM }) {
+        for (int i = 0; i < Combo_Logic_PlacementCount(host); i++) {
+            ComboLogicPlacement p;
+            if (!Combo_Logic_PlacementAt(host, i, &p)) {
+                continue;
+            }
+            const bool isBag = p.item.originGame == (uint8_t)GAME_OOT && p.item.id == ootBag;
+            if (!isBag) {
+                if (Combo_ItemClassSharedKind(p.item) == (uint8_t)RSBS_SHARED_RES_BOMBCHU_BAG_TIER) {
+                    out.otherFeeds++;
+                }
+                continue;
+            }
+            out.rows++;
+            out.onMM += host == GAME_MM ? 1 : 0;
+            out.credited += (p.credit.originGame == (uint8_t)GAME_MM && p.credit.id == standIn) ? 1 : 0;
+            out.armedBy += Combo_ItemClassArmedBy(p.item) != 0u ? 1 : 0;
+            out.confined += Combo_Logic_ComposeDisposition(p.item, 0u, armedOoT) == RSBS_COMBO_COMPOSE_CONFINED ? 1 : 0;
+        }
+    }
+    return out;
+}
+
+/** Is {GAME_MM, @p standIn} among the start credits in force? */
+bool McbgStartCredited(uint16_t standIn) {
+    for (int i = 0; i < Combo_Logic_StartCreditCount(); i++) {
+        SharedItem credit;
+        memset(&credit, 0, sizeof(credit));
+        if (Combo_Logic_StartCreditAt(i, &credit) && credit.originGame == (uint8_t)GAME_MM && credit.id == standIn) {
+            return true;
+        }
+    }
+    return false;
 }
 
 } // namespace
@@ -648,4 +758,180 @@ TestResult MMBombchuBagGate_Run(void) {
     }
     printf("[TEST] PASS: mm-bombchu-bag-gate\n");
     return TEST_PASS;
+}
+
+TestResult SharedBombchuBagWorld_Run(void) {
+    printf("[TEST] shared-bombchu-bag-world: with Shared Bombchu on and OoT's Bombchu Bag not None a paired world "
+           "freezes one Bombchu Bag for the pair, is beatable, credits every OoT copy to Majora's Mask's solver, and a "
+           "started Single bag reaches Majora's Mask with capacity 50 (#1702 C8)\n");
+    sMcbgFailures = 0;
+    const int standInSeam = MM_McbTest_RandoId(4); // RI_BOMBCHU_BAG
+    if (standInSeam < 0 || MM_McbTest_ItemId(0) < 0) {
+        printf("[TEST] FAIL: shared-bombchu-bag-world needs the single-exe OoT and MM seams\n");
+        return TEST_FAIL;
+    }
+    // OoT's id the start credit probes, checked against OoT's own RG_PROGRESSIVE_BOMBCHU_BAG
+    // from another TU (catches the export's return line).
+    const uint16_t ootBag = OoT_ComboLogic_ChuBagItemId();
+    printf("[TEST] shared-bombchu-bag-world: OoT's Bombchu Bag id %u, OoT's RG_PROGRESSIVE_BOMBCHU_BAG %d, MM's "
+           "stand-in %d (expected the two OoT ids equal)\n",
+           (unsigned)ootBag, OoT_SharedTierTest_ChuBagId(), standInSeam);
+    MCBG_CHECK((int)ootBag == OoT_SharedTierTest_ChuBagId(),
+               "OoT_ComboLogic_ChuBagItemId answers %u, not OoT's RG_PROGRESSIVE_BOMBCHU_BAG %d", (unsigned)ootBag,
+               OoT_SharedTierTest_ChuBagId());
+    McbgWorldGuard guard;
+    Combo_SingleBag_Forget(); // no earlier creation is rolled back over these
+    ComboContext_Init();
+    Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_NONE); // the production mask
+    CVarClear(kMcbgItemPoolKey);
+    CVarClear(kMcbgStartChuBagKey);
+    MCBG_CHECK(Combo_ComboSettingSet(COMBO_SETTING_SHARED_BOMBCHU, 1) == 1,
+               "the writer refused the Shared Bombchu key");
+
+    // ---- (a) Progressive, the Balanced (Standard) pool, no start ------------------------
+    // Expected copies, item_pool.cpp: RSK_BOMBCHU_BAG Progressive adds
+    // max(0, 3 + infiniteProgressive - startBombchu) RG_PROGRESSIVE_BOMBCHU_BAG at Balanced
+    // (the default RSK_ITEM_POOL, left unset), with Infinite Upgrades and the starting
+    // bag at their defaults (0): 3. The trim keeps them all: the tier kind is
+    // TRIM_TO_SHARED_MAX with ceilings 3 / 3 and MM pools no copy of its own, so the
+    // budget is max(3, 0) = 3 (shared_items.c). Catches: the creation writer
+    // (playthrough.cpp's Combo_ComboBombchuBagSharedFlagFor line: 0x80 not frozen, no
+    // stand-in, no credit), the stand-in's frozen gate, a copy trimmed or confined.
+    CVarSetInteger(kMcbgChuBagKey, kMcbgChuBagProgressive);
+    {
+        const int gen = Rando_HeadlessSeedTest("RSBS1702C8CHUBAG");
+        MCBG_CHECK(gen == 0, "(a) the paired OoT generation failed with Shared Bombchu and a Progressive bag");
+        const int mmHalf = gen == 0 ? MM_Rando_HeadlessPairedHalf() : -1;
+        MCBG_CHECK(mmHalf == 0, "(a) MM's creation-time half did not produce a rando world");
+        if (gen == 0 && mmHalf == 0) {
+            // MM's live save is the new half's birth (read before anything wipes the buffer).
+            const int bornAmmo = MM_McbTest_Ammo();
+            const int bornHeld = MM_McbTest_Held();
+            const int bornFlags = MM_McbTest_Flags();
+            const bool marker = Combo_ComboBombchuBagShared();
+            const bool single = Combo_ComboChuBagSingle();
+            const uint16_t standIn =
+                Combo_SharedCreditStandIn((uint8_t)GAME_MM, (uint8_t)RSBS_SHARED_RES_BOMBCHU_BAG_TIER);
+            const ComboSingleBagReport bag = *Combo_SingleBag_LastReport();
+            const McbgWorldCopies copies = McbgCountWorldCopies(ootBag, standIn);
+            const int ootWorld = OoT_SharedSongsTest_WorldCopies((int)ootBag);
+            const int pairCopies = (ootWorld < 0 ? 0 : ootWorld) + copies.onMM;
+            printf("[TEST] (a) marker %d, Single %d, stand-in %u, goal proven %d; table rows %d (on MM %d), credited "
+                   "%d, armed by a condition %d, confined %d, other tier feeds %d; OoT world copies %d, pair copies "
+                   "%d; MM born with %d Bombchus, slot %d, flags %d (expected 1, 0, %d, 1; 3, -, 3, 0, 0, 0; -, 3; 0, "
+                   "0, 0)\n",
+                   marker ? 1 : 0, single ? 1 : 0, (unsigned)standIn, bag.fill.goalProven ? 1 : 0, copies.rows,
+                   copies.onMM, copies.credited, copies.armedBy, copies.confined, copies.otherFeeds, ootWorld,
+                   pairCopies, bornAmmo, bornHeld, bornFlags, standInSeam);
+            MCBG_CHECK(bag.status == RSBS_COMBO_LOGIC_OK && bag.fill.goalProven,
+                       "(a) the single-bag fill did not prove the GOAL (status %d)", bag.status);
+            MCBG_CHECK(marker && !single,
+                       "(a) the creation froze the shared bag %d and the Single marker %d; want 1, 0", marker ? 1 : 0,
+                       single ? 1 : 0);
+            MCBG_CHECK((int)standIn == standInSeam, "(a) the frozen stand-in is %u, want RI_BOMBCHU_BAG %d",
+                       (unsigned)standIn, standInSeam);
+            MCBG_CHECK(ootWorld >= 0 && pairCopies == 3,
+                       "(a) the pair holds %d Bombchu Bag copies (OoT's checks %d, MM's checks %d); OoT's pool made 3",
+                       pairCopies, ootWorld, copies.onMM);
+            MCBG_CHECK(copies.rows == pairCopies && copies.credited == copies.rows,
+                       "(a) of %d copies %d went through the bag and %d were credited to MM through the stand-in; want "
+                       "every copy",
+                       pairCopies, copies.rows, copies.credited);
+            MCBG_CHECK(copies.armedBy == 0 && copies.confined == 0,
+                       "(a) %d copies are armed by a condition and %d CONFINED; want 0 and 0 (the credit is skipped "
+                       "for a confined home row)",
+                       copies.armedBy, copies.confined);
+            MCBG_CHECK(copies.otherFeeds == 0, "(a) %d other placements feed the Bombchu Bag tier; want 0",
+                       copies.otherFeeds);
+            MCBG_CHECK(bornAmmo == 0 && bornHeld == 0 && bornFlags == 0,
+                       "(a) MM was born with %d Bombchus, slot %d, flags %d; want 0, 0, 0", bornAmmo, bornHeld,
+                       bornFlags);
+            MCBG_CHECK(OoT_Creation_FinishPairedHalf(0) >= 0, "(a) OoT's side of the creation tail did not finish");
+        }
+    }
+    Combo_SingleBag_Forget();
+    ComboContext_Init();
+    Combo_ResetSharedResourceWatermarks();
+
+    // ---- (b) Single, the Minimal pool, a started bag ----------------------------------------
+    // Expected copies, item_pool.cpp: Single adds max(0, 1 - startSingle) at Minimal, and
+    // starting with the bag (RSK_STARTING_BOMBCHU_BAG 1) makes startSingle 1: 0 (Shuffle
+    // Merchants stays Off, so no fixed copy). starting_inventory.cpp puts the bag in OoT's
+    // starting inventory, so the stand-in is a start credit (combo_single_bag.c). Catches:
+    // the start-credit append (MM's chu checks unreachable, the goal or the credit lost),
+    // the Single marker's writer.
+    CVarSetInteger(kMcbgChuBagKey, kMcbgChuBagSingle);
+    CVarSetInteger(kMcbgItemPoolKey, kMcbgItemPoolMinimal);
+    CVarSetInteger(kMcbgStartChuBagKey, 1);
+    {
+        const int gen = Rando_HeadlessSeedTest("RSBS1702C8SINGLE");
+        MCBG_CHECK(gen == 0, "(b) the paired OoT generation failed with a started Single bag");
+        const int mmHalf = gen == 0 ? MM_Rando_HeadlessPairedHalf() : -1;
+        MCBG_CHECK(mmHalf == 0, "(b) MM's creation-time half did not produce a rando world");
+        if (gen == 0 && mmHalf == 0) {
+            const int bornBombBag = MM_McbTest_BombBagTier();
+            const bool marker = Combo_ComboBombchuBagShared();
+            const bool single = Combo_ComboChuBagSingle();
+            const uint16_t standIn =
+                Combo_SharedCreditStandIn((uint8_t)GAME_MM, (uint8_t)RSBS_SHARED_RES_BOMBCHU_BAG_TIER);
+            const bool started = McbgStartCredited(standIn);
+            const ComboSingleBagReport bag = *Combo_SingleBag_LastReport();
+            const McbgWorldCopies copies = McbgCountWorldCopies(ootBag, standIn);
+            const int ootWorld = OoT_SharedSongsTest_WorldCopies((int)ootBag);
+            printf("[TEST] (b) marker %d, Single %d, stand-in %u started %d (start credits %d), goal proven %d; table "
+                   "rows %d, OoT world copies %d (expected 1, 1, %d 1, -, 1; 0, 0)\n",
+                   marker ? 1 : 0, single ? 1 : 0, (unsigned)standIn, started ? 1 : 0, Combo_Logic_StartCreditCount(),
+                   bag.fill.goalProven ? 1 : 0, copies.rows, ootWorld, standInSeam);
+            MCBG_CHECK(marker && single, "(b) the creation froze the shared bag %d and the Single marker %d; want 1, 1",
+                       marker ? 1 : 0, single ? 1 : 0);
+            MCBG_CHECK((int)standIn == standInSeam && started,
+                       "(b) the started bag's stand-in %u is not among the %d start credits", (unsigned)standIn,
+                       Combo_Logic_StartCreditCount());
+            MCBG_CHECK(bag.status == RSBS_COMBO_LOGIC_OK && bag.fill.goalProven,
+                       "(b) the single-bag fill did not prove the GOAL with no Bombchu Bag copy (status %d)",
+                       bag.status);
+            MCBG_CHECK(copies.rows == 0 && ootWorld == 0 && copies.otherFeeds == 0,
+                       "(b) the world holds a Bombchu Bag: %d bag rows, %d on OoT's checks, %d other feeds; OoT's "
+                       "pool made 0",
+                       copies.rows, ootWorld, copies.otherFeeds);
+            MCBG_CHECK(OoT_Creation_FinishPairedHalf(0) >= 0, "(b) OoT's side of the creation tail did not finish");
+
+            // MM's first arrival: OoT's suspend harvest of its started Single bag
+            // (simulated: a ROM-free process creates no save, so OoT's live save holds
+            // the bag the starting inventory gives, with 20 Bombchus), then MM's apply on
+            // its birth (no Bombchu, no slot, no flag; the born Bomb Bag). OoT's mode is
+            // stood in as Single because the armed live save is not a randomizer save.
+            // Expected: Combo_SharedChuBagTierOfOoT(Single, held) = 3, MM's flags for
+            // tier 3 (flag 81 among them), the slot (the tier apply's ensure), capacity
+            // Combo_SharedChuBagCapacityFor(shared, Single, 3, -) = 50, and MM holding
+            // min(the pool's count, 50).
+            Combo_ResetSharedResourceWatermarks();
+            OoT_SharedTierTest_ArmLive();
+            OoT_SharedTierTest_SetChuBagMode(kMcbgChuBagSingle);
+            OoT_SharedTierTest_SetChuBag(1, 1, 20);
+            OoT_HarvestSharedResources();
+            OoT_SharedTierTest_SetChuBagMode(-1);
+            const int poolTier = McbgPool((uint8_t)RSBS_SHARED_RES_BOMBCHU_BAG_TIER);
+            const int poolCount = McbgPool((uint8_t)RSBS_SHARED_RES_BOMBCHU_COUNT);
+            MM_McbTest_Arm(1, bornBombBag, 0, 0, 0);
+            MM_ApplySharedResources();
+            const int flags = MM_McbTest_Flags();
+            const int held = MM_McbTest_Held();
+            const int ammo = MM_McbTest_Ammo();
+            const int capacity = MM_Combo_BombchuCapacity();
+            const int wantAmmo = poolCount < 0 ? 0 : (poolCount < 50 ? poolCount : 50);
+            printf("[TEST] (b) first arrival: pool tier %d count %d; MM flags %d, slot %d, %d Bombchus, capacity %d "
+                   "(expected 3, -; 7, 1, %d, 50)\n",
+                   poolTier, poolCount, flags, held, ammo, capacity, wantAmmo);
+            MCBG_CHECK(poolTier == 3, "(b) OoT's started Single bag harvested tier %d; want 3", poolTier);
+            MCBG_CHECK((flags & 1) != 0 && held == 1 && capacity == 50,
+                       "(b) MM's first arrival holds flags %d, slot %d, capacity %d; want flag 81, the slot, 50", flags,
+                       held, capacity);
+            MCBG_CHECK(ammo == wantAmmo, "(b) MM's first arrival holds %d Bombchus; want min(pool %d, 50) = %d", ammo,
+                       poolCount, wantAmmo);
+        }
+    }
+
+    printf("[TEST] shared-bombchu-bag-world: %s\n", sMcbgFailures == 0 ? "PASS" : "FAIL");
+    return sMcbgFailures == 0 ? TEST_PASS : TEST_FAIL;
 }

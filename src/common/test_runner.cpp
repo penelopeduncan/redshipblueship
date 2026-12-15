@@ -10120,6 +10120,20 @@ TestResult Test_MMTycoonWalletWorld(void) {
     return MMTycoonWalletWorld_Run();
 }
 
+// #1702 C8: two paired creations sharing one Bombchu Bag, the same bring-up as
+// shared-child-wallet-world.
+TestResult Test_SharedBombchuBagWorld(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    static char sbbwArg0[] = "redship";
+    static char* sbbwArgv[] = { sbbwArg0, nullptr };
+    InitOTRForMMFirstBoot(1, sbbwArgv);
+    return SharedBombchuBagWorld_Run();
+}
+
 // #1502: the confined golden's profile (Small Keys, Boss Keys and Stray Fairies at
 // Own Dungeon, Shuffle Songs at Song Locations) created for real, and the world
 // checked against 2Ship's groups. shared-lens-bag's bring-up.
@@ -13164,6 +13178,11 @@ const TestDescriptor gTests[] = {
       "A paired world with Majora's Mask's own Tycoon's Wallet on is beatable and places all three of MM's "
       "Progressive Wallets (#1702)",
       Test_MMTycoonWalletWorld },
+    // #1702 C8: two paired creations; skipped by `--test all` below like its siblings.
+    { "shared-bombchu-bag-world",
+      "With Shared Bombchu on and OoT's Bombchu Bag not None a paired world freezes one Bombchu Bag for the pair, is "
+      "beatable, credits every OoT copy to MM's solver, and a started Single bag reaches MM with capacity 50 (#1702)",
+      Test_SharedBombchuBagWorld },
     { "shared-warp-songs-edges",
       "The Song of Soaring (OoT) beside a shared Minuet fits Dungeon Rewards, under Off the songs family is armed for "
       "a lone Soaring (OoT) whatever the shared rules and never for a shared warp song alone, and a started shared "
@@ -14109,6 +14128,7 @@ int TestRunner_Run(const char* testName) {
                 strcmp(gTests[i].name, "mm-child-wallet-world") == 0 ||
                 strcmp(gTests[i].name, "shared-child-wallet-world") == 0 ||
                 strcmp(gTests[i].name, "mm-tycoon-wallet-world") == 0 ||
+                strcmp(gTests[i].name, "shared-bombchu-bag-world") == 0 ||
                 strcmp(gTests[i].name, "oot-masks-mm-pool") == 0 ||
                 // #1569: each CTest row is its own process, so the first thing it reads is the static-init state;
                 // under `--test all`, FmResetAll clears sOwnedSources[GAME_MM] in-process.

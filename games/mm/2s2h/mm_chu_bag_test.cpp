@@ -12,6 +12,11 @@
  * Combo_SharedChuBagCapacityFor). Nothing here reads a CVar, OTRGlobals or
  * MM_gPlayState: the Bombchu and Bomb Bag branches of the give touch gSaveContext
  * only (z_parameter.c).
+ *
+ * The same helpers serve the rows that extend C8's coverage elsewhere:
+ * shared-bombchu-bag-world (MM's birth and first arrival), shared-bombchu-pickup
+ * (a randomizer save, so the thermometer is read) and combo-item-view
+ * (MM_McbTest_AuthorViewSave, which writes only the buffer it is handed).
  */
 
 #include "global.h"
@@ -79,6 +84,12 @@ extern "C" void MM_McbTest_GiveRando(int ri) {
 }
 extern "C" void MM_McbTest_RemoveRando(int ri) {
     (void)ri;
+}
+extern "C" int MM_McbTest_AuthorViewSave(void* buf, size_t size, int chuFlags) {
+    (void)buf;
+    (void)size;
+    (void)chuFlags;
+    return 0;
 }
 #else
 
@@ -218,6 +229,29 @@ extern "C" void MM_McbTest_GiveRando(int ri) {
 /** MM's REAL rando removal, Rando::RemoveItem(@p ri). */
 extern "C" void MM_McbTest_RemoveRando(int ri) {
     Rando::RemoveItem((RandoItemId)ri);
+}
+
+// Rando/ItemAdapterSingleExe.cpp: the item view's authored MM save.
+extern "C" int MM_ItemAdapter_TestAuthorSave(void* buf, size_t size, int variant);
+
+/** The item view's MM save for combo-item-view's Bombchu leg (#1702 C8): the
+ *  adapter's variant-3 world (a level-2 Bomb Bag, 30, and 13 Bombchus in their
+ *  slot) as a randomizer file holding the Bombchu Bag thermometer @p chuFlags (1
+ *  flag 81, 2 flag 82, 4 flag 83). Writes @p buf only; returns 1, or 0 when the
+ *  adapter refuses the buffer. */
+extern "C" int MM_McbTest_AuthorViewSave(void* buf, size_t size, int chuFlags) {
+    if (MM_ItemAdapter_TestAuthorSave(buf, size, 3) != 1) {
+        return 0;
+    }
+    SaveContext* s = static_cast<SaveContext*>(buf);
+    s->save.shipSaveInfo.saveType = SAVETYPE_RANDO;
+    for (int i = 0; i < 3; i++) {
+        if ((chuFlags & (1 << i)) != 0) {
+            const int flag = kMcbFlags[i];
+            s->save.shipSaveInfo.rando.randoInf[flag >> 4] |= (u16)(1u << (flag & 0xF));
+        }
+    }
+    return 1;
 }
 
 #endif

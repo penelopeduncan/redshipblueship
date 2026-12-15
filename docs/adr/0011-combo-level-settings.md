@@ -2688,7 +2688,13 @@ Locked by `ComboSettingsFormat` and `ComboSettingsDivergence` (the pins and the
 session compare), `ComboBagShuffleFrozen` (legs 10, 11: the writers, the guard and
 the load), `ComboItemRulesSecondWord` and `SharedSunSariaRule` (the second word),
 `SharedQuantityPolicy` (Q7: the stand-in), `MMStickNutBagGate` (L9 re-pinned),
-`OoTMasksMM` and `WarpSongsMM` (the RI ordinals) and `MMBombchuBagGate` (new).
+`OoTMasksMM` and `WarpSongsMM` (the RI ordinals), `MMBombchuBagGate` (new),
+`SharedBombchuBagWorld` (rando tier, new: two paired creations, 0x80 and the Single
+marker frozen, every OoT copy credited to MM's stand-in, the started bag's start
+credit and capacity 50), `SharedStartCredit` (C8: the stand-in's start credit and
+the installer's bound), `MMComboLogicEngine` (leg 18: the stand-in's give and Honey
+and Darling's first day), `SharedBombchuPickup` (C8: banked before the bag, capped by
+it after) and `ComboItemView` (MM's Bombchu maximum).
 
 ### 2026-11-04 -- Ocarina of Time's Gerudo, Skull and Spooky Masks in Majora's Mask and their shared variants (#980)
 
