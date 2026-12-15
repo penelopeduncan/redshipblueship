@@ -336,6 +336,12 @@
  *     boss key room; the MQ dragon eyes moved to the dragon room bottom (irons), the
  *     jump-dive tunnel needs its trick; the MQ vortex beds take the submerged crates;
  *     scene searches cross the river split and the MQ dragon and vortex splits.
+ *  GT, SH, TH. #1917's Ship of Harkinian rows: the six trials gate Ganon's Tower
+ *     entryway -> stairs 1, not the castle's way into the entryway (380197938,
+ *     upstream PR 7546; vanilla and Master Quest); the Shadow Trial torch reaches
+ *     the chest platform with the Longshot AND fire (f44583b7c, upstream PR 7559);
+ *     the Thieves' Hideout double cell has no exit to the outskirts (0c9609066,
+ *     upstream PR 7505).
  *  TN. Trick names in a spoiler log (#1730): RT_DC_CHILD_LOBBY answers to Ship of
  *     Harkinian's name and not to its old one; a log that lists names this build does
  *     not know turns no trick on (not trick 0 either) and leaves the names unknown;
@@ -2330,6 +2336,123 @@ void RunSohLogicBatchLegs(const std::shared_ptr<Rando::Context>& randoCtx) {
              "a hammer recoil hover does not reach the launch platform rupee from the barred door");
 
     randoCtx->GetTrickOption(RT_HOVER_BOOST_SIMPLE).Set(savedHoverBoost);
+}
+
+// ---- #1917: SoH 380197938, f44583b7c and 0c9609066 (GT, SH, TH) -----------
+const TrialKey kGt1917Trials[] = { TK_FOREST_TRIAL, TK_FIRE_TRIAL,   TK_WATER_TRIAL,
+                                   TK_SHADOW_TRIAL, TK_SPIRIT_TRIAL, TK_LIGHT_TRIAL };
+const LogicVal kGt1917Clears[] = { LOGIC_FOREST_TRIAL_CLEAR, LOGIC_FIRE_TRIAL_CLEAR,   LOGIC_WATER_TRIAL_CLEAR,
+                                   LOGIC_SHADOW_TRIAL_CLEAR, LOGIC_SPIRIT_TRIAL_CLEAR, LOGIC_LIGHT_TRIAL_CLEAR };
+const char* const kGt1917Names[] = { "Forest", "Fire", "Water", "Shadow", "Spirit", "Light" };
+
+/** A fresh logic save with every trial required (or every trial skipped) and the
+ *  trials whose bit is set in @p clearedMask cleared. */
+void Gt1917SetTrials(const std::shared_ptr<Rando::Context>& randoCtx, bool required, unsigned clearedMask) {
+    ResetLogic();
+    for (size_t i = 0; i < 6; i++) {
+        if (required) {
+            randoCtx->GetTrial(kGt1917Trials[i])->SetAsRequired();
+        } else {
+            randoCtx->GetTrial(kGt1917Trials[i])->SetAsSkipped();
+        }
+        logic->Set(kGt1917Clears[i], (clearedMask & (1u << i)) != 0);
+    }
+}
+
+void RunTowerBarrierAndHideoutLegs(const std::shared_ptr<Rando::Context>& randoCtx) {
+    bool savedSkipped[6];
+    for (size_t i = 0; i < 6; i++) {
+        savedSkipped[i] = randoCtx->GetTrial(kGt1917Trials[i])->IsSkipped();
+    }
+    const bool savedGanonMq = randoCtx->GetDungeon(Rando::GANONS_CASTLE)->IsMQ();
+    const uint8_t savedMedallionTrials = randoCtx->GetOption(RSK_MEDALLION_LOCKED_TRIALS).Get();
+    randoCtx->GetOption(RSK_MEDALLION_LOCKED_TRIALS).Set(0);
+    const unsigned kAllSix = 0x3Fu;
+
+    // ---- GT: the barrier is at the tower door (380197938, upstream PR 7546) ----
+    randoCtx->GetDungeon(Rando::GANONS_CASTLE)->ClearMQ();
+    Gt1917SetTrials(randoCtx, true, 0);
+    ExpectExit("GT1 Ganon's Castle main room to the tower entryway, trials required, none cleared",
+               RR_GANONS_CASTLE_MAIN, RR_GANONS_TOWER_ENTRYWAY, true, true,
+               "the castle's way into the tower entryway still carries the trials (upstream PR 7546)");
+    ExpectExit("GT2 Ganon's Castle MQ main room to the tower entryway, trials required, none cleared",
+               RR_GANONS_CASTLE_MQ_MAIN, RR_GANONS_TOWER_ENTRYWAY, true, true,
+               "the Master Quest castle's way into the tower entryway still carries the trials (upstream PR 7546)");
+    ExpectExit("GT3 tower entryway to stairs 1, trials required, none cleared", RR_GANONS_TOWER_ENTRYWAY,
+               RR_GANONS_TOWER_STAIRS_1, true, false,
+               "the tower stairs open with the barrier up: a decoupled arrival in the entryway skips the trials");
+    ExpectSearch("GT4 search from the castle lobby to the tower entryway, trials required, none cleared",
+                 RR_GANONS_CASTLE_LOBBY, true, RR_GANONS_TOWER_ENTRYWAY, RC_UNKNOWN_CHECK, true,
+                 "the tower entryway is not reached from the lobby without the trials (upstream PR 7546)");
+    // One trial left each time: every one of the six terms is on the stairs.
+    for (size_t i = 0; i < 6; i++) {
+        Gt1917SetTrials(randoCtx, true, kAllSix & ~(1u << i));
+        char leg[128];
+        snprintf(leg, sizeof(leg), "GT5 tower entryway to stairs 1, every trial cleared but %s", kGt1917Names[i]);
+        ExpectExit(leg, RR_GANONS_TOWER_ENTRYWAY, RR_GANONS_TOWER_STAIRS_1, true, false,
+                   "the stairs open with one required trial not cleared");
+    }
+    Gt1917SetTrials(randoCtx, true, kAllSix);
+    ExpectExit("GT6 tower entryway to stairs 1, all six trials cleared", RR_GANONS_TOWER_ENTRYWAY,
+               RR_GANONS_TOWER_STAIRS_1, true, true, "the stairs stay shut with every trial cleared");
+    ExpectSearch("GT7 search from the castle lobby to the tower entryway, all six trials cleared",
+                 RR_GANONS_CASTLE_LOBBY, true, RR_GANONS_TOWER_ENTRYWAY, RC_UNKNOWN_CHECK, true,
+                 "a castle entered normally no longer reaches the tower entryway");
+    Gt1917SetTrials(randoCtx, false, 0);
+    ExpectExit("GT8 tower entryway to stairs 1, all six trials skipped, none cleared", RR_GANONS_TOWER_ENTRYWAY,
+               RR_GANONS_TOWER_STAIRS_1, true, true, "skipped trials still hold the stairs shut");
+
+    // ---- SH: the Shadow Trial torch to the chest platform (f44583b7c, upstream PR 7559) ----
+    ResetLogic();
+    GiveHookshot(true);
+    ExpectExit("SH1 Shadow Trial torch to chest platform, adult with the Longshot, no fire",
+               RR_GANONS_CASTLE_SHADOW_TRIAL_TORCH, RR_GANONS_CASTLE_SHADOW_TRIAL_CHEST_PLATFORM, true, false,
+               "the Longshot alone reaches the chest platform from the torch (upstream PR 7559)");
+    Give(RG_PROGRESSIVE_MAGIC_METER);
+    Give(RG_DINS_FIRE);
+    ExpectExit("SH2 Shadow Trial torch to chest platform, adult with the Longshot and Din's Fire",
+               RR_GANONS_CASTLE_SHADOW_TRIAL_TORCH, RR_GANONS_CASTLE_SHADOW_TRIAL_CHEST_PLATFORM, true, true,
+               "the Longshot and a fire source do not reach the chest platform from the torch");
+    ResetLogic();
+    Give(RG_PROGRESSIVE_MAGIC_METER);
+    Give(RG_DINS_FIRE);
+    Give(RG_HOVER_BOOTS);
+    ExpectExit("SH3 Shadow Trial torch to chest platform, adult with Hover Boots and Din's Fire, no Longshot",
+               RR_GANONS_CASTLE_SHADOW_TRIAL_TORCH, RR_GANONS_CASTLE_SHADOW_TRIAL_CHEST_PLATFORM, true, false,
+               "the Hover Boots and fire still reach the chest platform straight from the torch (upstream PR 7559 "
+               "sends that route through the pots platform)");
+    ExpectExit("SH4 Shadow Trial pots platform to chest platform, adult with Hover Boots and Din's Fire",
+               RR_GANONS_CASTLE_SHADOW_TRIAL_POTS_PLATFORM, RR_GANONS_CASTLE_SHADOW_TRIAL_CHEST_PLATFORM, true, true,
+               "the Hover Boots no longer cross from the pots platform, so the route upstream kept is gone");
+
+    // ---- TH: the double cell's exits (0c9609066, upstream PR 7505) ---------
+    ResetLogic();
+    if (ExitOpen(RR_TH_DOUBLE_CELL, RR_GF_OUTSKIRTS, true) != -1) {
+        GateFail("TH1 Thieves' Hideout double cell: the room still has an exit to the Gerudo Fortress outskirts "
+                 "(upstream PR 7505 removed it; its doors lead above the Training Ground and to the lower vines)");
+    } else {
+        printf("[TEST]   ok: TH1 Thieves' Hideout double cell: no exit to the outskirts\n");
+    }
+    ExpectExit("TH2 Thieves' Hideout double cell to above the Training Ground", RR_TH_DOUBLE_CELL, RR_GF_ABOVE_GTG,
+               true, true, "the double cell's door above the Training Ground is shut");
+    ExpectExit("TH3 Thieves' Hideout double cell to the top of the lower vines", RR_TH_DOUBLE_CELL,
+               RR_GF_TOP_OF_LOWER_VINES, true, true, "the double cell's door to the lower vines is shut");
+
+    // ---- restore -------------------------------------------------------------
+    for (size_t i = 0; i < 6; i++) {
+        if (savedSkipped[i]) {
+            randoCtx->GetTrial(kGt1917Trials[i])->SetAsSkipped();
+        } else {
+            randoCtx->GetTrial(kGt1917Trials[i])->SetAsRequired();
+        }
+    }
+    if (savedGanonMq) {
+        randoCtx->GetDungeon(Rando::GANONS_CASTLE)->SetMQ();
+    } else {
+        randoCtx->GetDungeon(Rando::GANONS_CASTLE)->ClearMQ();
+    }
+    randoCtx->GetOption(RSK_MEDALLION_LOCKED_TRIALS).Set(savedMedallionTrials);
+    ResetLogic();
 }
 
 // ---- SoH 139381a0e (#6336) and 88099e6eb (#6487): the Fire Trial split, FT ---
@@ -6039,6 +6162,8 @@ extern "C" int OoT_LogicGates_RunHeadless(void) {
     RunEcaOverhaulBatch2bLegs(randoCtx);
     // ---- LH, GV, GC: the SoH logic batch (156c2a4a, 28ab1206) ---------------
     RunSohLogicBatchLegs(randoCtx);
+    // ---- GT, SH, TH: #1917's Ship of Harkinian rows (380197938, f44583b7c, 0c9609066) ----
+    RunTowerBarrierAndHideoutLegs(randoCtx);
     // ---- FT: the Fire Trial split by door (139381a0e, 88099e6eb) -------------
     RunFireTrialSplitLegs(randoCtx);
     // ---- EB: eca767dcb overhaul batch 1 (#1647 stage 3) ----------------------
