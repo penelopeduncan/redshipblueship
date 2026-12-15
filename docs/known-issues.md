@@ -48,8 +48,8 @@ Everything below passed the automated gates. None of it has been checked by a pe
   instead of being absorbed. Known limits:
   - A file created by an older build with Ocarina of Time's Tycoon's Wallet on and a starting wallet keeps its old
     pool, so its logic can still count a Tycoon's Wallet that only Majora's Mask holds; play it as before.
-  - An Ocarina of Time wallet found in Termina before this change may already have raised the shared wallet past
-    Ocarina of Time's own top; that stays.
+  - A wallet found in the other game before this change may already have raised the shared wallet past the largest one
+    the file's settings allow (up to 999); that stays.
 - Majora's Mask's Shuffle Child's Wallet (issue #1702). Nobody has played a file with it on; tests cover the gate, the
   start, the rupee limits, the logic, the pool and the loading of files with and without it. Known limits (the first
   three are ruled and kept; the fourth is to be added later):
@@ -82,9 +82,10 @@ Everything below passed the automated gates. None of it has been checked by a pe
   - With exactly one game's Tycoon's Wallet on (Ocarina of Time's Include Tycoon Wallet, or Majora's Mask's own) the
     pair keeps every wallet (7 instead of 3), and each game's logic counts only its own. With both on, the pair keeps 4
     of the 8, shared and counted by both games' logic; under a Plentiful item pool the spares are added, shared too
-    (5 with Ocarina of Time's, 8 with Majora's Mask's or both, issue #1938). With neither on, under a Plentiful item pool the three wallets stay shared and
-    the Plentiful game's spares are added (4 or 6 in all). A spare counts only while the shared wallet has a bigger
-    size left to reach; past the Tycoon's Wallet it gives nothing.
+    (5 with Ocarina of Time's, 8 with Majora's Mask's or both, issue #1938). With neither on, under a Plentiful item
+    pool the three wallets stay shared and the Plentiful game's spares are added (4 or 6 in all). A spare counts only
+    while the shared wallet is below the largest one the file's settings allow. After that a spare of Ocarina of
+    Time's gives a blue rupee (its infinite wallet under Infinite Upgrades), and one of Majora's Mask's gives junk.
   - A build from before this change refuses a file created with the row on.
 - Shorter grass check names (issue #1746). An Ocarina of Time spoiler log written by an older version no longer loads
   (the Plandomizer shows "Invalid Spoiler Log Format"), and a saved hint that names a renamed check loads disabled.
