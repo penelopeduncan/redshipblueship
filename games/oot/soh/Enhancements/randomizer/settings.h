@@ -21,6 +21,10 @@ class Settings {
     void HandleShopsanityPriceUI();
     // [RSBS] SoH 92a1d260d: Link's Pocket Reward Type's shown/enabled state, one rule for both callbacks.
     void HandleLinksPocketRewardUI();
+    // [RSBS] Whether Link's Pocket Reward Type can change a world: RandomizeDungeonRewards (3drando/fill.cpp) reads
+    // it only under End of Dungeons, or with Link's Pocket on Dungeon Reward outside Vanilla. The menu shows the row
+    // and the settings fold folds it only then.
+    static bool LinksPocketRewardActs(uint8_t dungeonRewards, uint8_t linksPocket);
 
     /**
      * @brief Hides or Unhides the UI of Mixed Entrance Pools

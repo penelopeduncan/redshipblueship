@@ -64,11 +64,16 @@ void Settings::HandleLinksPocketRewardUI() {
         return;
     }
     mOptions[RSK_LINKS_POCKET_REWARD].Enable();
-    if (dungeonRewards == RO_DUNGEON_REWARDS_END_OF_DUNGEON || linksPocket == RO_LINKS_POCKET_DUNGEON_REWARD) {
+    if (LinksPocketRewardActs(static_cast<uint8_t>(dungeonRewards), static_cast<uint8_t>(linksPocket))) {
         mOptions[RSK_LINKS_POCKET_REWARD].Unhide();
     } else {
         mOptions[RSK_LINKS_POCKET_REWARD].Hide();
     }
+}
+
+bool Settings::LinksPocketRewardActs(uint8_t dungeonRewards, uint8_t linksPocket) {
+    return dungeonRewards != RO_DUNGEON_REWARDS_VANILLA &&
+           (dungeonRewards == RO_DUNGEON_REWARDS_END_OF_DUNGEON || linksPocket == RO_LINKS_POCKET_DUNGEON_REWARD);
 }
 
 void Settings::HandleShopsanityPriceUI() {

@@ -10887,7 +10887,7 @@ TestResult Test_OoTSwordlessEponaItems(void) {
     }
     return OoT_SwordlessEponaItemsTest_Run(RSBS_SOURCE_DIR) == 0 ? TEST_PASS : TEST_FAIL;
 }
-// #1749 lane w8-names (SoH 92a1d260d, upstream PR 6213): Link's Pocket Reward Type's option, menu state and four
+// #1749 lane w8-names (SoH 92a1d260d, upstream PR 6213): Link's Pocket Reward Type's option, menu state and nine
 // generations, the load aliases of the lane's renames, and the Hell Mode preset. Same bring-up as the row above;
 // body in games/oot/soh/oot_links_pocket_reward_test.cpp.
 extern "C" int OoT_LinksPocketRewardTest_Run(const char* sourceDir);

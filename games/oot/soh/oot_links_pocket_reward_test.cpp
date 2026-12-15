@@ -8,7 +8,9 @@
  *
  *  O  THE OPTION. RSK_LINKS_POCKET_REWARD is appended (288, after RSK_SWORDLESS_EPONA_ITEMS: randoSettings is
  *     saved by index), named and keyed as upstream names it, with upstream's three values, and sits in Shuffle
- *     Items right after Link's Pocket (the group the settings fold reads it from).
+ *     Items right after Link's Pocket (the group the settings fold reads it from). O5: Settings::
+ *     LinksPocketRewardActs, the rule the menu and the settings fold share, holds exactly where
+ *     RandomizeDungeonRewards reads the option.
  *  M  THE MENU STATE. One helper decides it from both callbacks: shown under End of Dungeons, or when Link's
  *     Pocket is Dungeon Reward; hidden otherwise; hidden and disabled under Vanilla. M5 is the case upstream's
  *     Shuffle Dungeon Rewards callback gets wrong (it unhid the row with Link's Pocket on Advancement).
@@ -18,9 +20,12 @@
  *     The current names are the new ones, and no alias shadows a current name.
  *  H  THE HELL MODE PRESET (SoH a57cdc6f7, upstream PR 6570): Progressive Bombchu Bags, the twelve keys upstream
  *     added, no Skip Epona Race, and every key it sets names a real randomizer option.
- *  G  GENERATIONS. Four real generations on one seed: the default Reward Type folds nothing new (G1); Stone and
- *     Medallion under End of Dungeons put a stone or a medallion in Link's Pocket and fold exactly one more
- *     settings line (G2, G3); Stone under Any Dungeon with Link's Pocket on Dungeon Reward puts a stone there (G4).
+ *  G  GENERATIONS. Nine real generations: the default Reward Type folds nothing new (G1); Stone and Medallion
+ *     under End of Dungeons put a stone or a medallion in Link's Pocket on each of three seeds and fold exactly
+ *     one more settings line (G2, G3: with the typed draw gone, the fill would put a random reward there, which
+ *     is a stone about one time in three and a medallion about two in three, so one seed alone could pass by
+ *     chance); Stone under Any Dungeon with Link's Pocket on Dungeon Reward puts a stone there (G4); Stone where
+ *     the draw never reads it (Any Dungeon, Link's Pocket on Advancement) folds nothing (G5).
  *     The dungeon-reward draw runs before the paired general pass is deferred (fill.cpp), so the option reaches a
  *     paired world.
  *
@@ -112,6 +117,20 @@ void LprCheckOption() {
     const auto at = std::find(shuffle.begin(), shuffle.end(), &option);
     LprCheck(at != shuffle.end() && at != shuffle.begin() && *(at - 1) == &settings->GetOption(RSK_LINKS_POCKET), "O4",
              "the option sits in Shuffle Items right after Link's Pocket");
+    // O5: every Shuffle Dungeon Rewards value against every Link's Pocket value. The draw reads the option under
+    // End of Dungeons, and with Link's Pocket on Dungeon Reward outside Vanilla; nowhere else.
+    int rulesOk = 0;
+    int rulesTotal = 0;
+    for (uint8_t rewards = RO_DUNGEON_REWARDS_VANILLA; rewards <= RO_DUNGEON_REWARDS_ANYWHERE; rewards++) {
+        for (uint8_t pocket = RO_LINKS_POCKET_DUNGEON_REWARD; pocket <= RO_LINKS_POCKET_NOTHING; pocket++) {
+            const bool reads = rewards == RO_DUNGEON_REWARDS_END_OF_DUNGEON ||
+                               (rewards != RO_DUNGEON_REWARDS_VANILLA && pocket == RO_LINKS_POCKET_DUNGEON_REWARD);
+            rulesTotal++;
+            rulesOk += Rando::Settings::LinksPocketRewardActs(rewards, pocket) == reads ? 1 : 0;
+        }
+    }
+    LprCheck(rulesTotal == 20 && rulesOk == rulesTotal, "O5",
+             "LinksPocketRewardActs holds exactly under End of Dungeons, or Dungeon Reward outside Vanilla");
 }
 
 // ---- M: the menu state -----------------------------------------------------------------------------------------
@@ -319,6 +338,11 @@ void LprCheckAliases() {
 
 // ---- H: the Hell Mode preset -----------------------------------------------------------------------------------
 
+/** gRandoSettings keys the preset holds that no option reads; oot_preset_world_test.cpp's kInertKeys says why. */
+const char* const kLprInertPresetKeys[] = {
+    "CuccosToReturn", // Ship of Harkinian's own preset key: an Enhancements row here (gEnhancements.CuccosToReturn)
+};
+
 void LprCheckHellMode(const char* sourceDir) {
     const std::string path = std::string(sourceDir == nullptr ? "" : sourceDir) +
                              "/games/oot/assets/custom/presets/Rando Seed Settings - "
@@ -366,6 +390,9 @@ void LprCheckHellMode(const char* sourceDir) {
     for (int k = 0; k < RSK_MAX; k++) {
         cvars.insert(settings->GetOption((RandomizerSettingKey)k).GetCVarName());
     }
+    for (const char* inert : kLprInertPresetKeys) {
+        cvars.insert(std::string(CVAR_RANDOMIZER_SETTING("")) + inert);
+    }
     int unknown = 0;
     for (auto it = rando.begin(); it != rando.end(); ++it) {
         if (cvars.count(std::string(CVAR_RANDOMIZER_SETTING("")) + it.key()) == 0) {
@@ -374,7 +401,7 @@ void LprCheckHellMode(const char* sourceDir) {
             unknown++;
         }
     }
-    LprCheck(unknown == 0, "H5", "every key the preset sets names a randomizer option");
+    LprCheck(unknown == 0, "H5", "every key the preset sets names a randomizer option, or a known inert key");
     LprCheck(doc.value("ConfigVersion", 0) == 11, "H6", "the preset keeps ConfigVersion 11, as every shipped one");
 }
 
@@ -388,9 +415,12 @@ struct LprWorld {
     int foldRuns = 0;
 };
 
-LprWorld LprGenerate(const char* leg) {
+// G2 and G3 run on all three; the other legs on the first.
+const char* const kLprSeedStrings[] = { "LPR1749", "LPR1749B", "LPR1749C" };
+
+LprWorld LprGenerate(const char* leg, const char* seedStr) {
     LprWorld w;
-    w.generated = Rando_HeadlessSeedTest("LPR1749") == 0;
+    w.generated = Rando_HeadlessSeedTest(seedStr) == 0;
     w.foldRuns = OoT_Rando_LastSettingsFold(&w.foldLines, nullptr, 0);
     auto world = Rando::Context::GetInstance();
     if (world != nullptr) {
@@ -398,9 +428,9 @@ LprWorld LprGenerate(const char* leg) {
         w.pocket = il == nullptr ? RG_NONE : il->GetPlacedRandomizerGet();
         w.rewardType = world->GetOption(RSK_LINKS_POCKET_REWARD).Get();
     }
-    printf("[TEST] oot-links-pocket-reward: %s: generated %d, Link's Pocket holds %d, Reward Type %d, fold %u "
-           "line(s) over %d run(s)\n",
-           leg, w.generated ? 1 : 0, (int)w.pocket, (int)w.rewardType, w.foldLines, w.foldRuns);
+    printf("[TEST] oot-links-pocket-reward: %s (seed %s): generated %d, Link's Pocket holds %d, Reward Type %d, "
+           "fold %u line(s) over %d run(s)\n",
+           leg, seedStr, w.generated ? 1 : 0, (int)w.pocket, (int)w.rewardType, w.foldLines, w.foldRuns);
     return w;
 }
 
@@ -415,30 +445,57 @@ void LprCheckGenerations() {
     CVarSetInteger(kLprDungeonRewardsKey, RO_DUNGEON_REWARDS_END_OF_DUNGEON);
     CVarClear(kLprLinksPocketKey);
     CVarClear(kLprRewardTypeKey);
-    const LprWorld g1 = LprGenerate("G1 End of Dungeons, Reward Type cleared");
+    const LprWorld g1 = LprGenerate("G1 End of Dungeons, Reward Type cleared", kLprSeedStrings[0]);
     LprCheck(g1.generated && g1.foldRuns >= 1 && g1.rewardType == RO_LINKS_POCKET_REWARD &&
                  (LprIsStone(g1.pocket) || LprIsMedallion(g1.pocket)),
              "G1", "the default world generates with Reward Type Dungeon Reward and a dungeon reward in Link's Pocket");
 
+    // G2/G3: three seeds each. Without the typed draw (fill.cpp) Link's Pocket gets a random reward from the
+    // fill, which passes G2 on one seed about one time in three and G3 about two in three; all six pass by chance
+    // about one time in ninety. The seeds are fixed, so a run is deterministic either way.
     CVarSetInteger(kLprRewardTypeKey, RO_LINKS_POCKET_STONE);
-    const LprWorld g2 = LprGenerate("G2 End of Dungeons, Stone");
-    LprCheck(g2.generated && g2.rewardType == RO_LINKS_POCKET_STONE && LprIsStone(g2.pocket), "G2",
-             "End of Dungeons with Stone puts a spiritual stone in Link's Pocket");
-    LprCheck(g2.foldLines == g1.foldLines + 1, "G2b",
-             "a non-default Reward Type folds exactly one more settings line; the default folds none");
+    int stones = 0;
+    bool g2Folds = true;
+    for (size_t seed = 0; seed < sizeof(kLprSeedStrings) / sizeof(kLprSeedStrings[0]); seed++) {
+        const LprWorld g2 = LprGenerate("G2 End of Dungeons, Stone", kLprSeedStrings[seed]);
+        stones += g2.generated && g2.rewardType == RO_LINKS_POCKET_STONE && LprIsStone(g2.pocket) ? 1 : 0;
+        if (seed == 0) {
+            g2Folds = g2.foldLines == g1.foldLines + 1;
+        }
+    }
+    LprCheck(stones == 3, "G2",
+             "End of Dungeons with Stone puts a spiritual stone in Link's Pocket on all three seeds");
+    LprCheck(g2Folds, "G2b", "a non-default Reward Type folds exactly one more settings line; the default folds none");
 
     CVarSetInteger(kLprRewardTypeKey, RO_LINKS_POCKET_MEDALLION);
-    const LprWorld g3 = LprGenerate("G3 End of Dungeons, Medallion");
-    LprCheck(g3.generated && g3.rewardType == RO_LINKS_POCKET_MEDALLION && LprIsMedallion(g3.pocket), "G3",
-             "End of Dungeons with Medallion puts a medallion in Link's Pocket");
-    LprCheck(g3.foldLines == g2.foldLines, "G3b", "Medallion folds as many lines as Stone");
+    int medallions = 0;
+    bool g3Folds = true;
+    for (size_t seed = 0; seed < sizeof(kLprSeedStrings) / sizeof(kLprSeedStrings[0]); seed++) {
+        const LprWorld g3 = LprGenerate("G3 End of Dungeons, Medallion", kLprSeedStrings[seed]);
+        medallions += g3.generated && g3.rewardType == RO_LINKS_POCKET_MEDALLION && LprIsMedallion(g3.pocket) ? 1 : 0;
+        if (seed == 0) {
+            g3Folds = g3.foldLines == g1.foldLines + 1;
+        }
+    }
+    LprCheck(medallions == 3, "G3",
+             "End of Dungeons with Medallion puts a medallion in Link's Pocket on all three seeds");
+    LprCheck(g3Folds, "G3b", "Medallion folds as many lines as Stone");
 
     CVarSetInteger(kLprDungeonRewardsKey, RO_DUNGEON_REWARDS_ANY_DUNGEON);
     CVarSetInteger(kLprLinksPocketKey, RO_LINKS_POCKET_DUNGEON_REWARD);
     CVarSetInteger(kLprRewardTypeKey, RO_LINKS_POCKET_STONE);
-    const LprWorld g4 = LprGenerate("G4 Any Dungeon, Link's Pocket Dungeon Reward, Stone");
+    const LprWorld g4 = LprGenerate("G4 Any Dungeon, Link's Pocket Dungeon Reward, Stone", kLprSeedStrings[0]);
     LprCheck(g4.generated && LprIsStone(g4.pocket), "G4",
              "Any Dungeon with Link's Pocket on Dungeon Reward and Stone puts a spiritual stone there");
+    LprCheck(g4.foldLines == g1.foldLines + 1, "G4b", "where the draw reads it, Stone folds one more line");
+
+    // G5: the menu hides the row here but keeps its value; the draw never reads it, so it must not fold (the
+    // world and its settings hash stay those of the same visible settings). With the fold's
+    // LinksPocketRewardActs term gone, G5 folds one line more than G1.
+    CVarSetInteger(kLprLinksPocketKey, RO_LINKS_POCKET_ADVANCEMENT);
+    const LprWorld g5 = LprGenerate("G5 Any Dungeon, Link's Pocket Advancement, Stone", kLprSeedStrings[0]);
+    LprCheck(g5.generated && g5.rewardType == RO_LINKS_POCKET_STONE && g5.foldLines == g1.foldLines, "G5",
+             "a Reward Type the draw never reads folds nothing");
 
     rewards.Restore();
     pocket.Restore();

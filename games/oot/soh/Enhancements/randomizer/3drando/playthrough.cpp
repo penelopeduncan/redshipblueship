@@ -618,9 +618,14 @@ static std::string FoldSettingsString(const std::shared_ptr<Rando::Context>& ctx
                         }
                         // [RSBS] SoH 92a1d260d's Link's Pocket Reward Type at its default (Dungeon Reward) is
                         // the draw that existed before it (RandomizeDungeonRewards), so it folds nothing and a
-                        // world keeps its fingerprint; Stone or Medallion folds.
+                        // world keeps its fingerprint; Stone or Medallion folds. Where the draw never reads it
+                        // (Vanilla, or Link's Pocket not on Dungeon Reward outside End of Dungeons: the menu
+                        // hides it there but keeps its value) it folds nothing either.
                         if (option->GetKey() == RSK_LINKS_POCKET_REWARD &&
-                            ctx->GetOption(RSK_LINKS_POCKET_REWARD).Is(RO_LINKS_POCKET_REWARD)) {
+                            (ctx->GetOption(RSK_LINKS_POCKET_REWARD).Is(RO_LINKS_POCKET_REWARD) ||
+                             !Rando::Settings::LinksPocketRewardActs(
+                                 ctx->GetOption(RSK_SHUFFLE_DUNGEON_REWARDS).Get(),
+                                 ctx->GetOption(RSK_LINKS_POCKET).Get()))) {
                             continue;
                         }
 #endif
