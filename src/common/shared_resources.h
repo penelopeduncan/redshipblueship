@@ -872,6 +872,34 @@ bool Combo_SharedWalletTierImpliesPossession(uint16_t tier);
  *  crosses. False for anything that is not one armed possession slot. */
 bool Combo_SharedPossessionPickupAdmitted(GameId running, uint32_t slot);
 
+/**
+ * #1702 C5, THE FAR COPY THAT OWNS THE PAIR'S CHILD'S WALLET: under the frozen
+ * Shared Child's Wallet rule, a wallet-tier copy from the other game (@p item's
+ * originGame is not @p running) that finds the pair with no wallet
+ * (Combo_SharedPossessionPickupAdmitted on RSBS_XFAMILY_SLOT_CHILD_WALLET) is the
+ * pair's Child's Wallet, not a tier step (OoTMM: the first shared wallet sets
+ * both games' child-wallet flag, item_add.c). Marks the slot owned and returns
+ * true; the caller (each game's credit-at-pickup shim) then gives its own game's
+ * Child's Wallet ONCE and neither steps nor crosses the copy. False, touching
+ * nothing, for any other item or kind, an own-game copy, an owned or
+ * pool-implied or live-held slot, and in every world frozen without the rule
+ * (the slot is unarmed), every released file included. Gives nothing itself.
+ */
+bool Combo_SharedPossessionCreditAtPickup(GameId running, const SharedItem* item, uint8_t kind);
+
+/**
+ * #1702 C5, THE POSSESSION BEFORE THE RUPEES: give @p game its own copy of every
+ * armed possession slot the pair owns (the owned bits, or the pool's wallet tier
+ * implying the wallet) that its live save does not hold, and return how many were
+ * given. Each game's wallet-tier apply calls it before it computes the rupee cap,
+ * so a Child's Wallet owned in the other game opens this game's wallet before the
+ * pool's rupees land (else they land against a 0 cap and show 0 for the visit).
+ * Combo_SharedFamiliesApplyLive later finds the slot held and gives nothing
+ * twice. Returns 0, touching nothing, in every world frozen without the Shared
+ * Child's Wallet rule (no slot is armed), every released file included.
+ */
+int Combo_SharedPossessionApplyLive(GameId game);
+
 /*
  * ---------------------------------------------------------------------------
  * THE SECOND FAMILY WORD (#1169 lane XW10; scoping decision 6)

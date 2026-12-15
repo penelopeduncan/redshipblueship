@@ -10,6 +10,7 @@
 #include "warp_song_items.h"   // src/common — #1561: RSBS_SONG_SPOTS_*
 #include "Rando/StickNutBagGate.h" // #1652 A1: the stick and nut gates
 #include "Rando/WalletChuGate.h"   // #1702 C3: MM_Combo_WalletGated
+#include "foreign_items.h"          // src/common — #1702 C5: Combo_ComboCrossItemRule2
 #include "2s2h/Rando/Foreign.h"    // #1702 C4: Rando::Foreign::IncludeTycoonWalletForWorld
 #endif
 
@@ -722,6 +723,14 @@ RandoItemId Rando::ConvertItem(RandoItemId randoItemId, RandoCheckId randoCheckI
                 assert(false);
                 return RI_JUNK;
             case RI_PROGRESSIVE_WALLET:
+#ifdef RSBS_SINGLE_EXECUTABLE
+                // RedShipBlueShip #1702 C5: under the Shared Child's Wallet rule the first
+                // wallet is the Child's Wallet (OoTMM progressive.c), so no tier step
+                // precedes the possession.
+                if (Combo_ComboCrossItemRule2(RSBS_XITEM2_SHARED_CHILD_WALLET) && MM_Combo_WalletGated()) {
+                    return RI_WALLET_CHILD;
+                }
+#endif
                 if (CUR_UPG_VALUE(UPG_WALLET) == 0) {
                     return RI_WALLET_ADULT;
                 } else if (CUR_UPG_VALUE(UPG_WALLET) == 1) {

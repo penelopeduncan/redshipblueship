@@ -2587,6 +2587,51 @@ Locked by `ForeignModel` (M19, M19b), `ComboMMOptionsPage` (leg 3),
 `MMSharedSongRowCoupled` ((i), (j) LoadOldFileKeepsRules), `SongPoolOverCapacity`
 ((j)), `UnsharedMMSongSongLocations` and `UnsharedMMSongOff`.
 
+### 2026-12-12 -- The Shared Child's Wallet offered (#1702 stage C5)
+
+Stage C2 allocated the rule (`RSBS_XITEM2_SHARED_CHILD_WALLET`, 0x10000) and its
+key, C3 played the split case; C5 offers the rule. It ships off. No layout, bit,
+key, default, generator version or save version changes.
+
+- **The mask.** `RSBS_XITEM2_HIDDEN` 0x10000 -> **0**. A static assert keeps it 0
+  and the rule out of it. A TEST ONLY reveal level,
+  `RSBS_XITEM2_REVEAL_CHILD_WALLET_HIDDEN` (4), reads the mask before this stage,
+  so rows keep covering the row's Offered gate and the refusal an older build
+  gives a file holding the bit. `RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN` now reads
+  0xC000 alone.
+- **The row.** "Shared Child's Wallet" under Randomizer > Cross-Game > Shared
+  Items, after the Shared Mask of Truth (OoTMM's `sharedWallets` follows its
+  masks), the Sun's Song row's shape.
+- **Both games' Shuffle Child's Wallet on** (ruling 2026-11-19). Ocarina of Time's
+  is generated on in `Playthrough_Init` after `FinalizeSettings` and before the
+  settings string, with its starting wallet zeroed there (`FinalizeSettings` zeroes
+  it only under the player's own shuffle). Majora's Mask's is forced by the
+  profile resolver's step 2e, the Sun's Song model. Neither CVar is written. Both
+  menus show the forced row ticked and greyed with the rule's reason (ruling 2.3):
+  Majora's Mask's through the options page's set-by-combo state, Ocarina of Time's
+  through `Option::RsbsSetForcedOn`; the Starting Items wallet is locked with its
+  own reason.
+- **One wallet for the pair.** The possession slot `RSBS_XFAMILY_SLOT_CHILD_WALLET`
+  (C1/C2) is armed by the frozen rule. Majora's Mask's pool carries a third
+  Progressive Wallet in place of its `RI_WALLET_CHILD` (OoTMM's three
+  `SHARED_WALLET`), and its first one converts to the Child's Wallet while the half
+  is gated, so both pools hold three and the trim keeps three for the pair,
+  credited both ways. At a pickup, the other game's wallet that finds the pair with
+  no wallet owns the slot and gives the running game its Child's Wallet with no tier
+  step (`Combo_SharedPossessionCreditAtPickup`, both shims). The shared Wallet row
+  of the item view reads "not held" until the slot is owned or a live game holds its
+  wallet.
+- **Released files are unchanged.** A file created before this stage never holds
+  the bit (Generate, a seed package's validation and a `.redsave` load refused it),
+  and every change is gated on the frozen rule. A file created with the rule on is
+  refused by an older build as a hidden-rule divergence, intact, not quarantined.
+
+Locked by `ComboSettingsFormat` (`HIDDEN == 0`), `SharedSunSariaRule` (5a-5e),
+`ComboBagShuffleFrozen` (leg 9), `ComboSettingsRows` (legs 1e, 1f, 1j),
+`MMSharedSongRowCoupled` ((m)), `MMChildWalletGate` ((j), (k)),
+`SharedTierPickup` ((M)), `ComboItemView`, `SharedQuantityPolicy` (W4) and
+`SharedChildWalletWorld` (rando tier, new).
+
 ### 2026-11-04 -- Ocarina of Time's Gerudo, Skull and Spooky Masks in Majora's Mask and their shared variants (#980)
 
 Epic #975 P5, OoTMM's `gerudoMaskMm`, `skullMaskMm`, `spookyMaskMm` and

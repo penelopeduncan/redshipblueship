@@ -1139,6 +1139,27 @@ bool Combo_SharedPossessionPickupAdmitted(GameId running, uint32_t slot) {
     return unowned && !impliedByPool && !heldLive;
 }
 
+bool Combo_SharedPossessionCreditAtPickup(GameId running, const SharedItem* item, uint8_t kind) {
+    if (item == NULL || kind != (uint8_t)RSBS_SHARED_RES_WALLET_TIER || item->originGame == (uint8_t)running ||
+        !Combo_SharedPossessionPickupAdmitted(running, (uint32_t)RSBS_XFAMILY_SLOT_CHILD_WALLET)) {
+        return false;
+    }
+    gComboCtx.sharedFamilyOwned |= (uint32_t)RSBS_XFAMILY_SLOT_CHILD_WALLET;
+    fprintf(stderr, "[COMBO] shared Child's Wallet: %s's copy (id %u) found in %s owns the pair's wallet (#1702 C5)\n",
+            Game_ToString((GameId)item->originGame), (unsigned)item->id, Game_ToString(running));
+    return true;
+}
+
+int Combo_SharedPossessionApplyLive(GameId game) {
+    const uint32_t armedPossession = Combo_SharedPossessionArmed();
+    if (!IsRealGame(game) || armedPossession == 0u) {
+        return 0; // every world frozen without the rule: nothing is read or written
+    }
+    gComboCtx.sharedFamilyOwned |= PossessionImpliedByPool(armedPossession); // R2, as the family apply does
+    const uint32_t owed = gComboCtx.sharedFamilyOwned & armedPossession & ~FamiliesHeldLive(game, 0, armedPossession);
+    return FamiliesGiveOwed(game, 0, owed);
+}
+
 uint32_t Combo_SharedFamilies2GivenAtLastApply(GameId game) {
     return IsRealGame(game) ? sFamilies2GivenAtLastApply[game] : 0u;
 }

@@ -31,13 +31,26 @@
  *   (f) CAN_AFFORD: price 0 free, any other price needs the wallet;
  *   (i) the pickup step: in a split file where OoT shuffles its own Child's
  *       Wallet an OoT wallet found in Termina crosses;
- *   (j) the source anchors, searched inside the function each names.
+ *   (j) the source anchors, searched inside the function each names (#1702 C5
+ *       adds the shared pool's third Progressive Wallet, the first-wallet convert,
+ *       both pickup shims' possession credit and OoT's forced shuffle);
+ *   (k) #1702 C5: under the Shared Child's Wallet rule MM's first Progressive
+ *       Wallet is its Child's Wallet (OoTMM's progressive.c); once held the next is
+ *       the Adult's; a split file and a released file keep the Adult's first.
  *
  * And the rando row mm-child-wallet-world (MMChildWalletWorld_Run, one paired
  * generation, shared-lens-bag's bring-up): with MM's option on the pair is
  * created, the single-bag fill proves the goal, the own-child-wallets marker is
  * frozen, MM's half is born gated, and MM's one Child's Wallet is placed once,
  * never on an MM check that costs rupees.
+ *
+ * And the rando row shared-child-wallet-world (SharedChildWalletWorld_Run, #1702
+ * C5, the same bring-up): with the Shared Child's Wallet key on and both games'
+ * own options off, OoT's generation turns its Shuffle Child's Wallet on with the
+ * start zeroed (the starting wallet's CVar kept), the creation freezes the rule,
+ * 0x20 and no split marker, arms the possession slot, MM's half freezes its own
+ * option on (step 2e; its CVar unset) and is born gated, the fill proves the goal,
+ * and MM's own Child's Wallet is never placed (a third Progressive Wallet instead).
  *
  * Linkage note: #included into test_runner.cpp at FILE SCOPE (compiled as C++),
  * after test_stick_nut_bag_mm.c; every symbol under test is C-linkage and every
@@ -88,6 +101,10 @@ int MM_CwgTest_OptionFrozen(void);
 int Rando_HeadlessSeedTest(const char* seedStr);
 int MM_Rando_HeadlessPairedHalf(void);
 int OoT_Creation_FinishPairedHalf(int writeSpoiler);
+// #1702 C5: OoT's generated child-wallet options and its starting wallet's CVar
+// (games/oot/soh/oot_settings_fold_test.cpp).
+int OoT_Rando_TestGeneratedChildWalletOptions(int* startingWallet);
+const char* OoT_Rando_TestStartingWalletCVar(void);
 // MM's shims.
 void MM_HarvestSharedResources(void);
 void MM_ApplySharedResources(void);
@@ -479,6 +496,35 @@ TestResult MMChildWalletGate_Run(void) {
                    splitMM ? 1 : 0, mmOnlyOoT ? 1 : 0, releasedOoT ? 1 : 0);
     }
 
+    // ---- (k) #1702 C5: the first wallet under the Shared Child's Wallet rule -------------
+    // Catches: the ConvertItem branch dropped (the rule's first copy reads the Adult's
+    // Wallet: a tier step before the possession), its gate term dropped (the held file's
+    // next copy reads the Child's again), and the branch reading anything but the rule
+    // bit (the split file and the released file read the Child's).
+    {
+        CwgdFreeze(false, kRule);
+        MM_CwgTest_ArmLive(1, 0, 0, 1);
+        const int ruleFirst = MM_CwgTest_Convert(kProgressive);
+        MM_CwgTest_GiveRando(kChild);
+        const int ruleHeld = MM_CwgTest_Held();
+        const int ruleNext = MM_CwgTest_Convert(kProgressive);
+        CwgdFreeze(true, kMarker);
+        MM_CwgTest_ArmLive(1, 1, 0, 1);
+        const int splitFirst = MM_CwgTest_Convert(kProgressive);
+        CwgdFreeze(true, 0u);
+        MM_CwgTest_ArmLive(1, 0, 0, 1);
+        const int releasedFirst = MM_CwgTest_Convert(kProgressive);
+        printf("[TEST] (k) rule: first Progressive Wallet %d (Child's %d), held %d, next %d (Adult's %d); split file "
+               "%d, released file %d\n",
+               ruleFirst, kChild, ruleHeld, ruleNext, kAdult, splitFirst, releasedFirst);
+        CWGD_CHECK(ruleFirst == kChild && ruleHeld == 1 && ruleNext == kAdult,
+                   "(k) under the rule the first wallet is %d (want the Child's %d), held %d, the next %d (want %d)",
+                   ruleFirst, kChild, ruleHeld, ruleNext, kAdult);
+        CWGD_CHECK(splitFirst == kAdult && releasedFirst == kAdult,
+                   "(k) the split file's first wallet %d and the released file's %d must stay the Adult's %d",
+                   splitFirst, releasedFirst, kAdult);
+    }
+
     // ---- (j) The source anchors -----------------------------------------------------------
     // Each call site the ROM-free legs cannot reach, searched inside its own function.
     {
@@ -543,9 +589,53 @@ TestResult MMChildWalletGate_Run(void) {
         CWGD_CHECK(CwgdBefore(CwgdBody(engine, "extern \"C\" int MM_ComboLogic_ApplyShippedProfile(void) {"),
                               "MM_Combo_ApplyChildWalletBirth();", "Rando::GrantStartingItems();"),
                    "the measured profile skips the birth");
-        CWGD_CHECK(CwgdBefore(pools, "Rando::Foreign::ShuffleChildWalletForWorld(saveInfo.randoSaveOptions)",
-                              "itemPool.push_back(RI_WALLET_CHILD);"),
-                   "GeneratePools does not pool MM's Child's Wallet under its predicate");
+        CWGD_CHECK(
+            CwgdBefore(pools, "Rando::Foreign::ShuffleChildWalletForWorld(saveInfo.randoSaveOptions)",
+                       "itemPool.push_back(rsbsSharedChildWallet ? RI_PROGRESSIVE_WALLET : RI_WALLET_CHILD);") &&
+                CwgdBefore(pools,
+                           "const bool rsbsSharedChildWallet = "
+                           "Combo_ComboCrossItemRule2(RSBS_XITEM2_SHARED_CHILD_WALLET);",
+                           "itemPool.push_back(rsbsSharedChildWallet ? RI_PROGRESSIVE_WALLET : RI_WALLET_CHILD);"),
+            "GeneratePools does not pool MM's Child's Wallet under its predicate (a third Progressive Wallet "
+            "under the Shared Child's Wallet rule, #1702 C5)");
+        // #1702 C5: the first-wallet convert, both shims' possession credit, OoT's forced shuffle.
+        const std::string convert = CwgdReadSource("games/mm/2s2h/Rando/ConvertItem.cpp");
+        const std::string ootExports = CwgdReadSource("games/oot/soh/GameExports_SingleExe.cpp");
+        CWGD_CHECK(
+            CwgdBefore(CwgdBetween(convert, "case RI_PROGRESSIVE_WALLET:", "return RI_WALLET_ADULT;"),
+                       "if (Combo_ComboCrossItemRule2(RSBS_XITEM2_SHARED_CHILD_WALLET) && MM_Combo_WalletGated()) {",
+                       "return RI_WALLET_CHILD;"),
+            "ConvertItem does not make the rule's first Progressive Wallet the Child's Wallet");
+        CWGD_CHECK(CwgdBefore(CwgdBody(exports, "extern \"C\" int MM_CreditSharedPickup(const SharedItem* item) {"),
+                              "if (Combo_SharedPossessionCreditAtPickup(GAME_MM, item, kind)) {",
+                              "MM_Combo_GiveChildWallet();"),
+                   "MM_CreditSharedPickup does not give the pair's Child's Wallet at the possession pickup");
+        CWGD_CHECK(CwgdBefore(CwgdBody(ootExports, "extern \"C\" int OoT_CreditSharedPickup(const SharedItem* item) {"),
+                              "if (Combo_SharedPossessionCreditAtPickup(GAME_OOT, item, kind)) {",
+                              "OoT_GiveSharedChildWalletPossession();"),
+                   "OoT_CreditSharedPickup does not give the pair's Child's Wallet at the possession pickup");
+        // OoT's two menus (ruling 2.3): the Shuffle Child's Wallet row registered as forced by the
+        // rule (the display itself is ComboSettingsRows leg 1j), and the starting wallet's lock.
+        const std::string ootSettings = CwgdReadSource("games/oot/soh/Enhancements/randomizer/settings.cpp");
+        const std::string ootStart = CwgdReadSource("games/oot/soh/SohGui/SohMenuStartingItems.cpp");
+        CWGD_CHECK(CwgdBefore(CwgdBody(ootSettings, "void Settings::CreateOptions() {"),
+                              "mOptions[RSK_SHUFFLE_CHILD_WALLET].RsbsSetForcedOn(&Combo_SharedChildWalletForcesRows,",
+                              "RSBS_SHARED_CHILD_WALLET_FORCES_OOT_ROW_REASON);"),
+                   "Settings::CreateOptions does not register OoT's Shuffle Child's Wallet row as forced by the rule");
+        CWGD_CHECK(CwgdBefore(CwgdBody(ootStart, "void DrawStartingItemsMenu(WidgetInfo& info) {"),
+                              "childsWalletShuffled = Combo_OoTStartingWalletLocked(childsWalletShuffled, "
+                              "&childsWalletReason);",
+                              "ImGui::BeginDisabled(childsWalletShuffled);"),
+                   "the Starting Items menu does not lock the wallet under the Shared Child's Wallet rule");
+        const std::string initC5 = CwgdBetween(gen, "int Playthrough_Init(", "int Playthrough_Repeat(");
+        CWGD_CHECK(CwgdBefore(initC5,
+                              "if (Combo_SharedChildWalletForcesRows() && "
+                              "ctx->GetOption(RSK_SHUFFLE_CHILD_WALLET).Is(RO_GENERIC_OFF)) {",
+                              "ctx->GetOption(RSK_STARTING_WALLET).Set(0);") &&
+                       CwgdBefore(initC5, "ctx->GetOption(RSK_STARTING_WALLET).Set(0);",
+                                  "std::string settingsStr = FoldSettingsString(ctx);"),
+                   "Playthrough_Init does not force OoT's Shuffle Child's Wallet on (start zeroed) before the "
+                   "settings string under the Shared Child's Wallet rule");
         const std::string init = CwgdBetween(gen, "int Playthrough_Init(", "int Playthrough_Repeat(");
         CWGD_CHECK(CwgdBefore(init, "Combo_OwnChildWalletsMarkerFor(rsbsItemRules2,",
                               "Combo_FreezeComboSettingsEx2(&comboSettings, &comboItemRules, rsbsFrozenRules2);"),
@@ -621,5 +711,103 @@ TestResult MMChildWalletWorld_Run(void) {
     Combo_SingleBag_Forget();
     ComboContext_Init();
     printf("[TEST] mm-child-wallet-world: %s\n", sCwgdFailures == 0 ? "PASS" : "FAIL");
+    return sCwgdFailures == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+TestResult SharedChildWalletWorld_Run(void) {
+    printf("[TEST] shared-child-wallet-world: with the Shared Child's Wallet rule on, a paired world turns both games' "
+           "Shuffle Child's Wallet on (OoT's start zeroed, its CVars untouched), freezes the rule with no split "
+           "marker, arms the pair's possession slot, is beatable, and pools no MM Child's Wallet (#1702 C5)\n");
+    sCwgdFailures = 0;
+    const char* mmKey = MM_CwgTest_OptionKey();
+    const char* startKey = OoT_Rando_TestStartingWalletCVar();
+    if (mmKey == nullptr || startKey == nullptr || startKey[0] == '\0' || MM_CwgTest_Id(0) < 0) {
+        printf("[TEST] FAIL: shared-child-wallet-world needs the single-exe OoT and MM seams\n");
+        return TEST_FAIL;
+    }
+    const uint16_t kChild = (uint16_t)MM_CwgTest_Id(0);
+    Combo_SingleBag_Forget(); // no earlier creation is rolled back over this one
+    ComboContext_Init();
+    Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_NONE); // the production mask
+    // The rule's key on; MM's own option and OoT's own shuffle OFF (the rule turns
+    // both on); a starting Adult's Wallet the generation must zero, not the CVar.
+    CVarClear(mmKey);
+    CVarSetInteger(startKey, 1);
+    CWGD_CHECK(Combo_ComboSettingSet(COMBO_SETTING_SHARED_CHILD_WALLET, 1) == 1,
+               "the writer refused the Shared Child's Wallet key");
+    const int gen = Rando_HeadlessSeedTest("RSBS1702C5WALLET");
+    CWGD_CHECK(gen == 0, "the paired OoT generation failed under the Shared Child's Wallet rule");
+    int startingWallet = -1;
+    const int ootShuffles = gen == 0 ? OoT_Rando_TestGeneratedChildWalletOptions(&startingWallet) : -1;
+    const int startCVar = CVarGetInteger(startKey, -1);
+    const bool frozen0x20 = Combo_ComboChildWalletShuffled();
+    const bool frozenRule = Combo_ComboCrossItemRule2(RSBS_XITEM2_SHARED_CHILD_WALLET);
+    const bool marker = Combo_ComboOwnChildWallets();
+    const uint32_t armed = Combo_SharedPossessionArmed() & (uint32_t)RSBS_XFAMILY_SLOT_CHILD_WALLET;
+    printf("[TEST] shared-child-wallet-world: OoT generated Shuffle Child's Wallet %d, starting wallet %d, its CVar "
+           "%d; frozen 0x20 %d, rule %d, marker %d, possession armed %08X (expected 1 0 1; 1 1 0 00000200)\n",
+           ootShuffles, startingWallet, startCVar, frozen0x20 ? 1 : 0, frozenRule ? 1 : 0, marker ? 1 : 0,
+           (unsigned)armed);
+    CWGD_CHECK(ootShuffles == 1 && startingWallet == 0,
+               "OoT's generation did not turn its Shuffle Child's Wallet on with the start zeroed (%d, %d)",
+               ootShuffles, startingWallet);
+    CWGD_CHECK(startCVar == 1, "the generation wrote OoT's Start with Wallet Upgrade CVar (%d, want the player's 1)",
+               startCVar);
+    CWGD_CHECK(frozen0x20 && frozenRule && !marker && armed == (uint32_t)RSBS_XFAMILY_SLOT_CHILD_WALLET,
+               "the frozen record is not the rule's: 0x20 %d, rule %d, marker %d, armed %08X", frozen0x20 ? 1 : 0,
+               frozenRule ? 1 : 0, marker ? 1 : 0, (unsigned)armed);
+    const int mmHalf = gen == 0 ? MM_Rando_HeadlessPairedHalf() : -1;
+    CWGD_CHECK(mmHalf == 0, "MM's creation-time half did not produce a rando world");
+    if (gen == 0 && mmHalf == 0) {
+        // MM's live save is the new half's (read before OoT's tail touches the live buffer).
+        const int optionFrozen = MM_CwgTest_OptionFrozen();
+        const int bornGated = MM_Combo_WalletGated();
+        const int mmOptionCVar = CVarGetInteger(mmKey, -1);
+        const ComboSingleBagReport bag = *Combo_SingleBag_LastReport();
+        int childPlaced = 0;
+        int walletCopies = 0;
+        for (GameId host : { GAME_OOT, GAME_MM }) {
+            for (int i = 0; i < Combo_Logic_PlacementCount(host); i++) {
+                ComboLogicPlacement p;
+                if (!Combo_Logic_PlacementAt(host, i, &p)) {
+                    continue;
+                }
+                if (p.item.originGame == (uint8_t)GAME_MM && p.item.id == kChild) {
+                    childPlaced++;
+                }
+                if (Combo_ItemClassSharedKind(p.item) == (uint8_t)RSBS_SHARED_RES_WALLET_TIER) {
+                    walletCopies++;
+                }
+            }
+        }
+        printf("[TEST] shared-child-wallet-world: MM's option frozen %d (its CVar %d), born gated %d, goal proven %d; "
+               "MM's own Child's Wallet placed %d time(s); %d wallet-tier copies placed (expected 1 -1 1 1; 0 3)\n",
+               optionFrozen, mmOptionCVar, bornGated, bag.fill.goalProven ? 1 : 0, childPlaced, walletCopies);
+        CWGD_CHECK(bag.status == RSBS_COMBO_LOGIC_OK && bag.fill.goalProven,
+                   "the single-bag fill did not prove the GOAL under the Shared Child's Wallet rule");
+        CWGD_CHECK(optionFrozen == 1 && bornGated == 1 && mmOptionCVar == -1,
+                   "MM's half froze its option %d (CVar %d) and was born gated %d; want 1 (CVar unset) and 1",
+                   optionFrozen, mmOptionCVar, bornGated);
+        CWGD_CHECK(childPlaced == 0,
+                   "MM's own Child's Wallet was placed %d time(s): under the rule its pool carries a third Progressive "
+                   "Wallet instead",
+                   childPlaced);
+        // The trim under the rule: OoT's three Progressive Wallets (the Child's
+        // Wallet first) against MM's three, equal ceilings, trimmed to ONE family of
+        // 3 and credited both ways (Combo_SharedQuantityTierBudget 3 / 3, default
+        // pools: no Tycoon's Wallet, no Plentiful spare). Catches the family kept
+        // whole (6 placed, as unequal ceilings would leave it) and a wallet copy
+        // dropped from or added to either pool.
+        CWGD_CHECK(walletCopies == 3,
+                   "the pair placed %d wallet-tier copies; under the rule the 3 / 3 family trims to 3", walletCopies);
+        CWGD_CHECK(OoT_Creation_FinishPairedHalf(0) >= 0, "OoT's side of the creation tail did not finish the pair");
+    }
+    Combo_ComboSettingClear(COMBO_SETTING_SHARED_CHILD_WALLET);
+    CVarClear(startKey);
+    CVarClear(mmKey);
+    Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_NONE);
+    Combo_SingleBag_Forget();
+    ComboContext_Init();
+    printf("[TEST] shared-child-wallet-world: %s\n", sCwgdFailures == 0 ? "PASS" : "FAIL");
     return sCwgdFailures == 0 ? TEST_PASS : TEST_FAIL;
 }

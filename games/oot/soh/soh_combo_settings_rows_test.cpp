@@ -114,6 +114,7 @@
 #include "combo_settings_view.h"
 #include "context.h"
 #include "foreign_items.h"
+#include "soh/Enhancements/randomizer/option.h"
 #include "warp_song_items.h" // #1169 XW12: the Song of Soaring (OoT) row's tooltip
 #include "warp_songs_mm.h"   // #1169 XW12: the six MM warp-song rows' tooltips
 
@@ -403,6 +404,8 @@ extern "C" int OoT_ComboSettingsRows_RunHeadless(void) {
         { COMBO_SETTING_SHARED_MASK_BUNNY, WIDGET_CHECKBOX, "" },
         { COMBO_SETTING_SHARED_MASK_KEATON, WIDGET_CHECKBOX, "" },
         { COMBO_SETTING_SHARED_MASK_TRUTH, WIDGET_CHECKBOX, "" },
+        // #1702 C5: the Shared Child's Wallet, the Sun's Song row's shape.
+        { COMBO_SETTING_SHARED_CHILD_WALLET, WIDGET_CHECKBOX, "" },
         // #979: the Blast Mask in OoT and its shared variant, the lens's shape, and
         // the Blast Mask Cooldown, a combobox over the six pinned cooldowns.
         { COMBO_SETTING_BLAST_MASK_OOT, WIDGET_CHECKBOX, "" },
@@ -713,25 +716,28 @@ extern "C" int OoT_ComboSettingsRows_RunHeadless(void) {
             ocarinaRows += retired ? 1 : 0;
             checkboxes += pageRow.first->type == WIDGET_CHECKBOX ? 1 : 0;
         }
-        ROWS_CHECK(checkboxes == 45,
-                   "the Cross-Game Rules page has %d checkbox row(s); the forty-five expected are the Shared Kokiri "
+        ROWS_CHECK(checkboxes == 46,
+                   "the Cross-Game Rules page has %d checkbox row(s); the forty-six expected are the Shared Kokiri "
                    "Sword (#886), the Shared Shields (#1068), the Shared Lens of Truth (#1065), Shared Epona's Song "
                    "and Shared Song of Storms (#1066), the Shared Ocarina Buttons (#1067), the Shared Song of Time "
                    "(#1069), the Shared Sun's Song and Shared Saria's Song (#1587), Shared Fire, Ice and Light "
                    "Arrows (#968), the Shared Bottles (#970), the Shared Goron, "
                    "Zora, Keaton and Truth masks and Bunny Hood (#978), the Shared Swim (#1369), the Blast and "
                    "Stone Masks (OoT) and their shared variants (#979), the Gerudo, Skull and Spooky Masks (MM) "
-                   "and their shared variants (#980), the fourteen Cross-Game Songs rows (#1169), and Shared Bomb "
-                   "Bags and Shared Bombchu (#1702), after #879 retired the Shared Ocarina",
+                   "and their shared variants (#980), the fourteen Cross-Game Songs rows (#1169), Shared Bomb "
+                   "Bags and Shared Bombchu (#1702 C6) and the Shared Child's Wallet (#1702 C5), after #879 retired "
+                   "the Shared Ocarina",
                    checkboxes);
         // #1169 XW12/XW13/XW14: DRAWN, after each row's PreFunc: all fourteen
         // Cross-Game Songs rows are offered (Combo_ComboItemRule2Offered: the Song of
         // Soaring (OoT) since XW12, the six MM ones since XW13, the seven shared
         // songs since XW14), and the Shared Sun's Song and Shared Saria's Song since
-        // #1587 stage C, so all 45 are drawn on the production mask, at the MM level
-        // and with every rule revealed. At the TEST ONLY level that hides the two
-        // again (the mask before #1587 stage C) 43 are drawn. Catches any row hidden
-        // again, and the two rows' Offered gate removed (45 at the hiding level).
+        // #1587 stage C, and the Shared Child's Wallet since #1702 C5, so all 46 are
+        // drawn on the production mask, at the MM level and with every rule revealed.
+        // At the TEST ONLY level that hides the Sun's and Saria's rules again (the
+        // two songs of the mask before #1587 stage C) 44 are drawn; at the one that
+        // hides only the wallet (the mask before C5) 45. Catches any row
+        // hidden again, and the rows' Offered gates removed (46 at a hiding level).
         auto drawnCheckboxes = [&]() {
             int drawn = 0;
             for (PageRow& pageRow : rows) {
@@ -752,19 +758,23 @@ extern "C" int OoT_ComboSettingsRows_RunHeadless(void) {
         const int drawnRevealed = drawnCheckboxes();
         Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN);
         const int drawnSunSariaHidden = drawnCheckboxes();
+        Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_CHILD_WALLET_HIDDEN);
+        const int drawnChildWalletHidden = drawnCheckboxes();
         Combo_ComboItemRules2RevealForTest(0);
         // #1702 C6: Shared Bomb Bags and Shared Bombchu are always drawn (Shared Bombchu greyed, never hidden,
         // while it is not offered), so each count is two higher.
-        ROWS_CHECK(drawn == 45 && drawnMM == 45 && drawnRevealed == 45 && drawnSunSariaHidden == 43,
+        ROWS_CHECK(drawn == 46 && drawnMM == 46 && drawnRevealed == 46 && drawnSunSariaHidden == 44 &&
+                       drawnChildWalletHidden == 45,
                    "%d checkbox row(s) are drawn (%d at the MM reveal level, %d with every rule revealed, %d with the "
-                   "Sun's and Saria's rules hidden); expected 45 at the first three (every Cross-Game Songs row "
-                   "offered since XW14, the Shared Sun's and Saria's Song since #1587 stage C) and 43 at the last",
-                   drawn, drawnMM, drawnRevealed, drawnSunSariaHidden);
+                   "Sun's and Saria's rules hidden, %d with the Child's Wallet's hidden); expected 46 at the first "
+                   "three (every Cross-Game Songs row offered since XW14, the Shared Sun's and Saria's Song since "
+                   "#1587 stage C, the Shared Child's Wallet since #1702 C5), 44 and 45",
+                   drawn, drawnMM, drawnRevealed, drawnSunSariaHidden, drawnChildWalletHidden);
         printf("[TEST] leg 1e: %d \"Shared Ocarina\" row(s) and %d checkbox(es) on the page, %d drawn (%d at the MM "
-               "reveal level, %d revealed, %d with the Sun's and Saria's rules hidden), expected 0, 45, 45, 45, 45 "
-               "and 43 (#879, #886, #1068, #1065, #1066, #1067, #1069, #1587, #968, #970, #978, #1369, #979, #980, "
-               "#1169)\n",
-               ocarinaRows, checkboxes, drawn, drawnMM, drawnRevealed, drawnSunSariaHidden);
+               "reveal level, %d revealed, %d with the Sun's and Saria's rules hidden, %d with the Child's Wallet's "
+               "hidden), expected 0, 46, 46, 46, 46, 44 and 45 (#879, #886, #1068, #1065, #1066, #1067, #1069, #1587, "
+               "#968, #970, #978, #1369, #979, #980, #1169, #1702)\n",
+               ocarinaRows, checkboxes, drawn, drawnMM, drawnRevealed, drawnSunSariaHidden, drawnChildWalletHidden);
     }
 
     // ---- Leg 1f: OoTMM's sections, in OoTMM's order (#1101, option C) -------
@@ -796,6 +806,9 @@ extern "C" int OoT_ComboSettingsRows_RunHeadless(void) {
             "Shared Bunny Hood",
             "Shared Keaton Mask",
             "Shared Mask of Truth",
+            // #1702 C5: OoTMM's sharedWallets (data.ts:3360), after sharedMaskTruth (3160)
+            // and before sharedChildSwords (3473).
+            "Shared Child's Wallet",
             "Shared Kokiri Sword",
             "Shared Shields",
             "Shared Ocarina Buttons",
@@ -842,19 +855,25 @@ extern "C" int OoT_ComboSettingsRows_RunHeadless(void) {
         };
         // The first rank of OoTMM's Cross-Game Masks section (#979); every rank
         // before it is a Shared Items rule. The first rank of Cross-Game Songs
-        // (#1169 XW12) ends the masks: derived from the table, so a mask rule added
-        // before it cannot shift the boundary (31 today, after the ten mask rows).
-        // #1702 C6's two Shared Items rows move the masks' first rank from 19 to 21.
-        const int kFirstCrossGameMaskRank = 21;
+        // (#1169 XW12) ends the masks. Both are derived from the table, so a rule
+        // added to an earlier section cannot shift a boundary (#1702 C5: a fixed
+        // mask rank left the Shared Swim one rank short of its section).
         const int ranks = (int)(sizeof(kOotmmSharedOrder) / sizeof(kOotmmSharedOrder[0]));
+        int firstCrossGameMaskRank = ranks;
         int firstCrossGameSongRank = ranks;
         for (int r = 0; r < ranks; r++) {
+            if (firstCrossGameMaskRank == ranks && std::string(kOotmmSharedOrder[r]) == "Blast Mask (OoT)") {
+                firstCrossGameMaskRank = r;
+            }
             if (std::string(kOotmmSharedOrder[r]) == "Song of Soaring (OoT)") {
                 firstCrossGameSongRank = r;
                 break;
             }
         }
-        ROWS_CHECK(firstCrossGameSongRank > kFirstCrossGameMaskRank && firstCrossGameSongRank < ranks,
+        ROWS_CHECK(firstCrossGameMaskRank > 0 && firstCrossGameMaskRank < ranks,
+                   "the Blast Mask (OoT) is rank %d of OoTMM's order: it must follow the Shared Items rules",
+                   firstCrossGameMaskRank);
+        ROWS_CHECK(firstCrossGameSongRank > firstCrossGameMaskRank && firstCrossGameSongRank < ranks,
                    "the Song of Soaring (OoT) is rank %d of OoTMM's order: it must follow the masks",
                    firstCrossGameSongRank);
         const std::string marker = std::string(Combo_ComboSettingSharedMarker()) + " ";
@@ -890,9 +909,9 @@ extern "C" int OoT_ComboSettingsRows_RunHeadless(void) {
             } else if (row.type == WIDGET_CHECKBOX) {
                 sharedRows++;
                 const int rank = rankOf(row.name);
-                const char* const wantSection = rank >= firstCrossGameSongRank    ? "Cross-Game Songs"
-                                                : rank >= kFirstCrossGameMaskRank ? "Cross-Game Masks"
-                                                                                  : "Shared Items";
+                const char* const wantSection = rank >= firstCrossGameSongRank   ? "Cross-Game Songs"
+                                                : rank >= firstCrossGameMaskRank ? "Cross-Game Masks"
+                                                                                 : "Shared Items";
                 ROWS_CHECK(section == wantSection, "the rule '%s' sits under '%s', expected \"%s\"", row.name.c_str(),
                            section.c_str(), wantSection);
                 ROWS_CHECK(rank >= 0, "the rule '%s' has no place in OoTMM's order; add it to this leg's table",
@@ -1241,6 +1260,142 @@ extern "C" int OoT_ComboSettingsRows_RunHeadless(void) {
             printf("[TEST] leg 1i: Shared Bomb Bags and Shared Bombchu ship off, write their keys, Shared Bombchu is "
                    "offered only with Shared Bomb Bags or OoT's Bombchu Bag, and frozen rows show the split bits "
                    "inverted (#1702 C6)\n");
+        }
+    }
+
+    // ---- Leg 1j: the Shared Child's Wallet (#1702 C5) ---------------------------
+    // The row exists under Shared Items with a PreFunc and a Callback, ships OFF,
+    // carries its pinned tooltip, is hidden at the TEST ONLY level that hides its rule
+    // (the mask before C5), writes its key, and frozen shows the file's second word.
+    // With the key on, OoT's Shuffle Child's Wallet row (an Option built the way
+    // settings.cpp builds it, the registration pinned by MMChildWalletGate's anchors)
+    // is drawn ticked and greyed with the rule's reason, and the Starting Items wallet
+    // is locked with its own; key off, both are the player's again. No CVar is
+    // written. Catches: the row dropped or left hidden, a default on, the Callback
+    // writing another key, the forced display not applied (or not undone), and the
+    // starting-wallet lock reading anything but the rule.
+    {
+        WidgetInfo* walletRow = settingRow[COMBO_SETTING_SHARED_CHILD_WALLET];
+        const bool haveRow = walletRow != nullptr && walletRow->type == WIDGET_CHECKBOX &&
+                             walletRow->preFunc != nullptr && walletRow->callback != nullptr;
+        ROWS_CHECK(haveRow, "no Shared Child's Wallet checkbox with a PreFunc and a Callback");
+        if (haveRow) {
+            static const char* const kChildWalletTip =
+                "Makes the Child's Wallet one item across both games: the first wallet you find in either game "
+                "opens both games' wallets, and both games' Shuffle Child's Wallet options are turned on. Wallet "
+                "upgrades are already shared.";
+            std::string section;
+            for (PageRow& pageRow : rows) {
+                if (pageRow.first->type == WIDGET_SEPARATOR_TEXT) {
+                    section = pageRow.first->name;
+                } else if (pageRow.first == walletRow) {
+                    break;
+                }
+            }
+            ROWS_CHECK(section == "Shared Items", "the Shared Child's Wallet row sits under '%s'", section.c_str());
+
+            ComboContext_Init();
+            Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_NONE);
+            Combo_ComboSettingClear(COMBO_SETTING_SHARED_CHILD_WALLET);
+            RunPreFunc(*walletRow);
+            const std::string tip = walletRow->options->tooltip != nullptr ? walletRow->options->tooltip : "";
+            ROWS_CHECK(!walletRow->isHidden && !walletRow->options->disabled && StagedBool(*walletRow) == 0,
+                       "before creation the Shared Child's Wallet row is hidden %d, disabled %d, staged %d (expected "
+                       "drawn, live, off)",
+                       walletRow->isHidden ? 1 : 0, walletRow->options->disabled ? 1 : 0, StagedBool(*walletRow));
+            ROWS_CHECK(tip == kChildWalletTip, "the Shared Child's Wallet row reads '%s'", tip.c_str());
+            Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_CHILD_WALLET_HIDDEN);
+            RunPreFunc(*walletRow);
+            ROWS_CHECK(walletRow->isHidden, "the Shared Child's Wallet row is drawn at the level that hides its rule");
+            Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_NONE);
+
+            // The forced displays, the key off then on then off.
+            Rando::Option cwOption = Rando::Option::Bool(RSK_SHUFFLE_CHILD_WALLET, "Shuffle Child's Wallet");
+            cwOption.RsbsSetForcedOn(&Combo_SharedChildWalletForcesRows,
+                                     RSBS_SHARED_CHILD_WALLET_FORCES_OOT_ROW_REASON);
+            bool cwPlayerValue = false;
+            WidgetInfo cwInfo;
+            cwInfo.type = WIDGET_CVAR_CHECKBOX;
+            cwInfo.options = std::make_shared<UIWidgets::CheckboxOptions>();
+            cwInfo.valuePointer = &cwPlayerValue;
+            const char* startReason = nullptr;
+            const bool offForced = cwOption.RsbsApplyForcedDisplay(cwInfo);
+            const bool offType = cwInfo.type == WIDGET_CVAR_CHECKBOX && !cwInfo.options->disabled;
+            const bool offStart = Combo_OoTStartingWalletLocked(false, &startReason);
+            const bool offStartReason = startReason != nullptr && startReason[0] == '\0';
+
+            int32_t stored = -1;
+            *std::get<bool*>(walletRow->valuePointer) = true;
+            walletRow->callback(*walletRow);
+            ROWS_CHECK(Combo_ComboSettingReadStore(COMBO_SETTING_SHARED_CHILD_WALLET, &stored) && stored == 1,
+                       "ticking Shared Child's Wallet stored %d, expected 1", (int)stored);
+            RunPreFunc(*walletRow);
+            const int onStaged = StagedBool(*walletRow);
+            const bool onForced = cwOption.RsbsApplyForcedDisplay(cwInfo);
+            const bool onShown =
+                cwInfo.type == WIDGET_CHECKBOX && std::holds_alternative<bool*>(cwInfo.valuePointer) &&
+                *std::get<bool*>(cwInfo.valuePointer) && cwInfo.options->disabled &&
+                cwInfo.options->disabledTooltip != nullptr &&
+                std::strcmp(cwInfo.options->disabledTooltip, RSBS_SHARED_CHILD_WALLET_FORCES_OOT_ROW_REASON) == 0;
+            const bool onStart = Combo_OoTStartingWalletLocked(false, &startReason);
+            const bool onStartReason = std::strcmp(startReason, RSBS_SHARED_CHILD_WALLET_LOCKS_START_REASON) == 0;
+            const bool ownStart = Combo_OoTStartingWalletLocked(true, &startReason);
+            const bool ownStartReason = std::strcmp(startReason, "Disabled because Shuffle Child's Wallet is on.") == 0;
+            Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_CHILD_WALLET_HIDDEN);
+            cwInfo.options->disabled = false;
+            const bool hiddenForced = cwOption.RsbsApplyForcedDisplay(cwInfo);
+            const bool hiddenStart = Combo_OoTStartingWalletLocked(false, &startReason);
+            Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_NONE);
+
+            stored = -1;
+            *std::get<bool*>(walletRow->valuePointer) = false;
+            walletRow->callback(*walletRow);
+            ROWS_CHECK(Combo_ComboSettingReadStore(COMBO_SETTING_SHARED_CHILD_WALLET, &stored) && stored == 0,
+                       "unticking Shared Child's Wallet stored %d, expected 0", (int)stored);
+            cwInfo.options->disabled = false;
+            const bool backForced = cwOption.RsbsApplyForcedDisplay(cwInfo);
+            const bool backType = cwInfo.type == WIDGET_CVAR_CHECKBOX;
+            const bool backStart = Combo_OoTStartingWalletLocked(false, &startReason);
+            Combo_ComboSettingClear(COMBO_SETTING_SHARED_CHILD_WALLET);
+            printf("[TEST] leg 1j: key off forced %d (type kept %d), start locked %d; key on staged %d, forced %d "
+                   "(ticked, greyed, reason %d), start locked %d (reason %d), own shuffle locked %d (SoH's reason %d); "
+                   "rule hidden forced %d, start locked %d; key back off forced %d (type back %d), start locked %d "
+                   "(expected 0 1 0; 1 1 1 1 1 1 1; 0 0; 0 1 0)\n",
+                   offForced ? 1 : 0, offType ? 1 : 0, offStart ? 1 : 0, onStaged, onForced ? 1 : 0, onShown ? 1 : 0,
+                   onStart ? 1 : 0, onStartReason ? 1 : 0, ownStart ? 1 : 0, ownStartReason ? 1 : 0,
+                   hiddenForced ? 1 : 0, hiddenStart ? 1 : 0, backForced ? 1 : 0, backType ? 1 : 0, backStart ? 1 : 0);
+            ROWS_CHECK(!offForced && offType && !offStart && offStartReason,
+                       "with the Shared Child's Wallet key off OoT's Shuffle Child's Wallet row or its starting wallet "
+                       "is forced");
+            ROWS_CHECK(onStaged == 1 && onForced && onShown,
+                       "with the Shared Child's Wallet key on OoT's Shuffle Child's Wallet row is not drawn ticked and "
+                       "greyed with the rule's reason");
+            ROWS_CHECK(onStart && onStartReason && ownStart && ownStartReason,
+                       "the Starting Items wallet is not locked with the rule's reason under the key, or lost SoH's "
+                       "own reason under OoT's own shuffle");
+            ROWS_CHECK(!hiddenForced && !hiddenStart,
+                       "a Shared Child's Wallet rule that is not offered still forces OoT's rows");
+            ROWS_CHECK(!backForced && backType && !backStart,
+                       "turning the Shared Child's Wallet key back off leaves OoT's rows forced");
+
+            // Frozen: the file's second word, read-only.
+            for (int ruleOn = 0; ruleOn < 2; ruleOn++) {
+                ComboContext_Init();
+                gComboCtx.sourceIsRando = true;
+                gComboCtx.sharedRandoSeed = 0xC0FFEEC5u;
+                gComboCtx.sharedRandoSettingsHash = 0x5EED00C5u;
+                gComboCtx.mmProfileDigest = 0x4D4D00C5u;
+                ComboSettingsRecord rec;
+                Combo_ComboSettingsDefaults(&rec);
+                Combo_FreezeComboSettingsEx2(&rec, nullptr,
+                                             ruleOn != 0 ? (uint32_t)RSBS_XITEM2_SHARED_CHILD_WALLET : 0u);
+                RunPreFunc(*walletRow);
+                ROWS_CHECK(!walletRow->isHidden && StagedBool(*walletRow) == ruleOn,
+                           "frozen with the rule %d, the Shared Child's Wallet row is hidden %d and staged %d", ruleOn,
+                           walletRow->isHidden ? 1 : 0, StagedBool(*walletRow));
+                ExpectDecided(*walletRow, "the frozen Shared Child's Wallet row");
+            }
+            ComboContext_Init();
         }
     }
 
@@ -1827,7 +1982,7 @@ extern "C" int OoT_ComboSettingsRows_RunHeadless(void) {
         ROWS_CHECK(Combo_ComboSettingSet(COMBO_SETTING_SHARED_SONG_SUN, 1) == 1 &&
                        Combo_ComboSettingSet(COMBO_SETTING_SHARED_SONG_SARIAS, 1) == 1,
                    "the writer refused the Shared Sun's Song or Shared Saria's Song value leg 9 needs");
-        // #1702 C2: the Shared Child's Wallet key (no row until #1702 C5): the Reset
+        // #1702 C2: the Shared Child's Wallet key (a row since #1702 C5): the Reset
         // button clears it too.
         ROWS_CHECK(Combo_ComboSettingSet(COMBO_SETTING_SHARED_CHILD_WALLET, 1) == 1,
                    "the writer refused the Shared Child's Wallet value leg 9 needs");

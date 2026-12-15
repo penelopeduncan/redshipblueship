@@ -149,6 +149,7 @@ static bool comboRuleSharedMaskZora;       // #978: the item rules' RSBS_XITEM_S
 static bool comboRuleSharedMaskBunny;      // #978: the item rules' RSBS_XITEM_SHARED_BUNNY bit
 static bool comboRuleSharedMaskKeaton;     // #978: the item rules' RSBS_XITEM_SHARED_KEATON bit
 static bool comboRuleSharedMaskTruth;      // #978: the item rules' RSBS_XITEM_SHARED_TRUTH bit
+static bool comboRuleSharedChildWallet;    // #1702 C5: the second word's RSBS_XITEM2_SHARED_CHILD_WALLET bit
 static bool comboRuleBlastMaskOoT;         // #979: the item rules' RSBS_XITEM_BLAST_MASK_OOT bit
 static bool comboRuleSharedMaskBlast;      // #979: the item rules' RSBS_XITEM_SHARED_BLAST bit
 static int32_t comboRuleBlastMaskCooldown; // #979: the item rules' cooldown byte (RSBS_BLAST_COOLDOWN_*)
@@ -1133,6 +1134,34 @@ void AddComboRulesWidgets(SohMenu& menu, WidgetPath& path) {
         .Options(CheckboxOptions().Tooltip(
             "Makes the Mask of Truth one item across both games: finding it in either game gives it to you in the "
             "other. Only one Mask of Truth is shuffled, and both games' logic counts it."));
+
+    // Shared Child's Wallet (#1702 C5; operator ruling 2026-11-19: its own row, like
+    // Shared Sun's Song). OoTMM's nearest setting is sharedWallets (data.ts:3360),
+    // which it lists after sharedMaskTruth and sharedPowderKeg and before
+    // sharedHealth and sharedChildSwords; this page has no Powder Keg or Health row,
+    // so it sits after the Mask of Truth and before the Kokiri Sword. The Sun's
+    // Song row's shape: a bit of the SECOND rules word, drawn only while this build
+    // offers its rule. On, it turns both games' Shuffle Child's Wallet on
+    // (playthrough.cpp, Foreign.cpp's step 2e), and those rows show it.
+    menu.AddWidget(path, ComboRuleRowName(COMBO_SETTING_SHARED_CHILD_WALLET), WIDGET_CHECKBOX)
+        .ValuePointer(&comboRuleSharedChildWallet)
+        .PreFunc([](WidgetInfo& info) {
+            info.isHidden = !Combo_ComboItemRule2Offered(RSBS_XITEM2_SHARED_CHILD_WALLET);
+            if (info.isHidden) {
+                return;
+            }
+            const bool decided = Combo_ComboSettingsFrozen();
+            comboRuleSharedChildWallet = decided ? Combo_ComboCrossItemRule2(RSBS_XITEM2_SHARED_CHILD_WALLET)
+                                                 : Combo_ComboSettingResolved(COMBO_SETTING_SHARED_CHILD_WALLET) != 0;
+            ComboRuleApplyDecided(info, decided);
+        })
+        .Callback([](WidgetInfo& info) {
+            Combo_ComboSettingSet(COMBO_SETTING_SHARED_CHILD_WALLET, comboRuleSharedChildWallet ? 1 : 0);
+        })
+        .Options(CheckboxOptions().Tooltip(
+            "Makes the Child's Wallet one item across both games: the first wallet you find in either game opens "
+            "both games' wallets, and both games' Shuffle Child's Wallet options are turned on. Wallet upgrades are "
+            "already shared."));
 
     // The Shared Kokiri Sword (#886; operator ruling 2026-10-09 on #879: an
     // option, default off): OoTMM's sharedSwords, which it lists after the

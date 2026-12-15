@@ -7304,6 +7304,9 @@ static void OoT_ApplySharedKind(uint8_t kind) {
             if (IS_RANDO && !Combo_ComboOwnChildWallets() && Combo_SharedWalletTierImpliesPossession(walletTier)) {
                 Flags_SetRandomizerInf(RAND_INF_HAS_WALLET);
             }
+            // #1702 C5: a Child's Wallet the pair owns (found in Termina at tier 0)
+            // is OoT's before the rupee cap below is read. No-op without the rule.
+            Combo_SharedPossessionApplyLive(GAME_OOT);
 
             // --- Rupees (consumable), clamped to the wallet capacity just applied.
             uint16_t rupees = gSaveContext.rupees < 0 ? 0u : (uint16_t)gSaveContext.rupees;
@@ -7634,6 +7637,31 @@ static void OoT_FillWalletAfterStep(s32 tierBefore) {
 }
 
 /**
+ * THE PAIR'S CHILD'S WALLET, GIVEN IN HYRULE (#1702 C5;
+ * Combo_SharedPossessionCreditAtPickup): Majora's Mask's wallet copy that finds the
+ * pair with no wallet under the Shared Child's Wallet rule is OoT's Child's Wallet,
+ * as OoT's own RG_CHILD_WALLET give is (randomizer.cpp): the flag, then the pool's
+ * rupees land under the opened cap (harvest, apply), then the fill follows the
+ * pair's Fill Wallets rule, set AFTER the apply (which zeroes the accumulator), the
+ * twin of MM_Combo_GiveChildWallet. OoT_FillWalletAfterStep cannot serve: it fills
+ * only on a tier rise.
+ */
+static void OoT_GiveSharedChildWalletPossession(void) {
+    Flags_SetRandomizerInf(RAND_INF_HAS_WALLET);
+    OoT_HarvestSharedKind(RSBS_SHARED_RES_WALLET_TIER);
+    OoT_ApplySharedKind(RSBS_SHARED_RES_WALLET_TIER);
+    if (!Combo_SharedWalletFillRule()) {
+        return;
+    }
+    const s32 fill = (s32)CUR_CAPACITY(UPG_WALLET) - (s32)gSaveContext.rupees;
+    if (fill > 0) {
+        gSaveContext.rupeeAccumulator = (s16)fill;
+        fprintf(stderr, "[OoT] shared Child's Wallet: fill-wallets rule on, %d rupees to the cap of %d (#1702 C5)\n",
+                (int)fill, (int)CUR_CAPACITY(UPG_WALLET));
+    }
+}
+
+/**
  * FILL AT THE BAG STEP (#1652 A3; Combo_SharedBagFillsAfterStep), the twin of
  * MM_FillBagAfterStep: the step that opens the pair's one stick (nut) bag fills
  * OoT's sticks (nuts) to the new capacity, as OoT's own bag give does
@@ -7722,6 +7750,12 @@ extern "C" int OoT_CreditSharedPickup(const SharedItem* item) {
     }
     if (item == nullptr || !Combo_SharedPickupCreditOf(*item, &kind, &units) || !OoT_SaveIsLiveFile()) {
         return 0;
+    }
+    // #1702 C5: under the Shared Child's Wallet rule MM's wallet copy that finds the
+    // pair with no wallet is the pair's Child's Wallet: given once, no tier step.
+    if (Combo_SharedPossessionCreditAtPickup(GAME_OOT, item, kind)) {
+        OoT_GiveSharedChildWalletPossession();
+        return 1;
     }
     if (Combo_SharedResourceStepsAtPickup(kind)) {
         return OoT_StepSharedTierAtPickup(item, kind, units);

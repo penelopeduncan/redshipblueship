@@ -6969,6 +6969,9 @@ static void MM_ApplySharedKind(uint8_t kind) {
             if (Combo_ApplySharedResource(GAME_MM, RSBS_SHARED_RES_WALLET_TIER, MM_MAX_WALLET_TIER, &walletTier)) {
                 MM_Inventory_ChangeUpgrade(UPG_WALLET, (u32)walletTier);
             }
+            // #1702 C5: a Child's Wallet the pair owns is MM's before
+            // MM_Combo_RupeeCapacity is read below. No-op without the rule.
+            Combo_SharedPossessionApplyLive(GAME_MM);
 
             // --- Rupees (consumable), clamped to the wallet capacity just applied.
             // #1702 C3: against 0 while MM holds no wallet (MM_Combo_RupeeCapacity),
@@ -7437,6 +7440,12 @@ extern "C" int MM_CreditSharedPickup(const SharedItem* item) {
     }
     if (item == nullptr || !Combo_SharedPickupCreditOf(*item, &kind, &units) || !MM_SaveIsLiveFile()) {
         return 0;
+    }
+    // #1702 C5: under the Shared Child's Wallet rule OoT's wallet copy that finds the
+    // pair with no wallet is the pair's Child's Wallet: given once, no tier step.
+    if (Combo_SharedPossessionCreditAtPickup(GAME_MM, item, kind)) {
+        MM_Combo_GiveChildWallet();
+        return 1;
     }
     if (Combo_SharedResourceStepsAtPickup(kind)) {
         return MM_StepSharedTierAtPickup(item, kind, units);

@@ -709,6 +709,20 @@ TestResult Test_SharedQuantityPolicy(void) {
         SQP_ASSERT(w1, "W1 (#1702 C3): a split file where OoT shuffles its own Child's Wallet keeps every wallet copy");
         SQP_ASSERT(w2, "W2 (#1702 C3): an MM-only split file trims the wallet tier 2 / 2 as before");
         SQP_ASSERT(w3, "W3 (#1702 C3): a released 0x20 file (no marker) keeps today's wallet-tier trim");
+        // #1702 C5: under the Shared Child's Wallet rule both pools carry three
+        // Progressive Wallets (MM's third replaces its RI_WALLET_CHILD; the first
+        // copy found is the pair's Child's Wallet), so the family is 3 / 3: trimmed
+        // to 3 and credited. OoT's Tycoon's Wallet makes the ceilings unequal and
+        // keeps every copy; Plentiful copies are surplus and raise no ceiling.
+        // Catches the rule word read as the split marker (KEEP_ALL at 3 / 3).
+        SqpFreezeRules2((uint32_t)RSBS_XITEM2_SHARED_CHILD_WALLET);
+        const bool w4 = Combo_SharedQuantityPolicyOf(kWallet, &p) && p.policy == RSBS_SHARED_QTY_TRIM_TO_SHARED_MAX &&
+                        p.budget == RSBS_SHARED_QTY_BUDGET_TIER && Combo_SharedQuantityTierBudget(&p, 3, 3) == 3 &&
+                        Combo_SharedQuantityTierBudget(&p, 4, 3) == -1;
+        printf("[TEST] W4 (#1702 C5) wallet tier under the Shared Child's Wallet rule: 3 / 3 trimmed to 3, 4 / 3 kept "
+               "whole %d (expected 1)\n",
+               w4 ? 1 : 0);
+        SQP_ASSERT(w4, "W4 (#1702 C5): under the Shared Child's Wallet rule the 3 / 3 wallet family trims to 3");
         SqpFreeze(false);
     }
 

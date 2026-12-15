@@ -885,6 +885,13 @@ void Settings::CreateOptions() {
             mOptions[RSK_STARTING_WALLET].Enable();
         }
     });
+#ifdef RSBS_SINGLE_EXECUTABLE
+    // #1702 C5 (ruling 2.3 of #1785): the Shared Child's Wallet rule turns this on
+    // (3drando/playthrough.cpp generates it on), so the row shows ticked and greyed
+    // with the reason while the rule's key is on. Its CVar is never written.
+    mOptions[RSK_SHUFFLE_CHILD_WALLET].RsbsSetForcedOn(&Combo_SharedChildWalletForcesRows,
+                                                       RSBS_SHARED_CHILD_WALLET_FORCES_OOT_ROW_REASON);
+#endif
     OPT_BOOL(RSK_INCLUDE_TYCOON_WALLET, "Include Tycoon Wallet", CVAR_RANDOMIZER_SETTING("IncludeTycoonWallet"), mOptionDescriptions[RSK_INCLUDE_TYCOON_WALLET]);
 #ifdef RSBS_SINGLE_EXECUTABLE
     // #1425: on by default, OoTMM's shuffleOcarinasOot (see Shuffle Master Sword above).

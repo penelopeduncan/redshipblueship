@@ -1058,6 +1058,63 @@ static int CivSharedLegs(void) {
         CIV_ASSERT(CivFindSharedRow("Rupees", &row) && row.count == 99); // the scan itself reads this world
         CIV_ASSERT(!ocarinaShown);
     }
+
+    // #1702 C5: under the frozen Shared Child's Wallet rule the pair has a "no
+    // wallet yet" state, its possession slot. Unowned at tier 0 the Wallet row is
+    // not held; OoT's own Child's Wallet found this visit (its flag set live, not
+    // yet harvested) holds it through the live member probe; the owned bit holds
+    // it; and a world frozen without the rule (every released file) keeps the
+    // row held at tier 0. Catches ComboItemViewSharedRowHeld's possession clause
+    // dropped (the first answer reads held), reading the owned bit alone (the
+    // second reads not held), and the clause applied with the rule off (the last
+    // reads not held).
+    {
+        const GameId civPriorGame = Context_GetCurrentGame();
+        OoT_SharedWalletTest_SnapshotLive();
+        ComboSettingsRecord rec;
+        Combo_ComboSettingsDefaults(&rec);
+        bool civRuleHeld[3] = { true, false, false };
+        bool civRuleOffHeld = false;
+        bool civWalletShown[2] = { false, false };
+        for (int rule = 1; rule >= 0; rule--) {
+            ComboContext_Init();
+            Combo_ResetSharedResourceWatermarks();
+            gComboCtx.sourceIsRando = true;
+            gComboCtx.sharedRandoSeed = 0x1702C5A1u;
+            gComboCtx.sharedRandoSettingsHash = 0x1702C5A2u;
+            gComboCtx.mmProfileDigest = 0x1702C5A3u;
+            Combo_FreezeComboSettingsEx2(&rec, NULL, rule != 0 ? (uint32_t)RSBS_XITEM2_SHARED_CHILD_WALLET : 0u);
+            Context_SetCurrentGame(GAME_OOT);
+            OoT_SharedWalletTest_ArmLive(0, 0, 0);
+            // A pool with nothing in it has no Shared group at all
+            // (Combo_ItemSharedCount: "nothing shared yet"), and a tier-0 wallet
+            // harvest creates no slot (zero means unset), so the pool gets its
+            // rupees: the group, and the Wallet row at tier 0, are then drawn.
+            Combo_HarvestSharedResource(GAME_OOT, RSBS_SHARED_RES_RUPEES, 99);
+            civWalletShown[rule] = CivFindSharedRow("Wallet", &row) && row.count == 0;
+            if (rule == 0) {
+                civRuleOffHeld = CivFindSharedRow("Wallet", &row) && row.have && row.count == 0;
+                continue;
+            }
+            civRuleHeld[0] = CivFindSharedRow("Wallet", &row) && row.have;
+            OoT_SharedWalletTest_ArmLive(0, 0, 1); // OoT's own Child's Wallet, not yet harvested
+            civRuleHeld[1] = CivFindSharedRow("Wallet", &row) && row.have && row.count == 0;
+            OoT_SharedWalletTest_ArmLive(0, 0, 0);
+            gComboCtx.sharedFamilyOwned |= (uint32_t)RSBS_XFAMILY_SLOT_CHILD_WALLET;
+            civRuleHeld[2] = CivFindSharedRow("Wallet", &row) && row.have;
+        }
+        OoT_SharedWalletTest_RestoreLive();
+        Context_SetCurrentGame(civPriorGame);
+        ComboContext_Init();
+        Combo_ResetSharedResourceWatermarks();
+        printf("[TEST] combo-item-view: #1702 C5 shared Wallet row shown at tier 0: rule on %d, rule off %d "
+               "(expected 1 1); held: rule on unowned %d, OoT's own wallet live %d, owned %d; rule off at tier 0 %d "
+               "(expected 0 1 1 1)\n",
+               civWalletShown[1] ? 1 : 0, civWalletShown[0] ? 1 : 0, civRuleHeld[0] ? 1 : 0, civRuleHeld[1] ? 1 : 0,
+               civRuleHeld[2] ? 1 : 0, civRuleOffHeld ? 1 : 0);
+        CIV_ASSERT(civWalletShown[0] && civWalletShown[1]);
+        CIV_ASSERT(!civRuleHeld[0] && civRuleHeld[1] && civRuleHeld[2] && civRuleOffHeld);
+    }
     return TEST_PASS;
 }
 

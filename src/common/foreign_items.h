@@ -1007,8 +1007,9 @@ bool Combo_ComboItemRulesClear(const ComboItemRulesRecord* rec);
 // :1830-1831). Requires no second-word bit. Not a second-word FAMILY: its
 // transport is the first word's possession slot RSBS_XFAMILY_SLOT_CHILD_WALLET,
 // which this rule alone arms (Combo_SharedPossessionArmed). Inside
-// RSBS_XITEM2_HIDDEN until stage C5 draws its row and plays it; stage C3 is the
-// first to read it in a consumer (MM_Combo_ChildWalletShuffled).
+// RSBS_XITEM2_HIDDEN until stage C5, which draws its row and plays it (offered
+// since C5); stage C3 is the first to read it in a consumer
+// (MM_Combo_ChildWalletShuffled).
 #define RSBS_XITEM2_SHARED_CHILD_WALLET 0x00010000u // ours: "sharedChildWallet"
 // #1702 C6 (operator rulings 2026-11-19 and 2026-12-01): OoTMM's sharedBombBags and
 // sharedBombchu (data.ts:3000, :3605), stored INVERTED as SPLIT rules, so the
@@ -1060,9 +1061,9 @@ bool Combo_ComboItemRulesClear(const ComboItemRulesRecord* rec);
 /** The six Majora's Mask extensions (songMinuetMm .. songPreludeMm). */
 #define RSBS_XITEM2_MM_WARP_SONG_EXTENSIONS 0x0000007Eu
 /** The allocated bits no world of this build may hold yet (operator ruling
- *  2026-11-04, decision 7, above): #1702 C2's Shared Child's Wallet rule (until
- *  stage C5). The own-child-wallets marker left it at stage C3, its first writer
- *  and reader. XW12 exposed the Song of Soaring (OoT), XW13 the six Majora's Mask
+ *  2026-11-04, decision 7, above): none since #1702 C5, which offers the Shared
+ *  Child's Wallet rule (C2 allocated it hidden). The own-child-wallets marker left
+ *  it at stage C3, its first writer and reader. XW12 exposed the Song of Soaring (OoT), XW13 the six Majora's Mask
  *  extensions once IntMMWarpSongMinuet played the Minuet in Majora's Mask and
  *  arrived in Ocarina of Time as a child, XW14 the seven shared warp songs once
  *  IntMMWarpSongMinuetShared played a Minuet learnt only in Ocarina of Time in
@@ -1070,7 +1071,7 @@ bool Combo_ComboItemRulesClear(const ComboItemRulesRecord* rec);
  *  Song and the Shared Saria's Song once IntMMSharedSunSaria played both in
  *  Majora's Mask. A rule allocated later and not yet playable goes here until its
  *  own proof is written. */
-#define RSBS_XITEM2_HIDDEN RSBS_XITEM2_SHARED_CHILD_WALLET
+#define RSBS_XITEM2_HIDDEN 0u
 /** The second-word bits that are SHARED-PAIR FAMILIES (#1169 XW10): the bit is
  *  both the rule and the family's bit in gComboCtx.sharedFamilyOwned2. PINNED,
  *  APPEND-ONLY: a family bit is .redsave format. Never an extension bit. Every
@@ -1109,12 +1110,12 @@ RSBS_CTX_STATIC_ASSERT(RSBS_XITEM2_FAMILY_MASK == 0x0000FF80u &&
 RSBS_CTX_STATIC_ASSERT(RSBS_XITEM2_SHARED_CHILD_WALLET == 0x00010000u && RSBS_XITEM2_OWN_CHILD_WALLETS == 0x00080000u &&
                            RSBS_XITEM2_DERIVED == 0x00080000u && (RSBS_XITEM2_DERIVED & ~RSBS_XITEM2_ALL_V1) == 0u &&
                            (RSBS_XITEM2_DERIVED & RSBS_XITEM2_HIDDEN) == 0u &&
-                           (RSBS_XITEM2_SHARED_CHILD_WALLET & RSBS_XITEM2_HIDDEN) == RSBS_XITEM2_SHARED_CHILD_WALLET &&
+                           (RSBS_XITEM2_SHARED_CHILD_WALLET & RSBS_XITEM2_HIDDEN) == 0u &&
                            ((RSBS_XITEM2_DERIVED | RSBS_XITEM2_SHARED_CHILD_WALLET) & RSBS_XITEM2_FAMILY_MASK) == 0u &&
-                           RSBS_XITEM2_HIDDEN == 0x00010000u,
-                       "#1702 C2/C3: the Shared Child's Wallet rule (0x10000) and the derived own-child-wallets marker "
-                       "(0x80000) are .redsave and seed-package format and allocated, never a second-word family; the "
-                       "rule is hidden until C5, the marker is written and read since C3");
+                           RSBS_XITEM2_HIDDEN == 0u,
+                       "#1702 C2/C3/C5: the Shared Child's Wallet rule (0x10000) and the derived own-child-wallets "
+                       "marker (0x80000) are .redsave and seed-package format and allocated, never a second-word "
+                       "family; the rule is offered since C5, the marker is written and read since C3");
 RSBS_CTX_STATIC_ASSERT(RSBS_XITEM2_SPLIT_BOMB_BAGS == 0x00020000u && RSBS_XITEM2_SPLIT_BOMBCHU == 0x00040000u &&
                            (RSBS_XITEM2_SPLIT_RULES &
                             (RSBS_XITEM2_HIDDEN | RSBS_XITEM2_DERIVED | RSBS_XITEM2_FAMILY_MASK)) == 0u &&
@@ -1275,34 +1276,67 @@ bool Combo_ComboItemRule2Offered(uint32_t bit);
 
 /** The test reveal's levels (Combo_ComboItemRules2RevealForTest). */
 #define RSBS_XITEM2_REVEAL_NONE 0 // the production mask
-// The hidden mask reads empty (beyond production, only the Shared Child's Wallet
-// is revealed; the Sun's and Saria's rules are offered in production since #1587
-// stage C).
+// The hidden mask reads empty. Since #1702 C5 the production mask is empty too,
+// so this level reads the production mask.
 #define RSBS_XITEM2_REVEAL_ALL 1
 // Since XW13 the six MM extensions are offered in production, so this level
 // reads exactly the production mask: an alias of RSBS_XITEM2_REVEAL_NONE, kept
 // so a row that names it still compiles and means what it meant. It takes the
 // six MM extensions out of RSBS_XITEM2_HIDDEN, none of which is in it, so since
-// #1587 stage C it reads HIDDEN & ~0x7E = 0x00010000 (since #1702 C3), the
+// #1587 stage C it reads HIDDEN & ~0x7E, which is 0 since #1702 C5: the
 // production mask.
 #define RSBS_XITEM2_REVEAL_MM_SONGS 2 // reads the production mask
-// TEST ONLY: the mask before #1587 stage C (production | 0xC000), so a row keeps
-// covering the two Offered gates the Sun's and Saria's rules pass in production
-// (the Shared Items rows' isHidden, Combo_SharedSongForcesMMRowIn).
+// TEST ONLY: the Sun's and Saria's rules hidden again (production | 0xC000; since
+// #1702 C5 that is 0xC000), so a row keeps covering the two Offered gates the
+// Sun's and Saria's rules pass in production (the Shared Items rows' isHidden,
+// Combo_SharedSongForcesMMRowIn).
 #define RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN 3
+// TEST ONLY: the mask before #1702 C5 (production | 0x00010000): the Shared
+// Child's Wallet hidden again, so a row keeps covering the Offered gates it passes
+// in production (its Shared Items row's isHidden,
+// Combo_SharedChildWalletForcesRowsIn) and can stand in for a C3 build, which
+// refuses a file holding the rule.
+#define RSBS_XITEM2_REVEAL_CHILD_WALLET_HIDDEN 4
 
 /**
  * TEST ONLY: with @p on RSBS_XITEM2_REVEAL_ALL (any nonzero value but
- * RSBS_XITEM2_REVEAL_MM_SONGS and RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN) the hidden
- * mask reads empty, so a row can drive a world with a hidden rule on (the Shared
- * Child's Wallet until #1702 C5) through the real freeze, .redsave load and
- * restore. With RSBS_XITEM2_REVEAL_MM_SONGS only the six Majora's Mask extensions
+ * RSBS_XITEM2_REVEAL_MM_SONGS, RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN and
+ * RSBS_XITEM2_REVEAL_CHILD_WALLET_HIDDEN) the hidden mask reads empty, so a row
+ * can drive a world with a hidden rule on through the real freeze, .redsave load
+ * and restore (since #1702 C5 no rule is hidden, so this reads the production
+ * mask). With RSBS_XITEM2_REVEAL_MM_SONGS only the six Majora's Mask extensions
  * leave the mask, which since XW13 is the production mask itself. With
- * RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN the mask is the one before #1587 stage C:
- * the Shared Sun's Song and Shared Saria's Song are hidden again.
- * RSBS_XITEM2_REVEAL_NONE (0) is the production mask. Production never calls it.
+ * RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN the Shared Sun's Song and Shared Saria's
+ * Song are hidden again (the mask before #1587 stage C, less the Shared Child's
+ * Wallet). With RSBS_XITEM2_REVEAL_CHILD_WALLET_HIDDEN the Shared Child's Wallet
+ * is hidden again (the mask before #1702 C5). RSBS_XITEM2_REVEAL_NONE (0) is the
+ * production mask. Production never calls it.
  */
 void Combo_ComboItemRules2RevealForTest(int on);
+
+/**
+ * #1702 C5: does the Shared Child's Wallet rule in @p word force both games'
+ * Shuffle Child's Wallet on? True iff @p word holds RSBS_XITEM2_SHARED_CHILD_WALLET
+ * and this build offers the rule (Combo_ComboItemRule2Offered), the shape of
+ * Combo_SharedSongForcesMMRowIn. Pure: Majora's Mask's paired resolution passes
+ * the word it resolves (the keys, or the file's at a load classify).
+ */
+bool Combo_SharedChildWalletForcesRowsIn(uint32_t word);
+
+/** #1702 C5: Combo_SharedChildWalletForcesRowsIn over the keys' word
+ *  (Combo_ResolveComboItemRules2): what OoT's generation, OoT's Shuffle Child's
+ *  Wallet row and Starting Items tile, and MM's options page read. */
+bool Combo_SharedChildWalletForcesRows(void);
+
+/**
+ * #1702 C5: is Ocarina of Time's Starting Items wallet tile locked, and why? It is
+ * while OoT's own Shuffle Child's Wallet (@p ootShufflesChildWallet, its CVar) is
+ * on, as SoH greys it, and also while the Shared Child's Wallet rule turns that
+ * shuffle on (Combo_SharedChildWalletForcesRows), whose generation zeroes the
+ * start. @p reason (may be NULL) gets the tooltip, "" when unlocked. Reads no CVar
+ * of OoT's itself and writes none.
+ */
+bool Combo_OoTStartingWalletLocked(bool ootShufflesChildWallet, const char** reason);
 
 /** Which item-rule FIELDS differ between a frozen second word and a live one:
  *  RSBS_COMBO_DIVERGE_CROSS_ITEM_FLAGS when they differ (the one bitset bit both

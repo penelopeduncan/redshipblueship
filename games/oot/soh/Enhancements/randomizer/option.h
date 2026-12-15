@@ -304,6 +304,17 @@ class Option {
     // PreFunc hands them to the menu, for the ROM-free locks that drive a callback.
     bool IsDisabled() const;
     const std::string& GetDisabledText() const;
+    // RedShipBlueShip (#1702 C5, ruling 2.3 of #1785): a rule outside this option
+    // that forces it on. While @p forcedOn answers true the checkbox row is drawn
+    // ticked and greyed with @p text, whatever its CVar holds; neither the CVar nor
+    // `disabled` is ever written (the gate-contamination rule), so the player's own
+    // value comes back when the rule is turned off.
+    void RsbsSetForcedOn(bool (*forcedOn)(void), std::string text);
+    // Applies that forced display to @p info, as AddWidget's PreFunc does every
+    // frame after its own fields: true while forced (the row drawn as a plain
+    // checkbox over a true bool, disabled, with the reason), false otherwise (the
+    // row's own widget type back). Public for the ROM-free locks.
+    bool RsbsApplyForcedDisplay(WidgetInfo& info);
 #endif
     bool IsCategory(OptionCategory category) const;
 
@@ -350,6 +361,11 @@ class Option {
     struct WidgetInfo widgetInfo;
     WidgetFunc callback;
     std::map<int32_t, const char*> optionsMap = {};
+#ifdef RSBS_SINGLE_EXECUTABLE
+    bool (*rsbsForcedOn)(void) = nullptr; // #1702 C5: RsbsSetForcedOn
+    std::string rsbsForcedText;
+    bool rsbsForcedShown = true; // what a forced row's checkbox points at
+#endif
 };
 
 class LocationOption : public Option {

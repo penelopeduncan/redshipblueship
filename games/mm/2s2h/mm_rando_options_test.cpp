@@ -1741,6 +1741,14 @@ extern "C" int MM_PairedProfile_RunHeadless(void) {
 //      Wallet key at 1 over a file made before C4 (row 0): matched through
 //      ProfileEra::PreMMTycoonWallet, restored to 0 from its half; a C4 world made with
 //      the key on never matches with it off. RED if the era leaves kOlderProfileEras.
+//  (m) #1702 C5: the Shared Child's Wallet key on, MM's own Shuffle Child's Wallet key
+//      unset: on the production mask the row resolves 1 (step 2e), the digest moves,
+//      MM_Rando_ResolveOwnChildWalletShuffle answers 1 and MM's key stays unset; at
+//      the pre-C5 test level (RSBS_XITEM2_REVEAL_CHILD_WALLET_HIDDEN) the row is 0 and
+//      the digest the default one; with the key off again, the load's classify at the
+//      file's word matches the rule-on half. RED if step 2e is removed (row 0), forces
+//      without the Offered clause (row 1 at the pre-C5 level), or the classify drops
+//      the file's word.
 namespace {
 
 struct SsrcSong {
@@ -2347,6 +2355,56 @@ int SsrcRunLegs() {
                         "(l) a C4 world made with MM's Tycoon's Wallet on (%08X, row %u) matched with the key off: "
                         "arrival %d, probe %d (want a moved digest, row 1, 0 and UNRESTORABLE)",
                         (unsigned)made, (unsigned)madeRow, madeArrival, madeProbe);
+        }
+    }
+
+    // ---- (m) #1702 C5: the Shared Child's Wallet forces MM's own row (step 2e) ----
+    {
+        const char* const cwKey = Rando::StaticData::Options[RO_SHUFFLE_CHILD_WALLET].cvar;
+        const char* const ruleKey = RSBS_CVAR_COMBO_RANDO_SHARED_CHILD_WALLET;
+        SsrcSetKeys(false, false);
+        CVarClear(cwKey);
+        CVarSetInteger(ruleKey, 1);
+        Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_NONE);
+        SsrcCarrier();
+        memset(&gSaveContext, 0, sizeof(gSaveContext));
+        gSaveContext.save.shipSaveInfo.saveType = SAVETYPE_RANDO;
+        const uint32_t forced = SsrcResolve(&sun, &saria);
+        const uint32_t forcedRow = RANDO_SAVE_OPTIONS[RO_SHUFFLE_CHILD_WALLET];
+        const int ownShuffle = MM_Rando_ResolveOwnChildWalletShuffle(/*fromSave=*/0);
+        const bool keyUnset = !Combo_CVarIsExplicitInt(cwKey);
+        Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_CHILD_WALLET_HIDDEN);
+        SsrcCarrier();
+        memset(&gSaveContext, 0, sizeof(gSaveContext));
+        gSaveContext.save.shipSaveInfo.saveType = SAVETYPE_RANDO;
+        const uint32_t hiddenDigest2e = SsrcResolve(&sun, &saria);
+        const uint32_t hiddenRow = RANDO_SAVE_OPTIONS[RO_SHUFFLE_CHILD_WALLET];
+        Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_ALL);
+        CVarClear(ruleKey);
+        SsrcCarrier();
+        const int atFileWord = MM_Rando_ClassifyProfileForLoadAtFileRules(
+            nullptr, 0, forced, -1, -1, -1, -1, (int64_t)RSBS_XITEM2_SHARED_CHILD_WALLET);
+        printf("[TEST] mm-shared-song-row-coupled (m) Shared Child's Wallet on: row %u, digest %08X (default %08X), "
+               "own shuffle %d, MM key unset %d; pre-C5 level row %u digest %08X; classify at the file's word %d\n",
+               (unsigned)forcedRow, (unsigned)forced, (unsigned)defaultDigest, ownShuffle, keyUnset ? 1 : 0,
+               (unsigned)hiddenRow, (unsigned)hiddenDigest2e, atFileWord);
+        if (forcedRow != (uint32_t)RO_GENERIC_YES || forced == defaultDigest || ownShuffle != 1 || !keyUnset) {
+            return Fail(338,
+                        "(m) the Shared Child's Wallet on: MM's row %u, digest %08X (default %08X), own shuffle %d, "
+                        "MM key unset %d (want 1, moved, 1, 1): step 2e of ResolveProfileValues does not force it",
+                        (unsigned)forcedRow, (unsigned)forced, (unsigned)defaultDigest, ownShuffle, keyUnset ? 1 : 0);
+        }
+        if (hiddenRow != 0 || hiddenDigest2e != defaultDigest) {
+            return Fail(339,
+                        "(m) at the pre-C5 level the rule forced MM's row %u (digest %08X, default %08X): step 2e "
+                        "forces a rule that is not offered",
+                        (unsigned)hiddenRow, (unsigned)hiddenDigest2e, (unsigned)defaultDigest);
+        }
+        if (atFileWord != RSBS_MM_PROFILE_LOAD_MATCHES) {
+            return Fail(340,
+                        "(m) a rule-on half classified %d at its file's word with the keys off (want MATCHES): the "
+                        "load does not pass the file's word to step 2e",
+                        atFileWord);
         }
     }
     return 0;

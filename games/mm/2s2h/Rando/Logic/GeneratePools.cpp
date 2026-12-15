@@ -403,8 +403,15 @@ void GeneratePools(RandoSaveInfo& saveInfo, std::vector<RandoCheckId>& checkPool
     // RedShipBlueShip #1702 C3: Majora's Mask's own Child's Wallet under its own
     // Shuffle Child's Wallet (never under Vanilla logic). Off by default, so a world
     // without it builds the pool it always did.
+    // #1702 C5: under the Shared Child's Wallet rule the extra copy is a third
+    // Progressive Wallet instead, whose first copy ConvertItem makes the Child's
+    // Wallet (OoTMM's three SHARED_WALLET), so both games name the wallet kind by one
+    // id and the trim keeps three for the pair, credited both ways (four when both
+    // games' Tycoon's Wallets are on; every copy, uncredited, when only one game's
+    // is: unequal ceilings, or Combo_KeepWalletTierFor when only Majora's Mask's is).
     if (Rando::Foreign::ShuffleChildWalletForWorld(saveInfo.randoSaveOptions)) {
-        itemPool.push_back(RI_WALLET_CHILD);
+        const bool rsbsSharedChildWallet = Combo_ComboCrossItemRule2(RSBS_XITEM2_SHARED_CHILD_WALLET);
+        itemPool.push_back(rsbsSharedChildWallet ? RI_PROGRESSIVE_WALLET : RI_WALLET_CHILD);
     }
     // RedShipBlueShip #1702 C4: 2Ship's Tycoon's Wallet (upstream 6eda20817): one more
     // Progressive Wallet, whose third step ConvertItem resolves to RI_WALLET_TYCOON

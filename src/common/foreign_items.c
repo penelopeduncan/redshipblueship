@@ -661,18 +661,19 @@ uint8_t Combo_ComboFlagsUnallocated(uint8_t comboFlags) {
 
 // TEST ONLY (Combo_ComboItemRules2RevealForTest): RSBS_XITEM2_REVEAL_ALL empties
 // the hidden mask and RSBS_XITEM2_REVEAL_MM_SONGS takes the six MM extensions out
-// of it. The mask holds no MM extension (since #1702 C3 only the Shared Child's
-// Wallet rule), so RSBS_XITEM2_REVEAL_MM_SONGS reads the production mask.
-// RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN reads the mask before #1587 stage C (the
-// Shared Sun's Song and Shared Saria's Song hidden again). Never set in
-// production.
+// of it. The mask is empty since #1702 C5, so both read the production mask.
+// RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN hides the Shared Sun's Song and Shared
+// Saria's Song again, and RSBS_XITEM2_REVEAL_CHILD_WALLET_HIDDEN the Shared Child's
+// Wallet (the mask before #1702 C5). Never set in production.
 static int sComboItemRules2RevealLevel = RSBS_XITEM2_REVEAL_NONE;
 
 void Combo_ComboItemRules2RevealForTest(int on) {
-    sComboItemRules2RevealLevel = on == RSBS_XITEM2_REVEAL_MM_SONGS           ? RSBS_XITEM2_REVEAL_MM_SONGS
-                                  : on == RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN ? RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN
-                                  : on != 0                                   ? RSBS_XITEM2_REVEAL_ALL
-                                                                              : RSBS_XITEM2_REVEAL_NONE;
+    if (on == RSBS_XITEM2_REVEAL_MM_SONGS || on == RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN ||
+        on == RSBS_XITEM2_REVEAL_CHILD_WALLET_HIDDEN) {
+        sComboItemRules2RevealLevel = on;
+        return;
+    }
+    sComboItemRules2RevealLevel = on != 0 ? RSBS_XITEM2_REVEAL_ALL : RSBS_XITEM2_REVEAL_NONE;
 }
 
 static uint32_t Combo_ComboItemRules2HiddenMask(void) {
@@ -682,6 +683,9 @@ static uint32_t Combo_ComboItemRules2HiddenMask(void) {
     if (sComboItemRules2RevealLevel == RSBS_XITEM2_REVEAL_SUN_SARIA_HIDDEN) {
         return (uint32_t)RSBS_XITEM2_HIDDEN | (uint32_t)RSBS_XITEM2_SHARED_SONG_SUN |
                (uint32_t)RSBS_XITEM2_SHARED_SONG_SARIAS;
+    }
+    if (sComboItemRules2RevealLevel == RSBS_XITEM2_REVEAL_CHILD_WALLET_HIDDEN) {
+        return (uint32_t)RSBS_XITEM2_HIDDEN | (uint32_t)RSBS_XITEM2_SHARED_CHILD_WALLET;
     }
     if (sComboItemRules2RevealLevel == RSBS_XITEM2_REVEAL_MM_SONGS) {
         return (uint32_t)RSBS_XITEM2_HIDDEN & ~(uint32_t)RSBS_XITEM2_MM_WARP_SONG_EXTENSIONS;
@@ -701,6 +705,31 @@ bool Combo_ComboItemRule2Offered(uint32_t bit) {
         return false;
     }
     return (bit & Combo_ComboItemRules2HiddenMask()) == 0u;
+}
+
+bool Combo_SharedChildWalletForcesRowsIn(uint32_t word) {
+    // #1702 C5: the rule forces both games' Shuffle Child's Wallet on, only while
+    // it is offered (so a later re-hide moves nothing), as
+    // Combo_SharedSongForcesMMRowIn does for the Sun's and Saria's Songs.
+    return (word & (uint32_t)RSBS_XITEM2_SHARED_CHILD_WALLET) != 0u &&
+           Combo_ComboItemRule2Offered((uint32_t)RSBS_XITEM2_SHARED_CHILD_WALLET);
+}
+
+bool Combo_SharedChildWalletForcesRows(void) {
+    return Combo_SharedChildWalletForcesRowsIn(Combo_ResolveComboItemRules2());
+}
+
+bool Combo_OoTStartingWalletLocked(bool ootShufflesChildWallet, const char** reason) {
+    const char* why = "";
+    if (ootShufflesChildWallet) {
+        why = "Disabled because Shuffle Child's Wallet is on."; // SoH's own tooltip
+    } else if (Combo_SharedChildWalletForcesRows()) {
+        why = RSBS_SHARED_CHILD_WALLET_LOCKS_START_REASON;
+    }
+    if (reason != NULL) {
+        *reason = why;
+    }
+    return why[0] != '\0';
 }
 
 uint32_t Combo_ComboItemRules2Refused(uint32_t word, char* names, size_t len) {

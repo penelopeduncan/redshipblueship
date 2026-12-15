@@ -50,11 +50,12 @@
  *       through a real .redsave it loads, keeps 0x20 | 0x40 and the owned
  *       possession bits 0x600, and MM's apply gives no flag.
  *   (9) THE RULE: the Shared Child's Wallet key (appended id, label, default 0,
- *       exactly 0 or 1, bit 0x10000), hidden (not offered, refused by name;
- *       offered under the test reveal), resolved alone, folded into the
- *       fingerprint, arming the wallet slot and the MM predicates when frozen, a
- *       stray key put back, a .redsave refused hidden and restored revealed, and
- *       from source Generate's refusal before the freeze.
+ *       exactly 0 or 1, bit 0x10000), offered since #1702 C5 (not refused; hidden
+ *       and refused by name only at the pre-C5 test level), resolved alone,
+ *       folded into the fingerprint, arming the wallet slot and the MM predicates
+ *       when frozen, a stray key put back, a .redsave that loads with its rule on
+ *       the production mask and is refused at the pre-C5 level (what a C3 build
+ *       does), and from source Generate's refusal gate before the freeze.
  *   (10) THE DERIVED MARKER and THE RESERVED BAG BIT: 0x80000 is keyed by
  *       nothing, never resolved, never offered (even revealed), refused by name,
  *       and a .redsave holding it is refused even revealed; a .redsave with
@@ -686,7 +687,7 @@ TestResult ComboBagShuffleFrozen_Run(void) {
             MM_SharedSwordTest_ArmLive();
         }
 
-        // ---- (9) #1702 C2, THE SHARED CHILD'S WALLET RULE: a key and a hidden bit ---
+        // ---- (9) #1702 C2, THE SHARED CHILD'S WALLET RULE: a key, offered since C5 ---
         {
             const ComboSettingId id = COMBO_SETTING_SHARED_CHILD_WALLET;
             const std::string wantKey = std::string(RSBS::kComboIdentityKeyPrefix) + "SharedChildWallet";
@@ -705,13 +706,21 @@ TestResult ComboBagShuffleFrozen_Run(void) {
             CBS_CHECK(Combo_ComboItemRule2BitFor(id) == kCbsRule && RSBS_XITEM2_SHARED_CHILD_WALLET == kCbsRule &&
                           (Combo_ComboItemRule2KeyedBits() & kCbsRule) == kCbsRule,
                       "(9) the key authors %08X, not 00010000", (unsigned)Combo_ComboItemRule2BitFor(id));
-            // HIDDEN. Catches the rule offered (a row drawn, Generate taking it)
-            // before stage C5, and a refusal that does not name it.
+            // OFFERED since #1702 C5. Catches the rule hidden again (no row drawn,
+            // Generate refusing it), and the pre-C5 test level not hiding it by name.
             char names[192];
             const uint32_t refused = Combo_ComboItemRules2Refused(kCbsRule, names, sizeof(names));
-            CBS_CHECK((RSBS_XITEM2_HIDDEN & kCbsRule) == kCbsRule && !Combo_ComboItemRule2Offered(kCbsRule) &&
-                          refused == kCbsRule && strcmp(names, "sharedChildWallet") == 0,
-                      "(9) the rule is offered, or refused as %08X ('%s'), before #1702 C5", (unsigned)refused, names);
+            CBS_CHECK((RSBS_XITEM2_HIDDEN & kCbsRule) == 0u && Combo_ComboItemRule2Offered(kCbsRule) && refused == 0u &&
+                          names[0] == '\0',
+                      "(9) the rule is not offered, or refused as %08X ('%s'), since #1702 C5", (unsigned)refused,
+                      names);
+            Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_CHILD_WALLET_HIDDEN);
+            const uint32_t refusedPreC5 = Combo_ComboItemRules2Refused(kCbsRule, names, sizeof(names));
+            const bool offeredPreC5 = Combo_ComboItemRule2Offered(kCbsRule);
+            Combo_ComboItemRules2RevealForTest(0);
+            CBS_CHECK(!offeredPreC5 && refusedPreC5 == kCbsRule && strcmp(names, "sharedChildWallet") == 0,
+                      "(9) at the pre-C5 level the rule is offered (%d) or refused as %08X ('%s')",
+                      offeredPreC5 ? 1 : 0, (unsigned)refusedPreC5, names);
             Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_ALL);
             const bool offeredRevealed = Combo_ComboItemRule2Offered(kCbsRule);
             const uint32_t refusedRevealed = Combo_ComboItemRules2Refused(kCbsRule, NULL, 0);
@@ -720,7 +729,7 @@ TestResult ComboBagShuffleFrozen_Run(void) {
                       "(9) under the test reveal the rule is not offered (%d) or still refused (%08X)",
                       offeredRevealed ? 1 : 0, (unsigned)refusedRevealed);
             // THE RESOLVER and GENERATE'S QUESTION. Catches the key reaching another
-            // bit, and Generate not refusing a hand-set key while the rule is hidden.
+            // bit, and Generate refusing the key the row now sets (#1702 C5).
             ComboContext_Init();
             CbsClearRule2Keys();
             CBS_CHECK(Combo_ComboSettingSet(id, 1) == 1, "(9) the writer refused the Shared Child's Wallet key");
@@ -728,8 +737,8 @@ TestResult ComboBagShuffleFrozen_Run(void) {
             const uint32_t generate = Combo_ComboItemRules2Refused(resolved, names, sizeof(names));
             printf("[TEST] (9) Generate with Shared Child's Wallet set: resolved %08X, refused %08X (%s)\n",
                    (unsigned)resolved, (unsigned)generate, names);
-            CBS_CHECK(resolved == kCbsRule && generate == kCbsRule,
-                      "(9) GENERATE MUST REFUSE THE HIDDEN SHARED CHILD'S WALLET: resolved %08X, refused %08X",
+            CBS_CHECK(resolved == kCbsRule && generate == 0u,
+                      "(9) GENERATE MUST TAKE THE OFFERED SHARED CHILD'S WALLET: resolved %08X, refused %08X",
                       (unsigned)resolved, (unsigned)generate);
             CbsClearRule2Keys();
             CBS_CHECK(Combo_ResolveComboItemRules2() == 0u, "(9) with the key cleared the word resolved %08X",
@@ -785,9 +794,11 @@ TestResult ComboBagShuffleFrozen_Run(void) {
                           Combo_ComboSettingsDivergence() == 0u,
                       "(9) the stray Shared Child's Wallet key was not put back to the file's off");
             CbsClearRule2Keys();
-            // THE .redsave: hidden, a file with the rule is refused as another
-            // build's; revealed, it loads, its word and key come back, and it arms.
-            // Catches a hidden rule that loads, and a revealed load that drops it.
+            // THE .redsave: on the production mask (#1702 C5) a file with the rule
+            // loads, its word and key come back, and it arms; at the pre-C5 level (a
+            // C3 build's mask) it is refused as another build's. Catches a C5 file
+            // refused on its own build, a load that drops the rule, and the release
+            // note's claim about older builds going false.
             RsbsSave_ResetSlotSessionState();
             mgr.DeleteSave(0);
             ComboContext_Init();
@@ -797,25 +808,27 @@ TestResult ComboBagShuffleFrozen_Run(void) {
             CBS_CHECK(mgr.Save(0), "(9) Save(0) failed for the Shared Child's Wallet file");
             RsbsSave_ResetSlotSessionState();
             ComboContext_Init();
+            Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_CHILD_WALLET_HIDDEN);
             const bool hiddenLoaded = mgr.Load(0);
+            Combo_ComboItemRules2RevealForTest(0);
             CbsClearRule2Keys();
-            Combo_ComboItemRules2RevealForTest(RSBS_XITEM2_REVEAL_ALL);
             RsbsSave_ResetSlotSessionState();
             ComboContext_Init();
             const bool revealedLoaded = mgr.Load(0);
             const uint32_t word = Combo_ComboItemRules2Word(&gComboCtx.comboItemRules2);
             const int32_t restoredKey = Combo_ComboSettingResolved(id);
             const uint32_t armedLoaded = Combo_SharedPossessionArmed();
-            Combo_ComboItemRules2RevealForTest(0);
             CbsClearRule2Keys();
-            printf("[TEST] (9) .redsave with the rule: hidden loaded %d, revealed loaded %d, word %08X, key %d, armed "
-                   "%08X (expected 0, 1, 00010000, 1, 00000200)\n",
+            printf("[TEST] (9) .redsave with the rule: pre-C5 level loaded %d, production loaded %d, word %08X, key "
+                   "%d, armed %08X (expected 0, 1, 00010000, 1, 00000200)\n",
                    hiddenLoaded ? 1 : 0, revealedLoaded ? 1 : 0, (unsigned)word, (int)restoredKey,
                    (unsigned)armedLoaded);
-            CBS_CHECK(!hiddenLoaded, "(9) A FILE WITH THE HIDDEN SHARED CHILD'S WALLET LOADED on the production mask");
+            CBS_CHECK(!hiddenLoaded, "(9) A FILE WITH THE SHARED CHILD'S WALLET LOADED at the pre-C5 level (an older "
+                                     "build must refuse it)");
             CBS_CHECK(revealedLoaded && word == kCbsRule && restoredKey == 1 &&
                           armedLoaded == (uint32_t)RSBS_XFAMILY_SLOT_CHILD_WALLET,
-                      "(9) revealed, the file did not load with its rule, its key and its arming");
+                      "(9) A FILE WITH THE SHARED CHILD'S WALLET did not load on the production mask with its rule, "
+                      "its key and its arming (#1702 C5)");
             ComboContext_Init();
         }
 

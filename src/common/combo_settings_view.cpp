@@ -104,8 +104,8 @@ const ComboSettingDesc kComboSettingDescs[COMBO_SETTING_COUNT] = {
     // a load that restores one names it in its toast.
     { RSBS_CVAR_COMBO_RANDO_SHARED_SONG_SUN, "Shared Sun's Song" },
     { RSBS_CVAR_COMBO_RANDO_SHARED_SONG_SARIAS, "Shared Saria's Song" },
-    // #1702 C2: the operator's own name for the row (2026-11-19). No row draws it
-    // until #1702 C5 (RSBS_XITEM2_HIDDEN); a load that restores one names it.
+    // #1702 C2: the operator's own name for the row (2026-11-19). Its row sits
+    // under Shared Items since #1702 C5; a load that restores one names it.
     { RSBS_CVAR_COMBO_RANDO_SHARED_CHILD_WALLET, "Shared Child's Wallet" },
     // #1702 C6: OoTMM's sharedBombBags and sharedBombchu, under OoTMM's own names
     // (data.ts:3001, :3606). Rows under Shared Items; never restored by a load.
@@ -188,7 +188,7 @@ const ItemRuleKey kItemRule2Keys[] = {
     { COMBO_SETTING_SHARED_SONG_PRELUDE, RSBS_XITEM2_SHARED_SONG_PRELUDE },
     { COMBO_SETTING_SHARED_SONG_SUN, RSBS_XITEM2_SHARED_SONG_SUN },         // #1587 S1
     { COMBO_SETTING_SHARED_SONG_SARIAS, RSBS_XITEM2_SHARED_SONG_SARIAS },   // #1587 S1
-    { COMBO_SETTING_SHARED_CHILD_WALLET, RSBS_XITEM2_SHARED_CHILD_WALLET }, // #1702 C2 (played from C5)
+    { COMBO_SETTING_SHARED_CHILD_WALLET, RSBS_XITEM2_SHARED_CHILD_WALLET }, // #1702 C2 (offered since C5)
 };
 
 // #1702 C6: THE INVERTED KEYS. Each authors one RSBS_XITEM2_* SPLIT bit, set when

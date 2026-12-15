@@ -83,6 +83,18 @@
  *       (L5) a second copy over a pool that holds the bag crosses;
  *       (L6) an older save's OoT bag crossing redeemed with the pool empty steps
  *            it once (level 1).
+ *   (M) #1702 C5, the Shared Child's Wallet rule (frozen directly):
+ *       (M1) Termina: OoT's wallet found by an MM with no wallet owns the pair's
+ *            wallet (MM's flag 80, the owned bit 0x200) with NO tier step and no
+ *            crossing; a second OoT wallet then steps the tier to 1;
+ *       (M2) Hyrule, the mirror: MM's wallet found by an OoT with no wallet sets
+ *            RAND_INF_HAS_WALLET and the owned bit at tier 0; the second steps;
+ *       (M3) the rule off (control, every released file): the first copy steps
+ *            the tier at once and owns nothing.
+ *       (M4) the arrival: a pair that owns the Child's Wallet at tier 0 with 99
+ *            rupees pooled arrives in each game holding the wallet AND the 99
+ *            (the possession is given before the rupee cap is read); rule off,
+ *            an owned bit gives nothing.
  */
 
 #include <stdio.h>
@@ -115,6 +127,9 @@ int MM_SharedTierTest_BombBagId(void);
 int MM_SharedTierTest_WalletId(void);
 int MM_SharedTierTest_BottleId(void);
 int MM_SharedTierTest_HostCheck(int which);
+// #1702 C5: MM's Child's Wallet possession flag (games/mm/2s2h/mm_shared_swim_test.cpp).
+void MM_SharedPossessionTest_Set(int wallet, int bag);
+int MM_SharedPossessionTest_Held(void);
 // The shared-wallet row's OoT helpers (oot_shared_wallet_test.cpp): a RANDOMIZER
 // live file with the wallet possession flag, the one world the wallet's
 // flag-and-cap apply arithmetic exists for.
@@ -234,6 +249,15 @@ static void StFreezeWorldWith(bool sharedBottles, bool sharedSword) {
 
 static void StFreezeWorld(bool sharedBottles) {
     StFreezeWorldWith(sharedBottles, false);
+}
+
+/** #1702 C5: StFreezeWorld(false), with the Shared Child's Wallet rule frozen in the
+ *  second rules word when @p rule (directly: no Generate). */
+static void StFreezeChildWalletRuleWorld(bool rule) {
+    StFreezeWorld(false);
+    ComboSettingsRecord rec;
+    Combo_ComboSettingsDefaults(&rec);
+    Combo_FreezeComboSettingsEx2(&rec, NULL, rule ? (uint32_t)RSBS_XITEM2_SHARED_CHILD_WALLET : 0u);
 }
 
 /** #1702 C7: a paired world frozen with the reserved Shared Bombchu Bag bit
@@ -1177,6 +1201,126 @@ TestResult Test_SharedTierPickup(void) {
         ST_CHECK(recorded == 1 && tier == 1 && bombs == 10 && StPool(kBag) == -1 && StPool(kBombs) == -1 &&
                      crossings == 1,
                  "(BS) with Shared Bomb Bags off MM's bag in Hyrule must cross to MM and leave OoT's bag alone");
+    }
+
+    // ---- (M) #1702 C5: the first far wallet owns the pair's Child's Wallet -------
+    // Catches: the MM call of Combo_SharedPossessionCreditAtPickup dropped (M1 rule
+    // on: the first copy steps MM to tier 1 and owns nothing), the OoT call dropped
+    // (M2 likewise), the helper admitting a copy once the slot is owned (the second
+    // copy would not step), and the possession branch reached with the rule off (M3:
+    // no step, an owned bit).
+    for (int rule = 1; rule >= 0; rule--) {
+        // (M1) / (M3) Termina.
+        StFreezeChildWalletRuleWorld(rule != 0);
+        ST_CHECK(Combo_SetForeignPlacement(mmHost0, ootWallet) >= 0 &&
+                     Combo_SetForeignPlacement(mmHost1, ootWallet) >= 0,
+                 "(M) could not place OoT's wallets on two MM checks");
+        MM_SharedTierTest_ArmLive();
+        MM_SharedTierTest_SetWallet(0, 0);
+        MM_SharedPossessionTest_Set(0, 0);
+        MM_HarvestSharedResources();
+        MM_ApplySharedResources();
+        const int mmFirst = MM_Rando_Foreign_RecordPickup(mmHost0);
+        const int mmTier1 = MM_SharedTierTest_WalletTier();
+        const int mmFlag1 = MM_SharedPossessionTest_Held() & 1;
+        const uint32_t mmOwned1 = gComboCtx.sharedFamilyOwned & (uint32_t)RSBS_XFAMILY_SLOT_CHILD_WALLET;
+        const int mmPool1 = StPool(kWallet);
+        const int mmSecond = MM_Rando_Foreign_RecordPickup(mmHost1);
+        const int mmTier2 = MM_SharedTierTest_WalletTier();
+        const int mmCrossings = Combo_CountSharedItems(GAME_OOT, /*includeRedeemed=*/true);
+        printf("[TEST] (M) rule %d, Termina: first OoT wallet pickup %d -> MM tier %d, flag %d, owned %08X, pool %d; "
+               "second pickup %d -> tier %d; OoT crossings %d (expected rule on 1 0 1 00000200 <=0, 1 1, 0; off 1 1 "
+               "0 0 1, 1 2, 0)\n",
+               rule, mmFirst, mmTier1, mmFlag1, (unsigned)mmOwned1, mmPool1, mmSecond, mmTier2, mmCrossings);
+        if (rule != 0) {
+            ST_CHECK(mmFirst == 1 && mmTier1 == 0 && mmFlag1 == 1 &&
+                         mmOwned1 == (uint32_t)RSBS_XFAMILY_SLOT_CHILD_WALLET && mmPool1 <= 0,
+                     "(M1) OoT's first wallet in Termina under the rule must give MM its Child's Wallet with no tier "
+                     "step (tier %d, flag %d, owned %08X, pool %d)",
+                     mmTier1, mmFlag1, (unsigned)mmOwned1, mmPool1);
+            ST_CHECK(mmSecond == 1 && mmTier2 == 1 && StPool(kWallet) == 1,
+                     "(M1) the second OoT wallet must step MM's tier to 1 (tier %d, pool %d)", mmTier2,
+                     StPool(kWallet));
+        } else {
+            ST_CHECK(mmFirst == 1 && mmTier1 == 1 && mmOwned1 == 0u && mmSecond == 1 && mmTier2 == 2,
+                     "(M3) with the rule off OoT's wallets in Termina must step the tier at once (tiers %d, %d, "
+                     "owned %08X)",
+                     mmTier1, mmTier2, (unsigned)mmOwned1);
+        }
+        ST_CHECK(mmCrossings == 0, "(M) rule %d: an OoT wallet in Termina recorded %d crossing(s)", rule, mmCrossings);
+
+        // (M2) / (M3) Hyrule.
+        StFreezeChildWalletRuleWorld(rule != 0);
+        ST_CHECK(Combo_SetForeignPlacementOoT(kStOoTHost[4], mmWallet) >= 0 &&
+                     Combo_SetForeignPlacementOoT(kStOoTHost[5], mmWallet) >= 0,
+                 "(M) could not place MM's wallets on two OoT checks");
+        OoT_SharedWalletTest_ArmLive(0, 0, 0); // a randomizer file with no wallet
+        OoT_HarvestSharedResources();
+        OoT_ApplySharedResources();
+        const int ootFirst = OoT_Rando_Foreign_RecordPickup(kStOoTHost[4]);
+        const int ootTier1 = OoT_SharedWalletTest_Tier();
+        const int ootFlag1 = OoT_SharedWalletTest_HasWalletFlag();
+        const uint32_t ootOwned1 = gComboCtx.sharedFamilyOwned & (uint32_t)RSBS_XFAMILY_SLOT_CHILD_WALLET;
+        const int ootSecond = OoT_Rando_Foreign_RecordPickup(kStOoTHost[5]);
+        const int ootTier2 = OoT_SharedWalletTest_Tier();
+        const int ootCrossings = Combo_CountSharedItems(GAME_MM, /*includeRedeemed=*/true);
+        printf("[TEST] (M) rule %d, Hyrule: first MM wallet pickup %d -> OoT tier %d, flag %d, owned %08X; second "
+               "pickup %d -> tier %d; MM crossings %d (expected rule on 1 0 1 00000200, 1 1, 0; off 1 1 1 0, 1 2, "
+               "0)\n",
+               rule, ootFirst, ootTier1, ootFlag1, (unsigned)ootOwned1, ootSecond, ootTier2, ootCrossings);
+        if (rule != 0) {
+            ST_CHECK(ootFirst == 1 && ootTier1 == 0 && ootFlag1 == 1 &&
+                         ootOwned1 == (uint32_t)RSBS_XFAMILY_SLOT_CHILD_WALLET && ootSecond == 1 && ootTier2 == 1,
+                     "(M2) MM's first wallet in Hyrule under the rule must give OoT its Child's Wallet with no tier "
+                     "step, the second step to 1 (tiers %d, %d, flag %d, owned %08X)",
+                     ootTier1, ootTier2, ootFlag1, (unsigned)ootOwned1);
+        } else {
+            ST_CHECK(ootFirst == 1 && ootTier1 == 1 && ootOwned1 == 0u && ootSecond == 1 && ootTier2 == 2,
+                     "(M3) with the rule off MM's wallets in Hyrule must step the tier at once (tiers %d, %d, owned "
+                     "%08X)",
+                     ootTier1, ootTier2, (unsigned)ootOwned1);
+        }
+        ST_CHECK(ootCrossings == 0, "(M) rule %d: an MM wallet in Hyrule recorded %d crossing(s)", rule, ootCrossings);
+    }
+
+    // ---- (M4) #1702 C5: an owned Child's Wallet is given before the rupees land ----
+    // Catches: Combo_SharedPossessionApplyLive dropped from MM's wallet-tier apply
+    // (MM's rupees read 0: MM_Combo_RupeeCapacity is 0 while the flag is clear,
+    // and the family apply gives the flag only after) or from OoT's (OoT's rupees
+    // read 0: OoT_SharedRupeesGrantBlocked), and the helper giving with the rule
+    // off (a flag reads 1).
+    for (int rule = 1; rule >= 0; rule--) {
+        StFreezeChildWalletRuleWorld(rule != 0);
+        gComboCtx.sharedFamilyOwned |= (uint32_t)RSBS_XFAMILY_SLOT_CHILD_WALLET;
+        Combo_HarvestSharedResource(GAME_OOT, RSBS_SHARED_RES_RUPEES, 99); // found and pooled in Hyrule
+        MM_SharedTierTest_ArmLive();
+        MM_SharedTierTest_SetWallet(0, 0);
+        MM_SharedPossessionTest_Set(0, 0);
+        MM_ApplySharedResources();
+        const int mmArriveFlag = MM_SharedPossessionTest_Held() & 1;
+        const int mmArriveRupees = MM_SharedTierTest_Rupees();
+
+        StFreezeChildWalletRuleWorld(rule != 0);
+        gComboCtx.sharedFamilyOwned |= (uint32_t)RSBS_XFAMILY_SLOT_CHILD_WALLET;
+        Combo_HarvestSharedResource(GAME_MM, RSBS_SHARED_RES_RUPEES, 99); // found and pooled in Termina
+        OoT_SharedWalletTest_ArmLive(0, 0, 0); // wipes the live save both games share: MM's reads are above
+        OoT_ApplySharedResources();
+        const int ootArriveFlag = OoT_SharedWalletTest_HasWalletFlag();
+        const int ootArriveRupees = OoT_SharedWalletTest_Rupees();
+        printf("[TEST] (M4) rule %d, the pair owns the Child's Wallet at tier 0 with 99 rupees pooled: MM arrives "
+               "with flag %d, rupees %d; OoT arrives with flag %d, rupees %d (expected rule on 1 99 1 99; off flags "
+               "0 0)\n",
+               rule, mmArriveFlag, mmArriveRupees, ootArriveFlag, ootArriveRupees);
+        if (rule != 0) {
+            ST_CHECK(mmArriveFlag == 1 && mmArriveRupees == 99 && ootArriveFlag == 1 && ootArriveRupees == 99,
+                     "(M4) an arrival under the rule must give the owned Child's Wallet before the pool's rupees "
+                     "(MM flag %d rupees %d, OoT flag %d rupees %d)",
+                     mmArriveFlag, mmArriveRupees, ootArriveFlag, ootArriveRupees);
+        } else {
+            ST_CHECK(mmArriveFlag == 0 && ootArriveFlag == 0,
+                     "(M4) with the rule off an owned bit must give no Child's Wallet (MM flag %d, OoT flag %d)",
+                     mmArriveFlag, ootArriveFlag);
+        }
     }
 
     MM_ForeignItem_TestResetPending();

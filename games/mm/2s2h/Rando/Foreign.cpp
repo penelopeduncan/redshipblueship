@@ -486,6 +486,16 @@ static void ResolveProfileValues(uint32_t* values, bool paired,
         if (Combo_SharedSongForcesMMRowIn(rules2, RSBS_XITEM2_SHARED_SONG_SARIAS)) {
             values[RO_SHUFFLE_SONG_SARIA] = RO_GENERIC_YES;
         }
+        // (2e) #1702 C5 (operator ruling 2026-11-19): the Shared Child's Wallet rule
+        // turns MM's own Shuffle Child's Wallet on, as (2d) does for the songs, so
+        // every reader of ShuffleChildWalletForWorld (the pool, the gate, the
+        // tracker, the creation's marker question) and MM's saved options, spoiler
+        // and options string agree. Only while the rule is offered; derived inside
+        // the shared resolution and never written to MM's key. A load classify
+        // passes the file's word (sClassifyRules2Override).
+        if (Combo_SharedChildWalletForcesRowsIn(rules2)) {
+            values[RO_SHUFFLE_CHILD_WALLET] = RO_GENERIC_YES;
+        }
     }
 
     // (3) The paired logic. #1367 (operator ruling 2026-11-02): a paired world's
