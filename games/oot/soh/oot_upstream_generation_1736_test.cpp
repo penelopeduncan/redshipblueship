@@ -111,8 +111,12 @@ bool Ug1736Holds(const std::vector<RandomizerGet>& list, RandomizerGet rg) {
  * Real generations through OoT's own general pass, with fill.cpp's probe armed.
  * Two profiles: the shipped defaults, and an early win condition (bridge always
  * open, trials skipped, Ganon's Boss Key on start), where items past the win
- * condition are most common. RSBS_PARING_SEEDS (comma-separated) replaces the
- * fixed seeds, for a sweep. Every CVar it sets is cleared afterwards.
+ * condition are most common. On PARE4 and PARE23 the early-win world fails the
+ * probe when PareDownPlaythrough does not hide the late locations (of 32 seeds
+ * swept on 2026-12-15, four did: PARE4, PARE5, PARE6, PARE23); with the hiding no
+ * seed fails. If a world move makes both pass without it, sweep again:
+ * RSBS_PARING_SEEDS (comma-separated) replaces the fixed seeds. Every CVar it sets
+ * is cleared afterwards.
  *
  * @return 0 when every probe beat the seed, 1 otherwise.
  */
@@ -122,7 +126,7 @@ extern "C" int OoT_PlaythroughParingTest_Run(void) {
            row);
     sUg1736Failures = 0;
 
-    std::vector<std::string> seeds = { "1736", "7275" };
+    std::vector<std::string> seeds = { "1736", "7275", "PARE4", "PARE23" };
     if (const char* env = std::getenv("RSBS_PARING_SEEDS")) {
         seeds.clear();
         std::stringstream ss(env);

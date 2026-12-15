@@ -504,7 +504,9 @@ jobs:
     # .github/odr-declaration-baseline.txt, whose entries were classified in
     # the #468 audit (the GameInteractor hook family is tracked as latent in
     # #470). Build-free, so it runs as its own fast job instead of inside the
-    # Linux build.
+    # Linux build. The last two steps are a second source check that shares the
+    # job: compile breaks that only the long builds used to find
+    # (check-compile-traps.py).
     runs-on: ubuntu-latest
     steps:
     - name: Git Checkout
@@ -517,6 +519,14 @@ jobs:
       run: python3 .github/scripts/check-odr-declaration-collisions.py --self-test
     - name: Check cross-tree ODR declaration collisions (#468)
       run: python3 .github/scripts/check-odr-declaration-collisions.py
+    - name: Self-test compile trap check
+      if: ${{ !cancelled() }}
+      run: python3 .github/scripts/check-compile-traps.py --self-test
+    - name: Check for directives inside macro calls and open string literals
+      if: ${{ !cancelled() }}
+      # Legal to GCC and Clang (the first one), fatal to MSVC: this says in
+      # seconds what the Windows build says after most of an hour.
+      run: python3 .github/scripts/check-compile-traps.py
 
   build-linux:
     # Not "build-linux": that required check is reported by the required-
