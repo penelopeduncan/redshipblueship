@@ -77,8 +77,9 @@ Everything below passed the automated gates. None of it has been checked by a pe
   - Start With Child's Wallet (Majora's Mask's Starting Items, issue #1900) starts Majora's Mask holding the wallet,
     and the wallet is then in no pool. Nobody has played such a file; tests cover the option, the start, the pool and
     one generated world. In a paired file the started wallet brings no rupees, even with Ocarina of Time's Full
-    Wallets on (Start With Full Wallet still fills it), as in a file with the shuffle off. The option is greyed out
-    while Majora's Mask's Shuffle Child's Wallet is off.
+    Wallets on, as in a file with the shuffle off. Start With Full Wallet still fills it when the file is created, but
+    the first crossing replaces that with the pair's shared rupees once Ocarina of Time has had any. The option is
+    greyed out while Majora's Mask's Shuffle Child's Wallet is off.
   - A build from before this change refuses any file this version has saved.
 - One Bombchu Bag for both games (issue #1702). In a paired file created with Shared Bombchu on and Ocarina of
   Time's Bombchu Bag not None, the bag and its levels are one item: Majora's Mask holds Bombchus only in it (20, 30,
