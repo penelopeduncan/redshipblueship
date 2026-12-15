@@ -2025,6 +2025,19 @@ static TestResult Test_OoTItemsTextHookify(void) {
     return OoT_ItemsTextHookify_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// Backport #1753 (SoH b424e4d57, upstream PR 6689; af8cac9e6, upstream PR 6973): 17 enhancement hook files sorted
+// into upstream's folders. Body in games/oot/soh/oot_enhancement_folders_test.cpp; return 0 on pass. No bring-up: the
+// row only reads ShipInit's registration sites and the source tree, and writes nothing.
+extern "C" int OoT_EnhancementFolders_RunHeadless(const char* sourceDir);
+static TestResult Test_OoTEnhancementFolders(void) {
+#ifndef RSBS_SOURCE_DIR
+    printf("[TEST] FAIL (oot-enhancement-folders): RSBS_SOURCE_DIR is undefined\n");
+    return TEST_FAIL;
+#else
+    return OoT_EnhancementFolders_RunHeadless(RSBS_SOURCE_DIR) == 0 ? TEST_PASS : TEST_FAIL;
+#endif
+}
+
 // Backport #1847 and #1882 (slice of #1751; SoH 1c58bcc3e, 65ffd5445,
 // b09c0733e, upstream PR 6815): IvanCoop.cpp ShipInit hooks, lazy ActorDB
 // registration, immediate kill on toggle-off, and ShouldActorUpdate distance
@@ -12548,6 +12561,11 @@ const TestDescriptor gTests[] = {
       "hooks handle text crawl, quicktext, softlock fix, and owl choice (SoH e628cf057, d9ebce9f9, 412b60a02, "
       "b81d47d79)",
       Test_OoTItemsTextHookify },
+    // Backport #1753: display-free and ROM-free; only reads ShipInit's map and the source tree.
+    { "oot-enhancement-folders",
+      "OoT enhancement hook files sit in upstream's Graphics/Items/QoL/TimeSavers/Minigames folders and register "
+      "(upstream PR 6689, upstream PR 6973)",
+      Test_OoTEnhancementFolders },
     // Backport #1847 and #1882 (slice of #1751): display-free and ROM-free;
     // restores IvanCoopModeEnabled, OoT_gPlayState, RandomizedEnemies,
     // gMapLoading, gGameInfo, owned ActorDB, the hooks and the current game.
