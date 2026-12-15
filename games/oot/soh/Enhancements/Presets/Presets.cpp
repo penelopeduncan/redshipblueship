@@ -131,6 +131,7 @@ void applyPreset(std::string presetName, std::vector<PresetSection> includeSecti
 #endif
     auto& info = presets[presetName];
     bool randoApplied = false;
+    bool anyApplied = false; // RSBS #1934: gates the key migration below (upstream gates it on randoApplied)
     for (int i = PRESET_SECTION_SETTINGS; i < PRESET_SECTION_MAX; i++) {
         if (info.apply[i] && info.presetValues["blocks"].contains(blockInfo[i].names[1])) {
             if (!includeSections.empty() &&
@@ -193,6 +194,7 @@ void applyPreset(std::string presetName, std::vector<PresetSection> includeSecti
                     Ship::Context::GetInstance()->GetConsoleVariables()->Load();
                 }
             }
+            anyApplied = true;
             if (i == PRESET_SECTION_RANDOMIZER) {
 #ifdef RSBS_SINGLE_EXECUTABLE
                 // #1368: MM's options, trap types, tricks and excluded checks and the Cross-Game rules, through their
@@ -207,14 +209,21 @@ void applyPreset(std::string presetName, std::vector<PresetSection> includeSecti
             }
         }
     }
-    if (randoApplied) {
-        // Unversioned presets predate v4. Only migrate when rando came from the preset
+    // RSBS #1934, departing from upstream SoH, which runs the updaters only when the Rando Settings block was applied:
+    // any applied block may hold keys an older build named differently (ConfigVersion 12 moved two Enhancements keys),
+    // so an old preset applied without its Rando Settings block (none, unticked, or refused under #1368) migrates too.
+    // The updaters run over the live CVar store: a key the preset did not bring is already at the latest version, where
+    // every step is a no-op (each moves or clears an old key only when it is present, or resets an out-of-range value).
+    if (anyApplied) {
+        // Unversioned presets predate v4
         uint32_t presetVersion = SOH::GetConfigVersion(info.presetValues, 3);
         if (presetVersion < SOH::GetLatestConfigVersion()) {
             SOH::RunVersionUpdatesFrom(presetVersion);
             // SetBlock already saved the unmigrated values
             Ship::Context::GetInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
         }
+    }
+    if (randoApplied) {
         Rando::Settings::GetInstance()->UpdateAllOptions();
         SohGui::UpdateMenuTricks();
         SohGui::UpdateMenuLocations();
