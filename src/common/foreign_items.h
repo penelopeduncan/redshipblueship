@@ -1995,12 +1995,15 @@ int Combo_ComboSettingsHashGeneratorVersionEx2(const ComboSettingsRecord* rec, c
  *     Cavern can move. Link's Pocket Reward Type is appended as
  *     RSK_LINKS_POCKET_REWARD (288); a world with Stone or Medallion moves, and
  *     its settings hash with it, where the dungeon-reward draw reads it (End of
- *     Dungeons, or Link's Pocket on Dungeon Reward outside Vanilla); the default,
- *     and any value elsewhere, folds no settings line and draws no number. Shuffle Grass's last value text is "All
- * Grass", which the settings fold reads, so every world with All Grass gets a new settings hash and fill seed. Worlds
- * made from the Hell Mode preset move. DEFAULT worlds and every golden do not move. Names that files store keep
- * loading: the option name "Sleeping Waterfall" (now Sleepless Waterfall; config version 13 moves its two CVars), the
- * value text "All Grass/Bushes", the nine old grotto gossip stone and stone fairy spoiler names and the six old French
+ *     Dungeons, or Link's Pocket on Dungeon Reward outside Vanilla); the default
+ *     and any value elsewhere fold no settings line and draw no number. Shuffle
+ *     Grass's last value text is "All Grass", which the settings fold reads, so
+ *     every world with All Grass gets a new settings hash and fill seed. Worlds
+ *     made from the Hell Mode preset move. DEFAULT worlds and every golden do
+ *     not move. Names that files store keep loading: the option name "Sleeping
+ *     Waterfall" (now Sleepless Waterfall; config version 13 moves its two
+ *     CVars), the value text "All Grass/Bushes", the nine old grotto gossip
+ *     stone and stone fairy spoiler names and the six old French
  *     item names stay load keys. Spoiler logs are written with the new names.
  */
 #define RSBS_GENERATOR_VERSION 8u
