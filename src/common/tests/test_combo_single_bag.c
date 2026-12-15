@@ -268,6 +268,10 @@
  * Majora's Mask item on each kind of host. The row then proves nothing about the
  * pinned seed, and says so in its first line for the leg.
  *
+ * RSBS_CSB_SOLO_SEED=<seed> (not set by CTest) does the same for leg D2b's solo
+ * world, whose hints must include a Junk (gag) one: a Balanced world draws about
+ * four of them, and some draw none.
+ *
  * WHY THE `rando` TIER. Everything here needs a real OoT generation and MM's
  * real region graph; a ROM-free run has neither, and every count would be zero.
  *
@@ -1591,7 +1595,15 @@ TestResult ComboSingleBag_Run(void) {
     {
         const int storedHosts = Combo_Crossings_Count(GAME_OOT);
         const int priorNative = OoT_ComboLogic_TestSetNativeGeneralPass(1);
-        const int soloGen = Rando_HeadlessSeedTest("RSBSH3BSOLOWORLD");
+        const char* kCsbSoloPinnedSeed = "RSBSH3BSOLOWORLD";
+        const char* csbSoloSeed = std::getenv("RSBS_CSB_SOLO_SEED");
+        if (csbSoloSeed == nullptr || csbSoloSeed[0] == '\0') {
+            csbSoloSeed = kCsbSoloPinnedSeed;
+        } else {
+            printf("[TEST] combo-single-bag: D2b runs on the scan seed %s, not the pinned %s (RSBS_CSB_SOLO_SEED)\n",
+                   csbSoloSeed, kCsbSoloPinnedSeed);
+        }
+        const int soloGen = Rando_HeadlessSeedTest(csbSoloSeed);
         (void)OoT_ComboLogic_TestSetNativeGeneralPass(priorNative);
         const int soloRc = soloGen == 0 ? Rando_ValidateSoloWorldHintsAfterPairing() : -1;
         printf("[TEST] combo-single-bag: solo world after the paired creation (%d OoT-hosted crossings still stored): "
