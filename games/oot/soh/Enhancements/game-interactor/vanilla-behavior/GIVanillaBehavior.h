@@ -3726,6 +3726,16 @@ typedef enum {
     // #### `args`
     // - None
     VB_TEMP_B_RESTORE_SWORDLESS,
+
+    // [RSBS #1749] Appended last so no existing id shifts. Upstream SoH 14b464bab (upstream PR 6444),
+    // OoT_EnMs_Sell: whether the bean salesman charges sPrices[BEANS_BOUGHT].
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // #### `args`
+    // - `*EnMs`
+    VB_MAGIC_BEAN_SALESMAN_TAKE_MONEY,
 } GIVanillaBehavior;
 
 #endif
