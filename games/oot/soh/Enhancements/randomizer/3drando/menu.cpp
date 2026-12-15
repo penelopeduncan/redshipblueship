@@ -1903,15 +1903,22 @@ extern "C" int Rando_ValidateSoloWorldHintsAfterPairing(void) {
         probes++;
         const std::string crossed = ExpectedCrossedItemName(row.hostCheck, false);
         const std::string own = PlacedItemEnglishName(rc);
+        // #1746: a world this generator made names the item in a hint by its hint text (Rando::PlacedItemHintText,
+        // what Hint::GetItemHintText returns), a released one by its item-table name; the spoiler's item stays the
+        // item-table name. Keep this oracle in step with GetItemHintText's text.
+        const std::string ownHint = Combo_ResidentWorldIsW8DefaultText()
+                                        ? Rando::PlacedItemHintText(rc, placed).GetHintMessage().GetEnglish(MF_CLEAN)
+                                        : own;
         Rando::Hint probe(probeKey, HINT_TYPE_ITEM_AREA, "H3b solo probe", {}, { rc }, { itemLoc->GetFirstArea() }, {});
         const std::string text = JoinMessages(probe.GetAllMessageStrings(MF_CLEAN));
         const nlohmann::ordered_json doc = probe.toJSON();
         const std::string docItem = doc.contains("item") && doc["item"].is_string() ? doc["item"].get<std::string>() : "";
-        if ((!crossed.empty() && text.find(crossed) != std::string::npos) || text.find(own) == std::string::npos ||
+        if ((!crossed.empty() && text.find(crossed) != std::string::npos) || text.find(ownHint) == std::string::npos ||
             docItem != own) {
             fprintf(stderr, "[rando-hints] FAIL solo world: check %u (the paired world's host of \"%s\") holds \"%s\" "
-                            "here, but its hint reads \"%s\" and its spoiler item \"%s\"\n",
-                    (unsigned)row.hostCheck, crossed.c_str(), own.c_str(), text.c_str(), docItem.c_str());
+                            "(hint text \"%s\") here, but its hint reads \"%s\" and its spoiler item \"%s\"\n",
+                    (unsigned)row.hostCheck, crossed.c_str(), own.c_str(), ownHint.c_str(), text.c_str(),
+                    docItem.c_str());
             failures++;
         }
         if (FilterGoodItems(rc) != itemLoc->GetPlacedItem().IsMajorItem()) {

@@ -2702,6 +2702,12 @@ if(BUILD_TESTING)
         LABEL rando
         TIMEOUT 180
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1;RSBS_DIAG_CVARS=gRandoSettings.IceTrapPercent=50")
+    # The same leg under Item Pool Plentiful (0), whose extra items shrink the junk room: junk is still added
+    # and Ice Trap Percent 0 still draws no roll for it.
+    redship_add_test(NAME RandoGenIceTrapPlentiful COMMAND redship --test rando-gen
+        LABEL rando
+        TIMEOUT 180
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1;RSBS_DIAG_CVARS=gRandoSettings.ItemPool=0")
 
     # #510: the reverse foreign pool over a REAL OoT fill. In the `rando` tier
     # rather than the display-free one for a correctness reason, not a

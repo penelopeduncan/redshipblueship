@@ -2768,8 +2768,8 @@ TestResult Test_RandoGen(void) {
     }
     // 490e13616 (#1749): Ice Trap Percent 0 draws no ice trap roll for the junk it adds (upstream `> 0`; the
     // old `>= 0` drew one Random(0, 101) per junk item and could add nothing). The default world (RandoGen)
-    // asserts no roll; RandoGenIceTrapPercent (Ice Trap Percent 50) asserts one roll per junk item, so the
-    // counter is live.
+    // asserts no roll, and so does RandoGenIceTrapPlentiful (Item Pool Plentiful); RandoGenIceTrapPercent (Ice
+    // Trap Percent 50) asserts one roll per junk item, so the counter is live.
     uint32_t iceRolls = 0;
     uint32_t iceJunk = 0;
     OoT_ItemPool_TestIceTrapRolls(&iceRolls, &iceJunk);

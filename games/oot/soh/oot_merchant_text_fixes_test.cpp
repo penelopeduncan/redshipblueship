@@ -4,7 +4,7 @@
  *        Ocarina of Time's randomizer. Row OoTMerchantTextFixes (CTest label `rando`),
  *        dispatch `oot-merchant-text-fixes` in src/common/test_runner.cpp; the bring-up
  *        is scrub-text-hint-setting's (OTRGlobals' randomizer context), and one
- *        generation gives the row a context to place items in.
+ *        generation gives the row a context to place items in (H9 makes a second).
  *
  * Every builder below is the REAL OnOpenText builder (Messages/MerchantMessages.cpp,
  * Messages/StaticHints.cpp), called as its hook calls it, over a stub play state; the
@@ -58,6 +58,8 @@
  *       H7 the scrub's offer has no "a " of its own before the hint text.
  *       H8 the same world stamped by generator 7: every text as before (item-table
  *          name, no clarity, "my", the scrub's "a ").
+ *       H9 then, with that generator 7 stamp resident, a new world is generated: it
+ *          reads as this generator (the hideout its own area, the hint text).
  *  G  THE GET-ITEM SKIP'S CATEGORY (SoH 77f288351, upstream PR 6466), a source anchor:
  *     inside RandomizerOnPlayerUpdateForRCQueueHandler (hook_handlers.cpp) the junk-only
  *     animation skip reads Randomizer_AdjustItemCategory once and the raw
@@ -93,6 +95,7 @@
 
 #include "context.h"       // src/common: Context_GetCurrentGame, Context_SetCurrentGame, gComboCtx (#1746)
 #include "foreign_items.h" // src/common: the resident world's generator stamp (#1746)
+#include "combo_area.h"    // src/common: COMBO_AREA_OOT_THIEVES_HIDEOUT (#1749, H9)
 #include "game.h"
 
 // At file scope, not inside an extern "C" block (see oot_shared_kokiri_sword_test.cpp).
@@ -110,6 +113,9 @@ void OoT_EnMs_Sell(EnMs* thisx, PlayState* play);
 
 // 3drando/menu.cpp: the headless generation bridge every rando row uses.
 extern "C" int Rando_HeadlessSeedTest(const char* seedStr);
+// HintAreaOoT.cpp (#1169 XW7): RandomizerArea `ra` in the OoT half of the shared vocabulary, behind the
+// vintage gate (#1749, H9).
+extern "C" uint8_t OoT_HintArea_ComboAreaOfRandomizerArea(int ra);
 // Messages/MerchantMessages.cpp: the scrub offer's English text under the live settings (#1746 H7).
 extern "C" int OoT_Rando_ScrubOfferText(uint16_t rc, char* out, size_t cap);
 // hook_handlers.cpp: the handler RandomizerRegisterHooks registers on a randomizer load.
@@ -182,6 +188,17 @@ bool MtfColoured(const std::string& text, char code, const std::string& word) {
 
 bool MtfHas(const std::string& text, const std::string& part) {
     return text.find(part) != std::string::npos;
+}
+
+/** @p raw with every line break ('\x01') the message box put in read as a space. */
+std::string MtfSpaced(const char* raw) {
+    std::string text = raw;
+    for (char& c : text) {
+        if (c == '\x01') {
+            c = ' ';
+        }
+    }
+    return text;
 }
 
 struct MtfLoad {
@@ -577,12 +594,7 @@ void MtfCheckHintClarity(Rando::Context& world, PlayState* play, Actor* talkActo
     // H7: the scrub's name brings its article, so its offer has none of its own.
     char scrub[1024] = {};
     OoT_Rando_ScrubOfferText(static_cast<uint16_t>(RC_LW_DEKU_SCRUB_NEAR_BRIDGE), scrub, sizeof(scrub));
-    std::string h7 = scrub;
-    for (char& c : h7) {
-        if (c == '\x01') {
-            c = ' '; // a line break the box put inside the name
-        }
-    }
+    const std::string h7 = MtfSpaced(scrub);
     MTF_CHECK(!MtfHas(h7, "sell you a ") && MtfColouredRun(h7, '\x42', "Hookshot") == clearHookshot,
               "H7: the scrub's offer is \"%s\"", h7.c_str());
 
@@ -607,8 +619,63 @@ void MtfCheckHintClarity(Rando::Context& world, PlayState* play, Actor* talkActo
     const MtfLoad h8s = MtfRun(BuildSkulltulaPeopleMessage, TEXT_SKULLTULA_PEOPLE_IM_CURSED, play, LANGUAGE_ENG);
     MTF_CHECK(MtfHas(h8s.text, "my "), "H8: a released world's 10 reward lost its \"my\"");
     OoT_Rando_ScrubOfferText(static_cast<uint16_t>(RC_LW_DEKU_SCRUB_NEAR_BRIDGE), scrub, sizeof(scrub));
-    MTF_CHECK(MtfHas(scrub, "sell you a "), "H8: a released world's scrub lost its \"a \" (\"%s\")", scrub);
+    // The box may break the line right after "a" (it does for "Progressive Hookshot"), so read it as H7 does.
+    const std::string h8scrub = MtfSpaced(scrub);
+    MTF_CHECK(MtfHas(h8scrub, "sell you a "), "H8: a released world's scrub lost its \"a \" (\"%s\")", h8scrub.c_str());
     gComboCtx = *savedCombo;
+}
+
+/**
+ * H9 (the amendment's G2): a new world never reads as a released one. The resident record is stamped by generator 7 (as
+ * a released file's load leaves it), then a new world is generated: the creation's freeze must stamp this generator
+ * before any hint or text reads the stamp, so the hideout is its own area and an item hint reads its hint text. Red if
+ * the freeze stops re-stamping a record that is already frozen, or moves after the hint pass.
+ */
+void MtfCheckNewWorldAfterLegacy() {
+    if (!Combo_ComboSettingsFrozen()) {
+        ComboSettingsRecord rec;
+        Combo_ComboSettingsDefaults(&rec);
+        (void)Combo_FreezeComboSettingsEx2(&rec, NULL, 0u);
+    }
+    MtfStampGenerator(7u);
+    MTF_CHECK(Combo_ResidentGeneratorVersion() == 7, "H9: the legacy stamp did not take (generator %d)",
+              Combo_ResidentGeneratorVersion());
+    if (Rando_HeadlessSeedTest("RSBSMERCH1749G2") != 0) {
+        MtfFail("H9: the second generation failed");
+        return;
+    }
+    const int version = Combo_ResidentGeneratorVersion();
+    MTF_CHECK(version == (int)RSBS_GENERATOR_VERSION && Combo_ResidentWorldIsW8DefaultText(),
+              "H9: a world generated after a generator 7 record reads as generator %d, not %u", version,
+              (unsigned)RSBS_GENERATOR_VERSION);
+    const uint8_t hideout = OoT_HintArea_ComboAreaOfRandomizerArea((int)RA_THIEVES_HIDEOUT);
+    MTF_CHECK(hideout == (uint8_t)COMBO_AREA_OOT_THIEVES_HIDEOUT,
+              "H9: the new world maps the Thieves' Hideout to area %u, not %u", (unsigned)hideout,
+              (unsigned)COMBO_AREA_OOT_THIEVES_HIDEOUT);
+    auto world = Rando::Context::GetInstance();
+    if (world == nullptr) {
+        MtfFail("H9: no randomizer context after the second generation");
+        return;
+    }
+    const auto& areas = world->GetItemLocation(RC_TH_1_TORCH_CARPENTER)->GetAreas();
+    for (const RandomizerArea ra : areas) {
+        MTF_CHECK(OoT_HintArea_ComboAreaOfRandomizerArea((int)ra) == (uint8_t)COMBO_AREA_OOT_THIEVES_HIDEOUT,
+                  "H9: a hideout carpenter's area %d is not the hideout in the shared vocabulary", (int)ra);
+    }
+    const std::string clearHookshot =
+        Rando::StaticData::RetrieveItem(RG_PROGRESSIVE_HOOKSHOT).GetHint().GetClear().GetEnglish(MF_CLEAN);
+    const GameId prevGame = Context_GetCurrentGame();
+    Context_SetCurrentGame(GAME_OOT);
+    {
+        MtfSavedCheck saved(*world, RC_GC_MEDIGORON);
+        MtfSavedOption clarity(*world, RSK_HINT_CLARITY);
+        world->GetItemLocation(RC_GC_MEDIGORON)->SetPlacedItem(RG_PROGRESSIVE_HOOKSHOT);
+        world->overrides.erase(RC_GC_MEDIGORON);
+        const std::string h9 = MtfItemHintName(*world, RC_GC_MEDIGORON, RO_HINT_CLARITY_CLEAR);
+        MTF_CHECK(h9 == clearHookshot, "H9: the new world's item hint names \"%s\", not the hint text \"%s\"",
+                  h9.c_str(), clearHookshot.c_str());
+    }
+    Context_SetCurrentGame(prevGame);
 }
 
 int MtfRunLegs(Rando::Context& world) {
@@ -702,6 +769,8 @@ extern "C" int RandoTest_OoTMerchantTextFixes(const char* sourceDir) {
 
     std::memcpy(&gSaveContext, priorSave.get(), sizeof(SaveContext));
     Context_SetCurrentGame(prevGame);
+    // After every leg that reads the first world: H9 generates a second one.
+    MtfCheckNewWorldAfterLegacy();
     if (setup != 0 || sMtfFailures != 0) {
         printf("[TEST] FAIL (oot-merchant-text-fixes): %d failure(s)\n", sMtfFailures);
         return 1;

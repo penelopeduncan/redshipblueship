@@ -124,16 +124,18 @@ static bool BuildForeignHostMessage(CustomMessage& msg, RandomizerCheck rc) {
             foreignName != nullptr ? Combo_SharedItemDisplayName(presented.originGame, presented.id) : nullptr) {
         foreignName = shared;
     }
-    std::string named = foreignName != nullptr ? foreignName : "Majora's Mask item";
+    const std::string named = foreignName != nullptr ? foreignName : "Majora's Mask item";
+    std::string namedEnglish = named;
     // #1746: in a world this generator made, a merchant who speaks in sentences gives the item its article, as
-    // BuildMerchantMessage's hint text does for an OoT item; a shop shelf keeps the bare name.
+    // BuildMerchantMessage's hint text does for an OoT item; a shop shelf keeps the bare name. The article is
+    // English, so only the English text gets it: German and French keep the bare English name, as before.
     if (Combo_ResidentWorldIsW8DefaultText() && !Rando::StaticData::GetLocation(rc)->IsShop()) {
         const char* article = foreignName != nullptr ? Combo_DescribeItemArticle(presented) : "a ";
-        named = std::string(article != nullptr ? article : "") + named;
+        namedEnglish = std::string(article != nullptr ? article : "") + named;
     }
     msg.Replace("[[color]]", "%g");
-    msg.InsertNames(
-        { CustomMessage(named), CustomMessage(std::to_string(MerchantRandoContext()->GetItemLocation(rc)->GetPrice())) });
+    msg.InsertNames({ CustomMessage(namedEnglish, named, named),
+                      CustomMessage(std::to_string(MerchantRandoContext()->GetItemLocation(rc)->GetPrice())) });
     return true;
 }
 #endif

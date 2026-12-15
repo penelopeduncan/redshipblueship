@@ -1312,9 +1312,18 @@ reward by the item's hint text, which Hint Clarity governs; the default (Clear)
 changes the text only, never a draw. `719bb87ed`, `1a46d2ec9` and `69ef35d25` are
 text.
 
-A world a released generator (7 or earlier) stamped keeps its Gerudo's Fortress
-and every item text it had: `Combo_ResidentWorldIsW8DefaultText` gates the
-combo-level area map and the item texts on the resident world's stamp.
+A world a released generator (7 or earlier) stamped keeps the hideout's checks in
+Gerudo's Fortress and every item text it had: `Combo_ResidentWorldIsW8DefaultText`
+gates the combo-level area map and the item texts on the resident world's stamp.
+Area names are now written in English (the hint record of a save and the spoiler),
+and the old French name of Gerudo's Fortress, "le Repaire des Voleurs" (now the
+hideout's French name), is read back as Gerudo's Fortress. A released French file
+therefore names that place "la Forteresse Gerudo": the same place, a new spelling.
+The text fixes (Malon's Obstacle Course line, "Hyrule Field", the Spirit Temple
+sun fairies) are read from the hint table when the text is shown, so they reach
+released files too. Hint Clarity does not reach a Majora's Mask item hosted on an
+OoT check: its hint names it exactly, in English, at every clarity, as before
+(epic #575, decision 3).
 
 <which golden files were regenerated, and which fields of each moved>
 <which hand pins moved: RandoStaticHintOrder's kStaticHintTextDigest, ComboSingleBag's leg G, GoldenSeedsRoundBudget, CreationHeavyProfileBudget>
