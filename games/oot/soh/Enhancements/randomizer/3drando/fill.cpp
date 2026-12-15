@@ -1334,9 +1334,13 @@ static void RandomizeLinksPocket() {
     auto ctx = Rando::Context::GetInstance();
     if (ctx->GetOption(RSK_LINKS_POCKET).Is(RO_LINKS_POCKET_ADVANCEMENT)) {
         // Get all the advancement items don't include tokens
+        // [RSBS #1736] Local rule beside upstream PR 6949, solo and paired: a Bombchus
+        // pack under a Bombchu Bag opens nothing in logic (logic.cpp sets the Bombchu
+        // slot for a pack only under "None"), so it is junk and never "an advancement
+        // item" here. It stays in itemPool where it was; the draw is today's.
         std::vector<RandomizerGet> advancementItems = FilterAndEraseFromPool(itemPool, [](const auto i) {
             return Rando::StaticData::RetrieveItem(i).IsAdvancement() &&
-                   Rando::StaticData::RetrieveItem(i).GetItemType() != ITEMTYPE_TOKEN;
+                   Rando::StaticData::RetrieveItem(i).GetItemType() != ITEMTYPE_TOKEN && !BombchuRefillIsJunk(i);
         });
 #ifdef RSBS_SINGLE_EXECUTABLE
         // #1542: a song the single bag places is never Link's Pocket (OoTMM: under

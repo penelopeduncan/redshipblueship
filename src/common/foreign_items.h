@@ -1930,6 +1930,15 @@ int Combo_ComboSettingsHashGeneratorVersionEx2(const ComboSettingsRecord* rec, c
  *     Upgrades, can move. No default world moves: every shipped preset starts
  *     with no wallet and has Infinite Upgrades off, and its wallets were already
  *     kept whole.
+ *     Also on 8 (the same unreleased window, #1736): with Bombchu Drops on and a
+ *     Bombchu Bag setting other than None, Ocarina of Time's junk list also
+ *     holds Bombchus (5) and (10) (upstream PR 6949), so a solo world in that
+ *     configuration moves in progression and junk, and its spoiler playthrough
+ *     may list Bombchu refills; a paired world moves in Ocarina of Time's
+ *     remainder junk only (the packs stay home as filler and Link's Pocket never
+ *     draws one). The Standard, Advanced and Hell Mode presets set both, so
+ *     their worlds move. DEFAULT worlds (Bombchu Bag None) and every golden do
+ *     not.
  */
 #define RSBS_GENERATOR_VERSION 8u
 

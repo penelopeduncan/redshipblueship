@@ -55,6 +55,7 @@
 // ReachabilitySearch — the reverse pass's reachability gate (#656). The same
 // header entrance.cpp reaches it through, from the same directory.
 #include "3drando/fill.hpp"
+#include "3drando/item_pool.hpp" // #1736: BombchuRefillIsJunk
 
 #include "foreign_items.h"    // src/common — SharedItem, the placement tables
 #include "combo_single_bag.h" // src/common — the single-bag fill (ADR 0010 increment 3, lane K11)
@@ -143,6 +144,17 @@ extern "C" int OoT_ForeignItem_Give(uint16_t rgId) {
     if (bagKind != 0u && Combo_SharedBagGateClosed(bagKind, bagTier)) {
         GiveLinkRupees(5);
         fprintf(stderr, "[OoT] foreign give: RG id=%u before the pair's bag, given as a blue rupee (#1652)\n",
+                (unsigned)rgId);
+        return 2;
+    }
+
+    // #1736: under a Bombchu Bag a Bombchus pack is junk (upstream PR 6949) and,
+    // before the bag, a blue rupee, OoT's own chest rule (CANT_OBTAIN_NEED_UPGRADE,
+    // randomizer.cpp); OoT_Item_Give would grant the Bombchu slot with no bag. The
+    // shared bag's gate above answers first in a file that shares it.
+    if (BombchuRefillIsJunk((RandomizerGet)rgId) && INV_CONTENT(ITEM_BOMBCHU) == ITEM_NONE) {
+        GiveLinkRupees(5);
+        fprintf(stderr, "[OoT] foreign give: RG id=%u before OoT's Bombchu Bag, given as a blue rupee (#1736)\n",
                 (unsigned)rgId);
         return 2;
     }

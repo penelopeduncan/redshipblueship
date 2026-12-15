@@ -134,6 +134,7 @@
 #include "soh/Enhancements/randomizer/logic.h"
 #include "soh/Enhancements/randomizer/SeedContext.h"
 #include "3drando/fill.hpp"
+#include "3drando/item_pool.hpp" // #1736: BombchuRefillIsJunk, a Bombchus pack under a Bombchu Bag is filler
 #include "3drando/random.hpp"
 #include "3drando/spoiler_log.hpp"
 #include "3drando/starting_inventory.hpp" // #1552: StartingInventory, the started shared families
@@ -1823,6 +1824,11 @@ extern "C" int OoT_ComboLogic_SongCheckJunkRow(uint16_t id) {
     if (row.fillClass == RSBS_FILL_CLASS_RENEWABLE) {
         return 1;
     }
+    // #1736: a Bombchus pack under a Bombchu Bag is junk (upstream PR 6949), though
+    // its class stays PROGRESSION (item_list.cpp marks it advancement).
+    if (BombchuRefillIsJunk((RandomizerGet)id)) {
+        return 1;
+    }
     return (row.fillClass == RSBS_FILL_CLASS_JUNK &&
             Rando::StaticData::RetrieveItem((RandomizerGet)id).GetCategory() == ITEM_CATEGORY_JUNK)
                ? 1
@@ -3489,6 +3495,13 @@ extern "C" int OoT_ComboLogic_ExportPool(int source, uint16_t* outItems, uint16_
         if (left > 0) {
             flags[i] = RSBS_COMBO_POOL_PLENTIFUL;
             left--;
+        }
+    }
+    // #1736: under a Bombchu Bag every Bombchus pack is junk OoT drew (upstream PR
+    // 6949, item_pool.cpp) and opens nothing in logic, so it stays home as filler.
+    for (size_t i = 0; i < items.size(); ++i) {
+        if (BombchuRefillIsJunk((RandomizerGet)items[i])) {
+            flags[i] |= RSBS_COMBO_POOL_FILLER;
         }
     }
 

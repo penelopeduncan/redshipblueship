@@ -34,7 +34,10 @@ extern "C" bool OoT_StoneMaskOoTOn(void);
 // frozen world pools (1 under songSoaringOot alone, 0 otherwise).
 extern "C" int OoT_SongOfSoaringOoTPooledCopies(void);
 #endif
-const std::array<RandomizerGet, 13> JunkPoolItems = {
+// [RSBS #1736] Upstream PR 6949 starts this list empty and fills it in GenerateItemPool. It starts here with
+// the base thirteen instead, so a GetJunkItem() that runs before any pool was generated never indexes an empty
+// list; GenerateItemPool (BuildJunkPoolItems) rebuilds it for every world as upstream does.
+std::vector<RandomizerGet> JunkPoolItems = {
     RG_BOMBS_5,  RG_BOMBS_10,  RG_BOMBS_20,  RG_DEKU_NUTS_5, RG_DEKU_STICK_1, RG_DEKU_SEEDS_30, RG_RECOVERY_HEART,
     RG_ARROWS_5, RG_ARROWS_10, RG_ARROWS_30, RG_BLUE_RUPEE,  RG_RED_RUPEE,    RG_DEKU_NUTS_10,
 };
@@ -85,6 +88,32 @@ void AddFixedItemToPool(RandomizerGet item, int count = 1, bool iceTrapModel = t
     } else {
         poolForItem.at(item)->insert(poolForItem.at(item)->end(), count, item);
     }
+}
+
+// [RSBS #1736] Upstream PR 6949's junk list, in one named function (upstream writes these lines inline at the
+// top of GenerateItemPool, which still calls it there) so a ROM-free row can drive it without a whole pool.
+void BuildJunkPoolItems() {
+    auto ctx = Rando::Context::GetInstance();
+    JunkPoolItems = { RG_BOMBS_5,       RG_BOMBS_10,       RG_BOMBS_20,    RG_DEKU_NUTS_5, RG_DEKU_STICK_1,
+                      RG_DEKU_SEEDS_30, RG_RECOVERY_HEART, RG_ARROWS_5,    RG_ARROWS_10,   RG_ARROWS_30,
+                      RG_BLUE_RUPEE,    RG_RED_RUPEE,      RG_DEKU_NUTS_10 };
+    if (ctx->GetOption(RSK_ENABLE_BOMBCHU_DROPS).Is(RO_GENERIC_ON) &&
+        ctx->GetOption(RSK_BOMBCHU_BAG).IsNot(RO_BOMBCHU_BAG_NONE)) {
+        JunkPoolItems.emplace_back(RG_BOMBCHU_5);
+        JunkPoolItems.emplace_back(RG_BOMBCHU_10);
+    }
+}
+
+// [RSBS #1736] Local rule beside upstream PR 6949: under a Bombchu Bag a Bombchus pack opens nothing in logic
+// (logic.cpp only sets the Bombchu slot for a pack under Bombchu Bag "None"), so every pack in such a world is
+// filler: the paired export keeps it out of the single bag, a leftover song check may take it, Link's Pocket
+// "Advancement" never draws it, and a pack delivered before the bag is a Blue Rupee.
+bool BombchuRefillIsJunk(RandomizerGet item) {
+    if (item < RG_BOMBCHU_5 || item > RG_BOMBCHU_20) {
+        return false;
+    }
+    auto ctx = Rando::Context::GetInstance();
+    return ctx != nullptr && ctx->GetOption(RSK_BOMBCHU_BAG).IsNot(RO_BOMBCHU_BAG_NONE);
 }
 
 RandomizerGet GetJunkItem() {
@@ -189,6 +218,7 @@ void GenerateItemPool() {
     gRsbsComboPlentifulAdded.clear();
 #endif
     int reservedSlots = 0;
+    BuildJunkPoolItems();
 
     // clang-format off
     // Items the player can start with are removed from the pool so a started copy isn't also shuffled.
