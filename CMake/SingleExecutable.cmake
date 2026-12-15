@@ -3457,10 +3457,10 @@ if(BUILD_TESTING)
         TIMEOUT 300
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     # #1736 (SoH 31c0d8554, upstream PR 7275): four real OoT generations (shipped
-    # defaults and an early win condition, two fixed seeds each) with fill.cpp's
+    # defaults and an early win condition, four fixed seeds each) with fill.cpp's
     # paring probe armed: with every advancement item the pared playthrough does
     # not list hidden, each seed is still beatable. RSBS_PARING_SEEDS replaces the
-    # seeds for a sweep. Tier `rando` because it reads fills; four generations, so a
+    # seeds for a sweep. Tier `rando` because it reads fills; eight generations, so a
     # longer timeout than the row above. games/oot/soh/oot_upstream_generation_1736_test.cpp.
     redship_add_test(NAME OoTPlaythroughParing COMMAND redship --test oot-playthrough-paring
         LABEL rando
