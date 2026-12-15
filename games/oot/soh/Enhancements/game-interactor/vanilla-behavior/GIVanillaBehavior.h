@@ -3736,6 +3736,16 @@ typedef enum {
     // #### `args`
     // - `*EnMs`
     VB_MAGIC_BEAN_SALESMAN_TAKE_MONEY,
+
+    // [RSBS #1749] Appended last so no existing id shifts. Upstream SoH 015b5d68a (upstream PR 7595),
+    // z_en_takara_man.c func_80B1778C: whether the shopkeeper switches to his final ("Real Gambler") text.
+    // #### `result`
+    // ```c
+    // play->roomCtx.curRoom.num == 6 && !this->unk_21A
+    // ```
+    // #### `args`
+    // - `*EnTakaraMan`
+    VB_TAKARA_MAN_SET_FINAL_ROOM_TEXT,
 } GIVanillaBehavior;
 
 #endif
