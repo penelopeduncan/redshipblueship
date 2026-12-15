@@ -258,6 +258,17 @@ extern "C" const char* OoT_Rando_TestStartingWalletCVar(void) {
     return sStartingWalletCVar.c_str();
 }
 
+/** #1900: OoT's Full Wallets CVar (RSK_FULL_WALLETS), the source of the pair's Fill
+ *  Wallets rule (playthrough.cpp, Combo_FreezeFillWalletsAtCreation), for
+ *  mm-start-child-wallet-world. The same bring-up as the starting wallet's above. */
+extern "C" const char* OoT_Rando_TestFullWalletsCVar(void) {
+    static std::string sFullWalletsCVar;
+    auto settings = Rando::Settings::GetInstance();
+    settings->CreateOptions();
+    sFullWalletsCVar = settings->GetOption(RSK_FULL_WALLETS).GetCVarName();
+    return sFullWalletsCVar.c_str();
+}
+
 // #1932: the CVar name of a wallet-family option for the wallet world rows
 // (src/common/tests/test_tycoon_wallet_mm.c): 0 Include Tycoon Wallet, 1 Shuffle
 // Child's Wallet, 2 Infinite Upgrades, 3 Item Pool; "" for any other index.

@@ -248,7 +248,8 @@ void CspCheckAnchors() {
                          { "Combo_PairSongsClear();" }),
               "(4) applying a seed package's world must clear the songs capture\n");
 
-    const std::string resolve = CspFunctionBody(foreign, "PairedLogicSource logic = PairedLogicSource::ComboRung)");
+    const std::string resolve = CspFunctionBody(
+        foreign, "static void ResolveProfileValuesBody(uint32_t* values, bool paired, PairedLogicSource logic)");
     CSP_CHECK(CspInOrder(resolve, { "if (!paired) {", "values[RO_SHUFFLE_SONGS] = ResolvedPairedSongs();",
                                     "if (logic == PairedLogicSource::Authored) {" }),
               "(4) MM's paired resolution must set Shuffle Songs in its paired branch, before the authored-logic "

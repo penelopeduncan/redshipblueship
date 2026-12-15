@@ -8,6 +8,8 @@
 #ifdef RSBS_SINGLE_EXECUTABLE
 #include "Foreign.h" // #1369: ShuffleSwimForWorld / ShuffleOcarinaButtonsForWorld
 #include "WalletChuGate.h" // #1702 C3: no starting rupees without a wallet
+#include "foreign_items.h" // #1900: Combo_ComboCrossItemRule2, Combo_ComboSettingsFrozen
+#include <algorithm>       // #1900: std::find
 #endif
 
 // Starting items is a dynamically sized list of strings, so we can't store it with the other options because it can't
@@ -133,6 +135,18 @@ std::vector<RandoItemId> GetComputedStartingItems(RandoSaveInfo& randoSaveInfo) 
         }
     }
 
+#ifdef RSBS_SINGLE_EXECUTABLE
+    // #1900: Start With Child's Wallet, computed from its option like Start With Map
+    // & Compass above, so the pool (GeneratePools removes one RI_WALLET_CHILD) and the
+    // grant read one list, paired or solo. Never under the frozen Shared Child's
+    // Wallet rule (the resolution already zeroes the slot there): the pair's one
+    // Child's Wallet is then a Progressive Wallet in this pool, not RI_WALLET_CHILD.
+    if (Foreign::StartingChildWalletForWorld(randoSaveInfo.randoSaveOptions) &&
+        !Combo_ComboCrossItemRule2(RSBS_XITEM2_SHARED_CHILD_WALLET)) {
+        startingItems.push_back(RI_WALLET_CHILD);
+    }
+#endif
+
     return startingItems;
 }
 
@@ -141,6 +155,11 @@ void GrantStartingItems() {
     std::vector<RandoItemId> computedStartingItems =
         Rando::GetComputedStartingItems(gSaveContext.save.shipSaveInfo.rando);
     startingItems.insert(startingItems.end(), computedStartingItems.begin(), computedStartingItems.end());
+#ifdef RSBS_SINGLE_EXECUTABLE
+    const bool rsbsStartedChildWallet =
+        std::find(computedStartingItems.begin(), computedStartingItems.end(), RI_WALLET_CHILD) !=
+        computedStartingItems.end();
+#endif
 
     for (RandoItemId startingItem : startingItems) {
         Rando::GiveItem(Rando::ConvertItem(startingItem));
@@ -169,6 +188,15 @@ void GrantStartingItems() {
         // Clear any accumulator from starting wallet items since rupees are set directly.
         gSaveContext.rupeeAccumulator = 0;
     }
+#ifdef RSBS_SINGLE_EXECUTABLE
+    // #1900: a started Child's Wallet in a paired file is MM's birth wallet, not a find.
+    // MM_Combo_GiveChildWallet queued a Fill Wallets fill into the accumulator inside
+    // OoT's creation; the half (and the seed package) must not freeze it. MM's balance
+    // comes from the pair's pool at the first arrival, as in the shuffle-off world.
+    if (rsbsStartedChildWallet && Combo_ComboSettingsFrozen()) {
+        gSaveContext.rupeeAccumulator = 0;
+    }
+#endif
 }
 
 std::vector<RandoItemId> GetStartingItemsFromSpoiler(nlohmann::json& spoiler) {
