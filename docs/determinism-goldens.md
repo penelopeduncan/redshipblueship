@@ -1243,6 +1243,28 @@ The residual is the one the rows are for: a file made by this build with either
 row off holds a rule bit that builds from before this change do not know, and
 they refuse it. A file made with both rows on holds neither bit.
 
+Three Ship of Harkinian generation commits (issue #1736), still version 8, in
+the same unreleased window. Upstream PR 7275 (SoH `31c0d8554`) hides the items
+reached only after the win condition while it pares the playthrough, so the
+spoiler log's playthrough, and the Way of the Hero and foolish hints built from
+it, can change in an Ocarina of Time world made without Majora's Mask. A paired
+world never pares (the fill returns at the paired seam before the playthrough),
+so no paired world moves. Upstream PR 6949 (SoH `44909ab23`) adds Bombchus (5)
+and (10) to the junk list when Bombchu Drops is on and the Bombchu Bag is not
+None; with any Bombchu Bag a Bombchus pack is also junk for Link's Pocket, the
+paired export (it stays out of the single bag) and a leftover song check. Worlds
+under the Standard, Advanced and Hell Mode presets can move; the default
+settings (Bombchu Bag None) do not. Upstream PR 6727 (SoH `360f4882d`) adds
+Swordless Epona Items, which changes no world: the settings fold never reads
+it, so every world keeps its fingerprint whichever way it is set.
+
+No golden file, hand pin or seed was touched, and none is expected to move: no
+golden sets a Bombchu Bag, and the goldens are paired worlds. The fold's line
+count is pinned by `OoTEarlyGrannyShop` and, for the new option, by
+`OoTSwordlessEponaItems`. `OoTPlaythroughParing` is a new invariant row, not a
+pin: it hides every advancement item outside the pared playthrough and asks the
+seed to be beatable.
+
 ## Comparing two binaries by hand: never read a file a bare `--test` did not write
 
 The golden rows answer one question: does *this* binary still produce the pinned

@@ -35,6 +35,12 @@ Everything below passed the automated gates. None of it has been checked by a pe
   Ocarina of Time is always kept and that the option also keeps the Powder Keg and the Magic Beans; it does not say
   that the option also keeps bombs and bombchus that are not shared. A build from before this change refuses a file
   created with either row off.
+- Three Ship of Harkinian generation changes (issue #1736) were tested without a running game only. With a Bombchu Bag
+  setting other than None, Bombchus packs are now junk (with Bombchu Drops on they can fill any junk spot), and a
+  pack found in Majora's Mask before Ocarina of Time's Bombchu Bag gives a blue rupee. The new Swordless Epona Items
+  option (Logic page, off by default) has not been played: nobody has ridden Epona without a sword with it on. A
+  world made without Majora's Mask can list a different spoiler playthrough and give different Way of the Hero and
+  foolish hints than before.
 - Each game's top wallet in the shared wallet (issues #1932, #1933, #1936). Nobody has played a paired file with
   Ocarina of Time's Include Tycoon Wallet on, Majora's Mask's off and a starting wallet, or with Infinite Upgrades;
   tests cover the pool, the pickups and the tracker rows. In such a world every wallet is now kept and each game's
