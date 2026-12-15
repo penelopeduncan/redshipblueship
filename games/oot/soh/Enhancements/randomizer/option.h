@@ -327,6 +327,17 @@ class Option {
 
     uint8_t GetValueFromText(std::string text);
     void SetContextIndexFromText(std::string text);
+    /**
+     * @brief [RSBS] Makes an old spelling of one of this option's value texts load as that value.
+     *
+     * For a value text renamed after files were written with the old one: GetValueFromText and
+     * SetContextIndexFromText accept the alias, while the menu, the spoiler log and the settings fold keep
+     * using the current text. An alias never replaces a current value text.
+     *
+     * @param text The old value text.
+     * @param value The index it stands for.
+     */
+    void AddTextAlias(const std::string& text, uint8_t value);
 
     void SetCallback(WidgetFunc callback);
     void RunCallback();

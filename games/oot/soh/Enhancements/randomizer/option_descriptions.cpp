@@ -619,7 +619,7 @@ void Settings::CreateOptionDescriptions() {
         "\n"
         "Overworld - Only shuffle grass that is outside of dungeons.\n"
         "\n"
-        "All Grass/Bushes - Shuffle all grass.";
+        "All Grass - Shuffle all grass.";
     mOptionDescriptions[RSK_SHUFFLE_DUNGEON_REWARDS] =
         "Shuffles the location of Spiritual Stones and medallions.\n"
         "Vanilla - Spiritual Stones and medallions will be given by their respective boss.\n"
