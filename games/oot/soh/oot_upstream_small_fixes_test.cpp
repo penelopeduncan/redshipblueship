@@ -120,7 +120,7 @@ extern "C" int OoT_SwimVoidRespawnRoom_RunHeadless(void) {
 
 // ---- OoTItemUnequipBow (SoH 16ee01404, #1747) ----
 
-// games/oot/soh/Enhancements/ItemUnequip.cpp.
+// games/oot/soh/Enhancements/Items/ItemUnequip.cpp.
 bool OoT_ItemUnequip_ShouldUnequip(u16 cursorItem, u16 cursorSlot, u8 equippedItem, u8 equippedSlot);
 
 extern "C" int OoT_ItemUnequipBow_RunHeadless(void) {
