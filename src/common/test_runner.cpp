@@ -722,6 +722,11 @@ int RandoTest_ComboIdentityDisplayWorld(void);
 // #855: the scrub's offer textbox follows Scrub Hint Text, not Merchant Hint Text.
 // Body in games/oot/soh/oot_scrub_text_hint_test.cpp. Return 0 on pass.
 int RandoTest_ScrubTextHintSetting(void);
+// #1749 / #1917: the last bean's price and text, the bought carpet salesman's text, and a
+// disguised ice trap's name and colour at merchants and the Skulltula house, and the
+// get-item skip's adjusted category (a source anchor read under @p sourceDir). Body in
+// games/oot/soh/oot_merchant_text_fixes_test.cpp. Return 0 on pass.
+int RandoTest_OoTMerchantTextFixes(const char* sourceDir);
 // #1187: CustomMessage::Replace returns when the replacement contains the search
 // string; a map's text names the map; every compass opens the compass text. Bodies
 // in games/oot/soh/oot_custom_message_text_test.cpp. Return 0 on pass.
@@ -4364,6 +4369,25 @@ TestResult Test_ScrubTextHintSetting(void) {
 
     int rc = RandoTest_ScrubTextHintSetting();
     printf("[TEST] %s: scrub text hint setting rc=%d\n", rc == 0 ? "PASS" : "FAIL", rc);
+    return rc == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// #1749 / #1917 (SoH 14b464bab, b728e671b, 6c47bb970): merchant and Skulltula house
+// text through the real builders. Same bring-up as the row above. Assertions in
+// games/oot/soh/oot_merchant_text_fixes_test.cpp.
+TestResult Test_OoTMerchantTextFixes(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+
+    static char mtfArg0[] = "redship";
+    static char* mtfArgv[] = { mtfArg0, nullptr };
+    InitOTRForMMFirstBoot(1, mtfArgv);
+
+    int rc = RandoTest_OoTMerchantTextFixes(RSBS_SOURCE_DIR);
+    printf("[TEST] %s: oot merchant text fixes rc=%d\n", rc == 0 ? "PASS" : "FAIL", rc);
     return rc == 0 ? TEST_PASS : TEST_FAIL;
 }
 
@@ -13720,6 +13744,11 @@ const TestDescriptor gTests[] = {
       "A scrub's offer textbox names its item exactly when Scrub Hint Text is on, whatever Merchant Hint Text says "
       "(#855)",
       Test_ScrubTextHintSetting },
+    { "oot-merchant-text-fixes",
+      "The last Magic Bean costs the 99 rupees its text says, its German and French choices work, the bought carpet "
+      "salesman keeps the ROM's text, and a disguised ice trap is named and coloured as its disguise at merchants "
+      "and the Skulltula house; the junk-only get-item skip reads the adjusted item category (#1749, #1917)",
+      Test_OoTMerchantTextFixes },
     { "map-compass-text",
       "A dungeon map's get-item text names the map and opens with its icon; every compass opens the compass text "
       "(#1187)",
@@ -14340,6 +14369,7 @@ int TestRunner_Run(const char* testName) {
                 strcmp(gTests[i].name, "rando-settings-fold-excludes") == 0 ||
                 strcmp(gTests[i].name, "combo-identity-display-world") == 0 ||
                 strcmp(gTests[i].name, "scrub-text-hint-setting") == 0 ||
+                strcmp(gTests[i].name, "oot-merchant-text-fixes") == 0 ||
                 strcmp(gTests[i].name, "map-compass-text") == 0 || strcmp(gTests[i].name, "bombchu-drop-rule") == 0 ||
                 strcmp(gTests[i].name, "master-sword-respawn") == 0 ||
                 strcmp(gTests[i].name, "oot-trick-text-1746") == 0 ||
