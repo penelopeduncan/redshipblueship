@@ -1694,7 +1694,7 @@ Priority P2, effort L (8 commits: Sx1 Mx4 Lx1 XLx2).
 | `a7779a2c0` | #1795 | [Rando] Improve fake item names for traps (#1795) | S | defer |  |
 | `17524f083` | #1605 | vroom (#1605) | M | port-with-adaptation |  |
 | `8775c32bb` | #1794 | Add rando toggle for infinite Rupee purchases (#1794) | M | port-with-adaptation |  |
-| `6eda20817` | #1597 | [Rando] Tycoon's Wallet (#1597) | XL | defer | Adds a third MM progressive wallet: tier 3 holds 5000 rupees, gets a 4-digit purple HUD counter through new VB hooks, and comes with pool/convert/give/remove support. |
+| `6eda20817` | #1597 | [Rando] Tycoon's Wallet (#1597) | XL | defer | Adds a third MM progressive wallet: tier 3 holds 5000 rupees, gets a 4-digit purple HUD counter through new VB hooks, and comes with pool/convert/give/remove support. [Updated 2026-12-15: taken in adapted form by #1702 stage C4 (operator ruling 2026-12-01, a shared tier): upstream's names, option row, pool/convert/give/remove and purple model, but tier 3 holds 999 (the shared tier OoT's own Tycoon's Wallet already reaches), so no 4-digit HUD counter.] |
 | `31f902da3` | #1480 | [Enhancement] Save Game on Moon Crash (#1480) | XL | defer | Saves end-of-cycle progress on moon crash, the way Song of Time does, and upstream turns it on automatically for glitchless rando. |
 | `5bb90c25c` | #1521 | Move before moon crash hook (#1521) | M | defer |  |
 

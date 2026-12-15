@@ -65,6 +65,11 @@ void MM_Combo_ApplyChildWalletBirth(void);
  *  Wallets rule (Combo_SharedWalletFillRule). A solo file fills unconditionally, as
  *  2Ship's own wallet gives do. */
 void MM_Combo_GiveChildWallet(void);
+/** #1702 C4: the give of RI_WALLET_TYCOON (Rando/GiveItem.cpp): the wallet tier
+ *  steps to 3 (999 Rupees). It fills to the capacity never while MM_Combo_WalletGated,
+ *  in a paired file (Combo_ComboSettingsFrozen) only under the pair's Fill Wallets
+ *  rule (Combo_SharedWalletFillRule), and always in a solo file. */
+void MM_Combo_GiveTycoonWallet(void);
 /** 1 while this file shares one Bombchu Bag between the two games (the frozen
  *  comboFlags RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG, Combo_ComboBombchuBagShared).
  *  0 on every loadable file until stage C8 allocates the bit; C8 is the first

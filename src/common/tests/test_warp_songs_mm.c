@@ -301,13 +301,14 @@ TestResult MMWarpSongsItems_Run(void) {
         for (int i = 0; i < 6; i++) {
             consecutive = consecutive && MM_WarpSongsTest_Id(i) == spooky + 1 + i;
         }
-        // #1652 A2 appends two logic-only stand-ins after RI_MAX_TRAP, and #1702 C3
-        // Majora's Mask's own Child's Wallet after them.
+        // #1652 A2 appends two logic-only stand-ins after RI_MAX_TRAP, #1702 C3
+        // Majora's Mask's own Child's Wallet after them and #1702 C4 its Tycoon's
+        // Wallet after that.
         WSM_CHECK(consecutive && maxTrap > MM_WarpSongsTest_Id(5) && MM_WarpSongsTest_Id(13) == maxTrap + 1 &&
                       MM_WarpSongsTest_Id(14) == maxTrap + 2 && MM_WarpSongsTest_Id(15) == maxTrap + 3 &&
-                      riMax == maxTrap + 4,
+                      MM_WarpSongsTest_Id(16) == maxTrap + 4 && riMax == maxTrap + 5,
                   "the six ids are not appended after the masks and before RI_MAX_TRAP (or #1652 A2's two "
-                  "stand-ins and #1702 C3's Child's Wallet do not follow RI_MAX_TRAP)");
+                  "stand-ins and #1702 C3/C4's Child's and Tycoon's Wallets do not follow RI_MAX_TRAP)");
         // Saved ids (randoSaveChecks[].randoItemId, the crossing store) pinned at
         // their pre-XW5 values: RI_WOODFALL_STRAY_FAIRY and the masks P5 appended.
         WSM_CHECK(MM_WarpSongsTest_Id(9) == 234 && MM_WarpSongsTest_Id(12) == 235 && spooky == 237 &&

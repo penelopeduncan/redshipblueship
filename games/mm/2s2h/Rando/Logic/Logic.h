@@ -586,11 +586,14 @@ void ValidateRegionTimeOwnership(RandoRegionId regionId, RandoCheckId checkId, u
 #define MM_HAS_WALLET (MM_Combo_HasWallet() != 0)
 // OoTMM's wallet_price (macros_mm.yml:413-416): only a price of 0 is free without
 // a wallet. Ungated, MM_HAS_WALLET is true and this is 2Ship's expression.
+// #1702 C4: a price above 500 needs the Tycoon's Wallet (tier 3, 999 Rupees; OoTMM's
+// wallet_price colossal term); every price up to 500 reads as before.
 #define CAN_AFFORD(rc)                                                                                                \
     ((RANDO_SAVE_CHECKS[rc].price == 0) ||                                                                            \
      (MM_HAS_WALLET &&                                                                                                \
       ((RANDO_SAVE_CHECKS[rc].price < 100) ||                                                                         \
-       (RANDO_SAVE_CHECKS[rc].price <= 200 && CUR_UPG_VALUE(UPG_WALLET) >= 1) || (CUR_UPG_VALUE(UPG_WALLET) >= 2))))
+       (RANDO_SAVE_CHECKS[rc].price <= 200 && CUR_UPG_VALUE(UPG_WALLET) >= 1) ||                                      \
+       (RANDO_SAVE_CHECKS[rc].price <= 500 && CUR_UPG_VALUE(UPG_WALLET) >= 2) || (CUR_UPG_VALUE(UPG_WALLET) >= 3))))
 #else
 #define MM_HAS_WALLET true
 #define CAN_AFFORD(rc)                                                                                                \

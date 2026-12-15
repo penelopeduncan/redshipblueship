@@ -3528,6 +3528,10 @@ static void ComboTrimSharedQuantities(const ComboLogicComposeRequest* req, uint8
             ComboTrimSlots(req, disp, scratch, kind, &policy, res);
             continue;
         }
+        if (kind == (uint8_t)RSBS_SHARED_RES_WALLET_TIER &&
+            (req->quantityFlags & RSBS_COMBO_QUANTITY_KEEP_WALLET_TIER) != 0u) {
+            continue; // #1702 C4: only MM's wallet reaches the Tycoon's: kept whole, not credited
+        }
         int nO = 0;
         int nM = 0;
         ComboTrimCount(req, disp, kind, COMBO_TRIM_GRADE_ANY, (uint8_t)RSBS_COMBO_COMPOSE_REQUIRED, &nO, &nM);
