@@ -975,7 +975,7 @@ RANDO_TABLE_NOINLINE void Rando::StaticData::InitMainLocationTable() {
     locationTable[RC_KF_DEKU_TREE_LEFT_GOSSIP_STONE] =                            Location::HintStone(RC_KF_DEKU_TREE_LEFT_GOSSIP_STONE,                   RCQUEST_BOTH,                                                                      SCENE_KOKIRI_FOREST,                14623,                              "Deku Tree Left Gossip Stone");
     locationTable[RC_KF_DEKU_TREE_RIGHT_GOSSIP_STONE] =                           Location::HintStone(RC_KF_DEKU_TREE_RIGHT_GOSSIP_STONE,                  RCQUEST_BOTH,                                                                      SCENE_KOKIRI_FOREST,                14880,                              "Deku Tree Right Gossip Stone");
     locationTable[RC_KF_GOSSIP_STONE] =                                           Location::HintStone(RC_KF_GOSSIP_STONE,                                  RCQUEST_BOTH,                                                                      SCENE_KOKIRI_FOREST,                14366,                              "Gossip Stone");
-    locationTable[RC_KF_STORMS_GROTTO_GOSSIP_STONE] =                             Location::HintStone(RC_KF_STORMS_GROTTO_GOSSIP_STONE,                    RCQUEST_BOTH,   RCAREA_KOKIRI_FOREST,         SCENE_GROTTOS,                      -22988,                             "Storms Gossip Stone");
+    locationTable[RC_KF_STORMS_GROTTO_GOSSIP_STONE] =                             Location::HintStone(RC_KF_STORMS_GROTTO_GOSSIP_STONE,                    RCQUEST_BOTH,   RCAREA_KOKIRI_FOREST,         SCENE_GROTTOS,                      -22988,                             "Storms Grotto Gossip Stone");
     locationTable[RC_LH_LAB_GOSSIP_STONE] =                                       Location::HintStone(RC_LH_LAB_GOSSIP_STONE,                              RCQUEST_BOTH,                                                                      SCENE_LAKE_HYLIA,                   14339,                              "Lab Gossip Stone");
     locationTable[RC_LH_SOUTHEAST_GOSSIP_STONE] =                                 Location::HintStone(RC_LH_SOUTHEAST_GOSSIP_STONE,                        RCQUEST_BOTH,                                                                      SCENE_LAKE_HYLIA,                   14863,                              "Southeast Gossip Stone");
     locationTable[RC_LH_SOUTHWEST_GOSSIP_STONE] =                                 Location::HintStone(RC_LH_SOUTHWEST_GOSSIP_STONE,                        RCQUEST_BOTH,                                                                      SCENE_LAKE_HYLIA,                   14600,                              "Southwest Gossip Stone");
@@ -993,8 +993,8 @@ RANDO_TABLE_NOINLINE void Rando::StaticData::InitMainLocationTable() {
     locationTable[RC_ZR_NEAR_GROTTOS_GOSSIP_STONE] =                              Location::HintStone(RC_ZR_NEAR_GROTTOS_GOSSIP_STONE,                     RCQUEST_BOTH,                                                                      SCENE_ZORAS_RIVER,                  14605,                              "Near Grottos Gossip Stone");
     locationTable[RC_ZR_NEAR_DOMAIN_GOSSIP_STONE] =                               Location::HintStone(RC_ZR_NEAR_DOMAIN_GOSSIP_STONE,                      RCQUEST_BOTH,                                                                      SCENE_ZORAS_RIVER,                  14860,                              "Near Domain Gossip Stone");
     locationTable[RC_HF_COW_GROTTO_GOSSIP_STONE] =                                Location::HintStone(RC_HF_COW_GROTTO_GOSSIP_STONE,                       RCQUEST_BOTH,   RCAREA_HYRULE_FIELD,          SCENE_GROTTOS,                      14363,                              "Cow Grotto Gossip Stone");
-    locationTable[RC_HF_NEAR_MARKET_GROTTO_GOSSIP_STONE] =                        Location::HintStone(RC_HF_NEAR_MARKET_GROTTO_GOSSIP_STONE,               RCQUEST_BOTH,   RCAREA_HYRULE_FIELD,          SCENE_GROTTOS,                      -22944,                             "Near Market Gossip Stone");
-    locationTable[RC_HF_SOUTHEAST_GROTTO_GOSSIP_STONE] =                          Location::HintStone(RC_HF_SOUTHEAST_GROTTO_GOSSIP_STONE,                 RCQUEST_BOTH,   RCAREA_HYRULE_FIELD,          SCENE_GROTTOS,                      -22978,                             "Southeast Gossip Stone");
+    locationTable[RC_HF_NEAR_MARKET_GROTTO_GOSSIP_STONE] =                        Location::HintStone(RC_HF_NEAR_MARKET_GROTTO_GOSSIP_STONE,               RCQUEST_BOTH,   RCAREA_HYRULE_FIELD,          SCENE_GROTTOS,                      -22944,                             "Near Market Grotto Gossip Stone");
+    locationTable[RC_HF_SOUTHEAST_GROTTO_GOSSIP_STONE] =                          Location::HintStone(RC_HF_SOUTHEAST_GROTTO_GOSSIP_STONE,                 RCQUEST_BOTH,   RCAREA_HYRULE_FIELD,          SCENE_GROTTOS,                      -22978,                             "Southeast Grotto Gossip Stone");
     locationTable[RC_HF_OPEN_GROTTO_GOSSIP_STONE] =                               Location::HintStone(RC_HF_OPEN_GROTTO_GOSSIP_STONE,                      RCQUEST_BOTH,   RCAREA_HYRULE_FIELD,          SCENE_GROTTOS,                      -22947,                             "Open Grotto Gossip Stone");
     locationTable[RC_KAK_OPEN_GROTTO_GOSSIP_STONE] =                              Location::HintStone(RC_KAK_OPEN_GROTTO_GOSSIP_STONE,                     RCQUEST_BOTH,   RCAREA_KAKARIKO_VILLAGE,      SCENE_GROTTOS,                      -22984,                             "Open Grotto Gossip Stone");
     locationTable[RC_ZR_OPEN_GROTTO_GOSSIP_STONE] =                               Location::HintStone(RC_ZR_OPEN_GROTTO_GOSSIP_STONE,                      RCQUEST_BOTH,   RCAREA_ZORAS_RIVER,           SCENE_GROTTOS,                      -22985,                             "Open Grotto Gossip Stone");
@@ -1076,6 +1076,41 @@ void Rando::StaticData::InitHashMaps() {
             std::make_tuple((int16_t)location.GetActorID(), (int16_t)location.GetScene(), location.GetActorParams()),
             location.GetRandomizerCheck());
     }
+#ifdef RSBS_SINGLE_EXECUTABLE
+    // [RSBS] SoH 06802049b (upstream PR 7589) added "Grotto" to three grotto gossip stones and their six stone fairies.
+    // A spoiler log, hint or Plandomizer file written before it names them the old way, and those readers refuse a
+    // location they do not know (the whole load fails), so each old spoiler name stays a load key: the area prefix of
+    // the current name plus the old short name. emplace, after the real names, never shadows a real name.
+    static const struct {
+        RandomizerCheck rc;
+        const char* oldShortName;
+        const char* newShortName;
+    } kRsbsGrottoStoneRenames[] = {
+        { RC_KF_STORMS_GROTTO_GOSSIP_STONE, "Storms Gossip Stone", "Storms Grotto Gossip Stone" },
+        { RC_HF_NEAR_MARKET_GROTTO_GOSSIP_STONE, "Near Market Gossip Stone", "Near Market Grotto Gossip Stone" },
+        { RC_HF_SOUTHEAST_GROTTO_GOSSIP_STONE, "Southeast Gossip Stone", "Southeast Grotto Gossip Stone" },
+        { RC_KF_STORMS_GROTTO_GOSSIP_STONE_FAIRY, "Storms Gossip Stone Fairy", "Storms Grotto Gossip Stone Fairy" },
+        { RC_KF_STORMS_GROTTO_GOSSIP_STONE_FAIRY_BIG, "Storms Gossip Stone Big Fairy",
+          "Storms Grotto Gossip Stone Big Fairy" },
+        { RC_HF_NEAR_MARKET_GROTTO_GOSSIP_STONE_FAIRY, "Near Market Gossip Stone Fairy",
+          "Near Market Grotto Gossip Stone Fairy" },
+        { RC_HF_NEAR_MARKET_GROTTO_GOSSIP_STONE_FAIRY_BIG, "Near Market Gossip Stone Big Fairy",
+          "Near Market Grotto Gossip Stone Big Fairy" },
+        { RC_HF_SOUTHEAST_GROTTO_GOSSIP_STONE_FAIRY, "Southeast Gossip Stone Fairy",
+          "Southeast Grotto Gossip Stone Fairy" },
+        { RC_HF_SOUTHEAST_GROTTO_GOSSIP_STONE_FAIRY_BIG, "Southeast Gossip Stone Big Fairy",
+          "Southeast Grotto Gossip Stone Big Fairy" },
+    };
+    for (const auto& renamed : kRsbsGrottoStoneRenames) {
+        const std::string& current = locationTable[renamed.rc].GetName();
+        const std::string newShort = renamed.newShortName;
+        if (current.size() >= newShort.size() &&
+            current.compare(current.size() - newShort.size(), newShort.size(), newShort) == 0) {
+            locationNameToEnum.emplace(current.substr(0, current.size() - newShort.size()) + renamed.oldShortName,
+                                       renamed.rc);
+        }
+    }
+#endif
 }
 
 Location* Rando::StaticData::GetLocation(RandomizerCheck locKey) {
