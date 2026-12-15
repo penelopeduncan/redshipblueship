@@ -25,6 +25,7 @@
 #include "soh/Enhancements/custom-message/CustomMessageTypes.h"
 #include "src/overlays/actors/ovl_Fishing/z_fishing.h"
 #include "src/overlays/actors/ovl_Bg_Spot06_Objects/z_bg_spot06_objects.h"
+#include "src/overlays/actors/ovl_En_Arrow/z_en_arrow.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -1105,19 +1106,29 @@ int UsfWaterSpeedLegs(void) {
     gSaveContext.ship.quest.id = QUEST_RANDOMIZER;
     const int lower = UsfWaterFrames(BgSpot06Objects_WaterPlaneCutsceneLower, 0.0f);
     const f32 lowered = sUsfWaterPlane.lakeHyliaWaterLevel;
+    // The switch's rise runs with the raised flag clear (the lower above cleared it) and sets it on arrival.
+    UsfSetEventChkInf(EVENTCHKINF_RAISED_LAKE_HYLIA_WATER, false);
     const int rise = UsfWaterFrames(BgSpot06Objects_WaterPlaneCutsceneRise, -681.0f);
-    // A vanilla file: the Water Temple cutscene's rise keeps its pace.
+    const bool raisedAfter = OoT_Flags_GetEventChkInf(EVENTCHKINF_RAISED_LAKE_HYLIA_WATER) != 0;
+    // The cutscene after the Water Temple, in the same randomizer file, sets the flag before the water moves
+    // (z_demo.c; BgSpot06Objects_WaterPlaneCutsceneWait starts the rise on it).
+    UsfSetEventChkInf(EVENTCHKINF_RAISED_LAKE_HYLIA_WATER, true);
+    const int cutsceneRise = UsfWaterFrames(BgSpot06Objects_WaterPlaneCutsceneRise, -681.0f);
+    // A vanilla file: only that cutscene raises the water.
     gSaveContext.ship.quest.id = QUEST_NORMAL;
     const int vanillaRise = UsfWaterFrames(BgSpot06Objects_WaterPlaneCutsceneRise, -681.0f);
-    printf("[TEST] Lake Hylia water plane frames: randomizer lower %d (level %.1f), randomizer rise %d, vanilla rise "
-           "%d (about 690 each before SoH 7b7b799fa)\n",
-           lower, (double)lowered, rise, vanillaRise);
+    printf("[TEST] Lake Hylia water plane frames: randomizer lower %d (level %.1f), randomizer rise %d, randomizer "
+           "cutscene rise %d, vanilla rise %d (about 690 each before SoH 7b7b799fa)\n",
+           lower, (double)lowered, rise, cutsceneRise, vanillaRise);
     // (a) and (b): about 100 frames now (a 10-unit step until the last 100 units, then the smoothing tail).
     USF_ASSERT(lower >= 50 && lower <= 200, "(a): the randomizer switch does not lower the water about 10x faster");
     USF_ASSERT(lowered <= -681.0f, "(a): the lowered water stopped short of -681");
     USF_ASSERT(rise >= 50 && rise <= 200, "(b): the randomizer switch does not raise the water about 10x faster");
+    USF_ASSERT(raisedAfter, "(b): the raised water did not set the raised flag");
     // (c) vanilla: unchanged, about 690 frames.
     USF_ASSERT(vanillaRise >= 500 && vanillaRise < 5000, "(c): the vanilla Lake Hylia water rise changed pace");
+    // (d) the cutscene in a randomizer file: the vanilla pace too (SoH 847e3cd32).
+    USF_ASSERT(cutsceneRise == vanillaRise, "(d): the randomizer sped up the cutscene after the Water Temple");
     return 0;
 }
 
