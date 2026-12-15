@@ -1257,10 +1257,9 @@ Two of the 14 golden files were regenerated: `seed-digest-beatable-only` and
 `comboSettingsHash`, `mmFinalSeed`, `bagSeed`, `bagRows`) and the prices, starting
 items and entrance table are unchanged; `mmPlacementHash`, `ootFinalPlacementHash`,
 `coordinatorDigest`, the crossings, the leftovers and the hints built from the
-placements move. The other 12 pass as they were, the default seed among them: its
-world never leaned on a corrected rule. Worlds of other seeds made with the
-default settings can move. No hand pin moved (`RandoStaticHintOrder`,
-`ComboSingleBag`, `GoldenSeedsRoundBudget`).
+placements move. The other 12 pass as they were, the default seed among them.
+Worlds of other seeds made with the default settings can still move. No hand pin
+moved (`RandoStaticHintOrder`, `ComboSingleBag`, `GoldenSeedsRoundBudget`).
 
 The residual: a world made by an earlier build of generator 8 has the same
 identity as the one this build makes from the same seed, and can differ from it.
