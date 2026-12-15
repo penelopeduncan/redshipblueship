@@ -264,7 +264,7 @@ void Settings::CreateOptions() {
         HandleStartingAgeUI();
     });
     OPT_U8(RSK_ZORAS_FOUNTAIN, "Zora's Fountain", {"Closed", "Closed as child", "Open"}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("ZorasFountain"), mOptionDescriptions[RSK_ZORAS_FOUNTAIN]);
-    OPT_U8(RSK_SLEEPING_WATERFALL, "Sleeping Waterfall", {"Closed", "Open"}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("SleepingWaterfall"), mOptionDescriptions[RSK_SLEEPING_WATERFALL]);
+    OPT_U8(RSK_SLEEPLESS_WATERFALL, "Sleepless Waterfall", {"Closed", "Open"}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("SleeplessWaterfall"), mOptionDescriptions[RSK_SLEEPLESS_WATERFALL]);
     OPT_U8(RSK_JABU_OPEN, "Jabu-Jabu", {"Closed", "Open"}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("JabuJabu"), mOptionDescriptions[RSK_JABU_OPEN]);
     OPT_BOOL(RSK_LOCK_OVERWORLD_DOORS, "Lock Overworld Doors", CVAR_RANDOMIZER_SETTING("LockOverworldDoors"), mOptionDescriptions[RSK_LOCK_OVERWORLD_DOORS]);
     OPT_U8(RSK_GERUDO_FORTRESS, "Fortress Carpenters", {"Normal", "Fast", "Free"}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("FortressCarpenters"), mOptionDescriptions[RSK_GERUDO_FORTRESS]);
@@ -2630,7 +2630,7 @@ void Settings::CreateOptions() {
                                   &mOptions[RSK_FOREST],
                                   &mOptions[RSK_DOOR_OF_TIME],
                                   &mOptions[RSK_ZORAS_FOUNTAIN],
-                                  &mOptions[RSK_SLEEPING_WATERFALL],
+                                  &mOptions[RSK_SLEEPLESS_WATERFALL],
                                   &mOptions[RSK_JABU_OPEN],
                                   &mOptions[RSK_LOCK_OVERWORLD_DOORS],
                                   &mOptions[RSK_GERUDO_FORTRESS],
@@ -2888,7 +2888,7 @@ void Settings::CreateOptions() {
                                                                &mOptions[RSK_KAK_GATE],
                                                                &mOptions[RSK_DOOR_OF_TIME],
                                                                &mOptions[RSK_ZORAS_FOUNTAIN],
-                                                               &mOptions[RSK_SLEEPING_WATERFALL],
+                                                               &mOptions[RSK_SLEEPLESS_WATERFALL],
                                                                &mOptions[RSK_JABU_OPEN],
                                                                &mOptions[RSK_LOCK_OVERWORLD_DOORS],
                                                                &mOptions[RSK_GERUDO_FORTRESS],
@@ -3277,6 +3277,10 @@ std::unordered_map<std::string, RandomizerSettingKey> Settings::PopulateOptionNa
     for (size_t count = 0; count < RSK_MAX; count++) {
         output[mOptions[count].GetName()] = static_cast<RandomizerSettingKey>(count);
     }
+    // [RSBS] SoH d923dd3a4 (upstream PR 7514) renamed Sleeping Waterfall to Sleepless Waterfall. A spoiler log or
+    // settings file written before it names the option the old way, and ParseJson skips a name it does not know, which
+    // would load "Open" as the default Closed. The old name stays a load key; emplace never shadows a real name.
+    output.emplace("Sleeping Waterfall", RSK_SLEEPLESS_WATERFALL);
     return output;
 }
 

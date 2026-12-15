@@ -36,11 +36,11 @@ void Settings::CreateOptionDescriptions() {
                                               "\n"
                                               "Open - King Zora has already mweeped out of the way in both "
                                               "time periods. Ruto's Letter is removed from the item pool.";
-    mOptionDescriptions[RSK_SLEEPING_WATERFALL] = "Closed - Sleeping Waterfall obstructs the entrance to Zora's "
+    mOptionDescriptions[RSK_SLEEPLESS_WATERFALL] = "Closed - Sleepless Waterfall obstructs the entrance to Zora's "
                                                   "Domain. Zelda's Lullaby must be played in order to open it "
                                                   "(but only once; then it stays open in both time periods).\n"
                                                   "\n"
-                                                  "Open - Sleeping Waterfall is always open. "
+                                                  "Open - Sleepless Waterfall is always open. "
                                                   "Link may always enter Zora's Domain.";
     mOptionDescriptions[RSK_JABU_OPEN] = "Closed - A fish is required to open Jabu-Jabu's mouth.\n\n"
                                          "Open - Jabu-Jabu's mouth opens without the need for a fish.";

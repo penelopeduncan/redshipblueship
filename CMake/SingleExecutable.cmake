@@ -2081,7 +2081,7 @@ if(BUILD_TESTING)
     redship_add_test(NAME PresetsSkipNonJson COMMAND redship --test presets-skip-non-json)
     # #1842 (backport #1733): ConfigVersion migrations on presets and dropped
     # configs (upstream PR 7312) and custom preset DeletePreset (upstream PR
-    # 5994). Checks GetConfigVersion, GetLatestConfigVersion == 12,
+    # 5994). Checks GetConfigVersion, GetLatestConfigVersion == 13,
     # RunVersionUpdatesFrom (v11 SkipChildZelda -> StartingZeldasLetter +
     # ShuffleWeirdEgg), the nine shipped built-in preset stamps, DeletePreset
     # via its seam, and source call sites. Display-free and ROM-free.

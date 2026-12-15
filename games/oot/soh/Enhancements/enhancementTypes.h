@@ -148,7 +148,7 @@ typedef enum {
     WATERFALL_ALWAYS,
     WATERFALL_ONCE,
     WATERFALL_NEVER,
-} SleepingWaterfallType;
+} SleeplessWaterfallType;
 
 typedef enum {
     RANDOMIZE_OFF,

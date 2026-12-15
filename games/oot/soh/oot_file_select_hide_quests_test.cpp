@@ -181,7 +181,7 @@ extern "C" int OoT_FileSelectHideQuests_RunHeadless(void) {
     FshqClearAllKeys();
 
     // Leg (m): ConfigVersion12Updater migration.
-    FSHQ_ASSERT(SOH::GetLatestConfigVersion() == 12, "leg (m): expected GetLatestConfigVersion() == 12, got %u",
+    FSHQ_ASSERT(SOH::GetLatestConfigVersion() == 13, "leg (m): expected GetLatestConfigVersion() == 13, got %u",
                 SOH::GetLatestConfigVersion());
     CVarSetInteger(CVAR_ENHANCEMENT("FileSelectMoreInfo"), 1);
     CVarSetInteger(CVAR_ENHANCEMENT("TimeFlowFileSelect"), 1);

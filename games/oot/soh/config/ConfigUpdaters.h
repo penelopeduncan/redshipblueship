@@ -116,6 +116,16 @@ class ConfigVersion12Updater final : public Ship::ConfigVersionUpdater {
 };
 
 /**
+ * RSBS version 13 — SoH d923dd3a4 (upstream PR 7514; upstream's ConfigVersion 8): Sleeping Waterfall becomes
+ * Sleepless Waterfall, for the randomizer setting and the time saver, rename-if-absent.
+ */
+class ConfigVersion13Updater final : public Ship::ConfigVersionUpdater {
+  public:
+    ConfigVersion13Updater();
+    void Update(Ship::Config* conf);
+};
+
+/**
  * @brief The ADR 0003 §6.3 conflict rule, as a pure predicate.
  *
  * A config can legitimately hold BOTH spellings of a converged setting: the

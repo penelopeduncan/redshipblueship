@@ -7617,7 +7617,7 @@ typedef enum {
     RSK_KAK_GATE,
     RSK_DOOR_OF_TIME,
     RSK_ZORAS_FOUNTAIN,
-    RSK_SLEEPING_WATERFALL,
+    RSK_SLEEPLESS_WATERFALL,
     RSK_JABU_OPEN,
     RSK_STARTING_AGE,
     RSK_SELECTED_STARTING_AGE,
@@ -7975,11 +7975,11 @@ typedef enum {
     RO_ZF_OPEN,
 } RandoOptionZorasFountain;
 
-// Sleeping Waterfall settings (closed, open)
+// Sleepless Waterfall settings (closed, open)
 typedef enum {
     RO_WATERFALL_CLOSED,
     RO_WATERFALL_OPEN,
-} RandoOptionSleepingWaterfall;
+} RandoOptionSleeplessWaterfall;
 
 // Jabu-Jabu settings (closed, open)
 typedef enum {
