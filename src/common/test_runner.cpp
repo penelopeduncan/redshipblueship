@@ -10149,6 +10149,20 @@ TestResult Test_SharedChildWalletWorld(void) {
     return SharedChildWalletWorld_Run();
 }
 
+// #1900: two paired creations with Majora's Mask's Start With Child's Wallet on, the
+// same bring-up as the rows above.
+TestResult Test_MMStartChildWalletWorld(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    static char mscwwArg0[] = "redship";
+    static char* mscwwArgv[] = { mscwwArg0, nullptr };
+    InitOTRForMMFirstBoot(1, mscwwArgv);
+    return MMStartChildWalletWorld_Run();
+}
+
 // #1702 C4: one paired creation with Majora's Mask's own Tycoon's Wallet on, the
 // same bring-up as mm-child-wallet-world.
 TestResult Test_MMTycoonWalletWorld(void) {
@@ -13264,6 +13278,11 @@ const TestDescriptor gTests[] = {
       "Under the Shared Child's Wallet rule a paired world turns both games' Shuffle Child's Wallet on with OoT's "
       "start zeroed, freezes the rule with no split marker, is beatable, and pools no MM Child's Wallet (#1702)",
       Test_SharedChildWalletWorld },
+    // #1900: two paired creations; skipped by `--test all` below like its siblings.
+    { "mm-start-child-wallet-world",
+      "With Majora's Mask's Start With Child's Wallet on a paired world is beatable, MM is born holding its Child's "
+      "Wallet with the shuffle-off world's rupees and no pending fill, and the wallet is placed nowhere (#1900)",
+      Test_MMStartChildWalletWorld },
     // #1702 C4: a paired creation; skipped by `--test all` below like its siblings.
     { "mm-tycoon-wallet-world",
       "A paired world with Majora's Mask's own Tycoon's Wallet on is beatable and places all three of MM's "
@@ -14234,6 +14253,7 @@ int TestRunner_Run(const char* testName) {
                 strcmp(gTests[i].name, "mm-child-wallet-logic") == 0 ||
                 strcmp(gTests[i].name, "mm-child-wallet-world") == 0 ||
                 strcmp(gTests[i].name, "shared-child-wallet-world") == 0 ||
+                strcmp(gTests[i].name, "mm-start-child-wallet-world") == 0 ||
                 strcmp(gTests[i].name, "mm-tycoon-wallet-world") == 0 ||
                 strcmp(gTests[i].name, "shared-bombchu-bag-world") == 0 ||
                 strcmp(gTests[i].name, "oot-tycoon-start-wallet-world") == 0 ||

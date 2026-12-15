@@ -4212,6 +4212,15 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
         LABEL rando
         TIMEOUT 600
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1900: two paired generations (one seed, OoT's Full Wallets off then on) with
+    # Majora's Mask's Shuffle Child's Wallet and Start With Child's Wallet on: the goal
+    # proven, the start frozen into MM's half, MM born holding its Child's Wallet with
+    # no rupees and no pending fill, no own-child-wallets marker, and the wallet placed
+    # nowhere. Two generations, so twice MMChildWalletWorld's cost under the same timeout.
+    redship_add_test(NAME MMStartChildWalletWorld COMMAND redship --test mm-start-child-wallet-world
+        LABEL rando
+        TIMEOUT 600
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     # #1702 C4: one paired generation with Majora's Mask's own Tycoon's Wallet on
     # (OoT's own Tycoon off, so the compose guard keeps the wallet family whole):
     # the goal proven, the option frozen into MM's half, and all three of MM's
