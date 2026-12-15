@@ -1432,8 +1432,9 @@ TestResult Test_SharedTierPickup(void) {
 
     // ---- (N6) #1932: the published tops are RAM-only and frozen-gated -------------
     // Catches a reader answering a published 3 with nothing frozen (a solo file
-    // after a paired one would read the paired file's Tycoon's Wallet) and the
-    // clear not retracting (a retracted world's tops outliving it).
+    // after a paired one would read the paired file's Tycoon's Wallet), the
+    // clear not retracting (a retracted world's tops outliving it), and a publish
+    // of something that is not a top leaving the last one in place.
     {
         StFreezeWorld(false);
         Combo_PublishWalletTop((uint8_t)GAME_OOT, 3u);
@@ -1447,17 +1448,20 @@ TestResult Test_SharedTierPickup(void) {
         Combo_ClearPublishedWalletTops();
         const int clearedOoT = Combo_WalletTopTierOf((uint8_t)GAME_OOT);
         const int clearedMM = Combo_WalletTopTierOf((uint8_t)GAME_MM);
-        Combo_PublishWalletTop((uint8_t)GAME_MM, 7u); // not a top: retracts
+        Combo_PublishWalletTop((uint8_t)GAME_MM, 3u);
+        const int againMM = Combo_WalletTopTierOf((uint8_t)GAME_MM);
+        Combo_PublishWalletTop((uint8_t)GAME_MM, 7u); // not a top: retracts the 3
         const int badMM = Combo_WalletTopTierOf((uint8_t)GAME_MM);
-        printf("[TEST] (N6) published 3/3: frozen OoT %d pair %d; nothing frozen OoT %d pair %d; cleared %d %d; a "
-               "bad top %d (expected 3 3; 2 2; 2 2; 2)\n",
-               frozenOoT, frozenPair, soloOoT, soloPair, clearedOoT, clearedMM, badMM);
+        printf("[TEST] (N6) published 3/3: frozen OoT %d pair %d; nothing frozen OoT %d pair %d; cleared %d %d; MM "
+               "again %d, then a bad top %d (expected 3 3; 2 2; 2 2; 3, 2)\n",
+               frozenOoT, frozenPair, soloOoT, soloPair, clearedOoT, clearedMM, againMM, badMM);
         ST_CHECK(frozenOoT == 3 && frozenPair == 3, "(N6) a published 3 reads %d / pair %d in a frozen world",
                  frozenOoT, frozenPair);
         ST_CHECK(soloOoT == 2 && soloPair == 2, "(N6) with nothing frozen a published 3 reads %d / pair %d", soloOoT,
                  soloPair);
-        ST_CHECK(clearedOoT == 2 && clearedMM == 2 && badMM == 2,
-                 "(N6) cleared tops read %d %d, a bad top %d; want 2 2 2", clearedOoT, clearedMM, badMM);
+        ST_CHECK(clearedOoT == 2 && clearedMM == 2, "(N6) cleared tops read %d %d; want 2 2", clearedOoT, clearedMM);
+        ST_CHECK(againMM == 3 && badMM == 2, "(N6) MM's top reads %d after a 3 and %d after a bad top; want 3 2",
+                 againMM, badMM);
     }
     Combo_ClearPublishedWalletTops();
 
