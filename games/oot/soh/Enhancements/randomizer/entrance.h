@@ -10,6 +10,13 @@
 #define ENTRANCE_SHUFFLE_SUCCESS 0
 #define ENTRANCE_SHUFFLE_FAILURE 1
 
+#ifdef RSBS_SINGLE_EXECUTABLE
+// RSBS-only test seam (#1749, upstream 92ff8407f): body in entrance.cpp beside
+// Rando_InitRegionGraphForTest. Declared here so EntranceShuffler can befriend it.
+extern "C" int Rando_AssumeReturnOpenForTest(int parent, int connected, const char* renameReverse, int* outOpen,
+                                             int* outIsDungeon);
+#endif
+
 namespace Rando {
 enum class EntranceType {
     None,
@@ -50,7 +57,6 @@ class Entrance {
     std::string GetName() const;
     void printAgeTimeAccess();
     bool ConditionsMet(bool allAgeTimes = false) const;
-    uint32_t Getuint32_t() const;
     bool CheckConditionAtAgeTime(bool& age, bool& time, bool passAnyway = false) const;
     RandomizerRegion GetConnectedRegionKey() const;
     RandomizerRegion GetOriginalConnectedRegionKey() const;
@@ -137,6 +143,10 @@ class EntranceShuffler {
     static const Entrance* GetEntranceByIndex(int16_t index);
 
   private:
+#ifdef RSBS_SINGLE_EXECUTABLE
+    // RSBS-only (#1749): lets the test probe run the private AssumeEntrancePool.
+    friend int ::Rando_AssumeReturnOpenForTest(int, int, const char*, int*, int*);
+#endif
     std::vector<Entrance*> AssumeEntrancePool(std::vector<Entrance*>& entrancePool);
     bool ShuffleOneWayPriorityEntrances(std::map<std::string, PriorityEntrance>& oneWayPriorities,
                                         EntrancePools oneWayEntrancePools, EntrancePools oneWayTargetEntrancePools,
