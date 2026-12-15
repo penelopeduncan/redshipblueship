@@ -71,8 +71,7 @@ Everything below passed the automated gates. None of it has been checked by a pe
   randomizer-tier test generates two such worlds (Progressive at Balanced; a started Single bag at Minimal). Known
   limits:
   - Bombchus in the shared count before the bag is found stay there. Once it is found they are added as far as it has
-    room: at once for a bag found in Termina, at the next arrival in Ocarina of Time for one found in Hyrule. The rest
-    top the bag up at each arrival, not while you play.
+    room, at the latest the next time you switch games. The rest top the bag up at each arrival.
   - A second or third Progressive Bombchu Bag found in Majora's Mask raises Majora's Mask's capacity only after the
     next visit to Ocarina of Time.
   - Infinite Bombchus from Infinite Upgrades apply in Ocarina of Time only.
