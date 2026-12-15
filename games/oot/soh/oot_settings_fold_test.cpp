@@ -262,7 +262,8 @@ extern "C" const char* OoT_Rando_TestStartingWalletCVar(void) {
 // (src/common/tests/test_tycoon_wallet_mm.c): 0 Include Tycoon Wallet, 1 Shuffle
 // Child's Wallet, 2 Infinite Upgrades, 3 Item Pool; "" for any other index.
 extern "C" const char* OoT_Rando_TestWalletOptionCVar(int which) {
-    static std::string sWalletOptionCVar;
+    // One string per index: a caller holds several names at once (one braced key list).
+    static std::string sWalletOptionCVars[4];
     static const RandomizerSettingKey kWalletOptionKeys[] = { RSK_INCLUDE_TYCOON_WALLET, RSK_SHUFFLE_CHILD_WALLET,
                                                               RSK_INFINITE_UPGRADES, RSK_ITEM_POOL };
     if (which < 0 || which >= (int)(sizeof(kWalletOptionKeys) / sizeof(kWalletOptionKeys[0]))) {
@@ -270,6 +271,6 @@ extern "C" const char* OoT_Rando_TestWalletOptionCVar(int which) {
     }
     auto settings = Rando::Settings::GetInstance();
     settings->CreateOptions(); // idempotent, as above
-    sWalletOptionCVar = settings->GetOption(kWalletOptionKeys[which]).GetCVarName();
-    return sWalletOptionCVar.c_str();
+    sWalletOptionCVars[which] = settings->GetOption(kWalletOptionKeys[which]).GetCVarName();
+    return sWalletOptionCVars[which].c_str();
 }
