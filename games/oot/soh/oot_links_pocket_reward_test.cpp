@@ -364,7 +364,7 @@ void LprCheckHellMode(const char* sourceDir) {
     }
     const nlohmann::json& rando = doc["blocks"]["rando"]["gRandoSettings"];
     LprCheck(rando.value("BombchuBag", -1) == RO_BOMBCHU_BAG_PROGRESSIVE, "H2",
-             "Bombchu Bag is Progressive Bags (upstream's 1 is our 2)");
+             "Bombchu Bag is Progressive Bags (2), as upstream a57cdc6f7 sets it");
     static const char* const kAdded[] = {
         "MedallionLockedTrials",
         "MixThievesHideout",
