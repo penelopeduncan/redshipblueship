@@ -39,19 +39,18 @@ Everything below passed the automated gates. None of it has been checked by a pe
   Ocarina of Time's Include Tycoon Wallet on, Majora's Mask's off and a starting wallet, or with Infinite Upgrades;
   tests cover the pool, the pickups and the tracker rows. In such a world (for Infinite Upgrades: set to Progressive,
   or to Condensed Progressive with Ocarina of Time's Plentiful item pool) every wallet is now kept and each game's
-  logic counts only its own, so Ocarina of Time's logic no longer counts a Majora's Mask wallet, which stops at the
-  Giant's Wallet, as a step to its Tycoon's Wallet. An Ocarina of Time wallet found in Termina after the shared wallet
-  has reached Ocarina of Time's own top goes to Ocarina of Time instead of raising the wallet: its Child's Wallet if
-  it still waits for it, else its infinite wallet under Infinite Upgrades while it does not hold that yet, else a blue
-  rupee. A Majora's Mask wallet found in Hyrule now raises the shared wallet only up to the higher of the two games'
-  tops (before, up to 999 in any file), and past that goes to Majora's Mask, which gives its usual junk. With the
-  presets (Ocarina of Time's Tycoon's
-  Wallet on, Majora's Mask's off) the placements do not change, but both games' tracker wallet rows now show 999 as
-  the ceiling, and a wallet from the other game found once the shared wallet holds 999 now goes to its own game
-  instead of being absorbed. Known limits:
-  - A file created by an older build with Ocarina of Time's Tycoon's Wallet on and a starting wallet keeps its old
-    pool, so its logic can still count a Majora's Mask wallet as a step to Ocarina of Time's Tycoon's Wallet; play it
-    as before. The new pickup rules and tracker numbers apply to it.
+  logic counts only its own, so Ocarina of Time's logic no longer counts a Majora's Mask wallet as a step to its own
+  largest wallet. An Ocarina of Time wallet found in Termina after the shared wallet has reached Ocarina of Time's own
+  top goes to Ocarina of Time instead of raising the wallet: its Child's Wallet if it still waits for it, else its
+  infinite wallet under Infinite Upgrades, else a blue rupee. A further one can give the infinite wallet a second
+  time, which does nothing. A Majora's Mask wallet found in Hyrule now raises the shared wallet only up to the higher
+  of the two games' tops (before, up to 999 in any file), and past that goes to Majora's Mask, which gives its usual
+  junk. With the presets (Ocarina of Time's Tycoon's Wallet on, Majora's Mask's off) the placements do not change, but
+  both games' tracker wallet rows now show 999 as the ceiling, and a wallet from the other game found once the shared
+  wallet holds 999 now goes to its own game instead of being absorbed. Known limits:
+  - A file created by an older build with Ocarina of Time's Tycoon's Wallet or Infinite Upgrades keeps its old pool,
+    so its logic can still count a Majora's Mask wallet as a step to Ocarina of Time's largest wallet; play it as
+    before. The new pickup rules and tracker numbers apply to it.
   - A wallet found in the other game before this change may already have raised the shared wallet past the largest one
     the file's settings allow (up to 999); that stays.
 - Majora's Mask's Shuffle Child's Wallet (issue #1702). Nobody has played a file with it on; tests cover the gate, the
@@ -71,9 +70,9 @@ Everything below passed the automated gates. None of it has been checked by a pe
   capacity, the gate, the give, the shelves, the birth, the Bomb Bag and the bag found in Termina, and one
   randomizer-tier test generates two such worlds (Progressive at Balanced; a started Single bag at Minimal). Known
   limits:
-  - Bombchus in the shared count before the bag is found stay there; once it is found they are added to the bag's
-    fill as far as the bag has room (with Progressive Bags the first bag holds only its own 20), and the rest refill
-    it as you use bombchus.
+  - Bombchus in the shared count before the bag is found stay there. Once it is found they are added as far as it has
+    room: at once for a bag found in Termina, at the next arrival in Ocarina of Time for one found in Hyrule. The rest
+    top the bag up at each arrival, not while you play.
   - A second or third Progressive Bombchu Bag found in Majora's Mask raises Majora's Mask's capacity only after the
     next visit to Ocarina of Time.
   - Infinite Bombchus from Infinite Upgrades apply in Ocarina of Time only.
@@ -92,8 +91,8 @@ Everything below passed the automated gates. None of it has been checked by a pe
     while the shared wallet is below the largest one the file's settings allow. After that a spare of Ocarina of
     Time's gives a blue rupee, and one of Majora's Mask's gives junk.
   - With Ocarina of Time's Infinite Upgrades set to Progressive, or set to Condensed Progressive together with Ocarina
-    of Time's Plentiful item pool, Ocarina of Time's pool holds one more Progressive Wallet than Majora's Mask's, so
-    the pair keeps every wallet whatever the point above says, and each game's logic counts only its own.
+    of Time's Plentiful item pool, Ocarina of Time's pool holds an extra Progressive Wallet for its infinite wallet,
+    so the pair keeps every wallet whatever the point above says, and each game's logic counts only its own.
   - A build from before this change refuses a file created with the row on.
 - Majora's Mask's Include Tycoon Wallet (issue #1702). It has not been checked in a running game. Known limits:
   - In a paired file with Ocarina of Time's Include Tycoon Wallet off, both games' wallet upgrades are all kept in the
