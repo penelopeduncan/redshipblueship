@@ -859,9 +859,9 @@ TestResult ComboBagShuffleFrozen_Run(void) {
             // #1702 C8 widened DERIVED with the Single Bombchu Bag marker: the
             // own-child-wallets marker is one of its bits.
             CBS_CHECK(RSBS_XITEM2_OWN_CHILD_WALLETS == kCbsDerived &&
-                          RSBS_XITEM2_DERIVED == (kCbsDerived | kCbsChuSingle) &&
-                          keyedDerived == 0u && (Combo_ComboItemRule2KeyedBits() & kCbsDerived) == 0u &&
-                          (resolvedAll & kCbsDerived) == 0u && (resolvedAll & kCbsRule) == kCbsRule,
+                          RSBS_XITEM2_DERIVED == (kCbsDerived | kCbsChuSingle) && keyedDerived == 0u &&
+                          (Combo_ComboItemRule2KeyedBits() & kCbsDerived) == 0u && (resolvedAll & kCbsDerived) == 0u &&
+                          (resolvedAll & kCbsRule) == kCbsRule,
                       "(10) the derived marker is keyed (%08X) or resolved (%08X)", (unsigned)keyedDerived,
                       (unsigned)resolvedAll);
             // #1702 C3 writes the marker, so it is no longer refused; it is still
@@ -965,8 +965,7 @@ TestResult ComboBagShuffleFrozen_Run(void) {
                    "%d %d %d (expected 0 0 0); marker kept %d, divergence %08X, unrestorable %08X\n",
                    derivedLoaded ? 1 : 0, derivedRevealedLoaded ? 1 : 0, chuShared ? 1 : 0, mmChuShared,
                    chuLoaded ? 1 : 0, chuKept ? 1 : 0, mmChuKept, badLoaded[0] ? 1 : 0, badLoaded[1] ? 1 : 0,
-                   badLoaded[2] ? 1 : 0, derivedKept ? 1 : 0, (unsigned)derivedDiverged,
-                   (unsigned)derivedUnrestorable);
+                   badLoaded[2] ? 1 : 0, derivedKept ? 1 : 0, (unsigned)derivedDiverged, (unsigned)derivedUnrestorable);
             CBS_CHECK(derivedLoaded && derivedRevealedLoaded && derivedKept &&
                           (derivedDiverged & (uint32_t)RSBS_COMBO_DIVERGE_CROSS_ITEM_FLAGS) == 0u &&
                           derivedUnrestorable == 0u,
@@ -1242,15 +1241,14 @@ TestResult ComboBagShuffleFrozen_Run(void) {
                                Combo_ChuBagSingleMarkerFor(0u, true, false) == 0u &&
                                Combo_ChuBagSingleMarkerFor(kCbsSplitChu, true, true) == 0u &&
                                Combo_ChuBagSingleMarkerFor(0u, false, true) == 0u;
-        const bool guard = Combo_ComboChuBagRecordInconsistent(0u, 0u) == 0u &&
-                           Combo_ComboChuBagRecordInconsistent(kCbsChu, kCbsSplitChu) == 0u &&
-                           Combo_ComboChuBagRecordInconsistent((uint8_t)(kCbsSharedChu | kCbsChu), 0u) == 0u &&
-                           Combo_ComboChuBagRecordInconsistent((uint8_t)(kCbsSharedChu | kCbsChu), kCbsChuSingle) ==
-                               0u &&
-                           Combo_ComboChuBagRecordInconsistent(kCbsSharedChu, 0u) != 0u &&
-                           Combo_ComboChuBagRecordInconsistent((uint8_t)(kCbsSharedChu | kCbsChu), kCbsSplitChu) !=
-                               0u &&
-                           Combo_ComboChuBagRecordInconsistent(kCbsChu, kCbsChuSingle) != 0u;
+        const bool guard =
+            Combo_ComboChuBagRecordInconsistent(0u, 0u) == 0u &&
+            Combo_ComboChuBagRecordInconsistent(kCbsChu, kCbsSplitChu) == 0u &&
+            Combo_ComboChuBagRecordInconsistent((uint8_t)(kCbsSharedChu | kCbsChu), 0u) == 0u &&
+            Combo_ComboChuBagRecordInconsistent((uint8_t)(kCbsSharedChu | kCbsChu), kCbsChuSingle) == 0u &&
+            Combo_ComboChuBagRecordInconsistent(kCbsSharedChu, 0u) != 0u &&
+            Combo_ComboChuBagRecordInconsistent((uint8_t)(kCbsSharedChu | kCbsChu), kCbsSplitChu) != 0u &&
+            Combo_ComboChuBagRecordInconsistent(kCbsChu, kCbsChuSingle) != 0u;
         const char* single = Combo_ComboItemRule2Name(kCbsChuSingle);
         printf("[TEST] (11) C8 writers: marker %d, Single %d, guard %d, Single named '%s'\n", flagFor ? 1 : 0,
                singleFor ? 1 : 0, guard ? 1 : 0, single);

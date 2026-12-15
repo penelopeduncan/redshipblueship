@@ -995,8 +995,7 @@ TestResult Test_ComboSettingsDivergence(void) {
                                              gComboCtx.sharedRandoSettingsHash, gComboCtx.mmProfileDigest);
         printf("[TEST] combo-settings-divergence: frozen comboFlags 40 -> %08X, C0 -> arrival %08X, load %08X; "
                "80 alone -> arrival %08X, load %08X\n",
-               (unsigned)derived, (unsigned)sharedBag, (unsigned)sharedBagLoad, (unsigned)alone,
-               (unsigned)aloneLoad);
+               (unsigned)derived, (unsigned)sharedBag, (unsigned)sharedBagLoad, (unsigned)alone, (unsigned)aloneLoad);
         CS_ASSERT(derived == 0u, "a frozen creation-derived comboFlags 0x40 diverged against its own session");
         CS_ASSERT(sharedBag == 0u && sharedBagLoad == 0u,
                   "a frozen comboFlags 0xC0 (a #1702 C8 file sharing the Bombchu Bag) diverged against its own "

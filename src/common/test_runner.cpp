@@ -1060,6 +1060,10 @@ extern "C" {
 // the give, CAN_AFFORD, the removal, the fill class and the compose guard. FILE SCOPE
 // likewise.
 #include "tests/test_tycoon_wallet_mm.c"
+// #1702 C8: the pair's one Bombchu Bag: Majora's Mask's capacity and licence, the
+// give, the shelves, the birth, the Bomb Bag and the pickup step. FILE SCOPE
+// likewise.
+#include "tests/test_chu_bag_mm.c"
 // The Shared Swim rule and the pair's one Shuffle Swim / Shuffle Ocarina Buttons
 // (#1369): the gated freeze, both games' swim as one family, the coupling at MM's
 // sites, and the arrival through both games' real shims. FILE SCOPE likewise.
@@ -11801,6 +11805,13 @@ const TestDescriptor gTests[] = {
       "Under Majora's Mask's own Tycoon's Wallet its third Progressive Wallet is the Tycoon's (tier 3, 999 Rupees, "
       "the shared tier); with the option off every answer is 2Ship's (#1702)",
       MMTycoonWallet_Run },
+    // #1702 C8: the pair's one Bombchu Bag. ROM-free: MM's real give, obtainability,
+    // conversion, ammo change, removal, gate helpers, shims and pickup core; no CVar,
+    // no OTRGlobals.
+    { "mm-bombchu-bag-gate",
+      "In a file that shares one Bombchu Bag Majora's Mask holds Bombchus only in that bag (20 / 30 / 50, Single 50), "
+      "never in its Bomb Bag, and refuses them before it; every other file answers as before (#1702)",
+      MMBombchuBagGate_Run },
     { "shared-swim-pairs",
       "Both games register their swim as the Shared Swim family, the bag pairs them into one row both solvers credit, "
       "and MM's sites take the pair's one shuffle from the frozen record (#1369)",

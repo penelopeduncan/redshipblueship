@@ -473,10 +473,9 @@ bool MMItemRandoInf(const SaveContext* src, int flag); // below; #1702 C8's Bomb
  *  Bombchu Bag (flags 81-83 of @p src) in a file that shares it, MM's Bomb Bag
  *  otherwise (Combo_SharedChuBagCapacityFor, the live game's arithmetic). */
 int MMItemChuCapacity(const SaveContext* src) {
-    const uint16_t tier =
-        Combo_SharedChuBagTierOfMM(MMItemRandoInf(src, RANDO_INF_OBTAINED_BOMBCHU_BAG),
-                                   MMItemRandoInf(src, RANDO_INF_BOMBCHU_BAG_LEVEL_2),
-                                   MMItemRandoInf(src, RANDO_INF_BOMBCHU_BAG_LEVEL_3));
+    const uint16_t tier = Combo_SharedChuBagTierOfMM(MMItemRandoInf(src, RANDO_INF_OBTAINED_BOMBCHU_BAG),
+                                                     MMItemRandoInf(src, RANDO_INF_BOMBCHU_BAG_LEVEL_2),
+                                                     MMItemRandoInf(src, RANDO_INF_BOMBCHU_BAG_LEVEL_3));
     return (int)Combo_SharedChuBagCapacityFor(MM_Combo_ChuBagShared() != 0, Combo_ComboChuBagSingle(), tier,
                                               (uint16_t)CUR_CAPACITY(UPG_BOMB_BAG)); // #1702 C8: tracker max
 }

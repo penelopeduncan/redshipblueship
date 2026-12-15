@@ -129,7 +129,7 @@ static uint16_t OoTForeignBagGateTier(uint8_t bagKind) {
         return INV_CONTENT(ITEM_BOMBCHU) != ITEM_NONE ? 1u : 0u; // #1702 C8: OoT's chu bag, not its nut tier
     }
     return (uint16_t)(bagKind == (uint8_t)RSBS_SHARED_RES_STICK_TIER ? CUR_UPG_VALUE(UPG_STICKS)
-                                                                      : CUR_UPG_VALUE(UPG_NUTS));
+                                                                     : CUR_UPG_VALUE(UPG_NUTS));
 }
 
 extern "C" int OoT_ForeignItem_Give(uint16_t rgId) {

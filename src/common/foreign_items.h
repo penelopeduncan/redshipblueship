@@ -456,7 +456,8 @@ static inline bool Combo_LogicRungProves(uint8_t rung) {
  *  session compare takes them from the file. */
 #define RSBS_COMBO_FLAGS_CREATION_DERIVED                                                                              \
     (RSBS_COMBO_FLAG_COUPLED_OCARINA_BUTTONS | RSBS_COMBO_FLAG_SHUFFLED_STICK_BAG | RSBS_COMBO_FLAG_SHUFFLED_NUT_BAG | \
-     RSBS_COMBO_FLAG_SHUFFLED_CHILD_WALLET | RSBS_COMBO_FLAG_SHUFFLED_BOMBCHU_BAG | RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG)
+     RSBS_COMBO_FLAG_SHUFFLED_CHILD_WALLET | RSBS_COMBO_FLAG_SHUFFLED_BOMBCHU_BAG |                                    \
+     RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG)
 
 /** Every comboFlags bit ALLOCATED at formatVersion 1. The shipped default is 0
  *  — "reproduce today's world exactly" is the binding constraint on every
@@ -1117,7 +1118,8 @@ RSBS_CTX_STATIC_ASSERT(RSBS_XITEM2_FAMILY_MASK == 0x0000FF80u &&
                        "RSBS_XITEM2_FAMILY_MASK bits are gComboCtx.sharedFamilyOwned2 bits, .redsave format: pinned, "
                        "append-only, never an extension rule (#1169 XW10)");
 RSBS_CTX_STATIC_ASSERT(RSBS_XITEM2_SHARED_CHILD_WALLET == 0x00010000u && RSBS_XITEM2_OWN_CHILD_WALLETS == 0x00080000u &&
-                           RSBS_XITEM2_CHU_BAG_SINGLE == 0x00100000u && RSBS_XITEM2_DERIVED == 0x00180000u && (RSBS_XITEM2_DERIVED & ~RSBS_XITEM2_ALL_V1) == 0u &&
+                           RSBS_XITEM2_CHU_BAG_SINGLE == 0x00100000u && RSBS_XITEM2_DERIVED == 0x00180000u &&
+                           (RSBS_XITEM2_DERIVED & ~RSBS_XITEM2_ALL_V1) == 0u &&
                            (RSBS_XITEM2_DERIVED & RSBS_XITEM2_HIDDEN) == 0u &&
                            (RSBS_XITEM2_SHARED_CHILD_WALLET & RSBS_XITEM2_HIDDEN) == 0u &&
                            ((RSBS_XITEM2_DERIVED | RSBS_XITEM2_SHARED_CHILD_WALLET) & RSBS_XITEM2_FAMILY_MASK) == 0u &&

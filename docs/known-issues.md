@@ -46,6 +46,14 @@ Everything below passed the automated gates. None of it has been checked by a pe
     on.
   - Majora's Mask's Starting Items list does not offer the Child's Wallet (issue #1900).
   - A build from before this change refuses any file this version has saved.
+- One Bombchu Bag for both games (issue #1702). In a paired file created with Shared Bombchu on and Ocarina of
+  Time's Bombchu Bag not None, the bag and its levels are one item: Majora's Mask holds Bombchus only in it (20, 30,
+  50; 50 under Single), never in its Bomb Bag, and has none before it. Nobody has played such a file; tests cover the
+  capacity, the gate, the give, the shelves, the birth, the Bomb Bag and the bag found in Termina, and no test
+  generates such a world. Known limits:
+  - Bombchus in the shared count before the bag is found stay there and appear, with the bag's fill on top, once it
+    is.
+  - A build from before this change refuses a file created this way.
 - Shared Child's Wallet (issue #1702), a Cross-Game row, off by default. Nobody has played a file with it on; tests
   cover the row, both games' Shuffle Child's Wallet turned on, the pool, the first wallet found in either game, the
   tracker's shared Wallet row and one generated world. Known limits:
