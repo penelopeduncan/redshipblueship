@@ -1310,7 +1310,12 @@ layout revision 8, no byte moved), so hints naming its checks name it. `ca38dba1
 (upstream PR 6477) names an item hint, a merchant's offer and a Skulltula house
 reward by the item's hint text, which Hint Clarity governs; the default (Clear)
 changes the text only, never a draw. `719bb87ed`, `1a46d2ec9` and `69ef35d25` are
-text.
+text. Ship of Harkinian `404ec05fc` (upstream PR 7044) gives every ice trap trick
+name an article of its own, with the later article corrections of `94f950f8d` and
+`64df9cb8e`, so this commit also changes hint text in the same re-pin: at Clear an
+item hint, a merchant who speaks in sentences and the Skulltula house name a
+disguised trap with its own article ("an Ordon Shield", "One Ruby"), never the
+disguise's, and no draw moves.
 
 A world a released generator (7 or earlier) stamped keeps the hideout's checks in
 Gerudo's Fortress and every item text it had: `Combo_ResidentWorldIsW8DefaultText`
