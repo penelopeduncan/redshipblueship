@@ -83,7 +83,8 @@ int CountGoldenKeys(const char* list) {
  * written to gRando.ExcludedChecks as given, which MM's pool generation parses and
  * MM's profile digest folds (write it sorted, as MM's menu does). With none of the
  * three set, both sets stay empty, as they were before #982.
- * @return false when a requested key did not take or a key is not a number.
+ * @return false when a requested key did not take (an exclude that is not a visible check id, or a trick key that is
+ * neither a name tag nor a frozen legacy number) or the menu's parse threw.
  */
 bool ReadGoldenProfileSets(std::set<RandomizerCheck>& excludedLocations, std::set<RandomizerTrick>& enabledTricks) {
     sGoldenExcludesRequested = -1;
