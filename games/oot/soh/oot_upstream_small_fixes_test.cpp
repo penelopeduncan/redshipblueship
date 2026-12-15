@@ -25,6 +25,7 @@
 #include "soh/Enhancements/custom-message/CustomMessageTypes.h"
 #include "src/overlays/actors/ovl_Fishing/z_fishing.h"
 #include "src/overlays/actors/ovl_Bg_Spot06_Objects/z_bg_spot06_objects.h"
+#include "src/overlays/actors/ovl_En_Arrow/z_en_arrow.h"
 
 #include <cstdint>
 #include <cstdio>
