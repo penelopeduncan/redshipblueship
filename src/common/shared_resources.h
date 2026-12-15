@@ -184,7 +184,8 @@ RSBS_CTX_STATIC_ASSERT(RSBS_SHARED_RES_KIND_COUNT - 2u <= RSBS_SHARED_RESOURCE_T
  * RSBS_XITEM_SHARED_BOTTLES bit (Combo_ComboCrossItemRule).
  * RSBS_SHARED_RES_BOMBCHU_BAG_TIER (#1702 C7) is armed only by
  * Combo_SharedBombchuBagTierArmed (below): the FROZEN comboFlags
- * RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG bit, which nothing writes before C8.
+ * RSBS_COMBO_FLAG_SHARED_BOMBCHU_BAG bit, which only the creation writer sets
+ * (Combo_ComboBombchuBagSharedFlagFor, #1702 C8).
  *
  * THE GATE LIVES HERE, ONCE, AND BOTH ENTRY POINTS CONSULT IT. A gate written
  * into the four per-game call sites instead would be four chances to gate one
@@ -615,8 +616,9 @@ bool Combo_SharedBagLegacyGrantBlocked(uint8_t tierKind, bool ootBagOptionOn, ui
  * flags. Each game's shim calls these pure helpers, so ROM-free rows lock the
  * encodings and the games only ask.
  *
- * INERT IN C7: the kind is armed only by Combo_SharedBombchuBagTierArmed, which
- * reads the frozen comboFlags bit 0x80, and nothing writes that bit before C8.
+ * ARMED BY C8: the kind is armed only by Combo_SharedBombchuBagTierArmed, which
+ * reads the frozen comboFlags bit 0x80, set at creation by
+ * Combo_ComboBombchuBagSharedFlagFor (#1702 C8).
  * The transport stores a tier either way, so it does not depend on whether the
  * pair's levels end at 50 or 40.
  */
@@ -631,8 +633,9 @@ bool Combo_SharedBagLegacyGrantBlocked(uint8_t tierKind, bool ootBagOptionOn, ui
 
 /** [RSBS #1702 C7] Is the shared Bombchu Bag tier armed? The ONE place that
  *  names the kind's arming: the frozen comboFlags 0x80 bit
- *  (Combo_ComboBombchuBagShared). False while nothing is frozen, and for every
- *  world until C8 adds the creation writer. */
+ *  (Combo_ComboBombchuBagShared), set at creation by
+ *  Combo_ComboBombchuBagSharedFlagFor (#1702 C8). False while nothing is frozen,
+ *  and for every file created before C8. */
 bool Combo_SharedBombchuBagTierArmed(void);
 
 /** The tier Ocarina of Time's live state stands for under its Bombchu Bag

@@ -2728,7 +2728,7 @@ uint8_t OoTFillClassSharedKind(RandomizerGet rg) {
         case RG_KOKIRI_SWORD:
             return RSBS_SHARED_RES_KOKIRI_SWORD;
         // [RSBS #1702 C7] So a pickup of it steps the shared Bombchu Bag tier,
-        // armed only by the frozen comboFlags 0x80 (nothing writes it before C8).
+        // armed only by the frozen comboFlags 0x80 (written at creation since C8).
         // OoT is the kind's only source and its class stays its own; unarmed the
         // kind is KEEP_ALL and the pickup is not a credit, so the pool, the bag
         // and every crossing stay as they are.

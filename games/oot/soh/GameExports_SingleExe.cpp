@@ -7218,9 +7218,9 @@ static void OoT_HarvestSharedKind(uint8_t kind) {
             break;
         case RSBS_SHARED_RES_BOMBCHU_BAG_TIER: {
             // [RSBS #1702 C7] The pair's one Bombchu Bag, armed only by the frozen
-            // comboFlags 0x80 (Combo_SharedBombchuBagTierArmed; nothing writes it
-            // before C8). Unarmed, the tier harvest is a no-op at its gate and the
-            // count harvest below is not called at all.
+            // comboFlags 0x80 (Combo_SharedBombchuBagTierArmed; only the creation
+            // writes it, since C8). Unarmed, the tier harvest is a no-op at its
+            // gate and the count harvest below is not called at all.
             Combo_HarvestSharedResource(GAME_OOT, RSBS_SHARED_RES_BOMBCHU_BAG_TIER, OoT_ReadChuBagTier());
             const OoTSharedAmmo* chuRow = OoT_SharedBombchuRow();
             if (chuRow != nullptr && Combo_SharedBombchuBagTierArmed()) {
@@ -7502,7 +7502,8 @@ static void OoT_ApplySharedKind(uint8_t kind) {
         }
         case RSBS_SHARED_RES_BOMBCHU_BAG_TIER: {
             // [RSBS #1702 C7] The pair's one Bombchu Bag (monotonic 0..3), armed
-            // only by the frozen comboFlags 0x80, which nothing writes before C8.
+            // only by the frozen comboFlags 0x80, which only the creation writes
+            // (C8).
             // Progressive raises bombchuUpgradeLevel; Single only sets the item (a
             // held Single bag is tier 3, and Single's cap is 50 whatever the
             // level). The count is re-applied only when the tier applied, after
@@ -7591,7 +7592,8 @@ extern "C" void OoT_HarvestSharedResources(void) {
         }
     }
     // [RSBS #1702 C7] The Bombchu Bag tier, after the count it bounds; armed only
-    // by the frozen comboFlags 0x80 (a no-op at its gate until C8 writes it).
+    // by the frozen comboFlags 0x80, which the creation writes since C8 (a no-op
+    // at its gate without it).
     OoT_HarvestSharedKind(RSBS_SHARED_RES_BOMBCHU_BAG_TIER);
 
     OoT_HarvestSharedKind(RSBS_SHARED_RES_HOOKSHOT_TIER);

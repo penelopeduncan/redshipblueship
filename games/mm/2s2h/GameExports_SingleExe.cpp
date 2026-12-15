@@ -6981,8 +6981,8 @@ static void MM_HarvestSharedKind(uint8_t kind) {
             Combo_HarvestSharedResource(GAME_MM, RSBS_SHARED_RES_BOTTLE_COUNT, MM_ReadBottleCount());
             break;
         case RSBS_SHARED_RES_BOMBCHU_BAG_TIER:
-            // [RSBS #1702 C7] Armed only by the frozen comboFlags 0x80, which
-            // nothing writes before C8: unarmed the tier harvest is a no-op at its
+            // [RSBS #1702 C7] Armed only by the frozen comboFlags 0x80, which only
+            // the creation writes (C8): unarmed the tier harvest is a no-op at its
             // gate and the bombchu harvest below is not called.
             Combo_HarvestSharedResource(GAME_MM, RSBS_SHARED_RES_BOMBCHU_BAG_TIER, MM_ReadChuBagTier());
             if (Combo_SharedBombchuBagTierArmed()) {
@@ -7254,10 +7254,10 @@ static void MM_ApplySharedKind(uint8_t kind) {
         }
         case RSBS_SHARED_RES_BOMBCHU_BAG_TIER: {
             // [RSBS #1702 C7] The pair's one Bombchu Bag (monotonic 0..3), armed
-            // only by the frozen comboFlags 0x80, which nothing writes before C8.
-            // The tier raises MM's thermometer flags (which no MM gameplay reads
-            // yet), then the bombchus are re-applied; unarmed, nothing here runs
-            // past the gate.
+            // only by the frozen comboFlags 0x80, which only the creation writes
+            // (C8). The tier raises MM's thermometer flags (read by the Bombchu
+            // capacity and licence since C8), then the bombchus are re-applied;
+            // unarmed, nothing here runs past the gate.
             uint16_t tier = MM_ReadChuBagTier();
             if (Combo_ApplySharedResource(GAME_MM, RSBS_SHARED_RES_BOMBCHU_BAG_TIER, MM_MAX_CHU_BAG_TIER, &tier)) {
                 MM_WriteChuBagFlags(tier);
@@ -7328,7 +7328,7 @@ extern "C" void MM_HarvestSharedResources(void) {
         }
     }
     // [RSBS #1702 C7] The Bombchu Bag tier; armed only by the frozen comboFlags
-    // 0x80 (a no-op at its gate until C8 writes it).
+    // 0x80, which the creation writes since C8 (a no-op at its gate without it).
     MM_HarvestSharedKind(RSBS_SHARED_RES_BOMBCHU_BAG_TIER);
 
     MM_HarvestSharedKind(RSBS_SHARED_RES_HOOKSHOT_TIER);

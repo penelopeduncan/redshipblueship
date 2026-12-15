@@ -259,8 +259,9 @@ bool Combo_SharedResourceKindArmed(uint8_t kind) {
         return Combo_ComboCrossItemRule((uint32_t)RSBS_XITEM_SHARED_BOTTLES);
     }
     // [RSBS #1702 C7] The shared Bombchu Bag tier: armed only by the frozen
-    // comboFlags 0x80 bit, through its one predicate. Nothing writes the bit
-    // before C8, so the kind is inert: no slot, no apply, no step.
+    // comboFlags 0x80 bit, through its one predicate. Only the creation writer
+    // (Combo_ComboBombchuBagSharedFlagFor, #1702 C8) sets it; unarmed, the kind
+    // is inert: no slot, no apply, no step.
     if (kind == (uint8_t)RSBS_SHARED_RES_BOMBCHU_BAG_TIER) {
         return Combo_SharedBombchuBagTierArmed();
     }
@@ -283,7 +284,8 @@ bool Combo_SharedResourceCycleKeepsCount(uint8_t countKind, bool keepItemsReset)
 
 bool Combo_SharedBombchuBagTierArmed(void) {
     // [RSBS #1702 C7] The frozen record's bit only, never a live option: armed
-    // by C8's creation writer, which does not exist yet.
+    // by the creation writer Combo_ComboBombchuBagSharedFlagFor (playthrough.cpp,
+    // #1702 C8).
     return Combo_ComboBombchuBagShared();
 }
 

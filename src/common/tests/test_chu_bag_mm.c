@@ -31,6 +31,11 @@
  *       shared file; a released file keeps 2Ship's behaviour;
  *   (P) the pickup step: OoT's Bombchu Bag found in Termina opens the bag (flag
  *       81, the slot) and fills it (20), the fill entering the shared count;
+ *   (S) the same under the Single marker: the fill is 20, not the bag's 50;
+ *   (F) banked plus fill: 10 in the pool before the bag gives MM 20 and the pool
+ *       30, which MM's next harvest keeps;
+ *   (E) the slot on arrival: the pair's bag (pool tier 1) and no Bombchus put the
+ *       Bombchu item in MM's slot with 0;
  *   (A) the source anchors, each searched inside the function it names.
  *
  * Linkage note: #included into test_runner.cpp at FILE SCOPE (compiled as C++),
@@ -209,6 +214,48 @@ bool McbgBefore(const std::string& body, const char* first, const char* then) {
         return false;
     }
     return then == nullptr || body.find(then, a) != std::string::npos;
+}
+
+/** What one pickup of OoT's Bombchu Bag in Termina left behind. */
+struct McbgPickup {
+    int recorded;
+    int flags;
+    int held;
+    int ammo;
+    int tier;
+    int count;
+    int countAfterHarvest;
+};
+
+/** OoT's Bombchu Bag placed on an MM check and found by MM in @p world, with
+ *  @p banked Bombchus already in the shared count (credited before MM's first
+ *  harvest, as a pack found earlier would be) and MM holding the Bomb Bag at
+ *  level 1, no Bombchu Bag and no Bombchus. MM's harvest and apply run first, as
+ *  on arrival; after the pickup MM harvests once more (countAfterHarvest). */
+McbgPickup McbgPickupOoTBag(McbgWorld world, int banked) {
+    McbgPickup out = { -1, -1, -1, -1, -1, -1, -1 };
+    const SharedItem ootChuBag = McbgItem(GAME_OOT, OoT_SharedTierTest_ChuBagId());
+    const uint16_t host = (uint16_t)MM_SharedTierTest_HostCheck(4);
+    McbgFreeze(world);
+    if (Combo_SetForeignPlacement(host, ootChuBag) < 0) {
+        return out;
+    }
+    MM_McbTest_Arm(1, 1, 0, 0, 0);
+    if (banked > 0) {
+        (void)Combo_CreditSharedResource((uint8_t)RSBS_SHARED_RES_BOMBCHU_COUNT, (uint16_t)banked);
+    }
+    MM_HarvestSharedResources();
+    MM_ApplySharedResources();
+    out.recorded = MM_Rando_Foreign_RecordPickup(host);
+    out.flags = MM_McbTest_Flags();
+    out.held = MM_McbTest_Held();
+    out.ammo = MM_McbTest_Ammo();
+    out.count = McbgPool((uint8_t)RSBS_SHARED_RES_BOMBCHU_COUNT);
+    out.tier = McbgPool((uint8_t)RSBS_SHARED_RES_BOMBCHU_BAG_TIER);
+    MM_HarvestSharedResources();
+    out.countAfterHarvest = McbgPool((uint8_t)RSBS_SHARED_RES_BOMBCHU_COUNT);
+    Combo_ClearForeignPlacements();
+    return out;
 }
 
 int McbgCount(const std::string& text, const char* needle) {
@@ -447,32 +494,76 @@ TestResult MMBombchuBagGate_Run(void) {
 
     // ---- (P) The pickup step --------------------------------------------------------------
     // OoT's Bombchu Bag placed on an MM check, found by MM in a shared file. Catches:
-    // the apply's slot line dropped (flag 81 without the item), the fill call removed
-    // (0 Bombchus), the fill read as Single's under Progressive and a fill that does
-    // not enter the shared count.
+    // the fill call removed (0 Bombchus), the fill read as Single's under Progressive
+    // and a fill that does not enter the shared count.
     {
         MCBG_CHECK(OoT_ComboLogic_TestEnsureItemTableTransient() == 0, "(P) OoT's item table is not available");
-        const SharedItem ootChuBag = McbgItem(GAME_OOT, OoT_SharedTierTest_ChuBagId());
-        const uint16_t host = (uint16_t)MM_SharedTierTest_HostCheck(4);
+        const McbgPickup r = McbgPickupOoTBag(MCBG_SHARED, 0);
+        printf("[TEST] (P) OoT's Bombchu Bag found in Termina: pickup %d, flags %d, held %d, ammo %d, pool tier %d, "
+               "pool count %d (want 1, 1, 1, 20, 1, 20)\n",
+               r.recorded, r.flags, r.held, r.ammo, r.tier, r.count);
+        MCBG_CHECK(r.recorded == 1 && r.flags == 1 && r.tier == 1, "(P) the step: pickup %d, flags %d, tier %d",
+                   r.recorded, r.flags, r.tier);
+        MCBG_CHECK(r.held == 1 && r.ammo == 20 && r.count == 20,
+                   "(P) the bag's fill: held %d, ammo %d, shared count %d, want 1, 20, 20", r.held, r.ammo, r.count);
+    }
+
+    // ---- (S) The pickup step under Single ---------------------------------------------------
+    // The same find in a file frozen with the Single marker: the fill is SoH's first
+    // Single bag's 20, held in a bag of 50. Catches the fill read as the capacity
+    // under Single (`Combo_ComboChuBagSingle() ? 20u : ...` in MM_FillChuBagAfterStep
+    // dropped or inverted: MM and the pool would hold 50).
+    {
+        const McbgPickup r = McbgPickupOoTBag(MCBG_SHARED_SINGLE, 0);
+        printf("[TEST] (S) OoT's Single Bombchu Bag found in Termina: pickup %d, flags %d, held %d, ammo %d, pool "
+               "tier %d, pool count %d (want 1, 1, 1, 20, >=1, 20)\n",
+               r.recorded, r.flags, r.held, r.ammo, r.tier, r.count);
+        MCBG_CHECK(r.recorded == 1 && (r.flags & 1) != 0 && r.tier >= 1 && r.held == 1 && r.ammo == 20 && r.count == 20,
+                   "(S) the Single bag's fill: pickup %d, flags %d, tier %d, held %d, ammo %d, shared count %d, want "
+                   "1, 1, >=1, 1, 20, 20",
+                   r.recorded, r.flags, r.tier, r.held, r.ammo, r.count);
+    }
+
+    // ---- (F) Banked Bombchus plus the fill ----------------------------------------------------
+    // 10 Bombchus in the shared count before the bag (a pack found in Ocarina of Time,
+    // or banked by MM's give before the gate): MM holds none on arrival (capacity 0),
+    // the bag's step gives MM its 20 and the pool keeps 10 + 20 = 30, and MM's next
+    // harvest does not take the 10 away. Catches the fill written over MM's ammo
+    // instead of credited to the pool (`AMMO = max(AMMO, fill)` or a raw pool write
+    // of 20: the pool would read 10 or 20, not 30), and a harvest that refunds or
+    // drops the banked part.
+    {
+        const McbgPickup r = McbgPickupOoTBag(MCBG_SHARED, 10);
+        printf("[TEST] (F) 10 banked, then OoT's Bombchu Bag found in Termina: pickup %d, held %d, ammo %d, pool "
+               "count %d, after MM's harvest %d (want 1, 1, 20, 30, 30)\n",
+               r.recorded, r.held, r.ammo, r.count, r.countAfterHarvest);
+        MCBG_CHECK(r.recorded == 1 && r.held == 1 && r.ammo == 20 && r.count == 30 && r.countAfterHarvest == 30,
+                   "(F) banked plus fill: pickup %d, held %d, ammo %d, pool %d then %d, want 1, 1, 20, 30, 30",
+                   r.recorded, r.held, r.ammo, r.count, r.countAfterHarvest);
+    }
+
+    // ---- (E) The slot on arrival --------------------------------------------------------------
+    // The pair already holds the bag (pool tier 1, raised by Ocarina of Time's harvest)
+    // and no Bombchus; MM arrives without it. MM's apply raises flag 81 and puts the
+    // Bombchu item in its slot with 0 Bombchus, as OoT shows an empty bag. Catches the
+    // apply's `MM_EnsureInventoryItem(ITEM_BOMBCHU); // #1702 C8: the bag is the slot`
+    // removed: the count's apply only fills the slot for a nonzero count, so the slot
+    // would stay empty (Held 0).
+    {
         McbgFreeze(MCBG_SHARED);
-        MCBG_CHECK(Combo_SetForeignPlacement(host, ootChuBag) >= 0, "(P) could not place OoT's Bombchu Bag");
         MM_McbTest_Arm(1, 1, 0, 0, 0);
-        MM_HarvestSharedResources();
+        Combo_HarvestSharedResource(GAME_OOT, (uint8_t)RSBS_SHARED_RES_BOMBCHU_BAG_TIER, 1u);
         MM_ApplySharedResources();
-        const int recorded = MM_Rando_Foreign_RecordPickup(host);
         const int flags = MM_McbTest_Flags();
         const int held = MM_McbTest_Held();
         const int ammo = MM_McbTest_Ammo();
-        const int count = McbgPool((uint8_t)RSBS_SHARED_RES_BOMBCHU_COUNT);
         const int tier = McbgPool((uint8_t)RSBS_SHARED_RES_BOMBCHU_BAG_TIER);
-        printf("[TEST] (P) OoT's Bombchu Bag found in Termina: pickup %d, flags %d, held %d, ammo %d, pool tier %d, "
-               "pool count %d (want 1, 1, 1, 20, 1, 20)\n",
-               recorded, flags, held, ammo, tier, count);
-        MCBG_CHECK(recorded == 1 && flags == 1 && tier == 1, "(P) the step: pickup %d, flags %d, tier %d", recorded,
-                   flags, tier);
-        MCBG_CHECK(held == 1 && ammo == 20 && count == 20,
-                   "(P) the bag's fill: held %d, ammo %d, shared count %d, want 1, 20, 20", held, ammo, count);
-        Combo_ClearForeignPlacements();
+        printf("[TEST] (E) arrival with the pair's bag at tier 1 and no Bombchus: pool tier %d, flags %d, held %d, "
+               "ammo %d (want 1, 1, 1, 0)\n",
+               tier, flags, held, ammo);
+        MCBG_CHECK(tier == 1 && flags == 1 && held == 1 && ammo == 0,
+                   "(E) the slot on arrival: pool tier %d, flags %d, held %d, ammo %d, want 1, 1, 1, 0", tier, flags,
+                   held, ammo);
     }
 
     // ---- (A) The source anchors ----------------------------------------------------------

@@ -898,9 +898,9 @@ TestResult Test_ComboSettingsDivergence(void) {
             case RSBS_COMBO_DIVERGE_SHARED_KOKIRI_SWORD:
                 frozen.comboFlags = (uint8_t)RSBS_COMBO_FLAG_SHARED_KOKIRI_SWORD;
                 break;
-            // 0x80 is reserved for the Shared Bombchu Bag marker (#1702 C2) but
-            // UNALLOCATED until C8: the byte-level bit is the report for a bit no
-            // pre-C8 build may accept.
+            // 0x80 is the Shared Bombchu Bag marker (#1702 C2, allocated in C8).
+            // Alone, without 0x40 (OoT's Bombchu Bag shuffled), it is a record no
+            // creation writes: Combo_ComboChuBagRecordInconsistent reports it here.
             case RSBS_COMBO_DIVERGE_COMBO_FLAGS:
                 frozen.comboFlags = 0x80u;
                 break;
