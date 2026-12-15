@@ -504,7 +504,9 @@ jobs:
     # .github/odr-declaration-baseline.txt, whose entries were classified in
     # the #468 audit (the GameInteractor hook family is tracked as latent in
     # #470). Build-free, so it runs as its own fast job instead of inside the
-    # Linux build.
+    # Linux build. The last two steps are a second source check that shares the
+    # job: compile breaks that only the long builds used to find
+    # (check-compile-traps.py).
     runs-on: ubuntu-latest
     steps:
     - name: Git Checkout

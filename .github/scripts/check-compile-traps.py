@@ -27,20 +27,23 @@ Every tracked C and C++ file under src/, rsbs/ and games/. Comments and
 literals are blanked first, so text that mentions a directive does not count,
 and neither does the first branch of an #if 0.
 
-A call counts as a macro call when its name is #define'd with parameters
-somewhere in those files, or is one of the EXTERNAL_MACROS from the
-dependencies. Directives inside an ordinary function call are legal and are
-not reported, also when the function is called through an alias such as
-CMD_REGISTER.
+A call counts as a macro call when the file's own game, src/common or rsbs
+#defines its name with parameters and declares no function of that name, or
+when it is one of the EXTERNAL_MACROS. Files in src/common and rsbs see both
+games. Directives inside an ordinary function call are legal and are not
+reported, also when the function is called through an alias such as
+CMD_REGISTER. When in doubt the check stays silent: a miss costs one late
+build, a false report stops everyone.
 
 After a conditional without an #else, and at each #else and #elif, the open
 parentheses go back to what they were at the #if, so alternative openings of
 one call do not count twice.
 
-Known limits: a macro that another dependency defines, a macro reached
-through an alias without parameters, and digraphs are not seen. A name that
-one file defines as a macro and another as a function counts as a macro in
-both. There is no baseline file: the tree had no hit when the check was added.
+Known limits: a macro that a dependency defines (the display-list macros of
+libultraship are such), a macro reached through an alias without parameters, a
+name that is a macro in one file and a function in another of the same game,
+and digraphs are not seen. There is no baseline file: the tree had no hit when
+the check was added.
 
 Usage:
   check-compile-traps.py              scan the checkout this script is in
@@ -62,9 +65,16 @@ ROOTS = ("src", "rsbs", "games")
 # Fewer files than this means the listing broke, not that the tree shrank.
 FLOOR = 4000
 
-# Function-like macros the game code calls and a dependency defines (spdlog, the C library, libultraship's gbi.h).
-EXTERNAL_MACROS = re.compile(r"(SPDLOG_(TRACE|DEBUG|INFO|WARN|ERROR|CRITICAL)|assert|gs?[SD]P[A-Z]\w*)$")
+# Function-like macros the code calls and a dependency defines.
+EXTERNAL_MACROS = re.compile(r"(SPDLOG_(TRACE|DEBUG|INFO|WARN|ERROR|CRITICAL)|assert)$")
+# In C++ a keyword, whatever a C header of the game defines.
+NEVER_MACROS = {"static_assert"}
 DEFINE = re.compile(rb"^[ \t]*#[ \t]*define[ \t]+([A-Za-z_]\w*)\(", re.MULTILINE)
+# A line that starts like a declaration: at least one other word before the name. It takes in too much on purpose.
+DECLARED = re.compile(
+    rb"^[ \t]*(?!(?:return|else|case|goto|throw|delete|new|co_return)\b)[A-Za-z_][\w:<>,\"*& \t]*[\"*& \t:]([A-Za-z_]\w*)\(",
+    re.MULTILINE,
+)
 CALLEE = re.compile(r"([A-Za-z_]\w*)\s*$")
 RAW_STRING = re.compile(r'"([^()\\\s]{0,16})\(')
 PREFIXED_CHAR = re.compile(r"(?<!\w)(L|u|U|u8)$")
@@ -74,6 +84,32 @@ TEXT_DIRECTIVE = re.compile(r"#[ \t]*(error|warning|include|pragma)\b")
 def defined_macros(data):
     """The names one file's bytes define as function-like macros."""
     return {name.decode("ascii") for name in DEFINE.findall(data.replace(b"\r", b"\n"))}
+
+
+def declared_functions(data):
+    """The names one file's bytes may declare as functions."""
+    return {name.decode("ascii") for name in DECLARED.findall(data.replace(b"\r", b"\n"))}
+
+
+def scope_of(name):
+    """The part of the tree a file belongs to: one game, or the common code."""
+    parts = name.split("/")
+    return parts[1] if parts[0] == "games" and len(parts) > 2 else "common"
+
+
+def macros_by_scope(sources):
+    """For each scope of @p sources (a dict of name to bytes), the names that are macros and nothing else there."""
+    defined = {}
+    declared = {}
+    for name, data in sources.items():
+        defined.setdefault(scope_of(name), set()).update(defined_macros(data))
+        declared.setdefault(scope_of(name), set()).update(declared_functions(data))
+    result = {}
+    for scope in defined:
+        seen = defined.keys() if scope == "common" else {scope, "common"} & defined.keys()
+        macros = set().union(*(defined[other] for other in seen))
+        result[scope] = macros - set().union(*(declared[other] for other in seen)) - NEVER_MACROS
+    return result
 
 
 def blank(text):
@@ -227,16 +263,17 @@ def run(root, names, floor):
         return 2
     # A file deleted in the work tree and not committed yet is still listed.
     sources = {name: (root / name).read_bytes() for name in names if (root / name).is_file()}
-    macros = set().union(*(defined_macros(data) for data in sources.values()))
+    macros = macros_by_scope(sources)
     total = 0
     for name, data in sources.items():
-        for line, message in scan(data.decode("utf-8", errors="replace"), macros):
+        for line, message in scan(data.decode("utf-8", errors="replace"), macros[scope_of(name)]):
             total += 1
             print(f"{name}:{line}: {message}")
     if total:
         print(f"\n{total} compile trap(s). See the header of {Path(__file__).name} for the fix.", file=sys.stderr)
         return 1
-    print(f"OK: {len(sources)} files and {len(macros)} macros, no directive inside a macro call, no open string literal.")
+    count = len(set().union(*macros.values()))
+    print(f"OK: {len(sources)} files and {count} macros, no directive inside a macro call, no open string literal.")
     return 0
 
 
@@ -250,8 +287,9 @@ CASES = (
      'static int T() {\n#ifdef Y\n    return 1;\n#else\n    return 2;\n#endif\n}\nCOND_HOOK(A, B, []() { f(T()); });\n', []),
     ("a directive in an ordinary call", "row.PreFunc([](Info& info) {\n#ifdef Y\n    f();\n#endif\n});\n", []),
     ("a directive in a call through an alias", 'CMD_REGISTER("give", {\n#ifdef Y\n  { "game" },\n#endif\n});\n', []),
-    ("a directive in a call of an upper-case function", "s = COLOR(\n#ifdef Y\n a\n#else\n b\n#endif\n);\n", []),
-    ("a directive in a display-list macro", "gSPDisplayList(POLY_OPA_DISP++,\n#ifdef Y\n a\n#endif\n);\n", [2, 4]),
+    ("a directive in a call of an upper-case function", "s = CRC32C(\n#ifdef Y\n a\n#else\n b\n#endif\n);\n", []),
+    ("a directive in a display-list function", "gSPDisplayList(POLY_OPA_DISP++,\n#ifdef Y\n a\n#endif\n);\n", []),
+    ("a directive in a log macro", 'SPDLOG_INFO("{}",\n#ifdef Y\n a\n#endif\n);\n', [2, 4]),
     ("a macro with a short name", "HK(A, []() {\n#ifdef Y\n#endif\n});\n", [2, 3]),
     ("a macro call inside an ordinary call", "f(1,\n  MAX(a, b),\n#ifdef Y\n  2,\n#endif\n  3);\n", []),
     ("an ordinary call inside a macro call", "LOCATION(RC_X, f(a,\n#ifdef Y\n  b,\n#endif\n  c));\n", [2, 4]),
@@ -290,6 +328,19 @@ def self_test():
         expect(label if got == want else f"{label} (lines {got}, want {want})", got == want)
     names = defined_macros(b"#define A(x) x\r\n  #  define b_2(x, y) \\\n y\n#define ALIAS f\n#define PAREN (1)\n// #define\n")
     expect(f"only macros with parameters are collected ({sorted(names)})", names == {"A", "b_2"})
+    names = declared_functions(
+        b'  void f(int a);\nextern "C" Gfx* g(int);\nstd::string C::h() {\nreturn k(1);\nL(x, m(2));\nx = n(3);\n#define o p(4)\n'
+    )
+    expect(f"declarations are told from calls ({sorted(names)})", names == {"f", "g", "h"})
+    scopes = macros_by_scope({
+        "games/oot/a.h": b"#define LOG(x) x\n#define BOTH(x) x\n#define static_assert(x) x\nint BOTH(int);\n",
+        "games/mm/a.h": b"void LOG(const char* x);\n#define MM_ONLY(x) x\n",
+        "src/common/a.h": b"#define SHARED(x) x\n",
+    })
+    expect(
+        f"a macro counts where no function has its name ({sorted((k, sorted(v)) for k, v in scopes.items())})",
+        scopes == {"oot": {"LOG", "SHARED"}, "mm": {"MM_ONLY", "SHARED"}, "common": {"MM_ONLY", "SHARED"}},
+    )
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
         (root / "macros.h").write_bytes(b"#define COND_HOOK(a, b, c) f(a, b, c)\n")
@@ -298,7 +349,7 @@ def self_test():
         expect("a tree with a hit exits 1", run(root, ["macros.h", "good.cpp", "bad.cpp"], 1) == 1)
         expect("a clean tree exits 0", run(root, ["macros.h", "good.cpp"], 1) == 0)
         expect("too few files are refused", run(root, ["good.cpp"], 2) == 2)
-        expect("a missing checkout is refused", run(root, None, 1) == 2)
+        expect("a folder that is no checkout is refused", run(root, tracked_files(root), 1) == 2)
     if failures:
         print(f"self-test FAILED: {failures}", file=sys.stderr)
         return 1
