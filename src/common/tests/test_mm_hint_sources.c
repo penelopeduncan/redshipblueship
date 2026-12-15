@@ -14,8 +14,8 @@
  *
  * mm-hint-sources (ROM-free, redship tier):
  *   S1. THE SOURCES: the MM adapter comes up with the check tracker's MM adapter
- *       (MM_TrackerAdapter_Register), 76 sources: the 58 stone placements (EnGs.cpp's
- *       table, pinned at 58 there) and the 18 fixed hints, each named uniquely and
+ *       (MM_TrackerAdapter_Register), 79 sources: the 58 stone placements (EnGs.cpp's
+ *       table, pinned at 58 there) and the 21 fixed hints, each named uniquely and
  *       listed under a real MM area; the two scene versions of one stone (the
  *       Southern Swamp poisoned and cleared, Mountain Village in winter and
  *       spring) are two sources with two stone seeds.
@@ -266,7 +266,7 @@ bool HsCheckSources() {
             printf("[TEST]   S1: source %u \"%s\" under %s\n", (unsigned)s, info.name, Combo_Area_Name(info.area));
         }
     }
-    HS_CHECK(stoneRows == 58 && fixedRows == 18, "S1: %d stones and %d fixed hints, want 58 and 18", stoneRows,
+    HS_CHECK(stoneRows == 58 && fixedRows == 21, "S1: %d stones and %d fixed hints, want 58 and 21", stoneRows,
              fixedRows);
     ComboHintSourceInfo past;
     HS_CHECK(!desc->sourceInfo(desc->sourceCount, &past), "S1: a source past the count answers");
@@ -805,6 +805,11 @@ const HsSite kHsSites[] = {
       "msg = Rando::HintSources::FixedText(source, RANDO_SAVE_CHECKS, nullptr);", "the remains posters' text" },
     { "games/mm/2s2h/Rando/ActorBehavior/EnTalk.cpp", "void ApplyRemainsHint(", "}",
       "Rando::HintSources::MarkRead(source);", "the remains posters' read hook" },
+    { "games/mm/2s2h/Rando/ActorBehavior/EnTalk.cpp", "void ApplyTransformationHints(", "}",
+      "msg = Rando::HintSources::FixedText(transformSource, RANDO_SAVE_CHECKS, nullptr);",
+      "the Transformation Masks sign's text" },
+    { "games/mm/2s2h/Rando/ActorBehavior/EnTalk.cpp", "void ApplyTransformationHints(", "}",
+      "Rando::HintSources::MarkRead(transformSource);", "the Transformation Masks sign's read hook" },
     { "games/mm/2s2h/Rando/ActorBehavior/DmStk.cpp", "void ApplyOathHint(", "}",
       "msg = Rando::HintSources::FixedText(RSBS_MM_HINT_SRC_OATH, RANDO_SAVE_CHECKS, nullptr);", "the Oath's text" },
     { "games/mm/2s2h/Rando/ActorBehavior/DmStk.cpp", "void ApplyOathHint(", "}",

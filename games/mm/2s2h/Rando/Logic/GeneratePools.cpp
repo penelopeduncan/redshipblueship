@@ -411,6 +411,13 @@ void GeneratePools(RandoSaveInfo& saveInfo, std::vector<RandoCheckId>& checkPool
         const bool rsbsSharedChildWallet = Combo_ComboCrossItemRule2(RSBS_XITEM2_SHARED_CHILD_WALLET);
         itemPool.push_back(rsbsSharedChildWallet ? RI_PROGRESSIVE_WALLET : RI_WALLET_CHILD);
     }
+    // RedShipBlueShip #1702 C4: 2Ship's Tycoon's Wallet (upstream 6eda20817): one more
+    // Progressive Wallet, whose third step ConvertItem resolves to RI_WALLET_TYCOON
+    // (never a pool row of its own: one far id per shared kind). Off by default, so a
+    // world without it builds the pool it always did.
+    if (Rando::Foreign::IncludeTycoonWalletForWorld(saveInfo.randoSaveOptions)) {
+        itemPool.push_back(RI_PROGRESSIVE_WALLET);
+    }
 #endif
 
     // Ocarina Buttons

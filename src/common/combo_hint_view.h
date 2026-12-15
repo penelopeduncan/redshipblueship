@@ -15,7 +15,7 @@
  *
  *   - THE SOURCES. Every MM hint source has a stable id (RSBS_MM_HINT_SRC_*
  *     below): the 58 gossip-stone placements in EnGs.cpp's kMmGossipStones order,
- *     then MM's 18 fixed-location hints. A stone placed in two scene versions
+ *     then MM's 21 fixed-location hints. A stone placed in two scene versions
  *     (the Southern Swamp poisoned and cleared, Mountain Village in winter and
  *     spring) is a separate row of that table with its own scene id, so its own
  *     stone seed and its own hint: the two versions are two sources, keyed by
@@ -99,7 +99,11 @@ enum {
     RSBS_MM_HINT_SRC_SONG_OF_SOARING = 74,
     // The West Clock Town bank sign (BankSignHint.cpp, 0x1C14).
     RSBS_MM_HINT_SRC_BANK_REWARD = 75,
-    RSBS_MM_HINT_SRC_COUNT = 76
+    // The South Clock Town sign (EnTalk.cpp, 0x1C18, pages 1-3).
+    RSBS_MM_HINT_SRC_TRANSFORM_DEKU = 76,
+    RSBS_MM_HINT_SRC_TRANSFORM_GORON = 77,
+    RSBS_MM_HINT_SRC_TRANSFORM_ZORA = 78,
+    RSBS_MM_HINT_SRC_COUNT = 79
 };
 
 // ============================================================================

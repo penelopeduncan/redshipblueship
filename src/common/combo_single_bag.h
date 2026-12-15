@@ -379,6 +379,12 @@ void OoT_ComboLogic_NoteTrimmedRows(const int* exportRows, int count);
  *  trim's health budget (lane K13's exports; 0 = not published). */
 uint16_t OoT_ComboLogic_StartingHealth(void);
 uint16_t MM_ComboLogic_StartingHealth(void);
+/** #1702 C4: the compose guard's two halves (Combo_KeepWalletTierFor): OoT's top
+ *  wallet tier (3 under its Include Tycoon Wallet, else 2), and 1 when MM's frozen
+ *  profile pools its own Tycoon's Wallet (RO_SHUFFLE_TYCOON_WALLET, never under
+ *  Vanilla logic). Both read the resolved options, as the starting health does. */
+uint8_t OoT_ComboLogic_WalletTopTier(void);
+int MM_ComboLogic_IncludesTycoonWallet(void);
 /** OoT: drop the engine's placement record without restoring (see Forget). */
 void OoT_ComboLogic_ForgetPlacements(void);
 /** MM (ComboLogicEngineSingleExe.cpp): the same for MM's engine, and its host pool. */

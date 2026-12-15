@@ -2176,9 +2176,6 @@ static void InitOTRImpl(int argc, char* argv[], bool runExtract) {
 
     if (RsbsFeatureEnabled("RSBS_DISABLE_MODS")) {
         InitMods();
-        if (ActorDB::Instance) {
-            ActorDB::AddBuiltInCustomActors();
-        }
     }
     // #region SOH [Randomizer] TODO: Remove these and refactor spoiler file handling for randomizer
     CVarClear(CVAR_GENERAL("RandomizerNewFileDropped"));

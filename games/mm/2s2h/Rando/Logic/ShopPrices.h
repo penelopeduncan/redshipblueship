@@ -18,11 +18,11 @@
  *               in [0, 100], x5
  *
  * (packages/logic/src/price.ts; 500 is OoTMM's cap with colossalWallets off, and
- * the giant wallet's capacity. RSBS has no colossalWallets setting, but in the
- * single executable MM's wallet tier 3 is OoT's Tycoon's Wallet at 999 (#1283,
- * z_inventory.c), where OoTMM's colossalWallets would raise random prices to 995.
- * Keeping the 500 cap is a deliberate, conservative divergence: no price asks for
- * the shared tier 3.)
+ * the giant wallet's capacity. Under Majora's Mask's own Tycoon's Wallet
+ * (RO_SHUFFLE_TYCOON_WALLET, #1702 C4), OoTMM's colossalWallets: Weighted is the
+ * second lowest of thirteen draws (beta 12) and Random one draw, both in [0, 199]
+ * x5, so 0 to 995 Rupees, which the Tycoon's Wallet (tier 3, 999) holds. Without
+ * it the draws are exactly the ones above.)
  *
  * THE TABLE. Every priced MM check, once: the 22 shop slots in OoTMM's MM_SHOPS
  * order (Bomb Shop, Curiosity Shop, Trading Post, Kotake's potion shop, Goron
@@ -55,8 +55,8 @@
  * childWallets off): the wallet that holds the price. OoTMM's wallet_price also
  * asks has_rupees (event RUPEES, :318) for a non-zero price; 2Ship's CAN_AFFORD
  * never modelled that term, before this pass or after it. No mode prices above
- * kMaxDrawnPrice, the giant wallet's capacity, so no mode asks for more than the
- * giant wallet.
+ * kMaxDrawnPrice, the giant wallet's capacity, unless MM's own Tycoon's Wallet is
+ * on; a price above 500 then asks for the Tycoon's Wallet (#1702 C4).
  */
 
 #include "Rando/Rando.h"
@@ -87,6 +87,9 @@ constexpr uint16_t kAffordablePrice = 10;
 constexpr uint16_t kDrawnPriceStep = 5;
 /** The most a drawn price can be, and the giant wallet's capacity. */
 constexpr uint16_t kMaxDrawnPrice = 500;
+/** #1702 C4: the most a drawn price can be under MM's own Tycoon's Wallet (OoTMM's
+ *  colossalWallets range; the Tycoon's Wallet holds 999). */
+constexpr uint16_t kMaxDrawnPriceTycoon = 995;
 
 /** Every priced MM check, once, in draw order (see the header). */
 const std::vector<Slot>& Slots();
@@ -98,6 +101,10 @@ const std::vector<Slot>& Slots();
  * RandoOptionShopPriceMode is Vanilla.
  */
 uint16_t PriceForMode(uint32_t mode, uint16_t vanillaPrice);
+/** #1702 C4: the same, with OoTMM's colossalWallets range when @p tycoonWallet
+ *  (0 to 995; Weighted the second lowest of thirteen draws). With it false this is
+ *  exactly the two-argument form, draw for draw. */
+uint16_t PriceForMode(uint32_t mode, uint16_t vanillaPrice, bool tycoonWallet);
 
 /**
  * The price pass: every table slot's price in @p saveInfo, by the options in

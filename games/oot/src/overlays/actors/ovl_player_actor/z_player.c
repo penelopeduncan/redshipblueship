@@ -32,6 +32,7 @@
 #include "soh/frame_interpolation.h"
 #include "soh/OTRGlobals.h"
 #include "soh/ResourceManagerHelpers.h"
+#include "soh/Enhancements/savestate_serialize.h"
 #ifdef RSBS_SINGLE_EXECUTABLE
 #include "soh/Enhancements/randomizer/ForeignModelHostOoT.h" // the show-only get-item entry (#577 M4)
 #include "soh/Enhancements/randomizer/ForeignMaskOoT.h"      // the pedestal's deferred mask drop (#1647)
@@ -16686,3 +16687,30 @@ void OoT_Player_StartTalking(PlayState* play, Actor* actor) {
         func_80835EA4(play, 0xB);
     }
 }
+
+#define PLAYER_SHIP_SAVESTATE_FIELDS(F) \
+    F(D_80858AA0)                       \
+    F(OoT_sSavedCurrentMask)            \
+    F(OoT_sInteractWallCheckResult)     \
+    F(sControlInput)                    \
+    F(OoT_sNoclipEnabled)               \
+    F(OoT_sControlStickMagnitude)       \
+    F(OoT_sControlStickAngle)           \
+    F(OoT_sControlStickWorldYaw)        \
+    F(OoT_sUpperBodyIsBusy)             \
+    F(sFloorType)                       \
+    F(OoT_sWaterSpeedFactor)            \
+    F(OoT_sInvWaterSpeedFactor)         \
+    F(sTouchedWallFlags)                \
+    F(sConveyorSpeed)                   \
+    F(sIsFloorConveyor)                 \
+    F(sConveyorYaw)                     \
+    F(sYDistToFloor)                    \
+    F(OoT_sPrevFloorProperty)           \
+    F(OoT_sShapeYawToTouchedWall)       \
+    F(OoT_sWorldYawToTouchedWall)       \
+    F(sFloorShapePitch)                 \
+    F(sUseHeldItem)                     \
+    F(sHeldItemButtonIsHeldDown)
+
+SHIP_SAVESTATE_DEFINE(Player, PLAYER_SHIP_SAVESTATE_FIELDS)

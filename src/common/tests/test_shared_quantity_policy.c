@@ -251,6 +251,9 @@ constexpr uint16_t kSqpQuiverAlt = 9;
 constexpr uint16_t kSqpStickTier = 10;
 constexpr uint16_t kSqpNutTier = 11;
 constexpr uint16_t kSqpStickTierAlt = 12;
+/** #1702 C4's legs T1-T4: one wallet-tier id for both origins (each game's
+ *  Progressive Wallet). */
+constexpr uint16_t kSqpWallet = 13;
 
 ComboItemClassRow SqpRow(uint8_t fillClass, uint8_t kind, uint8_t units) {
     ComboItemClassRow row;
@@ -296,6 +299,9 @@ int SqpClassify(uint16_t id, ComboItemClassRow* out) {
             return 1;
         case kSqpNutTier:
             *out = SqpRow(P, RSBS_SHARED_RES_NUT_TIER, 0u);
+            return 1;
+        case kSqpWallet:
+            *out = SqpRow(P, RSBS_SHARED_RES_WALLET_TIER, 0u);
             return 1;
         default:
             *out = SqpRow((uint8_t)RSBS_FILL_CLASS_NONE, 0u, 0u);
@@ -718,6 +724,45 @@ TestResult Test_SharedQuantityPolicy(void) {
                w4 ? 1 : 0);
         SQP_ASSERT(w4, "W4 (#1702 C5): under the Shared Child's Wallet rule the 3 / 3 wallet family trims to 3");
         SqpFreeze(false);
+    }
+
+    // ---- T: #1702 C4, the compose guard's flag (KEEP_WALLET_TIER) ------------------
+    // T1 both games reach the Tycoon's (3 / 3): the trim keeps 3 and credits them
+    // (today's TIER trim). T2 the same pool with KEEP_WALLET_TIER keeps all 6, credits
+    // none, and still trims the quivers: catches the flag ignored (3 kept, credited)
+    // and the flag read as KEEP_ALL (6 quivers). T3 the flag alone is a KNOWN flag
+    // (status OK): catches it left out of RSBS_COMBO_QUANTITY_FLAGS_KNOWN. T4 only
+    // MM's pool reaches 3 (2 / 3) with no flag: unequal ceilings keep all 5, uncredited.
+    {
+        SqpFreeze(false);
+        SqpPool wallets;
+        wallets.Add(O, kSqpWallet, 3);
+        wallets.Add(O, kSqpQuiver, 3);
+        wallets.Add(M, kSqpWallet, 3);
+        wallets.Add(M, kSqpQuiver, 3);
+        const SqpComposed t1 = SqpCompose(wallets, 0x1702C4u, 0u);
+        const SqpComposed t2 = SqpCompose(wallets, 0x1702C4u, (uint16_t)RSBS_COMBO_QUANTITY_KEEP_WALLET_TIER);
+        SqpPool mmOnly;
+        mmOnly.Add(O, kSqpWallet, 2);
+        mmOnly.Add(M, kSqpWallet, 3);
+        const SqpComposed t4 = SqpCompose(mmOnly, 0x1702C4u, 0u);
+        const int t1Credited = SqpCredited(t1, O, kSqpWallet, kSqpWallet) + SqpCredited(t1, M, kSqpWallet, kSqpWallet);
+        const int t2Credited = SqpCredited(t2, O, kSqpWallet, kSqpWallet) + SqpCredited(t2, M, kSqpWallet, kSqpWallet);
+        const int t4Credited = SqpCredited(t4, O, kSqpWallet, kSqpWallet) + SqpCredited(t4, M, kSqpWallet, kSqpWallet);
+        printf("[TEST] T (#1702 C4) wallet tier: 3/3 keeps %d credits %d; with KEEP_WALLET_TIER status %d keeps %d "
+               "credits %d quivers %d; 2/3 keeps %d credits %d (expected 3 3, 0 6 0 3, 5 0)\n",
+               SqpBoth(t1, kSqpWallet), t1Credited, t2.status, SqpBoth(t2, kSqpWallet), t2Credited,
+               SqpBoth(t2, kSqpQuiver), SqpBoth(t4, kSqpWallet), t4Credited);
+        SQP_ASSERT(t1.status == RSBS_COMBO_LOGIC_OK && SqpBoth(t1, kSqpWallet) == 3 && t1Credited == 3,
+                   "T1 (#1702 C4): both games at the Tycoon's (3 / 3) trim the wallet tier to 3, credited");
+        SQP_ASSERT(t2.status == RSBS_COMBO_LOGIC_OK,
+                   "T3 (#1702 C4): KEEP_WALLET_TIER alone is a known quantity flag, never refused");
+        SQP_ASSERT(SqpBoth(t2, kSqpWallet) == 6 && t2Credited == 0,
+                   "T2 (#1702 C4): KEEP_WALLET_TIER keeps every wallet copy and credits none");
+        SQP_ASSERT(SqpBoth(t2, kSqpQuiver) == 3,
+                   "T2 (#1702 C4): KEEP_WALLET_TIER leaves every other kind trimmed (quivers 3 / 3 keep 3)");
+        SQP_ASSERT(t4.status == RSBS_COMBO_LOGIC_OK && SqpBoth(t4, kSqpWallet) == 5 && t4Credited == 0,
+                   "T4 (#1702 C4): only MM's pool at the Tycoon's (2 / 3) keeps all 5 wallets, uncredited");
     }
 
     // ---- Q2: the budgets ---------------------------------------------------------

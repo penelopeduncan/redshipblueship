@@ -597,7 +597,8 @@ extern "C" int MM_RandoOptions_RunHeadless(void) {
             { RO_SHUFFLE_SWIM, "Additional Items" },
             { RO_SHUFFLE_OCARINA, "Additional Items" },
             { RO_SHUFFLE_OCARINA_BUTTONS, "Additional Items" },
-            { RO_SHUFFLE_CHILD_WALLET, "Additional Items" }, // #1702 C3
+            { RO_SHUFFLE_CHILD_WALLET, "Additional Items" },  // #1702 C3
+            { RO_SHUFFLE_TYCOON_WALLET, "Additional Items" }, // #1702 C4
             { RO_SHUFFLE_SKELETON_KEY, "Additional Items" },
             { RO_SHUFFLE_SONG_DOUBLE_TIME, "Additional Items" },
             { RO_SHUFFLE_SONG_INVERTED_TIME, "Additional Items" },
@@ -620,6 +621,7 @@ extern "C" int MM_RandoOptions_RunHeadless(void) {
             { RO_HINTS_BANK_SIGN, "Hints" },
             { RO_HINTS_BOSS_REMAINS, "Hints" },
             { RO_HINTS_OATH_TO_ORDER, "Hints" },
+            { RO_HINTS_TRANSFORMATIONS, "Hints" },
             { RO_STARTING_HEALTH, "Starting Items" },
             { RO_STARTING_CONSUMABLES, "Starting Items" },
             { RO_STARTING_RUPEES, "Starting Items" },
@@ -703,6 +705,30 @@ extern "C" int MM_RandoOptions_RunHeadless(void) {
             Combo_MMOptionAt(shuffleOcarinaAt + 2)->id != (uint16_t)RO_SHUFFLE_CHILD_WALLET) {
             return Fail(326, "RO_SHUFFLE_CHILD_WALLET is not a LIVE 'Shuffle Child's Wallet' checkbox, default 0, in "
                              "Additional Items directly after Shuffle Ocarina Buttons (#1702 C3)");
+        }
+        // #1702 C4: the Tycoon's Wallet is a LIVE checkbox, default off (0 in its
+        // descriptor and its StaticData row), under its own gRando.Options key,
+        // labelled as SoH labels its own (Include Tycoon Wallet), in Additional Items
+        // directly after Shuffle Child's Wallet, with a tooltip that ends a sentence
+        // within 200 characters. Catches the row missing, gated, defaulted on, rebound
+        // or moved.
+        const ComboMMOptionDesc* tycoonWallet = Combo_MMOptionById((uint16_t)RO_SHUFFLE_TYCOON_WALLET);
+        const size_t tycoonTipLength =
+            (tycoonWallet != NULL && tycoonWallet->tooltip != NULL) ? strlen(tycoonWallet->tooltip) : 0;
+        if (tycoonWallet == NULL || tycoonWallet->defaultValue != 0 ||
+            Rando::StaticData::Options.at(RO_SHUFFLE_TYCOON_WALLET).defaultValue != RO_GENERIC_OFF ||
+            strcmp(Rando::StaticData::Options.at(RO_SHUFFLE_TYCOON_WALLET).cvar,
+                   "gRando.Options.RO_SHUFFLE_TYCOON_WALLET") != 0 ||
+            tycoonWallet->widget != (uint8_t)COMBO_MM_WIDGET_CHECKBOX ||
+            tycoonWallet->group != (uint8_t)COMBO_MM_GROUP_ADDITIONAL_ITEMS ||
+            strcmp(tycoonWallet->label, "Include Tycoon Wallet") != 0 ||
+            tycoonWallet->liveness != (uint8_t)COMBO_MM_LIVENESS_LIVE || tycoonTipLength == 0 ||
+            tycoonTipLength > 200 || tycoonWallet->tooltip[tycoonTipLength - 1] != '.' ||
+            Combo_MMOptionAt(shuffleOcarinaAt + 3) == NULL ||
+            Combo_MMOptionAt(shuffleOcarinaAt + 3)->id != (uint16_t)RO_SHUFFLE_TYCOON_WALLET) {
+            return Fail(332, "RO_SHUFFLE_TYCOON_WALLET is not a LIVE 'Include Tycoon Wallet' checkbox, default 0, "
+                             "bound to its own key, in Additional Items directly after Shuffle Child's Wallet "
+                             "(#1702 C4)");
         }
     }
 
@@ -1711,7 +1737,11 @@ extern "C" int MM_PairedProfile_RunHeadless(void) {
 //      Child's Wallet key at 1 over a file made before C3 (row 0): matched through
 //      ProfileEra::PreMMChildWallet, restored to 0 from its half; a C3 world made with
 //      the key on never matches with it off. RED if the era leaves kOlderProfileEras.
-//  (l) #1702 C5: the Shared Child's Wallet key on, MM's own Shuffle Child's Wallet key
+//  (l) LoadOldFileKeepsTycoonWallet (#1702 C4): the same routes for MM's own Tycoon's
+//      Wallet key at 1 over a file made before C4 (row 0): matched through
+//      ProfileEra::PreMMTycoonWallet, restored to 0 from its half; a C4 world made with
+//      the key on never matches with it off. RED if the era leaves kOlderProfileEras.
+//  (m) #1702 C5: the Shared Child's Wallet key on, MM's own Shuffle Child's Wallet key
 //      unset: on the production mask the row resolves 1 (step 2e), the digest moves,
 //      MM_Rando_ResolveOwnChildWalletShuffle answers 1 and MM's key stays unset; at
 //      the pre-C5 test level (RSBS_XITEM2_REVEAL_CHILD_WALLET_HIDDEN) the row is 0 and
@@ -2240,7 +2270,95 @@ int SsrcRunLegs() {
         }
     }
 
-    // ---- (l) #1702 C5: the Shared Child's Wallet forces MM's own row (step 2e) ----
+    // ---- (l) LoadOldFileKeepsTycoonWallet (#1702 C4) -------------------------
+    // (k)'s routes for MM's own Tycoon's Wallet. No build before C4 had the row, so
+    // every older world resolved it 0. RED if ProfileEra::PreMMTycoonWallet leaves
+    // kOlderProfileEras: PreMMChildWallet then changes no row of its own (the Child's
+    // Wallet row is already off) and is discarded, as is PreUnsharedMMSongs, and
+    // every older era's candidate also moves the placement rows, so none reproduces
+    // the frozen digest and the file is refused (Fail 334).
+    {
+        const char* const twKey = Rando::StaticData::Options[RO_SHUFFLE_TYCOON_WALLET].cvar;
+        SsrcSetKeys(false, false);
+        CVarClear(twKey);
+        SsrcCarrier();
+        memset(&gSaveContext, 0, sizeof(gSaveContext));
+        gSaveContext.save.shipSaveInfo.saveType = SAVETYPE_RANDO;
+        const uint32_t frozen = SsrcResolve(&sun, &saria);
+        const uint32_t frozenRow = RANDO_SAVE_OPTIONS[RO_SHUFFLE_TYCOON_WALLET];
+        std::vector<uint8_t> half(sizeof(SaveContext));
+        memcpy(half.data(), &gSaveContext, sizeof(SaveContext));
+        if (frozen != defaultDigest || frozenRow != 0) {
+            return Fail(333, "(l) the pre-C4 stamp is not the default one (%08X vs %08X, row %u)", (unsigned)frozen,
+                        (unsigned)defaultDigest, (unsigned)frozenRow);
+        }
+
+        CVarSetInteger(twKey, RO_GENERIC_YES);
+        SsrcCarrier();
+        const int arrival = MM_Rando_ProfileStampMatches(frozen);               // the arrival compare
+        const int probe = MM_Rando_ClassifyProfileForLoad(nullptr, 0, frozen); // the no-half probe
+        gComboCtx.mmProfileDigest = frozen;                                    // a no-half generation
+        memset(&gSaveContext, 0, sizeof(gSaveContext));
+        gSaveContext.save.shipSaveInfo.saveType = SAVETYPE_RANDO;
+        const uint32_t generated = SsrcResolve(&sun, &saria);
+        const uint32_t generatedRow = RANDO_SAVE_OPTIONS[RO_SHUFFLE_TYCOON_WALLET];
+        printf("[TEST] mm-shared-song-row-coupled (l) pre-C4 file, MM's Tycoon's Wallet key 1: arrival %d, probe %d, "
+               "generation %08X with row %u (frozen %08X)\n",
+               arrival, probe, (unsigned)generated, (unsigned)generatedRow, (unsigned)frozen);
+        if (arrival != 1 || probe != RSBS_MM_PROFILE_LOAD_MATCHES) {
+            CVarClear(twKey);
+            return Fail(334,
+                        "(l) a file made before C4 with MM's Tycoon's Wallet key 1 is refused: the arrival compare "
+                        "answered %d and the no-half probe %d (want 1 and MATCHES): ProfileEra::PreMMTycoonWallet "
+                        "is not a candidate",
+                        arrival, probe);
+        }
+        if (generated != frozen || generatedRow != 0) {
+            CVarClear(twKey);
+            return Fail(335,
+                        "(l) a pair with no half generated %08X with row %u for the frozen %08X (want the frozen "
+                        "digest, row 0)",
+                        (unsigned)generated, (unsigned)generatedRow, (unsigned)frozen);
+        }
+
+        // A cold-boot .redsave load with its half restores the key to 0.
+        ComboContext_Init();
+        char names[256] = { 0 };
+        int count = -1;
+        const int restored =
+            MM_Rando_RestoreProfileForLoad(half.data(), half.size(), frozen, names, sizeof(names), &count);
+        const bool keyZero = Combo_CVarIsExplicitInt(twKey) && CVarGetInteger(twKey, 1) == 0;
+        printf("[TEST] mm-shared-song-row-coupled (l) the same file's .redsave restore: %d (%d key(s): %s)\n", restored,
+               count, names);
+        CVarClear(twKey);
+        const bool named = strstr(names, "Tycoon") != nullptr || strstr(names, "RO_SHUFFLE_TYCOON_WALLET") != nullptr;
+        if (restored != RSBS_MM_PROFILE_LOAD_RESTORED || count < 1 || !named || !keyZero) {
+            return Fail(336,
+                        "(l) the restore of a pre-C4 half answered %d, wrote %d key(s) ('%s'), key 0 %d (want "
+                        "RESTORED, naming the Tycoon's Wallet row, the key 0)",
+                        restored, count, names, keyZero ? 1 : 0);
+        }
+
+        // A C4 world made with the key at 1 is not an old file.
+        CVarSetInteger(twKey, RO_GENERIC_YES);
+        SsrcCarrier();
+        memset(&gSaveContext, 0, sizeof(gSaveContext));
+        gSaveContext.save.shipSaveInfo.saveType = SAVETYPE_RANDO;
+        const uint32_t made = SsrcResolve(&sun, &saria);
+        const uint32_t madeRow = RANDO_SAVE_OPTIONS[RO_SHUFFLE_TYCOON_WALLET];
+        CVarClear(twKey);
+        const int madeArrival = MM_Rando_ProfileStampMatches(made);
+        const int madeProbe = MM_Rando_ClassifyProfileForLoad(nullptr, 0, made);
+        if (made == frozen || madeRow != (uint32_t)RO_GENERIC_YES || madeArrival != 0 ||
+            madeProbe != RSBS_MM_PROFILE_LOAD_UNRESTORABLE) {
+            return Fail(337,
+                        "(l) a C4 world made with MM's Tycoon's Wallet on (%08X, row %u) matched with the key off: "
+                        "arrival %d, probe %d (want a moved digest, row 1, 0 and UNRESTORABLE)",
+                        (unsigned)made, (unsigned)madeRow, madeArrival, madeProbe);
+        }
+    }
+
+    // ---- (m) #1702 C5: the Shared Child's Wallet forces MM's own row (step 2e) ----
     {
         const char* const cwKey = Rando::StaticData::Options[RO_SHUFFLE_CHILD_WALLET].cvar;
         const char* const ruleKey = RSBS_CVAR_COMBO_RANDO_SHARED_CHILD_WALLET;
@@ -2266,25 +2384,25 @@ int SsrcRunLegs() {
         SsrcCarrier();
         const int atFileWord = MM_Rando_ClassifyProfileForLoadAtFileRules(
             nullptr, 0, forced, -1, -1, -1, -1, (int64_t)RSBS_XITEM2_SHARED_CHILD_WALLET);
-        printf("[TEST] mm-shared-song-row-coupled (l) Shared Child's Wallet on: row %u, digest %08X (default %08X), "
+        printf("[TEST] mm-shared-song-row-coupled (m) Shared Child's Wallet on: row %u, digest %08X (default %08X), "
                "own shuffle %d, MM key unset %d; pre-C5 level row %u digest %08X; classify at the file's word %d\n",
                (unsigned)forcedRow, (unsigned)forced, (unsigned)defaultDigest, ownShuffle, keyUnset ? 1 : 0,
                (unsigned)hiddenRow, (unsigned)hiddenDigest2e, atFileWord);
         if (forcedRow != (uint32_t)RO_GENERIC_YES || forced == defaultDigest || ownShuffle != 1 || !keyUnset) {
-            return Fail(332,
-                        "(l) the Shared Child's Wallet on: MM's row %u, digest %08X (default %08X), own shuffle %d, "
+            return Fail(338,
+                        "(m) the Shared Child's Wallet on: MM's row %u, digest %08X (default %08X), own shuffle %d, "
                         "MM key unset %d (want 1, moved, 1, 1): step 2e of ResolveProfileValues does not force it",
                         (unsigned)forcedRow, (unsigned)forced, (unsigned)defaultDigest, ownShuffle, keyUnset ? 1 : 0);
         }
         if (hiddenRow != 0 || hiddenDigest2e != defaultDigest) {
-            return Fail(333,
-                        "(l) at the pre-C5 level the rule forced MM's row %u (digest %08X, default %08X): step 2e "
+            return Fail(339,
+                        "(m) at the pre-C5 level the rule forced MM's row %u (digest %08X, default %08X): step 2e "
                         "forces a rule that is not offered",
                         (unsigned)hiddenRow, (unsigned)hiddenDigest2e, (unsigned)defaultDigest);
         }
         if (atFileWord != RSBS_MM_PROFILE_LOAD_MATCHES) {
-            return Fail(334,
-                        "(l) a rule-on half classified %d at its file's word with the keys off (want MATCHES): the "
+            return Fail(340,
+                        "(m) a rule-on half classified %d at its file's word with the keys off (want MATCHES): the "
                         "load does not pass the file's word to step 2e",
                         atFileWord);
         }

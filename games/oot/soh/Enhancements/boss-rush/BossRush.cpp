@@ -302,7 +302,7 @@ void FileChoose_UpdateBossRushMenu(GameState* gameState) {
 void FileChoose_DrawBossRushMenuWindowContents(FileChooseContext* fileChooseContext) {
     OPEN_DISPS(fileChooseContext->state.gfxCtx);
 
-    uint8_t language = (gSaveContext.language == LANGUAGE_JPN) ? LANGUAGE_ENG : gSaveContext.language;
+    uint8_t language = (gSaveContext.language == LANGUAGE_JPN) ? (uint8_t)LANGUAGE_ENG : gSaveContext.language;
     uint8_t listOffset = fileChooseContext->bossRushOffset;
     uint8_t textAlpha = fileChooseContext->bossRushUIAlpha;
 

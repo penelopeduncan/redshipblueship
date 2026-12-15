@@ -2628,7 +2628,7 @@ key, default, generator version or save version changes.
 
 Locked by `ComboSettingsFormat` (`HIDDEN == 0`), `SharedSunSariaRule` (5a-5e),
 `ComboBagShuffleFrozen` (leg 9), `ComboSettingsRows` (legs 1e, 1f, 1j),
-`MMSharedSongRowCoupled` ((l)), `MMChildWalletGate` ((j), (k)),
+`MMSharedSongRowCoupled` ((m)), `MMChildWalletGate` ((j), (k)),
 `SharedTierPickup` ((M)), `ComboItemView`, `SharedQuantityPolicy` (W4) and
 `SharedChildWalletWorld` (rando tier, new).
 

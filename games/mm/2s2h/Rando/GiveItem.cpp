@@ -446,6 +446,11 @@ void Rando::GiveItem(RandoItemId randoItemId) {
         case RI_WALLET_CHILD:
             MM_Combo_GiveChildWallet();
             break;
+        // #1702 C4: Majora's Mask's own Tycoon's Wallet: the tier to 3 and the fill
+        // under the pair's Fill Wallets rule (GameExports_SingleExe.cpp).
+        case RI_WALLET_TYCOON:
+            MM_Combo_GiveTycoonWallet();
+            break;
 #endif
         case RI_JUNK:
         case RI_NONE:

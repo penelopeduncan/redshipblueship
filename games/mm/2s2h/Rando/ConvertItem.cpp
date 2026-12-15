@@ -11,6 +11,7 @@
 #include "Rando/StickNutBagGate.h" // #1652 A1: the stick and nut gates
 #include "Rando/WalletChuGate.h"   // #1702 C3: MM_Combo_WalletGated
 #include "foreign_items.h"          // src/common — #1702 C5: Combo_ComboCrossItemRule2
+#include "2s2h/Rando/Foreign.h"    // #1702 C4: Rando::Foreign::IncludeTycoonWalletForWorld
 #endif
 
 // Copied from z_player.c, we could instead move this to a header file, idk
@@ -158,9 +159,19 @@ bool Rando::IsItemObtainable(RandoItemId randoItemId, RandoCheckId randoCheckId)
         case RI_PROGRESSIVE_WALLET:
             if (hasObtainedCheck) {
                 return false;
-            } else if (CUR_UPG_VALUE(UPG_WALLET) >= 2) {
+            }
+#ifdef RSBS_SINGLE_EXECUTABLE
+            // #1702 C4: the Tycoon's Wallet is a third step under MM's own option
+            // (upstream 6eda20817); the tier is shared, so OoT's Tycoon may have
+            // raised it already.
+            if (CUR_UPG_VALUE(UPG_WALLET) >= (Rando::Foreign::IncludeTycoonWalletForWorld(RANDO_SAVE_OPTIONS) ? 3 : 2)) {
                 return false;
             }
+#else
+            if (CUR_UPG_VALUE(UPG_WALLET) >= 2) {
+                return false;
+            }
+#endif
             return true;
         case RI_WALLET_ADULT:
             if (CUR_UPG_VALUE(UPG_WALLET) >= 1) {
@@ -176,6 +187,9 @@ bool Rando::IsItemObtainable(RandoItemId randoItemId, RandoCheckId randoCheckId)
         // #1702 C3: only while Majora's Mask still waits for its own Child's Wallet.
         case RI_WALLET_CHILD:
             return MM_Combo_WalletGated() != 0;
+        // #1702 C4: until the wallet tier is the Tycoon's (upstream 6eda20817).
+        case RI_WALLET_TYCOON:
+            return CUR_UPG_VALUE(UPG_WALLET) < 3;
 #endif
         case RI_PROGRESSIVE_SWORD:
             if (hasObtainedCheck) {
@@ -722,6 +736,12 @@ RandoItemId Rando::ConvertItem(RandoItemId randoItemId, RandoCheckId randoCheckI
                 } else if (CUR_UPG_VALUE(UPG_WALLET) == 1) {
                     return RI_WALLET_GIANT;
                 }
+#ifdef RSBS_SINGLE_EXECUTABLE
+                // #1702 C4: reached only under MM's own Tycoon's Wallet (IsItemObtainable).
+                else if (CUR_UPG_VALUE(UPG_WALLET) == 2) {
+                    return RI_WALLET_TYCOON;
+                }
+#endif
                 // Shouldn't happen, just in case
                 assert(false);
                 return RI_JUNK;

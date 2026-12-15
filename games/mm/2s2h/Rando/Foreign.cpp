@@ -123,8 +123,9 @@ std::string PairedInputSeedString() {
  *  drops (#1410), butterflies (#1407), the #1403 pool/song rows, Hookshot
  *  Anywhere (#1574, RO_HOOKSHOT_ANYWHERE_OFF), Shuffle Ocarina (#1671,
  *  RO_GENERIC_NO), the Song of Soaring and Bank Reward hints (#1754,
- *  RO_GENERIC_OFF) and Shuffle Child's Wallet (#1702 C3, RO_GENERIC_OFF) at 0,
- *  theirs. */
+ *  RO_GENERIC_OFF), Shuffle Child's Wallet (#1702 C3, RO_GENERIC_OFF), the
+ *  Transformation Mask hints (#1754, RO_GENERIC_OFF) and the Tycoon's Wallet
+ *  (#1702 C4, RO_GENERIC_OFF) at 0, theirs. */
 static bool IsAppendedOption(RandoOptionId randoOptionId) {
     return randoOptionId == RO_SHUFFLE_TREE_DROPS || randoOptionId == RO_SHOP_PRICES ||
            randoOptionId == RO_TINGLE_PRICES || randoOptionId == RO_PLACEMENT_BOSS_KEYS ||
@@ -137,7 +138,8 @@ static bool IsAppendedOption(RandoOptionId randoOptionId) {
            randoOptionId == RO_SHUFFLE_SONG_SUN || randoOptionId == RO_SHUFFLE_SONG_SARIA ||
            randoOptionId == RO_HOOKSHOT_ANYWHERE || randoOptionId == RO_SHUFFLE_OCARINA ||
            randoOptionId == RO_HINTS_SONG_OF_SOARING || randoOptionId == RO_HINTS_BANK_SIGN ||
-           randoOptionId == RO_SHUFFLE_CHILD_WALLET;
+           randoOptionId == RO_SHUFFLE_CHILD_WALLET || randoOptionId == RO_HINTS_TRANSFORMATIONS ||
+           randoOptionId == RO_SHUFFLE_TYCOON_WALLET;
 }
 
 /** #1403/#1548: whether 0 in an appended option's persisted slot means "not yet
@@ -639,9 +641,23 @@ static bool ApplyPreMMChildWalletRow(uint32_t* values) {
     return true;
 }
 
+/** Before Majora's Mask's own Tycoon's Wallet existed (#1702 C4): no build had the
+ *  row, so every older world resolved it off (0), whatever its key holds now.
+ *  Reports whether that changed @p values. */
+static bool ApplyPreMMTycoonWalletRow(uint32_t* values) {
+    if (values[RO_SHUFFLE_TYCOON_WALLET] == RO_GENERIC_OFF) {
+        return false;
+    }
+    values[RO_SHUFFLE_TYCOON_WALLET] = RO_GENERIC_OFF;
+    return true;
+}
+
 enum class ProfileEra {
     /** Today's resolution. */
     Current,
+    /** Before Majora's Mask's own Tycoon's Wallet (#1702 C4): the row resolved
+     *  off. */
+    PreMMTycoonWallet,
     /** Before Majora's Mask's own Shuffle Child's Wallet (#1702 C3): the row
      *  resolved off. */
     PreMMChildWallet,
@@ -662,8 +678,8 @@ enum class ProfileEra {
 
 /** The eras before today's, newest first: the order every compare tries them. */
 static constexpr ProfileEra kOlderProfileEras[] = {
-    ProfileEra::PreMMChildWallet, ProfileEra::PreUnsharedMMSongs, ProfileEra::PrePlacementDefaults,
-    ProfileEra::PreHintsOn,       ProfileEra::PreAscendingClock,
+    ProfileEra::PreMMTycoonWallet,    ProfileEra::PreMMChildWallet, ProfileEra::PreUnsharedMMSongs,
+    ProfileEra::PrePlacementDefaults, ProfileEra::PreHintsOn,       ProfileEra::PreAscendingClock,
 };
 
 /** Resolve @p values (from ResolveProfileValues) as @p era's build did. Returns
@@ -672,24 +688,32 @@ static constexpr ProfileEra kOlderProfileEras[] = {
  *  Every era before #1587 stage D also resolved MM's own Sun's Song and Saria's
  *  Song rows off (ApplyPreUnsharedMMSongRows), whose change it does not report:
  *  the newer era's candidate already carries it. Likewise every era before #1702
- *  C3 resolved MM's own Shuffle Child's Wallet off (ApplyPreMMChildWalletRow). */
+ *  C3 resolved MM's own Shuffle Child's Wallet off (ApplyPreMMChildWalletRow),
+ *  and every era before #1702 C4 its own Tycoon's Wallet (ApplyPreMMTycoonWalletRow). */
 static bool ApplyProfileEra(uint32_t* values, ProfileEra era) {
     switch (era) {
+        case ProfileEra::PreMMTycoonWallet:
+            return ApplyPreMMTycoonWalletRow(values);
         case ProfileEra::PreMMChildWallet:
+            ApplyPreMMTycoonWalletRow(values);
             return ApplyPreMMChildWalletRow(values);
         case ProfileEra::PreUnsharedMMSongs:
+            ApplyPreMMTycoonWalletRow(values);
             ApplyPreMMChildWalletRow(values);
             return ApplyPreUnsharedMMSongRows(values);
         case ProfileEra::PrePlacementDefaults:
+            ApplyPreMMTycoonWalletRow(values);
             ApplyPreMMChildWalletRow(values);
             ApplyPreUnsharedMMSongRows(values);
             return ApplyPrePlacementDefaults(values);
         case ProfileEra::PreHintsOn:
+            ApplyPreMMTycoonWalletRow(values);
             ApplyPreMMChildWalletRow(values);
             ApplyPreUnsharedMMSongRows(values);
             ApplyPrePlacementDefaults(values);
             return ApplyPreHintsOnDefaults(values);
         case ProfileEra::PreAscendingClock:
+            ApplyPreMMTycoonWalletRow(values);
             ApplyPreMMChildWalletRow(values);
             ApplyPreUnsharedMMSongRows(values);
             ApplyPrePlacementDefaults(values);
@@ -703,6 +727,8 @@ static bool ApplyProfileEra(uint32_t* values, ProfileEra era) {
 /** When a world of @p era was made, for the logs. */
 static const char* ProfileEraName(ProfileEra era) {
     switch (era) {
+        case ProfileEra::PreMMTycoonWallet:
+            return "before Majora's Mask's own Tycoon's Wallet (#1702)";
         case ProfileEra::PreMMChildWallet:
             return "before Majora's Mask's own Shuffle Child's Wallet (#1702)";
         case ProfileEra::PreUnsharedMMSongs:
@@ -978,6 +1004,14 @@ bool ShuffleChildWalletForWorld(const uint32_t* options) {
     // wallet would exist nowhere and the file could never hold a rupee. A paired
     // world is never Vanilla (PairedLogicForRung).
     return options != nullptr && options[RO_SHUFFLE_CHILD_WALLET] != RO_GENERIC_NO &&
+           options[RO_LOGIC] != RO_LOGIC_VANILLA;
+}
+
+bool IncludeTycoonWalletForWorld(const uint32_t* options) {
+    // #1702 C4: MM's own option, with the Child's Wallet row's Vanilla-logic
+    // exception: Vanilla places nothing from the pool (OnFileCreate.cpp gives every
+    // check its vanilla item), so the extra Progressive Wallet would exist nowhere.
+    return options != nullptr && options[RO_SHUFFLE_TYCOON_WALLET] != RO_GENERIC_NO &&
            options[RO_LOGIC] != RO_LOGIC_VANILLA;
 }
 

@@ -14,6 +14,7 @@
 #include "soh/frame_interpolation.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
+#include "soh/Enhancements/savestate_serialize.h"
 
 #include <string.h>
 
@@ -158,6 +159,16 @@ BossMoEffect OoT_sEffects[300];
 s32 sBossMoSeed1;
 s32 sBossMoSeed2;
 s32 sBossMoSeed3;
+
+#define BOSS_MO_SHIP_SAVESTATE_FIELDS(F) \
+    F(sMorphaCore)                       \
+    F(sMorphaTent1)                      \
+    F(sMorphaTent2)                      \
+    F(OoT_sEffects)                      \
+    F(sBossMoSeed1)                      \
+    F(sBossMoSeed2)                      \
+    F(sBossMoSeed3)
+SHIP_SAVESTATE_DEFINE(BossMo, BOSS_MO_SHIP_SAVESTATE_FIELDS)
 
 void BossMo_InitRand(s32 seedInit0, s32 seedInit1, s32 seedInit2) {
     sBossMoSeed1 = seedInit0;

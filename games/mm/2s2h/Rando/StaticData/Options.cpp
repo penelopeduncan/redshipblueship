@@ -86,6 +86,7 @@ std::map<RandoOptionId, RandoStaticOption> Options = {
     RO(RO_SHUFFLE_OCARINA_BUTTONS,     RO_GENERIC_OFF),
     RO(RO_SHUFFLE_OCARINA,             RO_GENERIC_OFF), // #1671, the combo's (2Ship has no such row)
     RO(RO_SHUFFLE_CHILD_WALLET,        RO_GENERIC_OFF), // #1702 C3, the combo's (SoH's RSK_SHUFFLE_CHILD_WALLET twin)
+    RO(RO_SHUFFLE_TYCOON_WALLET,       RO_GENERIC_OFF), // #1702 C4, 2Ship's (upstream 6eda20817), 999 here
     RO(RO_SHUFFLE_POT_DROPS,           RO_GENERIC_OFF),
     RO(RO_SHUFFLE_SHOPS,               RO_GENERIC_OFF),
     RO(RO_SHUFFLE_SKELETON_KEY,        RO_GENERIC_OFF),
@@ -138,6 +139,7 @@ std::map<RandoOptionId, RandoStaticOption> Options = {
     RO(RO_HOOKSHOT_ANYWHERE,           RO_HOOKSHOT_ANYWHERE_OFF), // OoTMM hookshotAnywhereMm's default (#1574)
     RO(RO_HINTS_SONG_OF_SOARING,       RO_GENERIC_OFF), // 2Ship Song of Soaring hint (#1754)
     RO(RO_HINTS_BANK_SIGN,             RO_GENERIC_OFF), // 2Ship Bank Reward hint (#1754)
+    RO(RO_HINTS_TRANSFORMATIONS,       RO_GENERIC_OFF), // 2Ship Transformation Mask hint (#1754)
 };
 // clang-format on
 

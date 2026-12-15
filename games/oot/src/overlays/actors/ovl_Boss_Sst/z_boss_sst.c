@@ -14,6 +14,7 @@
 #include "soh/ResourceManagerHelpers.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
+#include "soh/Enhancements/savestate_serialize.h"
 
 #define FLAGS                                                                                 \
     (ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_HOSTILE | ACTOR_FLAG_UPDATE_CULLING_DISABLED | \
@@ -241,6 +242,18 @@ static u32 sUnkValues[] = { 0, 0, 0, 0, 0, 0 };
 Color_RGBA8 sBodyColor = { 255, 255, 255, 255 };
 Color_RGBA8 sStaticColor = { 0, 0, 0, 255 };
 static s32 sHandState[] = { HAND_WAIT, HAND_WAIT };
+
+#define BOSS_SST_SHIP_SAVESTATE_FIELDS(F) \
+    F(sHead)                              \
+    F(sHands)                             \
+    F(sFloor)                             \
+    F(sHandOffsets)                       \
+    F(sHandYawOffsets)                    \
+    F(sCutsceneCamera)                    \
+    F(sBodyStatic)                        \
+    F(sBodyColor)                         \
+    F(sStaticColor)
+SHIP_SAVESTATE_DEFINE(BossSst, BOSS_SST_SHIP_SAVESTATE_FIELDS)
 
 const ActorInit Boss_Sst_InitVars = {
     ACTOR_BOSS_SST,
