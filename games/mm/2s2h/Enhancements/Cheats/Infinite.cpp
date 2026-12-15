@@ -55,6 +55,16 @@ static RegisterShipInitFunc rupeesInitFunc(
     },
     { "gCheats.InfiniteMoney" });
 
+// The Bombchus Infinite Consumables holds; outside the COND_HOOK argument list as above.
+static s16 MM_InfiniteConsumables_BombchuTarget() {
+#ifdef RSBS_SINGLE_EXECUTABLE
+    // #1702 C8: the Bombchu Bag's size in a file that shares it, else the Bomb Bag's.
+    return (s16)MM_Combo_BombchuCapacity();
+#else
+    return CUR_CAPACITY(UPG_BOMB_BAG);
+#endif
+}
+
 static RegisterShipInitFunc consumeablesInitFunc(
     []() {
         COND_HOOK(OnGameStateUpdate, CVarGetInteger("gCheats.InfiniteConsumables", 0), []() {
@@ -68,11 +78,7 @@ static RegisterShipInitFunc consumeablesInitFunc(
             }
 
             if (INV_CONTENT(ITEM_BOMBCHU) == ITEM_BOMBCHU) {
-#ifdef RSBS_SINGLE_EXECUTABLE
-                AMMO(ITEM_BOMBCHU) = MM_Combo_BombchuCapacity(); // #1702 C8: the cheat's chu capacity
-#else
-                AMMO(ITEM_BOMBCHU) = CUR_CAPACITY(UPG_BOMB_BAG);
-#endif
+                AMMO(ITEM_BOMBCHU) = MM_InfiniteConsumables_BombchuTarget();
             }
 
             if (INV_CONTENT(ITEM_DEKU_STICK) == ITEM_DEKU_STICK) {

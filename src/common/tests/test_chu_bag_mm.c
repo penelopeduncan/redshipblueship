@@ -720,7 +720,9 @@ TestResult MMBombchuBagGate_Run(void) {
                        McbgBefore(canBuy, "if (AMMO(ITEM_BOMBCHU) >= MM_CHU_CAPACITY()) {", "CANBUY_RESULT_NO_ROOM"),
                    "(A) EnGirlA_CanBuyBombchus does not read the Bombchu capacity");
         // The Infinite Consumables cheat.
-        MCBG_CHECK(McbgCount(cheat, "AMMO(ITEM_BOMBCHU) = MM_Combo_BombchuCapacity();") == 1,
+        MCBG_CHECK(McbgBefore(McbgBody(cheat, "static s16 MM_InfiniteConsumables_BombchuTarget() {"),
+                              "return (s16)MM_Combo_BombchuCapacity();", nullptr) &&
+                       McbgCount(cheat, "AMMO(ITEM_BOMBCHU) = MM_InfiniteConsumables_BombchuTarget();") == 1,
                    "(A) the Infinite Consumables cheat does not fill Bombchus to their capacity");
         // The tracker's Bombchu maximum.
         MCBG_CHECK(McbgBefore(McbgBody(adapter, "int MMItemChuCapacity(const SaveContext* src) {"),
