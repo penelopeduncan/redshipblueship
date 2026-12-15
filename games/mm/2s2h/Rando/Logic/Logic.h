@@ -562,6 +562,13 @@ void ValidateRegionTimeOwnership(RandoRegionId regionId, RandoCheckId checkId, u
 #define CAN_OWL_WARP(owlId) ((gSaveContext.save.saveInfo.playerData.owlActivationFlags >> owlId) & 1)
 #define SET_OWL_WARP(owlId) (gSaveContext.save.saveInfo.playerData.owlActivationFlags |= (1 << owlId))
 #define CLEAR_OWL_WARP(owlId) (gSaveContext.save.saveInfo.playerData.owlActivationFlags &= ~(1 << owlId))
+// RedShipBlueShip (upstream PR 2034 port): the Song of Soaring as a way out of a room in a scene that is
+// not a dungeon or boss scene. z_message.c opens the owl warp there only when some owl is active
+// (owlActivationFlags != 0) and otherwise refuses the song; dungeon and boss rooms with a map
+// (Map_CurRoomHasMapI) warp to the dungeon entrance instead, so those rows keep upstream's
+// CAN_PLAY_SONG(SOARING).
+#define CAN_SOAR_OUT_OF_ROOM \
+    (CAN_PLAY_SONG(SOARING) && (gSaveContext.save.saveInfo.playerData.owlActivationFlags != 0))
 #define HAS_BOTTLE_ITEM(item) (Inventory_HasItemInBottle(item))
 // TODO: Maybe not reliable because of theif bird stealing bottle
 #define HAS_BOTTLE (INV_CONTENT(ITEM_BOTTLE) != ITEM_NONE)
