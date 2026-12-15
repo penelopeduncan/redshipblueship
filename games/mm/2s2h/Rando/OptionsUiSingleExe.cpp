@@ -1207,7 +1207,7 @@ const MMRandoTrickId kBoundTricks[] = {
     // part 2. Logic/Regions/Central.cpp — RC_CLOCK_TOWN_WEST_POSTMAN_MINIGAME.
     MMRT_POST_OFFICE_GAME,
     // part 3. Logic/Regions/BeneathTheWell.cpp — the Dexihand room's
-    // RE_ACCESS_HOT_SPRING_WATER.
+    // RE_ACCESS_WELL_HOT_SPRING_WATER.
     MMRT_WELL_HSW,
     // part 3 (second pass). Logic/Regions/GreatBayTemple.cpp — the water-wheel
     // room's connection to the central room; CAN_BE_GORON is the trick's own term.

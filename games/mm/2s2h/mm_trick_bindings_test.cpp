@@ -385,7 +385,7 @@ void GiveOcarinaAndButtons() {
  *  reaches (the RANDO_EVENTS bit the crawl would set), Soaring, and the Snowhead owl. */
 void InvHotWaterSoaring() {
     Give(ITEM_BOTTLE);
-    RANDO_EVENTS[RE_ACCESS_HOT_SPRING_WATER] = 1;
+    RANDO_EVENTS[RE_ACCESS_GORON_HOT_SPRING_WATER] = 1;
     GiveOcarinaAndButtons();
     SET_QUEST_ITEM(QUEST_SONG_SOARING);
     SET_OWL_WARP(OWL_WARP_SNOWHEAD);
@@ -520,7 +520,7 @@ void InvGeyserNoFireSwimAndFlow() {
 /** CAN_CARRY_HOT_WATER_TO_SNOWHEAD minus ONE of its carrying terms each: the bottle,
  *  the Song of Soaring, the Snowhead owl. The water itself is the original control. */
 void InvHotWaterSoaringNoBottle() {
-    RANDO_EVENTS[RE_ACCESS_HOT_SPRING_WATER] = 1;
+    RANDO_EVENTS[RE_ACCESS_GORON_HOT_SPRING_WATER] = 1;
     GiveOcarinaAndButtons();
     SET_QUEST_ITEM(QUEST_SONG_SOARING);
     SET_OWL_WARP(OWL_WARP_SNOWHEAD);
@@ -528,14 +528,14 @@ void InvHotWaterSoaringNoBottle() {
 
 void InvHotWaterNoSoaring() {
     Give(ITEM_BOTTLE);
-    RANDO_EVENTS[RE_ACCESS_HOT_SPRING_WATER] = 1;
+    RANDO_EVENTS[RE_ACCESS_GORON_HOT_SPRING_WATER] = 1;
     GiveOcarinaAndButtons();
     SET_OWL_WARP(OWL_WARP_SNOWHEAD);
 }
 
 void InvHotWaterSoaringNoOwl() {
     Give(ITEM_BOTTLE);
-    RANDO_EVENTS[RE_ACCESS_HOT_SPRING_WATER] = 1;
+    RANDO_EVENTS[RE_ACCESS_GORON_HOT_SPRING_WATER] = 1;
     GiveOcarinaAndButtons();
     SET_QUEST_ITEM(QUEST_SONG_SOARING);
 }
@@ -804,7 +804,7 @@ const Probe kProbes[] = {
     // before the hand grabs you" carries no item term and the Bow term was the
     // event's whole condition, so there is nothing left for a control arm.
     { MMRT_WELL_HSW, "the well's hot spring water without killing the Dexihand", EDGE_EVENT,
-      RR_BENEATH_THE_WELL_DEXIHAND_ROOM, (int32_t)RE_ACCESS_HOT_SPRING_WATER, kAllTime, InvEmpty, NULL },
+      RR_BENEATH_THE_WELL_DEXIHAND_ROOM, (int32_t)RE_ACCESS_WELL_HOT_SPRING_WATER, kAllTime, InvEmpty, NULL },
     // MMRT_GBT_ENTRANCE_BOW. A Bow with no Fire Arrows and no Deku Stick, so
     // CAN_LIGHT_TORCH_NEAR_ANOTHER is false; the control takes the Bow away.
     { MMRT_GBT_ENTRANCE_BOW, "Great Bay Temple's entrance chest with plain arrows", EDGE_CHECK,
