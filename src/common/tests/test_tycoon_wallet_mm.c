@@ -376,8 +376,15 @@ TestResult MMTycoonWallet_Run(void) {
         TYWD_CHECK(TywdBefore(TywdBody(logic, "static void ComboTrimSharedQuantities("),
                               "(req->quantityFlags & RSBS_COMBO_QUANTITY_KEEP_WALLET_TIER) != 0u", "continue;"),
                    "ComboTrimSharedQuantities does not keep the wallet tier whole under KEEP_WALLET_TIER");
-        TYWD_CHECK(TywdBefore(pools, "Rando::Foreign::IncludeTycoonWalletForWorld(saveInfo.randoSaveOptions)",
-                              "itemPool.push_back(RI_PROGRESSIVE_WALLET);"),
+        // The push must follow the predicate directly (its own if block), inside
+        // GeneratePools.
+        const std::string poolsBody = TywdBody(pools, "void GeneratePools(");
+        const size_t poolsPred =
+            poolsBody.find("if (Rando::Foreign::IncludeTycoonWalletForWorld(saveInfo.randoSaveOptions))");
+        const size_t poolsPush = poolsPred == std::string::npos
+                                     ? std::string::npos
+                                     : poolsBody.find("itemPool.push_back(RI_PROGRESSIVE_WALLET);", poolsPred);
+        TYWD_CHECK(poolsPush != std::string::npos && poolsPush - poolsPred < 120,
                    "GeneratePools does not pool the extra Progressive Wallet under its predicate");
         TYWD_CHECK(TywdBefore(TywdBody(prices, "void Assign("),
                               "Rando::Foreign::IncludeTycoonWalletForWorld(saveInfo.randoSaveOptions)",
