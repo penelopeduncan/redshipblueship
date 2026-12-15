@@ -1994,7 +1994,7 @@ void DrawUpgradeIcon(const std::string& categoryName, int32_t categoryId, const 
 
     PushStyleButton(Colors::DarkGray);
     auto value = (size_t)CUR_UPG_VALUE(categoryId);
-    uint8_t item = value < items.size() ? items[value] : ITEM_NONE;
+    uint8_t item = value < items.size() ? items[value] : (uint8_t)ITEM_NONE;
     const ItemMapEntry& slotEntry = itemMapping[item];
     if (ImGui::ImageButton(slotEntry.name.c_str(),
                            Ship::Context::GetInstance()->GetWindow()->GetGui()->GetTextureByName(
@@ -2087,11 +2087,11 @@ void DrawEquipmentTab() {
         if (i < 4) {
             isEquipped = (currentSword == equipmentValues[i]);
         } else if (i < 8) {
-            isEquipped = (currentShield == (PLAYER_SHIELD_DEKU + (i - 4)));
+            isEquipped = (currentShield == static_cast<int8_t>(PLAYER_SHIELD_DEKU + (i - 4)));
         } else if (i < 12) {
-            isEquipped = (currentTunic == (PLAYER_TUNIC_KOKIRI + (i - 8)));
+            isEquipped = (currentTunic == static_cast<int8_t>(PLAYER_TUNIC_KOKIRI + (i - 8)));
         } else {
-            isEquipped = (currentBoots == (PLAYER_BOOTS_KOKIRI + (i - 12)));
+            isEquipped = (currentBoots == static_cast<int8_t>(PLAYER_BOOTS_KOKIRI + (i - 12)));
         }
 
         PushStyleButton(Colors::DarkGray);
