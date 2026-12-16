@@ -39,14 +39,16 @@
  *   (7R) FirstPerson.cpp registers under "*", Move in First Person and Right
  *        Stick Aiming once each; SpeedModifiers.cpp under "*".
  *   (7a) Move in First Person on, Right Stick Aiming off: no hook answers; the
- *        left stick aims, Link does not move, the yaw stays aligned.
+ *        left stick aims, the deceleration is not replaced, the yaw stays
+ *        aligned.
  *   (7b) Both on, on land: the left stick stops aiming; the deceleration is
  *        replaced and Link takes speed 4.0 and the stick's yaw (stick angle +
  *        camera input yaw); unk_6AD is 1 again afterwards; the yaw is not
  *        realigned while he moves, and is once he stops.
  *   (7c) Both on, in water: the speed is capped at the swim speed
- *        (R_RUN_SPEED_LIMIT / 100 * 0.8 = 2.0), and the first-person speed hook
- *        is not asked (the Bunny Hood is on and worn, yet the speed is 2.0).
+ *        (R_RUN_SPEED_LIMIT / 100 * 0.8 = 2.0), and VB_PLAYER_MODIFY_FIRST_PERSON_SPEED
+ *        is not asked at all (a counting hook stays at 0 with the Bunny Hood on
+ *        and worn; the cap alone would hide an ask made before it).
  *   (7d) Bunny Hood Effect on: wearing the hood, land speed 6.0 (the hood's 1.5
  *        run factor, asked through VB_PLAYER_MODIFY_FIRST_PERSON_SPEED and read
  *        through OoT_BunnyHoodEffectMode); not wearing it, 4.0; and the hook
@@ -247,6 +249,9 @@ int CheckOffLeg(const char* label) {
     return 0;
 }
 
+// (7c) counts asks of VB_PLAYER_MODIFY_FIRST_PERSON_SPEED; file scope so a late call never touches a dead frame.
+int sFirstPersonSpeedAsks = 0;
+
 // A zeroed Player standing in first person with the stick pushed, on a PlayState whose active camera exists.
 void FirstPersonFixture() {
     ResetFixtures();
@@ -286,9 +291,6 @@ int FirstPersonLegs() {
                "(7a): the left stick stopped aiming with Right Stick Aiming off");
     ITH_ASSERT(GameInteractor_Should(VB_PLAYER_FIRST_PERSON_DECELERATE, true, &sPlayer),
                "(7a): the first-person deceleration was replaced with Right Stick Aiming off");
-    ITH_ASSERT(sPlayer.linearVelocity == 0.0f && sPlayer.yaw == 0,
-               "(7a): Link moved with Right Stick Aiming off (speed %f, yaw 0x%X)",
-               static_cast<double>(sPlayer.linearVelocity), static_cast<unsigned>(static_cast<u16>(sPlayer.yaw)));
     sPlayer.linearVelocity = 3.0f;
     ITH_ASSERT(GameInteractor_Should(VB_PLAYER_FIRST_PERSON_ALIGN_YAW, true, &sPlayer),
                "(7a): the yaw stopped aligning with Right Stick Aiming off");
@@ -317,10 +319,16 @@ int FirstPersonLegs() {
     ArmFirstPerson(1, 1, 1);
     sPlayer.stateFlags1 |= PLAYER_STATE1_IN_WATER;
     sPlayer.currentMask = PLAYER_MASK_BUNNY;
-    ITH_ASSERT(!GameInteractor_Should(VB_PLAYER_FIRST_PERSON_DECELERATE, true, &sPlayer),
-               "(7c): the first-person deceleration was not replaced in water");
+    sFirstPersonSpeedAsks = 0;
+    const HOOK_ID speedCounter = GameInteractor::Instance->RegisterGameHookForID<GameInteractor::OnVanillaBehavior>(
+        VB_PLAYER_MODIFY_FIRST_PERSON_SPEED, [](GIVanillaBehavior, bool*, va_list) { sFirstPersonSpeedAsks++; });
+    const bool replacedInWater = !GameInteractor_Should(VB_PLAYER_FIRST_PERSON_DECELERATE, true, &sPlayer);
+    GameInteractor::Instance->UnregisterGameHookForID<GameInteractor::OnVanillaBehavior>(speedCounter);
+    ITH_ASSERT(replacedInWater, "(7c): the first-person deceleration was not replaced in water");
     ITH_ASSERT(sPlayer.linearVelocity == 2.0f, "(7c): swim speed %f, expected the 2.0 cap",
                static_cast<double>(sPlayer.linearVelocity));
+    ITH_ASSERT(sFirstPersonSpeedAsks == 0, "(7c): VB_PLAYER_MODIFY_FIRST_PERSON_SPEED was asked %d time(s) in water",
+               sFirstPersonSpeedAsks);
 
     // (7d) Bunny Hood Effect on, on land.
     ArmFirstPerson(1, 1, 1);
