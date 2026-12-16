@@ -11849,6 +11849,20 @@ TestResult Test_MmHostReasons(void) {
     return MmHostReasons_Run();
 }
 
+// #1600 step 7: MM's world pickups show the item they host, never the junk cover.
+TestResult Test_MmWorldPickupDraw(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    if (OoT_InitSharedContextSubsystems() != 0) {
+        printf("[TEST] FAIL: shared bring-up reported failure\n");
+        return TEST_FAIL;
+    }
+    return MmWorldPickupDraw_Run();
+}
+
 // ============================================================================
 // Test registry
 // ============================================================================
@@ -14586,6 +14600,10 @@ const TestDescriptor gTests[] = {
       "Every Majora's Mask check carries one host reason; the host predicate answers as it did before the reasons for "
       "every check in every state, and a check type nobody classified is refused (#1600)",
       Test_MmHostReasons },
+    { "mm-world-pickup-draw",
+      "A Majora's Mask pot, grass, crate, freestanding item, token, stray fairy or heart container that holds an "
+      "Ocarina of Time item shows that item, never the junk cover (#1600)",
+      Test_MmWorldPickupDraw },
     { nullptr, nullptr, nullptr } // Sentinel
 };
 

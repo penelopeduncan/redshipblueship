@@ -67,7 +67,7 @@ void Gamelupy_RandoDrawFunc(Actor* actor, PlayState* play) {
     auto randoSaveCheck = RANDO_SAVE_CHECKS[(RandoCheckId)actor->home.rot.x];
 
     MM_Matrix_Scale(20.0f, 20.0f, 20.0f, MTXMODE_APPLY);
-    Rando::DrawItem(Rando::ConvertItem(randoSaveCheck.randoItemId, (RandoCheckId)actor->home.rot.x), actor);
+    Rando::ActorBehavior::DrawCheckItem((RandoCheckId)actor->home.rot.x, actor);
 }
 
 void Rando::ActorBehavior::InitEnGamelupyBehavior() {

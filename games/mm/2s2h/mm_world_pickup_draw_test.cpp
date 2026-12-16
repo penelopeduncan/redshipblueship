@@ -1,0 +1,309 @@
+/**
+ * @file mm_world_pickup_draw_test.cpp
+ * Majora's Mask's world pickups show the item they really hold (#1600 step 7).
+ *
+ *   mm-world-pickup-draw (CTest MmWorldPickupDraw, redship tier, ROM-free,
+ *   generates nothing). The C half (src/common/tests/test_mm_host_contract.c)
+ *   first reads every world pickup's draw from source; this half then drives
+ *   the real draws into a real MM GraphicsContext (the ForeignModel row's
+ *   FakeDrawPlay, ForeignModelSingleExe.cpp, copied here).
+ *
+ *   THE RULE. A pot, crate, barrel, snowball, grass, tree, hive, butterfly,
+ *   freestanding item, token, stray fairy or heart container that hosts an
+ *   Ocarina of Time item holds MM's junk cover in RANDO_SAVE_CHECKS; drawing
+ *   that cover would hide a progression item behind a rupee. Every such draw
+ *   goes through Rando::ActorBehavior::DrawCheckItem, which draws the hosted
+ *   item's own model (the shop shelf's way, EnGirlA_RandoDrawFunc), or MM's
+ *   model-less sparkle when MM cannot draw it here; never the cover.
+ *
+ *   (d) THE DRAWS, run only when the C half found every draw in source (a draw
+ *       that still drew the cover would load the cover's model, which a
+ *       ROM-free row has not got): with the OoT item on a pot, a grass, a
+ *       freestanding item, a Gold Skulltula token, Odolwa's heart container and
+ *       a Deku Playground rupee, and no model archive mounted (so the foreign
+ *       model is refused and the stand-in shows), each draw emits no model list
+ *       at all and leaves the matrix stack where it was. The pot, grass and
+ *       freestanding draws are lambdas handed to CustomItem::Spawn, which a
+ *       ROM-free row cannot spawn: they are driven through DrawCheckItem, the
+ *       one call the C half finds in them; the token, heart and rupee through
+ *       their own named draw functions.
+ *
+ *   Every piece of state touched (the whole MM SaveContext, the combo record,
+ *   the play and game state, the matrix stack, the model mount answer) is
+ *   restored before the row returns.
+ */
+
+#include "global.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <functional>
+#include <memory>
+#include <vector>
+
+#if !defined(RSBS_SINGLE_EXECUTABLE)
+extern "C" int MM_WorldPickupDraw_Run(uint8_t, uint16_t, int) {
+    return 1;
+}
+#else
+
+#include "2s2h/ObjectExtension/ObjectExtension.h"
+#include "2s2h/Rando/ActorBehavior/ActorBehavior.h"
+#include "2s2h/Rando/Foreign.h"
+#include "2s2h/Rando/Rando.h"
+#include "2s2h/Rando/StaticData/StaticData.h"
+#include "context.h"
+#include "crossing_store.h"
+#include "foreign_items.h"
+#include "shared_items.h"
+
+extern "C" {
+#include "variables.h"
+// Rando/ForeignModelSingleExe.cpp: -1 asks the archive manager, 0 / 1 answers that.
+void MM_ForeignModel_TestSetMountOverride(int value);
+}
+
+// The named draws of three world pickups (Rando/ActorBehavior).
+void EnSi_DrawCustom(Actor* thisx, PlayState* play);
+void ItemBHeart_DrawCustom(Actor* thisx, PlayState* play);
+void Gamelupy_RandoDrawFunc(Actor* actor, PlayState* play);
+
+namespace {
+
+const char* const kDrawRow = "mm-world-pickup-draw";
+
+#define MWPD_ASSERT(cond, ...)                                     \
+    do {                                                           \
+        if (!(cond)) {                                             \
+            printf("[TEST] FAIL (%s): ", kDrawRow);                \
+            printf(__VA_ARGS__);                                   \
+            printf("  [%s] (%s:%d)\n", #cond, __FILE__, __LINE__); \
+            return 1;                                              \
+        }                                                          \
+    } while (0)
+
+/** A PlayState with a real GraphicsContext (three arenas) and a real matrix
+ *  stack, so MM's own draw primitives run unmodified (ForeignModelSingleExe.cpp's
+ *  FakeDrawPlay); everything it replaces is restored on destruction. */
+struct FakeDrawPlay {
+    PlayState* play = nullptr;
+    GraphicsContext* gfxCtx = nullptr;
+    std::vector<Gfx> opa = std::vector<Gfx>(4096);
+    std::vector<Gfx> xlu = std::vector<Gfx>(1024);
+    std::vector<Gfx> overlay = std::vector<Gfx>(64);
+    MtxF stack[20];
+    PlayState* savedPlay = nullptr;
+    GameState* savedGame = nullptr;
+    MtxF* savedStack = nullptr;
+    MtxF* savedCurrent = nullptr;
+
+    static void InitArena(TwoHeadGfxArena* arena, std::vector<Gfx>& buf) {
+        arena->size = buf.size() * sizeof(Gfx);
+        arena->start = buf.data();
+        arena->p = buf.data();
+        arena->d = buf.data() + buf.size();
+    }
+    static void Identity(MtxF* m) {
+        std::memset(m, 0, sizeof(*m));
+        for (int i = 0; i < 4; i++) {
+            m->mf[i][i] = 1.0f;
+        }
+    }
+
+    FakeDrawPlay() {
+        play = (PlayState*)std::calloc(1, sizeof(PlayState));
+        gfxCtx = (GraphicsContext*)std::calloc(1, sizeof(GraphicsContext));
+        InitArena(&gfxCtx->polyOpa, opa);
+        InitArena(&gfxCtx->polyXlu, xlu);
+        InitArena(&gfxCtx->overlay, overlay);
+        play->state.gfxCtx = gfxCtx;
+        play->state.frames = 8; // even: the stand-in's sparkle spawns no effect
+        Identity(&play->billboardMtxF);
+        savedPlay = MM_gPlayState;
+        savedGame = MM_gGameState;
+        MM_gPlayState = play;
+        MM_gGameState = &play->state;
+        savedStack = MM_sMatrixStack;
+        savedCurrent = MM_sCurrentMatrix;
+        MM_sMatrixStack = stack;
+        MM_sCurrentMatrix = stack;
+        Identity(&stack[0]);
+    }
+    ~FakeDrawPlay() {
+        MM_sMatrixStack = savedStack;
+        MM_sCurrentMatrix = savedCurrent;
+        MM_gPlayState = savedPlay;
+        MM_gGameState = savedGame;
+        std::free(gfxCtx);
+        std::free(play);
+    }
+};
+
+/** The model lists (G_DL to an "__OTR__" path) one layer carries. */
+int ModelLists(const Gfx* begin, const Gfx* end) {
+    int lists = 0;
+    for (const Gfx* g = begin; g < end; g++) {
+        const uint32_t op = ((uint32_t)g->words.w0 >> 24) & 0xFF;
+        const uintptr_t w1 = (uintptr_t)g->words.w1;
+        if (op == (uint32_t)(uint8_t)G_DL && w1 != 0 && std::memcmp((const void*)w1, "__OTR__", 7) == 0) {
+            lists++;
+        }
+    }
+    return lists;
+}
+
+/** Everything the row touches, put back on every exit. */
+struct DrawRestore {
+    std::unique_ptr<SaveContext> save;
+    std::unique_ptr<ComboContext> combo;
+    DrawRestore() : save(std::make_unique<SaveContext>()), combo(std::make_unique<ComboContext>()) {
+        memcpy(save.get(), &gSaveContext, sizeof(SaveContext));
+        memcpy(combo.get(), &gComboCtx, sizeof(ComboContext));
+    }
+    ~DrawRestore() {
+        MM_ForeignModel_TestSetMountOverride(-1);
+        memcpy(&gSaveContext, save.get(), sizeof(SaveContext));
+        Combo_ClearForeignPlacements();
+        Combo_Crossings_Clear();
+        memcpy(&gComboCtx, combo.get(), sizeof(ComboContext));
+    }
+};
+
+SharedItem sItem;
+
+/** Check `id` hosts the OoT item: shuffled, MM's junk cover in the save table,
+ *  the item in the placement table. */
+bool HostForeign(RandoCheckId id) {
+    memset(&RANDO_SAVE_CHECKS[id], 0, sizeof(RandoSaveCheck));
+    RANDO_SAVE_CHECKS[id].shuffled = true;
+    RANDO_SAVE_CHECKS[id].randoItemId = RI_JUNK; // the cover a crossing host holds
+    return Combo_SetForeignPlacement((uint16_t)id, sItem) >= 0 && Rando::Foreign::IsForeignCheck(id);
+}
+
+/** The first check of `type` with a `flagType` flag below `flagLimit` that the
+ *  flag lookup in its own scene maps back to it, or RC_UNKNOWN. */
+RandoCheckId FirstFlaggedRow(RandoCheckType type, FlagType flagType, s16 flagLimit) {
+    for (const auto& [id, row] : Rando::StaticData::Checks) {
+        if (row.randoCheckType == type && row.flagType == flagType && row.flag >= 0 && row.flag < flagLimit &&
+            Rando::StaticData::GetCheckFromFlag(flagType, row.flag, (s16)row.sceneId).randoCheckId == id) {
+            return id;
+        }
+    }
+    return RC_UNKNOWN;
+}
+
+/** The first check of `type`, or RC_UNKNOWN. */
+RandoCheckId FirstRow(RandoCheckType type) {
+    for (const auto& [id, row] : Rando::StaticData::Checks) {
+        if (row.randoCheckType == type) {
+            return id;
+        }
+    }
+    return RC_UNKNOWN;
+}
+
+struct DrawCase {
+    const char* name;
+    RandoCheckId check;
+    s16 sceneId;
+    std::function<void(Actor*, PlayState*)> draw;
+    s16 actorId;
+    s16 params;
+};
+
+// ---- (d) -------------------------------------------------------------------
+
+int DrawLegs() {
+    std::vector<DrawCase> cases;
+    const auto direct = [](Actor* actor, PlayState*) {
+        Rando::ActorBehavior::DrawCheckItem(Rando::ActorBehavior::GetObjectRandoCheckId(actor), actor);
+    };
+    const RandoCheckId pot = FirstRow(RCTYPE_POT);
+    const RandoCheckId grass = FirstRow(RCTYPE_GRASS);
+    const RandoCheckId freestanding = FirstRow(RCTYPE_FREESTANDING);
+    const RandoCheckId token = FirstFlaggedRow(RCTYPE_SKULL_TOKEN, FLAG_CYCL_SCENE_CHEST, 0x40);
+    const RandoCheckId heart = Rando::StaticData::GetCheckIdFromName("RC_WOODFALL_TEMPLE_BOSS_CONTAINER");
+    const RandoCheckId rupee = Rando::StaticData::GetCheckIdFromName("RC_DEKU_PLAYGROUND_DAY_1_RUPEE_01");
+    MWPD_ASSERT(pot != RC_UNKNOWN && grass != RC_UNKNOWN && freestanding != RC_UNKNOWN && token != RC_UNKNOWN &&
+                    heart != RC_UNKNOWN && rupee != RC_UNKNOWN,
+                "(d) a world pickup's check is missing from the table\n");
+    cases.push_back({ "a pot (ObjTsubo's drop)", pot, 0, direct, ACTOR_EN_ITEM00, 0 });
+    cases.push_back({ "a grass (ObjGrass's drop)", grass, 0, direct, ACTOR_EN_ITEM00, 0 });
+    cases.push_back({ "a freestanding item (EnItem00's replacement)", freestanding, 0, direct, ACTOR_EN_ITEM00, 0 });
+    const auto& tokenRow = Rando::StaticData::Checks.at(token);
+    cases.push_back({ "a Gold Skulltula token (EnSi_DrawCustom)", token, (s16)tokenRow.sceneId, EnSi_DrawCustom,
+                      ACTOR_EN_SI, (s16)(tokenRow.flag << 2) });
+    cases.push_back({ "Odolwa's heart container (ItemBHeart_DrawCustom)", heart, SCENE_MITURIN_BS,
+                      ItemBHeart_DrawCustom, ACTOR_ITEM_B_HEART, 0 });
+    cases.push_back({ "a Deku Playground rupee (Gamelupy_RandoDrawFunc)", rupee, SCENE_DEKUTES, Gamelupy_RandoDrawFunc,
+                      ACTOR_EN_GAMELUPY, 0 });
+
+    MM_ForeignModel_TestSetMountOverride(0); // no model archive: the foreign model is refused
+    for (const DrawCase& c : cases) {
+        Combo_ClearForeignPlacements();
+        MWPD_ASSERT(HostForeign(c.check), "(d) %s: could not place the OoT item on its check\n", c.name);
+        FakeDrawPlay fake;
+        fake.play->sceneId = c.sceneId;
+        void* block = calloc(1, 0x1000);
+        MWPD_ASSERT(block != nullptr, "(d) %s: no actor block\n", c.name);
+        Actor* actor = (Actor*)block;
+        actor->id = c.actorId;
+        actor->params = c.params;
+        actor->home.rot.x = (s16)c.check; // the Deku Playground rupee's check
+        Rando::ActorBehavior::SetObjectRandoCheckId(actor, c.check);
+        c.draw(actor, fake.play);
+        ObjectExtension::GetInstance().Free(block);
+        free(block);
+        const int lists =
+            ModelLists(fake.opa.data(), fake.gfxCtx->polyOpa.p) + ModelLists(fake.xlu.data(), fake.gfxCtx->polyXlu.p);
+        const bool balanced = MM_sCurrentMatrix == fake.stack;
+        memset(&RANDO_SAVE_CHECKS[c.check], 0, sizeof(RandoSaveCheck));
+        MWPD_ASSERT(lists == 0,
+                    "(d) %s: the draw emitted %d model list(s); with the foreign model refused it must "
+                    "show the model-less stand-in, never the junk cover\n",
+                    c.name, lists);
+        MWPD_ASSERT(balanced, "(d) %s: the draw left the matrix stack unbalanced\n", c.name);
+        printf("[TEST] %s: (d) %s hosting an OoT item shows the stand-in, not the cover\n", kDrawRow, c.name);
+    }
+    MM_ForeignModel_TestSetMountOverride(-1);
+    Combo_ClearForeignPlacements();
+    return 0;
+}
+
+} // namespace
+
+/**
+ * @param ootOrigin, ootItemId an OoT item that crosses (Megaton Hammer).
+ * @param drawsInSource 1 when the C half found every world pickup's draw in source.
+ * @return 0 when every leg holds.
+ */
+extern "C" int MM_WorldPickupDraw_Run(uint8_t ootOrigin, uint16_t ootItemId, int drawsInSource) {
+    printf("[TEST] %s: a world pickup that hosts an Ocarina of Time item shows that item, never the junk cover "
+           "(#1600 step 7)\n",
+           kDrawRow);
+    memset(&sItem, 0, sizeof(sItem));
+    sItem.originGame = ootOrigin;
+    sItem.id = ootItemId;
+    int rc = 0;
+    {
+        DrawRestore restore;
+        Combo_ClearForeignPlacements();
+        Combo_Crossings_Clear();
+        if (drawsInSource == 0) {
+            printf("[TEST] FAIL (%s): (d) skipped: the C half did not find every world pickup's draw in source, so a "
+                   "draw could load the cover's model into a ROM-free row\n",
+                   kDrawRow);
+            rc = 1;
+        } else {
+            rc = DrawLegs();
+        }
+    }
+    if (rc != 0) {
+        return rc;
+    }
+    printf("[TEST] PASS: %s\n", kDrawRow);
+    return 0;
+}
+
+#endif

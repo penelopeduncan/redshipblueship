@@ -30,7 +30,7 @@ void EnElforg_DrawCustom(Actor* thisx, PlayState* play) {
         return;
     }
 
-    Rando::DrawItem(Rando::ConvertItem(randoSaveCheck.randoItemId, (RandoCheckId)CUSTOM_PARAM));
+    Rando::ActorBehavior::DrawCheckItem((RandoCheckId)CUSTOM_PARAM, NULL);
 }
 
 // #1600: true when the fairy's check is a spent foreign host, which leaves the fairy vanilla (no check, no custom draw).
