@@ -152,9 +152,9 @@ void AddMmNoRandomDropsRow(SohMenu& menu, WidgetPath& path) {
     AddHostedMmWidget(menu, path, "Drops", "MM No Random Drops", WIDGET_CVAR_CHECKBOX)
         .CVar(RSBS_CVAR_MM_DIFFICULTY_NO_RANDOM_DROPS)
         .Options(CheckboxOptions().Tooltip(
-            "Prevents every collectible from spawning, fixed drops included, such as a stray fairy in a pot or the "
-            "Hero's Shield a Like Like drops. Arrows and magic still drop in the few rooms that need them. Majora's "
-            "Mask only."));
+            "Prevents every collectible from spawning, fixed drops included, such as the Hero's Shield a Like Like "
+            "drops. Stray fairies still appear, and arrows and magic still drop in the few rooms that need them. "
+            "Majora's Mask only."));
 }
 
 } // namespace SohGui
