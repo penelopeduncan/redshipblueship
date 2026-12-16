@@ -57,6 +57,16 @@
  *       off; from source, OoT_Player_ActionHandler_13 sets Link's 0x50-frame
  *       planting wait only inside the VB_PLAY_BEAN_PLANTING_CS test (Link's
  *       action handler cannot run without a ROM).
+ *   (i) A randomizer item given without an actor (806398a65, upstream PR 6556:
+ *       the Ganon's Castle Great Fairy's Double Defense under Skip Misc
+ *       Interactions outside rando): the real GiveItemEntryWithoutActor takes a
+ *       MOD_RANDOMIZER entry outside rando while Link is in a cutscene and holds
+ *       nothing; a vanilla entry there still waits (the control), and takes
+ *       when he holds an actor; in a randomizer file a vanilla entry now waits
+ *       too, as upstream has it. From source, OoT_Player_ActionHandler_2 always
+ *       shows the get-item cutscene for a MOD_RANDOMIZER entry and skips a
+ *       drop's only for a MOD_NONE one (Link's handler needs a ROM). The
+ *       TimeSaverQueueItem calls of the flag handler are a pure refactor.
  *
  * Every global the row writes (gSaveContext, OoT_gPlayState, the TTS banks, the
  * TimeSavers keys, the chime cooldown, the hooks it registered, the Rando
@@ -119,6 +129,8 @@ void ObjSwitch_SetOn(ObjSwitch* thisx, PlayState* play);
 void ObjSwitch_SetOff(ObjSwitch* thisx, PlayState* play);
 // z_obj_bean.c: the soil starts its wait once the bean is in.
 void func_80B8FE00(ObjBean* thisx);
+// z_actor.c.
+s32 GiveItemEntryWithoutActor(PlayState* play, GetItemEntry getItemEntry);
 // z_camera.c: the one-point handler writes it (timesaver_hook_handlers.cpp).
 extern int32_t D_8011D3AC;
 // code_800F7260.c: the sound request ring's write index; one request per sound.
@@ -845,11 +857,58 @@ void Rf1749BeanLegs(Rf1749Stage& s, const std::string& sourceDir) {
                  "(h) OoT_Player_ActionHandler_13 sets Link's bean planting wait outside VB_PLAY_BEAN_PLANTING_CS");
 }
 
+// ---------------------------------------------------------------------------
+// (i) a randomizer item given without an actor
+
+// GiveItemEntryWithoutActor's answer with Link in a cutscene, holding `held`.
+bool Rf1749GiveInCutscene(Rf1749Stage& s, u8 questId, u16 modIndex, s16 getItemId, Actor* held) {
+    Rf1749ArmSave(s, questId);
+    s.player->stateFlags1 = PLAYER_STATE1_IN_CUTSCENE;
+    s.player->heldActor = held;
+    GetItemEntry entry = {};
+    entry.modIndex = modIndex;
+    entry.getItemId = getItemId;
+    entry.itemId = (u16)getItemId;
+    const bool given = GiveItemEntryWithoutActor(s.play, entry) != 0;
+    if (given && (s.player->getItemEntry.getItemId != getItemId || s.player->getItemEntry.modIndex != modIndex)) {
+        Rf1749Fail("(i) GiveItemEntryWithoutActor answered yes but set mod %u item %d, want mod %u item %d",
+                   (unsigned)s.player->getItemEntry.modIndex, (int)s.player->getItemEntry.getItemId, (unsigned)modIndex,
+                   (int)getItemId);
+    }
+    return given;
+}
+
+void Rf1749GiveWithoutActorLegs(Rf1749Stage& s, const std::string& sourceDir) {
+    bool given = Rf1749GiveInCutscene(s, QUEST_NORMAL, MOD_RANDOMIZER, RG_DOUBLE_DEFENSE, nullptr);
+    RF1749_CHECK(given, "(i) outside rando, Link in a cutscene: the queued Double Defense (MOD_RANDOMIZER) is refused");
+    given = Rf1749GiveInCutscene(s, QUEST_NORMAL, MOD_NONE, GI_HEART_CONTAINER, nullptr);
+    RF1749_CHECK(!given, "(i) control: outside rando, Link in a cutscene holding nothing: a vanilla item is taken");
+    Actor held;
+    memset(&held, 0, sizeof(held));
+    given = Rf1749GiveInCutscene(s, QUEST_NORMAL, MOD_NONE, GI_HEART_CONTAINER, &held);
+    RF1749_CHECK(given, "(i) outside rando, Link in a cutscene holding an actor: a vanilla item is refused");
+    given = Rf1749GiveInCutscene(s, QUEST_RANDOMIZER, MOD_NONE, GI_HEART_CONTAINER, nullptr);
+    RF1749_CHECK(!given, "(i) a randomizer file, Link in a cutscene holding nothing: a vanilla item is taken (upstream "
+                         "waits for the cutscene to end)");
+    given = Rf1749GiveInCutscene(s, QUEST_RANDOMIZER, MOD_RANDOMIZER, RG_DOUBLE_DEFENSE, nullptr);
+    RF1749_CHECK(given, "(i) a randomizer file, Link in a cutscene: a MOD_RANDOMIZER item is refused");
+
+    const std::string body = Rf1749WithoutSpace(
+        Rf1749FunctionBody(Rf1749ReadFile(sourceDir + "/games/oot/src/overlays/actors/ovl_player_actor/z_player.c"),
+                           "s32 OoT_Player_ActionHandler_2(Player* this, PlayState* play) {"));
+    RF1749_CHECK(!body.empty(), "(i) cannot find OoT_Player_ActionHandler_2 in z_player.c");
+    RF1749_CHECK(body.find("IS_RANDO||giEntry.modIndex==MOD_RANDOMIZER||") != std::string::npos,
+                 "(i) OoT_Player_ActionHandler_2 can skip the get-item cutscene of a MOD_RANDOMIZER item");
+    RF1749_CHECK(body.find("skipItemCutsceneRando=IS_RANDO&&giEntry.modIndex==MOD_NONE&&") != std::string::npos,
+                 "(i) OoT_Player_ActionHandler_2 skips the get-item cutscene of a randomizer item from a drop");
+}
+
 } // namespace
 
 extern "C" int OoT_RuntimeFixes1749_RunHeadless(const char* sourceDir) {
     printf("[TEST] oot-runtime-fixes-1749: spoken names, Infinite Ammo bombchus, chime cooldown, time-saver hooks, "
-           "credits blue warp, item categories, one-point timers, bean planting (#1749)\n");
+           "credits blue warp, item categories, one-point timers, bean planting, item given without an actor "
+           "(#1749)\n");
     sRf1749Failures = 0;
     if (sourceDir == nullptr || sourceDir[0] == '\0') {
         printf("[TEST] FAIL (oot-runtime-fixes-1749): no source directory\n");
@@ -911,6 +970,7 @@ extern "C" int OoT_RuntimeFixes1749_RunHeadless(const char* sourceDir) {
     Rf1749CategoryLegs(sourceDir);
     Rf1749OnePointLegs(stage);
     Rf1749BeanLegs(stage, sourceDir);
+    Rf1749GiveWithoutActorLegs(stage, sourceDir);
 
     // Teardown, on pass or fail. The keys and the save go back first, so a
     // restoring registrar pass sees the conditions the boot pass saw.
