@@ -16,11 +16,17 @@
  *    An F10 out of the windmill froze the flag SET, so the gear (and
  *    Kakariko's sails) came back spinning fast where any door exit stops them.
  *  - BgSpot06Objects_Destroy (z_bg_spot06_objects.c): in rando, once the Water
- *    Temple blue warp is used, every Lake Hylia object sets
+ *    Temple blue warp was used, every Lake Hylia object set
  *    EVENTCHKINF_RAISED_LAKE_HYLIA_WATER on exit (the water-control switch
- *    lowers the lake for one visit only), and it writes the lower river water
+ *    lowered the lake for one visit only), and it writes the lower river water
  *    box's zMin back on the cached collision header. An F10 out of a lowered
  *    lake froze it lowered for good.
+ *
+ * #1747 TURNED THE LAKE ROW AROUND. SoH 8bc72638c (upstream PR 6568) moved the
+ * water switch into LakeHyliaWaterControl.cpp and made the lowered lake stay
+ * lowered across exits: the Destroy no longer raises it, so neither may the
+ * seam. The row now proves a departure from a lowered lake freezes it LOWERED,
+ * as a door exit leaves it, while the river water box's zMin is still put back.
  *
  * THE FIX UNDER TEST. Combo_FlushLiveStateForFreeze (src/common/switch.cpp),
  * called by both freeze drivers right before the blob is captured, runs
@@ -299,7 +305,7 @@ int RunWindmill(Scene* scene) {
 const s32 kRaised = EVENTCHKINF_RAISED_LAKE_HYLIA_WATER;
 const s32 kBlueWarp = EVENTCHKINF_USED_WATER_TEMPLE_BLUE_WARP;
 
-// Arm Lake Hylia, lowered for this visit, with the given quest and blue warp.
+// Arm Lake Hylia, lowered, with the given quest and blue warp.
 void ArmLake(Scene* scene, WaterBox* boxes, bool rando, bool blueWarp) {
     ArmLiveOoTSession();
     ClearActors(scene);
@@ -338,9 +344,9 @@ int RunLake(Scene* scene) {
             printf("[TEST] FAIL: the hot-swap driver must record and read back a fresh OoT blob\n");
             break;
         }
-        if (!OnlyFlagMoved(&sScratch, kRaised, true)) {
+        if (!OnlyFlagMoved(&sScratch, -1, true)) {
             printf("[TEST] FAIL: an F10 out of Lake Hylia after the Water Temple blue warp (rando) must freeze the "
-                   "lake RAISED, as every Lake Hylia object's Destroy leaves it, and move no other bit (#770)\n");
+                   "lake as the water switch left it, LOWERED, as a door exit keeps it, and move no bit (#1747)\n");
             break;
         }
         if (boxes[kRiverLowerBox].zMin != kRiverLowerZMin || boxes[0].zMin != 1000 || boxes[2].zMin != 1002 ||
@@ -354,8 +360,9 @@ int RunLake(Scene* scene) {
         // ---- 2. The door driver ------------------------------------------
         ArmLake(scene, boxes, true, true);
         (void)AddActor(scene, ACTOR_BG_SPOT06_OBJECTS, kLakeWaterPlane, ACTORCAT_PROP, true);
-        if (!DepartDoor() || !OnlyFlagMoved(&sScratch, kRaised, true)) {
-            printf("[TEST] FAIL: a cross-game door departure with the lake objects live must freeze it raised\n");
+        if (!DepartDoor() || !OnlyFlagMoved(&sScratch, -1, true) || boxes[kRiverLowerBox].zMin != kRiverLowerZMin) {
+            printf("[TEST] FAIL: a cross-game door departure with the lake objects live must freeze it lowered and put "
+                   "the river water box back (#1747)\n");
             break;
         }
 

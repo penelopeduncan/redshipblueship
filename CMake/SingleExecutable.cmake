@@ -5454,12 +5454,13 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     redship_add_test(NAME MMCycleOptions1755 COMMAND redship --test mm-cycle-options-1755)
     redship_add_test(NAME MMKeepItemsResetFrozen COMMAND redship --test mm-keep-items-reset-frozen)
 
-    # #770: two OoT actor Destroys write the save on ANY exit from their scene
-    # (the windmill gear clears the Song of Storms windmill flag; in rando, after
-    # the Water Temple blue warp, every Lake Hylia object raises the lake again),
-    # and a cross-game departure skips every Destroy. The pre-freeze seam applies
-    # both writes from the live actor lists; each row drives both real freeze
-    # drivers and reads the frozen blob back. ROM-free (default tier);
+    # #770: two OoT actor Destroys write on ANY exit from their scene (the
+    # windmill gear clears the Song of Storms windmill flag; every Lake Hylia
+    # object puts the river water box back on the cached collision header, and
+    # since #1747 no longer raises a lowered lake again), and a cross-game
+    # departure skips every Destroy. The pre-freeze seam applies both writes
+    # from the live actor lists; each row drives both real freeze drivers and
+    # reads the frozen blob back. ROM-free (default tier);
     # games/oot/soh/oot_departure_scene_exit_test.cpp.
     redship_add_test(NAME OoTDepartureWindmillFlag COMMAND redship --test oot-departure-windmill-flag)
     redship_add_test(NAME OoTDepartureLakeFlag COMMAND redship --test oot-departure-lake-flag)
@@ -5535,6 +5536,16 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # AudioOcarina statics, and transition actor IDs + live numActors clamp).
     # Body in games/oot/soh/oot_savestate_roundtrip_test.cpp.
     redship_add_test(NAME OoTSaveStateRoundtrip COMMAND redship --test oot-savestate-roundtrip)
+
+    # SoH 8bc72638c, upstream PR 6568, and 847e3cd32, upstream PR 6884 (#1747):
+    # the randomizer's Lake Hylia water switch moved from z_bg_spot06_objects.c
+    # into LakeHyliaWaterControl.cpp, with a second switch on the fishing island
+    # and the floating Water Temple lock following the water. The row drives the
+    # REAL hooks on fake actors: both switches drive one flag, the lock follows,
+    # no switch works before the blue warp, a vanilla file is untouched, and a
+    # departure (which skips Play_Destroy) forgets the switches. Display-free and
+    # ROM-free; games/oot/soh/oot_upstream_small_fixes_test.cpp.
+    redship_add_test(NAME OoTLakeHyliaWaterControl COMMAND redship --test oot-lake-hylia-water-control)
 
     # ========================================================================
     # Integration tests (requires display - use Xvfb in CI)

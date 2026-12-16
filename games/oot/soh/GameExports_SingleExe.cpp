@@ -101,6 +101,8 @@ void OoT_Graph_ResetRunFrameContext(void);
 void OoT_RetireAbandonedSession(void);
 // [RSBS #1921] Enhancements/Items/RemoteBombchu.cpp: forget a Bombchu steered at the departure.
 void OoT_RemoteBombchu_RetireAbandonedSession(void);
+// [RSBS #1747] Enhancements/randomizer/LakeHyliaWaterControl.cpp: forget the abandoned Lake Hylia switches and lock.
+void OoT_LakeHyliaWaterControl_RetireAbandonedSession(void);
 // Wait for the OTR audio std::thread to finish any in-flight buffer before
 // the switch hot-swaps resource archives (OTRGlobals.cpp).
 void OoT_Audio_DrainForSuspend(void);
@@ -5161,7 +5163,8 @@ void OoT_Game_Suspend(void) {
  *
  * Enhancement state that only a Play_Destroy hook clears is reset here too,
  * without touching the retired Play: Remote Bombchu's control (#1921, locked
- * by the oot-remote-bombchu row).
+ * by the oot-remote-bombchu row) and the randomizer's Lake Hylia water switches
+ * and lock (#1747, locked by the oot-lake-hylia-water-control row).
  *
  * The oot-abandoned-session-statics row (oot_abandoned_session_test.cpp) drives
  * OoT_GetGameOps()->suspend, so it fails if this call leaves OoT_Game_Suspend
@@ -5185,7 +5188,8 @@ void OoT_RetireAbandonedSession(void) {
         }
     }
     const size_t extensions = ObjectExtension::GetInstance().ClearAll();
-    OoT_RemoteBombchu_RetireAbandonedSession(); // [RSBS #1921]
+    OoT_RemoteBombchu_RetireAbandonedSession();         // [RSBS #1921]
+    OoT_LakeHyliaWaterControl_RetireAbandonedSession(); // [RSBS #1747]
 
     fprintf(stderr, "[OoT] Abandoned session retired: %d overlay(s) reset, %zu object extension entries dropped\n",
             (int)overlays, extensions);
@@ -5446,12 +5450,12 @@ extern "C" bool sunSwitchActivatedByLightArrow;
  *    gear and Kakariko's windmill sails (Bg_Spot01_Fusya) spin fast; vanilla
  *    clears it on every non-cutscene exit from the windmill.
  *  - Bg_Spot06_Objects (z_bg_spot06_objects.c, BgSpot06Objects_Destroy): every
- *    Lake Hylia object, in rando, sets EVENTCHKINF_RAISED_LAKE_HYLIA_WATER once
- *    EVENTCHKINF_USED_WATER_TEMPLE_BLUE_WARP is set (the water-control switch
- *    lowers the lake only for the visit). The same Destroy writes the lower
- *    river water box's zMin back on the resource-cached scene collision header
- *    unconditionally, because Init subtracts 50 from it whenever the lake loads
- *    lowered; that is the non-save half of the same skip and is applied here too.
+ *    Lake Hylia object writes the lower river water box's zMin back on the
+ *    resource-cached scene collision header unconditionally, because Init
+ *    subtracts 50 from it whenever the lake loads lowered. It writes no save
+ *    field any more: since SoH 8bc72638c (upstream PR 6568, #1747) a lake the
+ *    randomizer's water switch lowered stays lowered across exits, so the seam
+ *    must not raise it either (it did until then, for the Destroy of the time).
  *
  * WHY HERE AND NOT AT OoT_Game_Suspend. The blob is captured BEFORE suspend on
  * both paths (Combo_CheckEntranceSwitch and Combo_FreezeActiveGameForHotSwap,
@@ -5558,11 +5562,6 @@ extern "C" void OoT_Combo_ApplySceneExitWritesForFreeze(void) {
         CollisionHeader* colHeader = play->colCtx.colHeader;
         if (colHeader != NULL && colHeader->waterBoxes != NULL && colHeader->numWaterBoxes > kRiverLowerWaterBox) {
             colHeader->waterBoxes[kRiverLowerWaterBox].zMin = kRiverLowerZMin;
-        }
-        if (IS_RANDO && OoT_Flags_GetEventChkInf(EVENTCHKINF_USED_WATER_TEMPLE_BLUE_WARP) &&
-            !OoT_Flags_GetEventChkInf(EVENTCHKINF_RAISED_LAKE_HYLIA_WATER)) {
-            OoT_Flags_SetEventChkInf(EVENTCHKINF_RAISED_LAKE_HYLIA_WATER);
-            fprintf(stderr, "[OoT] pre-freeze: Lake Hylia exit raised the water again after the Water Temple (#770)\n");
         }
     }
 }
