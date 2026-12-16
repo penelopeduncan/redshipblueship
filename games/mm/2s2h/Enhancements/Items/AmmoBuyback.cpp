@@ -401,6 +401,14 @@ static void OnFsnDestroy(Actor* actor) {
         Reset();
 }
 
+#ifdef RSBS_SINGLE_EXECUTABLE
+// [RSBS #1927] A departure (F10 mid-sale) skips OnActorDestroy, so the sale would outlive its EnFsn: B and C-Up stay
+// masked, and a later EnFsn at the same address would take Resolve. MM_RetireAbandonedSession calls this.
+extern "C" void MM_AmmoBuyback_RetireAbandonedSale(void) {
+    Reset();
+}
+#endif
+
 static void BlockAmmoBuybackInput() {
     if (!MM_gPlayState || (GameState*)MM_gPlayState != MM_gGameState)
         return;

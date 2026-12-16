@@ -158,6 +158,8 @@ void MM_Graph_ResetRunFrameContext(void);
 s32 MM_ActorOverlayTable_RetireAbandonedClients(void);
 // Defined below MM_Game_Suspend, which calls it.
 void MM_RetireAbandonedSession(void);
+// Ammo Buyback's open sale, which OnActorDestroy would have cleared (Enhancements/Items/AmmoBuyback.cpp, #1927).
+void MM_AmmoBuyback_RetireAbandonedSale(void);
 // Audio reset for cross-game switch (issue #157) and suspend (issue #270)
 extern s32 gAudioCtxInitalized;
 void AudioThread_InitMesgQueues(void);
@@ -4064,6 +4066,7 @@ void MM_Game_Suspend(void) {
 extern "C" void MM_RetireAbandonedSession(void) {
     const s32 overlays = MM_ActorOverlayTable_RetireAbandonedClients();
     const size_t extensions = ObjectExtension::GetInstance().ClearAll();
+    MM_AmmoBuyback_RetireAbandonedSale(); // [RSBS #1927] its sale state outlives a skipped OnActorDestroy
 
     fprintf(stderr, "[MM] Abandoned session retired: %d overlay(s) reset, %zu object extension entries dropped\n",
             (int)overlays, extensions);

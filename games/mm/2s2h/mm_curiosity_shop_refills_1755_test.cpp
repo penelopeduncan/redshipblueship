@@ -13,14 +13,19 @@
  *   CS4. Refill already held: key 1 + WEEKEVENTREG_57_08 set + ITEM_CHATEAU in bottle -> EnFsn_HasItemsToSell() false.
  *   CS5. Seahorse rule (4ed83dbf5): (a) WEEKEVENTREG_RECEIVED_SEAHORSE_HEART_PIECE only -> false; (b) Ocarina +
  *        Epona + Zora Mask + Pictograph Box -> true; (c) without Zora Mask -> false; (d) Soaring without owl -> false,
- *        with OWL_WARP_GREAT_BAY_COAST -> true.
+ *        with OWL_WARP_GREAT_BAY_COAST -> true; (e) Soaring with only OWL_WARP_ZORA_CAPE -> true; (f) the (b) setup
+ *        without the Pictograph Box -> false.
  *   CS6. Guards: non-shop scene (SCENE_BANDROOM) -> EnFsn_HasItemsToSell() false; MM_gPlayState == nullptr -> false.
  *   CS7. Randomizer file (SAVETYPE_RANDO): (a) RI_BOTTLE_GOLD_DUST unobtained vs obtained; (b) RO_SHUFFLE_SWIM
  *        gated on RANDO_INF_OBTAINED_SWIM.
- *   CS8. Ammo Buyback Seahorse (4ed83dbf5): Vanilla leaves price 0; Full Price offers 50; Half Price offers 25;
- *        OnActorDestroy clears sAmmoSale.
+ *   CS8. Ammo Buyback Seahorse (4ed83dbf5): Vanilla leaves price 0; Full Price offers 50; Half Price offers 25.
+ *        The row then calls OnActorDestroy to release the sale; it does not assert what that clears.
  *   CS9. Shop text (a0411a1b0): OnOpenText[0x0841] and [0x0842] populate "Chateau Romani: 200 Rupees" and "I'll buy it"
- *        over a fake messageTableNES.
+ *        over a fake messageTableNES; the 0x0842 header carries 200 in bytes 5-6, the price z_message.c charges.
+ *   CS10. Purchase rule (CuriosityShopRefillsPurchase.h, header-only): no empty bottle -> NEED_EMPTY_BOTTLE (also
+ *        with no rupees); too few rupees -> NEED_RUPEES; enough -> SUCCESS_1, never SUCCESS_2, which would set
+ *        WEEKEVENTREG_BOUGHT_CURIOSITY_SHOP_SPECIAL_ITEM in EnFsn_HandleCanPlayerBuyItem ([RSBS #1927]).
+ *        The refill actor's canBuyFunc wiring (RefillItem_Init) is not driven: no row spawns the shelf.
  */
 
 #include "global.h"
@@ -62,6 +67,8 @@ void EnFsn_MakeOffer(EnFsn* thisx, PlayState* play);
 void MM_GameHooks_ExecuteOnActorUpdate(Actor* actor);
 void MM_GameHooks_ExecuteOnActorDestroy(Actor* actor);
 }
+
+#include "2s2h/Enhancements/Timesavers/CuriosityShopRefillsPurchase.h"
 
 namespace {
 
@@ -249,6 +256,16 @@ int Csr1755RunLegs(Csr1755ScopedStateRestore& guard) {
     CSR1755_ASSERT(EnFsn_HasItemsToSell() != 0, 54,
                    "CS5(d): Soaring + OWL_WARP_GREAT_BAY_COAST did not offer Seahorse");
 
+    gSaveContext.save.saveInfo.playerData.owlActivationFlags = 0;
+    SET_OWL_STATUE_ACTIVATED(OWL_WARP_ZORA_CAPE);
+    CSR1755_ASSERT(EnFsn_HasItemsToSell() != 0, 55, "CS5(e): Soaring + OWL_WARP_ZORA_CAPE did not offer Seahorse");
+
+    Csr1755ResetSaveFields();
+    gSaveContext.save.saveInfo.inventory.items[SLOT_OCARINA] = ITEM_OCARINA_OF_TIME;
+    SET_QUEST_ITEM(QUEST_SONG_EPONA);
+    gSaveContext.save.saveInfo.inventory.items[SLOT_MASK_ZORA] = ITEM_MASK_ZORA;
+    CSR1755_ASSERT(EnFsn_HasItemsToSell() == 0, 56, "CS5(f): missing Pictograph Box still offered Seahorse");
+
     // ---- CS6: guards ------------------------------------------------------------------------------------------------
     Csr1755ResetSaveFields();
     Csr1755SetWeekEvent(WEEKEVENTREG_57_08);
@@ -370,10 +387,23 @@ int Csr1755RunLegs(Csr1755ScopedStateRestore& guard) {
     CSR1755_ASSERT(choiceText.find("Chateau Romani: 200 Rupees") != std::string::npos &&
                        choiceText.find("I'll buy it") != std::string::npos,
                    95, "CS9: OnOpenText[0x0842] missing Chateau Romani or buy prompt");
+    // z_message.c reads header bytes 5-6 into msgCtx->unk1206C, the price EnGirlA_BuyFanfare takes.
+    const int choicePrice = ((u8)play->msgCtx.font.msgBuf.schar[5] << 8) | (u8)play->msgCtx.font.msgBuf.schar[6];
+    CSR1755_ASSERT(choicePrice == 200, 96, "CS9: OnOpenText[0x0842] header price is not 200");
 
     play->msgCtx.messageTableNES = nullptr;
     play->msgCtx.talkActor = nullptr;
     fsn->items[0] = nullptr;
+
+    // ---- CS10: purchase rule ([RSBS #1927]) -------------------------------------------------------------------------
+    CSR1755_ASSERT(CuriosityShopRefills_PurchaseResult(false, 500, 200) == CANBUY_RESULT_NEED_EMPTY_BOTTLE, 100,
+                   "CS10: no empty bottle was not refused with NEED_EMPTY_BOTTLE");
+    CSR1755_ASSERT(CuriosityShopRefills_PurchaseResult(false, 0, 200) == CANBUY_RESULT_NEED_EMPTY_BOTTLE, 101,
+                   "CS10: no bottle and no rupees did not report the bottle first");
+    CSR1755_ASSERT(CuriosityShopRefills_PurchaseResult(true, 199, 200) == CANBUY_RESULT_NEED_RUPEES, 102,
+                   "CS10: 199 rupees for a 200 refill was not refused with NEED_RUPEES");
+    CSR1755_ASSERT(CuriosityShopRefills_PurchaseResult(true, 200, 200) == CANBUY_RESULT_SUCCESS_1, 103,
+                   "CS10: a payable refill did not return SUCCESS_1 (SUCCESS_2 hides the day 3 special item)");
 
     return 0;
 }

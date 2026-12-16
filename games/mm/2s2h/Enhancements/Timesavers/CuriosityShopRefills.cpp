@@ -18,6 +18,8 @@ void MM_EnGirlA_Draw(Actor* actor, PlayState* play);
 void EnGirlA_BuyFanfare(PlayState* play, EnGirlA* enGirlA);
 }
 
+#include "2s2h/Enhancements/Timesavers/CuriosityShopRefillsPurchase.h"
+
 #define CVAR_NAME "gEnhancements.Shops.CuriosityShopRefills"
 #define CVAR CVarGetInteger(CVAR_NAME, 0)
 
@@ -135,15 +137,9 @@ static s32 RefillItem_CanBuy(PlayState* play, EnGirlA* enGirlA) {
         return CANBUY_RESULT_CANNOT_GET_NOW;
     }
 
-    if (!MM_Inventory_HasEmptyBottle()) {
-        return CANBUY_RESULT_NEED_EMPTY_BOTTLE;
-    }
-
-    if (gSaveContext.save.saveInfo.playerData.rupees < item->price) {
-        return CANBUY_RESULT_NEED_RUPEES;
-    }
-
-    return CANBUY_RESULT_SUCCESS_2;
+    // [RSBS #1927] Returns SUCCESS_1 where upstream returns SUCCESS_2 (CuriosityShopRefillsPurchase.h).
+    return CuriosityShopRefills_PurchaseResult(MM_Inventory_HasEmptyBottle(),
+                                               gSaveContext.save.saveInfo.playerData.rupees, item->price);
 }
 
 static void RefillItem_Init(EnGirlA* enGirlA, PlayState* play) {
