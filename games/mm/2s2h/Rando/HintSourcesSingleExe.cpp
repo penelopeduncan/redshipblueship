@@ -726,8 +726,11 @@ bool Rando::HintSources::Listed(const SaveContext* save, uint16_t source) {
     const u32* options = save->save.shipSaveInfo.rando.randoSaveOptions;
     if (source < RSBS_MM_HINT_SRC_STONE_FIRST + RSBS_MM_HINT_SRC_STONE_COUNT) {
         // The free stone's text is shown only with gossip-stone hints on (EnGs.cpp's
-        // FIRST_GS_MESSAGE hook); the purchased hint is no source.
-        return options[RO_HINTS_GOSSIP_STONES] != 0;
+        // FIRST_GS_MESSAGE hook); the purchased hint is no source. #1754: a stone
+        // of the Moon's trials also speaks under Moon Gossip Stones (its mask).
+        return options[RO_HINTS_GOSSIP_STONES] != 0 ||
+               (options[RO_HINTS_MOON_GOSSIP_STONES] != 0 &&
+                StoneMoonMask((int)(source - RSBS_MM_HINT_SRC_STONE_FIRST)) != 0);
     }
     const MmFixedSource* row = FixedSourceOf(source);
     if (row == nullptr) {
@@ -743,8 +746,15 @@ bool Rando::HintSources::Resolve(const SaveContext* save, uint16_t source, Combo
     }
     const RandoSaveCheck* checks = save->save.shipSaveInfo.rando.randoSaveChecks;
     if (source < RSBS_MM_HINT_SRC_STONE_FIRST + RSBS_MM_HINT_SRC_STONE_COUNT) {
-        return ResolveStone(checks, save->save.shipSaveInfo.rando.finalSeed,
-                            (int)(source - RSBS_MM_HINT_SRC_STONE_FIRST), out);
+        const int index = (int)(source - RSBS_MM_HINT_SRC_STONE_FIRST);
+        // #1754: under Moon Gossip Stones a stone of the Moon's trials names its
+        // mask instead of its free hint (EnGs.cpp's FIRST_GS_MESSAGE hook steps
+        // aside for it and OnOpenText[0x20D4] speaks).
+        if (save->save.shipSaveInfo.rando.randoSaveOptions[RO_HINTS_MOON_GOSSIP_STONES] != 0 &&
+            StoneMoonMask(index) != 0) {
+            return ResolveMoonStone(checks, index, out);
+        }
+        return ResolveStone(checks, save->save.shipSaveInfo.rando.finalSeed, index, out);
     }
     // Plain: the resolver names MM's own junk padding without the textbox's drawn
     // suffix, so it reads no stream and no live save (HintSources.h).

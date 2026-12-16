@@ -62,6 +62,11 @@ inline void from_json(const json& j, AnchorClient& client) {
     client.isSaveLoaded = j.value("isSaveLoaded", false);
     client.isGameComplete = j.value("isGameComplete", false);
     client.sceneNum = j.value("sceneNum", (s16)SCENE_ID_MAX);
+    // RSBS: the room window names the scene through SohUtils::GetSceneName, whose table ends at SCENE_ID_MAX.
+    if (client.sceneNum < 0 || client.sceneNum > SCENE_ID_MAX) {
+        SPDLOG_ERROR("[Anchor] client {} sent sceneNum {} outside the scene table", client.clientId, client.sceneNum);
+        client.sceneNum = SCENE_ID_MAX;
+    }
     client.entranceIndex = j.value("entranceIndex", (s32)0);
     client.self = j.value("self", false);
 }
@@ -191,6 +196,9 @@ inline void from_json(const json& j, SaveContext& saveContext) {
     j.at("swordHealth").get_to(saveContext.swordHealth);
     std::vector<u32> sceneFlagsArray;
     j.at("sceneFlags").get_to(sceneFlagsArray);
+    if (sceneFlagsArray.size() < 124 * 4) {
+        sceneFlagsArray.resize(124 * 4, 0);
+    }
     for (int i = 0; i < 124; i++) {
         saveContext.sceneFlags[i].chest = sceneFlagsArray[i * 4];
         saveContext.sceneFlags[i].swch = sceneFlagsArray[i * 4 + 1];

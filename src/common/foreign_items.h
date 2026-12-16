@@ -1981,6 +1981,11 @@ int Combo_ComboSettingsHashGeneratorVersionEx2(const ComboSettingsRecord* rec, c
  *     Fire or Shadow Temple. A file made by a released generator (7 or earlier)
  *     keeps its hint areas and item hint wording: RSBS_GENERATOR_W8_DEFAULT_TEXT
  *     and Combo_ResidentWorldIsW8DefaultText below.
+ *     Also on 8 (the same unreleased window, #1749): Ship of Harkinian
+ *     072838613 (upstream PR 6522) makes the Kakariko Bazaar's shelves
+ *     (tabled under SCENE_TEST01) shops, so they keep the bare item name, as
+ *     every other shop shelf does, instead of the hint text above. Text only:
+ *     no placement, hint draw or settings hash moves.
  *     Also on 8 (the same unreleased window, lane w8-names, #1749, #1746 and
  *     #1917): Ship of Harkinian c76d17552 (upstream PR 6840), 178471bf2's
  *     Gerudo Valley part (upstream PR 6425), 47d138302 (upstream PR 7109),
