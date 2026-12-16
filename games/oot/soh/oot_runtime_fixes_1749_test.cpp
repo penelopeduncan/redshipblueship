@@ -1,6 +1,6 @@
 /**
  * @file oot_runtime_fixes_1749_test.cpp
- * ROM-free, display-free lock for five small Ocarina of Time runtime fixes taken
+ * ROM-free, display-free lock for six small Ocarina of Time runtime fixes taken
  * from Ship of Harkinian for #1749. CTest label "redship", row
  * OoTRuntimeFixes1749 in CMake/SingleExecutable.cmake, dispatch
  * "oot-runtime-fixes-1749" in src/common/test_runner.cpp. Generates nothing.
@@ -38,6 +38,10 @@
  *       Randomizer_AdjustItemCategory and keep no inline bombchu copy, and the
  *       chest keeps a foreign host's category; the helper itself dresses owned
  *       bombchus as lesser and a small key under the Skeleton Key as junk.
+ *   (g) Speed modifier (b6f227961, upstream PR 6465): the real Enhancements >
+ *       Cheats page, built through AddMenuEnhancements, has the "Multiplier:"
+ *       slider on gCheats.SpeedModifier.Value starting above 0 and below 100%
+ *       (1%), up to 500%, default 100%.
  *
  * Every global the row writes (gSaveContext, OoT_gPlayState, the TTS banks, the
  * TimeSavers keys, the chime cooldown, the hooks it registered, the Rando
@@ -66,6 +70,7 @@
 #include "soh/Enhancements/randomizer/SeedContext.h"
 #include "soh/Enhancements/randomizer/logic.h"
 #include "soh/Enhancements/randomizer/item_category_adj.h"
+#include "soh/SohGui/SohMenu.h" // (g): the Cheats page's Speed Modifier slider
 
 #include <nlohmann/json.hpp>
 
@@ -680,11 +685,58 @@ void Rf1749CategoryLegs(const std::string& sourceDir) {
                  (int)Randomizer_AdjustItemCategory(key), (int)ITEM_CATEGORY_JUNK);
 }
 
+// ---------------------------------------------------------------------------
+// (g) speed modifier below 100%
+
+// A real SohMenu whose pages the leg can read (soh_menu_capability_test.cpp).
+class Rf1749MenuProbe final : public SohGui::SohMenu {
+  public:
+    Rf1749MenuProbe() : SohGui::SohMenu("", "Runtime Fixes 1749 Probe") {
+    }
+
+    std::unordered_map<std::string, MainMenuEntry>& Entries() {
+        return menuEntries;
+    }
+};
+
+void Rf1749SpeedModifierLegs() {
+    Rf1749MenuProbe probe;
+    probe.AddMenuEnhancements();
+    auto& entries = probe.Entries();
+    if (!entries.contains("Enhancements") || !entries.at("Enhancements").sidebars.contains("Cheats")) {
+        Rf1749Fail("(g) AddMenuEnhancements registered no Enhancements > Cheats page");
+        return;
+    }
+    const WidgetInfo* slider = nullptr;
+    for (const std::vector<WidgetInfo>& column : entries.at("Enhancements").sidebars.at("Cheats").columnWidgets) {
+        for (const WidgetInfo& row : column) {
+            if (row.cVar != nullptr && std::string(row.cVar) == CVAR_CHEAT("SpeedModifier.Value")) {
+                slider = &row;
+            }
+        }
+    }
+    if (slider == nullptr || slider->type != WIDGET_CVAR_SLIDER_FLOAT || slider->options == nullptr) {
+        Rf1749Fail("(g) Cheats has no float slider bound to %s", CVAR_CHEAT("SpeedModifier.Value"));
+        return;
+    }
+    RF1749_CHECK(slider->name == "Multiplier:", "(g) the speed slider is labelled \"%s\", want \"Multiplier:\"",
+                 slider->name.c_str());
+    const auto opts = std::static_pointer_cast<UIWidgets::FloatSliderOptions>(slider->options);
+    // b6f227961: the slider reaches down to 1%, not 100%, so the modifier can slow Link as well as speed him up; it
+    // stops above 0, where holding the button would stand Link still.
+    RF1749_CHECK(opts->min > 0.0f && opts->min < 1.0f,
+                 "(g) the speed slider starts at %.0f%%; it must go below 100%% (and stay above 0%%)",
+                 opts->min * 100.0f);
+    RF1749_CHECK(opts->max == 5.0f && opts->defaultValue == 1.0f,
+                 "(g) the speed slider spans up to %.0f%% with default %.0f%%; want 500%% and 100%%",
+                 opts->max * 100.0f, opts->defaultValue * 100.0f);
+}
+
 } // namespace
 
 extern "C" int OoT_RuntimeFixes1749_RunHeadless(const char* sourceDir) {
     printf("[TEST] oot-runtime-fixes-1749: spoken names, Infinite Ammo bombchus, chime cooldown, time-saver hooks, "
-           "credits blue warp, item categories (#1749)\n");
+           "credits blue warp, item categories, speed below 100%% (#1749)\n");
     sRf1749Failures = 0;
     if (sourceDir == nullptr || sourceDir[0] == '\0') {
         printf("[TEST] FAIL (oot-runtime-fixes-1749): no source directory\n");
@@ -741,6 +793,7 @@ extern "C" int OoT_RuntimeFixes1749_RunHeadless(const char* sourceDir) {
     Rf1749RegistrationLegs(stage);
     Rf1749BlueWarpLegs();
     Rf1749CategoryLegs(sourceDir);
+    Rf1749SpeedModifierLegs();
 
     // Teardown, on pass or fail. The keys and the save go back first, so a
     // restoring registrar pass sees the conditions the boot pass saw.
