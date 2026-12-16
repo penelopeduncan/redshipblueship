@@ -9,7 +9,10 @@
  * WHAT IT DRIVES. ShipInit registrars (under "*" and CVAR_REMOTE_CROWD_CONTROL("Enabled"))
  * for CrowdControl.cpp, queued Crowd Control payload execution on GameInteractor_ExecuteOnGameFrameUpdate,
  * AddOrTakeAmmo floor clamping, timed-effect removal retry on Disable, Return_Item Giant's Knife
- * reporting, and Crowd Control version responses.
+ * reporting, and Crowd Control version responses. NF8-NF13: Anchor packets from another player's game carrying a
+ * number one past what it indexes, -1, and the last valid value, sent through Anchor::OnIncomingJson and
+ * ProcessIncomingPacketQueue (SET_FLAG, UNSET_FLAG, TELEPORT_TO, UPDATE_DUNGEON_ITEMS, SET_CHECK_STATUS, GIVE_ITEM,
+ * PLAYER_SFX, and UPDATE_TEAM_STATE's scene flags and queue), most with a compare of the whole save.
  *
  * WHAT ONLY A PERSON IN-GAME CAN CHECK. A live Crowd Control socket session across both games
  * and crossings, disabling Crowd Control with an active timed effect during a textbox or MM,
