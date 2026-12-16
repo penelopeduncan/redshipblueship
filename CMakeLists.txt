@@ -438,6 +438,15 @@ add_custom_target(
 # shaders/ folder under assets/custom is left out of the glob because the
 # command itself writes it (a fresh tree has none until the first run, so the
 # glob would change and re-run configure); the LUS originals are tracked instead.
+#
+# Unlike upstream, neither archive target is part of ALL, so `install` and
+# `cpack` still package whatever archive is in the build tree: run
+# GenerateSohOtr and Generate2ShipOtr (now a no-op when current) before them.
+# ALL would repack in every CI build job over the archive that job downloaded
+# (Ninja has no log entry for a downloaded file), and copy-existing-otrs.cmake
+# would land soh.o2r in the build root of netplay-relay, whose tier run is the
+# deliberate archive-less control (generate-builds.yml); Python3 is also only
+# optional at configure time.
 file(GLOB_RECURSE SOH_O2R_ASSETS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/games/oot/assets/custom/*)
 list(FILTER SOH_O2R_ASSETS EXCLUDE REGEX "/games/oot/assets/custom/shaders/")
 file(GLOB_RECURSE RSBS_LUS_SHADERS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/libultraship/src/fast/shaders/*)
