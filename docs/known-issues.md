@@ -48,8 +48,8 @@ Everything below passed the automated gates. None of it has been checked by a pe
   rupee, as before. In a file made before this change, an Ocarina of Time Bombchus pack placed in Majora's Mask, or
   one sent by netplay, that arrives before Ocarina of Time's Bombchu Bag also gives a blue rupee now, unless it goes
   to a shared Bombchu count. The new Swordless Epona Items option (Randomizer > Logic/Access, off by default) has not
-  been played: nobody has ridden Epona without a sword with it on. A world made without Majora's Mask can list a
-  different spoiler playthrough and give different Way of the Hero and foolish hints than before.
+  been played: nobody has ridden Epona without a sword with it on. The spoiler log of a world made without Majora's
+  Mask can list a shorter or different playthrough than before; the world and its hints are the same.
 - Each game's top wallet in the shared wallet (issues #1932, #1933, #1936). Nobody has played a paired file with
   Ocarina of Time's Include Tycoon Wallet on, Majora's Mask's off and a starting wallet, or with Infinite Upgrades;
   tests cover the pool, the pickups and the tracker rows. In such a world (for Infinite Upgrades: set to Progressive,
@@ -133,8 +133,23 @@ Everything below passed the automated gates. None of it has been checked by a pe
   quests hidden, and no test drives the skip to the one quest left visible.
 - Ocarina of Time's save states on Ship of Harkinian's newer code (issue #1752). A test saves and restores part of the
   data directly; no test makes or loads a state with F5 and F7 in a running game.
-- First-person custom equipment (issue #1750). It can only be seen with a mod pack that has those models, and no test
-  loads one.
+- Custom models for Ocarina of Time (issue #1750): the rewritten drawing of custom equipment, its first-person, tunic
+  and bottle models, and adult Link's masks. They can only be seen with a mod pack that has those models, and no test
+  loads one. Without a pack, nobody has watched Link finish a full bottle of Lon Lon Milk. Turning mods off with the TAB
+  key instead of the menu may leave some models of a pack in place until Enable Mods is clicked in the menu; this comes
+  from reading the code.
+- Enemy Randomizer's new room rules and Enemies Walk over Voidout Pits (issue #1748). Tests ask the rules directly; no
+  run has an enemy over a real pit. If a Peahat dies before the enemies it released, such an enemy writes into memory
+  the game has already freed when it dies (issue #1974).
+- These were tested without a running game only: Remote Bombchu (issue #1747), Pause Warp's new rules, One-Hit Gold
+  Skulltulas, the shop camera and the Market's weather and sky, streamed music through a battle, Crowd Control's queue
+  and the name entry's END cursor (issue #1917), Bombchu Bowling's First Prize (issue #1753), Majora's Mask's Boss
+  Health Multiplier, Goron Spikes Require Shield and Curiosity Shop Refills (issue #1755), stray fairies with MM No
+  Random Drops (issue #1917) and the removal of outdated archives (issue #1732). Nothing tests the health bar of a boss
+  with extra health, the "swordless" fix of Ask to Equip New Items or the Ganon fix of Skip Boss Introductions.
+- Majora's Mask's Curiosity Shop: choosing to buy a refill without an empty bottle does nothing, with no sound and no
+  message (issue #1755). In a paired file, Gold Dust and Chateau Romani are never offered when their bottle was placed
+  in Ocarina of Time.
 - Ivan the Fairy's actor (issue #1751), carried over from Ship of Harkinian. Until Ivan has first appeared since the
   game started, his actor is not in the game's actor list. If the Actor Viewer's spawn panel (with Advanced mode off)
   is opened before then, it later shows a plain params field for Ivan instead of his Controller Port choice until the
@@ -349,9 +364,9 @@ Everything below passed the automated gates. None of it has been checked by a pe
   save. Active Item on B replaces Great Fairy Sword B-Button Attack, and the old setting is not carried over. Fix
   Owl Save Scene Layers is on by default: to try it, load an owl save at Great Bay Coast after Gyorg from Majora's
   Mask's own file select.
-- Ocarina of Time's dev-tool and Boss Rush changes (Actor Viewer, Mod Menu Clear List, Collision Viewer Scarecrow
-  Spawn, the debug warp screen's time savers, Boss Rush's PAL name) and the ruined Market's fog and sky with
-  Disable 2D Pre-Rendered Scenes have no automated test and have not been seen in a running game.
+- Ocarina of Time's dev-tool and Boss Rush changes (Actor Viewer, Mod Menu Clear List, Collision Viewer Scarecrow Spawn,
+  the debug warp screen's time savers, Boss Rush's PAL name) and the ruined Market's sky with Disable 2D Pre-Rendered
+  Scenes have no automated test. None of them, nor the ruined Market's fog, has been seen in a running game.
 - The exit autosave fix (issue #1689) was tested without a running game only. With Autosave on, quit a randomizer
   file after entering a dungeon, load it again, and look at whether the check tracker still shows that dungeon's
   checks.
@@ -1764,7 +1779,7 @@ Since the merges after `v0.2.0-prealpha` every row the #966 audit filed works in
 - **Fast Chests** does nothing in a Majora's Mask randomizer file: the chest contents belong to the randomizer, as in
   2Ship2Harkinian (PR [#1086](https://github.com/penelopeduncan/redshipblueship/pull/1086)).
 - **Permanent Heart Loss** turned off restores lost heart containers in Ocarina of Time only (PR [#1099](https://github.com/penelopeduncan/redshipblueship/pull/1099)).
-- **Free Look** in Majora's Mask ignores the remote bombchu's camera focus (PR [#1089](https://github.com/penelopeduncan/redshipblueship/pull/1089)).
+- **Free Look** in Majora's Mask ignores the camera focus of its Remote Bombchu Control (PR [#1089](https://github.com/penelopeduncan/redshipblueship/pull/1089)).
 - **Skip Get Item Animations** (Randomizer > General) now decides Majora's Mask's get-item scenes too; Majora's Mask's
   own Skip Item Get Cutscene key is no longer read, and a value set by hand in `shipofharkinian.json` is ignored
   (PR [#1100](https://github.com/penelopeduncan/redshipblueship/pull/1100)).
