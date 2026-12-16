@@ -2457,6 +2457,14 @@ typedef enum {
     // #### `args`
     // - None
     VB_OWL_WARP_MENU_USE_LINEAR_CURSOR,
+
+    // #### `result`
+    // ```c
+    // false
+    // ```
+    // #### `args`
+    // - None
+    VB_EN_FSN_HAS_ITEMS,
 } GIVanillaBehavior;
 
 #endif

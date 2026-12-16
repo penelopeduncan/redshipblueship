@@ -10,7 +10,8 @@
  *   (b) DummyPlayer_Update: a client.unk_862 (draw id + 1) past this tree's
  *       draw table row count (GID_MAXIMUM, GID_MAXIMUM + 1) clamps to
  *       GID_STONE_OF_AGONY instead of indexing past OoT_sDrawItemTable; the
- *       last in-table value (GID_FISHING_POLE) and GID_OCARINA_TIME are kept.
+ *       last in-table value (GID_FISHING_POLE) and GID_OCARINA_TIME are kept;
+ *       and client.buttonItem0 populates player->heldItemId.
  *   (c) GameInteractor::IsGameplayPaused (and IsPlayerInControl): a null
  *       OoT_gPlayState (and a PlayState with null GET_PLAYER) returns safely
  *       without dereferencing NULL.
@@ -78,7 +79,8 @@ struct AnchorNetplayFixesTestAccess {
     }
 };
 
-// timesaver_hook_handlers.cpp: registered on every file load by the TimeSavers init.
+// timesaver_hook_handlers.cpp: registered by the TimeSavers ShipInit registrar (on boot, and again when IS_RANDO or
+// one of its TimeSavers keys changes).
 void TimeSaverOnVanillaBehaviorHandler(GIVanillaBehavior id, bool* should, va_list originalArgs);
 
 namespace {
@@ -309,6 +311,12 @@ extern "C" int OoT_NetplayFixes_RunHeadless(void) {
     client.unk_862 = (s16)GID_OCARINA_TIME;
     DummyPlayer_Update(&player->actor, play.get());
     NETPLAY_ASSERT(player->unk_862 == (s16)GID_OCARINA_TIME, "DummyPlayer_Update altered valid unk_862 draw id");
+
+    player->heldItemId = ITEM_NONE;
+    client.buttonItem0 = ITEM_SWORD_MASTER;
+    DummyPlayer_Update(&player->actor, play.get());
+    NETPLAY_ASSERT(player->heldItemId == ITEM_SWORD_MASTER,
+                   "DummyPlayer_Update did not copy client.buttonItem0 into player->heldItemId");
 
     // ---- (c) GameInteractor::IsGameplayPaused / IsPlayerInControl null PlayState ----
     OoT_gPlayState = NULL;

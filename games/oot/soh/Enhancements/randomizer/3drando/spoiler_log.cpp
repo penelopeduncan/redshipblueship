@@ -319,6 +319,10 @@ static void WriteAllLocations() {
                                         .GetName()
                                         .GetForLanguage(gSaveContext.language);
             locationJson["trickName"] = itemOverride.GetTrickName().GetForLanguage(gSaveContext.language);
+            // SoH 404ec05fc (upstream PR 7044), read raw: an empty slot is "no article", not the English one.
+            if (itemOverride.HasTrickArticle()) {
+                locationJson["trickArticle"] = itemOverride.GetTrickArticle().GetRawForLanguage(gSaveContext.language);
+            }
         }
     }
 }

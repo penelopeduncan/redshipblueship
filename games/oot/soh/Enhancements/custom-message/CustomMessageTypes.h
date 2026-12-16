@@ -117,6 +117,7 @@ typedef enum {
     TEXT_SARIAS_HOUSE_SIGN = 0x033F,
     TEXT_NO_DIVING_SIGN = 0x0342,
     TEXT_LAKE_HYLIA_WATER_SWITCH_SIGN = 0x0346, // 0x3yy for cuttable sign range
+    TEXT_CANNOT_WARP_HERE = 0x088C,
     TEXT_WARP_MINUET_OF_FOREST = 0x088D,
     TEXT_WARP_BOLERO_OF_FIRE = 0x088E,
     TEXT_WARP_SERENADE_OF_WATER = 0x088F,
@@ -236,6 +237,9 @@ typedef enum {
     TEXT_SHOOTING_GALLERY_MAN_COME_BACK_WITH_BOW = 0x9210,
     TEXT_CARPET_SALESMAN_MYSTERIOUS = 0x9211,
     TEXT_CARPET_SALESMAN_ARMS_DEALER = 0x9212,
+    // RSBS: upstream PR 7261 uses 0x9216. 0x9213-0x9216 are the Song of Soaring texts here
+    // (src/common/warp_song_soaring.h, warp_song_soaring_map.h), so this takes the next free id.
+    TEXT_CANNOT_PLAY_OCARINA_MSG = 0x9217,
 } TextIDs;
 
 #ifdef __cplusplus

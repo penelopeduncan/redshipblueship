@@ -442,6 +442,10 @@ typedef enum {
     // location; the hint pass names it for items the crossing store hosts in MM.
     // Appended last so every existing area keeps its value.
     RA_TERMINA,
+    // Ship of Harkinian 5a8c6d036 (upstream PR 7025): the Thieves' Hideout is its own
+    // hint area. Upstream inserts it after RA_GERUDO_FORTRESS; it is appended here so
+    // every area keeps its value (#1749).
+    RA_THIEVES_HIDEOUT,
     RA_MAX
 } RandomizerArea;
 
@@ -7505,6 +7509,9 @@ typedef enum {
     // frozen combo goal (Hint::GetWinconText). Appended, not at upstream's place.
     RHT_WINCON_DEFEAT_GANON_HINT,
     RHT_WINCON_TRIFORCE_PIECES_HINT,
+    // rsbs (SoH 5a8c6d036, upstream PR 7025, adapted): the Thieves' Hideout's area name.
+    // Appended, not at upstream's place after RHT_GERUDO_FORTRESS (#1749).
+    RHT_THIEVES_HIDEOUT,
     // MAX
     RHT_MAX,
 } RandomizerHintTextKey;

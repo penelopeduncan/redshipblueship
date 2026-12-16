@@ -99,6 +99,8 @@ void OoT_Audio_PreNMI(void);
 void OoT_Graph_ResetRunFrameContext(void);
 // Defined below OoT_Game_Suspend, which calls it (#750).
 void OoT_RetireAbandonedSession(void);
+// [RSBS #1921] Enhancements/Items/RemoteBombchu.cpp: forget a Bombchu steered at the departure.
+void OoT_RemoteBombchu_RetireAbandonedSession(void);
 // Wait for the OTR audio std::thread to finish any in-flight buffer before
 // the switch hot-swaps resource archives (OTRGlobals.cpp).
 void OoT_Audio_DrainForSuspend(void);
@@ -235,8 +237,11 @@ static_assert(RCTYPE_ROCK == RCTYPE_RED_ICE + 1 && RCTYPE_ROCK == 42 && RCTYPE_B
               "OoT's RCTYPE_ROCK and RCTYPE_BOULDER (#1409) are 42 and 43, after #1408's RCTYPE_RED_ICE");
 static_assert(RHT_KF_ROCK == 1578 && RHT_SPIRIT_TEMPLE_BOULDER == 1618,
               "OoT's rock and boulder hint texts (#1409) are 1578..1618, after #1408's");
-static_assert(RHT_WINCON_DEFEAT_GANON_HINT == 1619 && RHT_WINCON_TRIFORCE_PIECES_HINT == 1620 && RHT_MAX == 1621,
-              "OoT's altar win-condition hint texts (SoH #7341) are 1619 and 1620 (RHT_MAX == 1621), after #1409's");
+static_assert(RHT_WINCON_DEFEAT_GANON_HINT == 1619 && RHT_WINCON_TRIFORCE_PIECES_HINT == 1620,
+              "OoT's altar win-condition hint texts (SoH #7341) are 1619 and 1620, after #1409's");
+static_assert(RHT_THIEVES_HIDEOUT == 1621 && RHT_MAX == 1622,
+              "the Thieves' Hideout's area name is appended after the wincon texts (upstream PR 7025 inserts it after "
+              "RHT_GERUDO_FORTRESS; #1749), so every earlier key keeps its value (RHT_MAX == 1622)");
 static_assert(RSK_SHUFFLE_ROCKS == RSK_SHUFFLE_RED_ICE + 1 && RSK_SHUFFLE_ROCKS == 283 && RSK_SHUFFLE_BOULDERS == 284,
               "OoT's Shuffle Rocks and Boulders keys (#1409) are 283 and 284, after #1408's");
 // SoH eca767dcb's Bunny Hood Effect seed setting, appended after #1409's keys.
@@ -5147,6 +5152,10 @@ void OoT_Game_Suspend(void) {
  * static got that restore in a reset of their own (the [RSBS #750] blocks
  * under games/oot/src/overlays/actors).
  *
+ * Enhancement state that only a Play_Destroy hook clears is reset here too,
+ * without touching the retired Play: Remote Bombchu's control (#1921, locked
+ * by the oot-remote-bombchu row).
+ *
  * The oot-abandoned-session-statics row (oot_abandoned_session_test.cpp) drives
  * OoT_GetGameOps()->suspend, so it fails if this call leaves OoT_Game_Suspend
  * or moves ahead of OoT_Graph_ResetRunFrameContext.
@@ -5169,6 +5178,7 @@ void OoT_RetireAbandonedSession(void) {
         }
     }
     const size_t extensions = ObjectExtension::GetInstance().ClearAll();
+    OoT_RemoteBombchu_RetireAbandonedSession(); // [RSBS #1921]
 
     fprintf(stderr, "[OoT] Abandoned session retired: %d overlay(s) reset, %zu object extension entries dropped\n",
             (int)overlays, extensions);

@@ -9,11 +9,12 @@
  * in one line:
  *  - Extra Modes: a "Majora's Mask" block at the end of the first column (Play as Kafei, Hyrule Warriors Styled Link,
  *    Time Moves When You Move). SoH has no twin of any of them.
- *  - Difficulty: a "Majora's Mask" block after SoH's Enemies section, for 2Ship's Difficulty rows and the two rows of
- *    its 'Other' block (Milk Run Reward Options, Ammo Buyback Options), which have no nearer SoH relative.
+ *  - Difficulty: a "Majora's Mask" block after SoH's Enemies section, for 2Ship's Difficulty rows and the three rows
+ *    of its 'Other' block (Milk Run Reward Options, Ammo Buyback Options, Curiosity Shop Refills), which have no nearer
+ *    SoH relative.
  *  - Difficulty > Drops: "MM No Random Drops" right after SoH's own (#1412). Held apart (kMustStayDistinct): SoH's row
- *    stops random drops only, while 2Ship's NoRandomDrops.cpp blocks every collectible spawn outside a few rooms,
- *    fixed drops included, so SoH's key would delete Termina contents its row never mentions.
+ *    stops random drops only, while 2Ship's NoRandomDrops.cpp blocks every collectible spawn except stray fairies
+ *    outside a few rooms, fixed drops included, so SoH's key would delete Termina contents its row never mentions.
  *
  * What is NOT here:
  *  - Mirrored World. SoH's own row on Extra Modes is the one control; it reaches MM through a translation
@@ -82,8 +83,19 @@ void AddMmDifficultyRows(SohMenu& menu, WidgetPath& path) {
         { 1, "Full Price" },
         { 2, "Half Price" },
     };
+    static const std::map<int32_t, const char*> bossHealthOptions = {
+        { 0, "1x (Default)" }, { 1, "1.25x" }, { 2, "1.50x" }, { 3, "1.75x" }, { 4, "2x" },
+    };
 
     AddHostedMmBlock(menu, path);
+    // 2Ship upstream PR 1735: Boss Health Multiplier.
+    AddHostedMmWidget(menu, path, kHostedMmBlockLabel, "Boss Health Multiplier", WIDGET_CVAR_COMBOBOX)
+        .CVar(RSBS_CVAR_MM_DIFFICULTY_BOSS_HEALTH_MULTIPLIER)
+        .Options(ComboboxOptions()
+                     .ComboMap(bossHealthOptions)
+                     .DefaultIndex(0)
+                     .Tooltip("Multiply the health of all bosses. Requires a Scene Reload to take effect. "
+                              "Majora's Mask only."));
     AddHostedMmWidget(menu, path, kHostedMmBlockLabel, "Jinxed Timer: %d seconds", WIDGET_CVAR_SLIDER_INT)
         .CVar(RSBS_CVAR_MM_DIFFICULTY_JINXED_TIMER)
         .Options(IntSliderOptions()
@@ -145,6 +157,15 @@ void AddMmDifficultyRows(SohMenu& menu, WidgetPath& path) {
                      .DefaultIndex(0)
                      .Tooltip("Lets the Curiosity Shop owner buy your ammo, Magic Beans and Powder Kegs at full or "
                               "half price. Arrows always sell at full price. Majora's Mask only."));
+    // 2Ship upstream PR 1465 / 1518 / 1523 / 1752: Curiosity Shop Refills.
+    AddHostedMmWidget(menu, path, kHostedMmBlockLabel, "Curiosity Shop Refills", WIDGET_CVAR_CHECKBOX)
+        .CVar(RSBS_CVAR_MM_SHOPS_CURIOSITY_SHOP_REFILLS)
+        .Options(CheckboxOptions().Tooltip(
+            "Adds refillable bottles to the Curiosity Shop after completing certain prerequisites:\n"
+            "- Seahorse: After obtaining a Bottle, Zora Mask, Pictograph Box & (Rando Only) Swim Ability\n"
+            "- Gold Dust: After obtaining the Gold Dust bottle\n"
+            "- Chateau Romani: After obtaining Chateau Romani\n"
+            "Majora's Mask only."));
 }
 
 /** Enhancements > Difficulty > Drops, right after SoH's No Random Drops. */
@@ -152,9 +173,9 @@ void AddMmNoRandomDropsRow(SohMenu& menu, WidgetPath& path) {
     AddHostedMmWidget(menu, path, "Drops", "MM No Random Drops", WIDGET_CVAR_CHECKBOX)
         .CVar(RSBS_CVAR_MM_DIFFICULTY_NO_RANDOM_DROPS)
         .Options(CheckboxOptions().Tooltip(
-            "Prevents every collectible from spawning, fixed drops included, such as a stray fairy in a pot or the "
-            "Hero's Shield a Like Like drops. Arrows and magic still drop in the few rooms that need them. Majora's "
-            "Mask only."));
+            "Prevents every collectible from spawning, fixed drops included, such as the Hero's Shield a Like Like "
+            "drops. Stray fairies still appear, and arrows and magic still drop in the few rooms that need them. "
+            "Majora's Mask only."));
 }
 
 } // namespace SohGui

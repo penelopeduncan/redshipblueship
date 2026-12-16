@@ -1220,6 +1220,24 @@ uint32_t Combo_ComboSettingsWorldHash(void) {
                                                          0u);
 }
 
+int Combo_ResidentGeneratorVersion(void) {
+    const uint32_t stored = gComboCtx.comboSettingsHash;
+    if (stored == 0 || !Combo_ComboSettingsFrozen()) {
+        return (int)RSBS_GENERATOR_VERSION;
+    }
+    // Not cached: at most RSBS_GENERATOR_VERSION + 1 folds of a short canonical string, and only the
+    // legacy-sensitive paths ask (a Thieves' Hideout area, an item hint's name), so a cache keyed on the
+    // record would cost more to keep right than it saves.
+    const int version = Combo_ComboSettingsHashGeneratorVersionEx2(
+        &gComboCtx.comboSettings, &gComboCtx.comboItemRules, Combo_ComboItemRules2Word(&gComboCtx.comboItemRules2),
+        gComboCtx.sharedRandoSettingsHash, gComboCtx.mmProfileDigest, stored);
+    return version < 0 ? (int)RSBS_GENERATOR_VERSION : version;
+}
+
+bool Combo_ResidentWorldIsW8DefaultText(void) {
+    return Combo_ResidentGeneratorVersion() >= (int)RSBS_GENERATOR_W8_DEFAULT_TEXT;
+}
+
 uint32_t Combo_StampComboSettingsHash(void) {
     if (!Combo_ComboSettingsFrozen()) {
         return 0;

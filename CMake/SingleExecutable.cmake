@@ -1869,6 +1869,10 @@ if(BUILD_TESTING)
     # BetterOwlWarp_NextCursorPoint, BetterOwlWarp_IsCutoffOnSide, and VB_OWL_WARP_MENU_USE_LINEAR_CURSOR over a
     # calloc'd stand-in PlayState. Pure (no display, no ROM); games/mm/2s2h/mm_better_owl_warp_menu_test.cpp.
     redship_add_test(NAME MMBetterOwlWarpMenu COMMAND redship --test mm-better-owl-warp-menu)
+    # #1919 (tracker #1917): MM No Random Drops stray fairy exception (2Ship 6d9dffcf1,
+    # upstream PR 2049). Calls GameInteractor_Should(VB_DROP_COLLECTIBLE, ...) over a calloc'd
+    # stand-in PlayState. Pure (no display, no ROM); games/mm/2s2h/mm_no_random_drops_stray_fairy_test.cpp.
+    redship_add_test(NAME MMNoRandomDropsStrayFairy COMMAND redship --test mm-no-random-drops-stray-fairy)
     # #1754: Song of Soaring (2Ship e3bfae008 + 74e519def) and Bank Reward (2Ship 2056ebc7a)
     # hint options: live checkbox descriptors, HintSources Listed/Resolve/Legacy parity, and
     # EnTimeTag/BankSignHint OnOpenText hooks over a calloc'd play state with a three-row
@@ -2233,11 +2237,21 @@ if(BUILD_TESTING)
     # the Bombchu Bowling, frogs' Ocarina game and Shooting Gallery options
     # live in Enhancements/Minigames/{BombchuBowling,FrogsOcarinaGame,
     # ShootingGallery}.cpp as GameInteractor_Should hooks. The row runs those
-    # ten registrars out of ShipInit's map (under "*" and under each CVar key),
+    # eleven registrars out of ShipInit's map (under "*" and under each CVar key),
     # then the REAL GameInteractor_Should dispatch with the arguments the
     # actors pass: options off -> every answer vanilla; one leg per moved
     # behaviour (ten) with the option on. Display-free and ROM-free.
     redship_add_test(NAME OoTMinigameHookify COMMAND redship --test oot-minigame-hookify)
+
+    # Backport #1925 (slice of #1753; SoH ca0a17cfe, upstream PR 7070):
+    # Bombchu Bowling's First Prize option sets prizeSelect before the vanilla
+    # roll on non-randomizer files when CustomizeBombchuBowling is on, and the
+    # randomizer's prize-select and prize-order logic lives in
+    # RandomizerOnVanillaBehaviorHandler. The row checks BombchuBowling.cpp's
+    # ShipInit registrars, runs GameInteractor_Should across Random/all five
+    # prizes/QUEST_RANDOMIZER/master-off, and verifies the randomizer's five
+    # prizes and claimed-flag fallbacks. Display-free and ROM-free.
+    redship_add_test(NAME OoTBombchuBowlingFirstPrize COMMAND redship --test oot-bombchu-bowling-first-prize)
     # Backport #1847 (slice of #1751; SoH 1c58bcc3e, 65ffd5445): Ivan the Fairy
     # ShipInit registration, immediate despawn on toggle-off, and ShouldActorUpdate
     # distance patch/clamp for far pots and crates. Display-free and ROM-free.
@@ -2324,17 +2338,17 @@ if(BUILD_TESTING)
     # a x2 copy saturates at 255. Display-free and ROM-free.
     redship_add_test(NAME OoTBowBodyCosmetic COMMAND redship --test oot-bow-body-cosmetic)
 
-    # SoH 6e4c010ff (#1846): custom equipment fallback, sword lookup from
-    # CUR_EQUIP_VALUE, child-aware leftHandClosed for BGS/Giant's Knife,
-    # IsDummyPlayer guard, and removal of HasDummyPlayers and the
-    # EquipmentAlwaysVisible hand-swap block. Display-free and ROM-free.
-    redship_add_test(NAME OoTCustomEquipmentFallback COMMAND redship --test oot-custom-equipment-fallback)
-
-    # SoH 8c4d4738c, upstream PR 6396; 30dcd7946, upstream PR 6543 (#1881):
-    # custom equipment cleanup (extern "C" include block, folded guards,
-    # end-of-file registrar) and first-person bow/slingshot/hookshot/longshot
-    # custom DL resolvers with third-person fallback. Display-free and ROM-free.
-    redship_add_test(NAME OoTCustomEquipmentFps COMMAND redship --test oot-custom-equipment-fps)
+    # #1924 (SoH bf37645d7, 0e5083931, e9bdda9c8, 6a5172019, cb215ede8): custom
+    # equipment rewrite with tunic hands and bottle contents. Drives
+    # customequipment.cpp ShipInit registration, milk held-bottle handler,
+    # pause/gameplay limb-draw VB dispatches, Cosmetics Editor OnAssetAltChange
+    # hook, the order of the new VB ids, and, over a staged loose folder with
+    # alt/-only display lists, that custom-equipment paths and the tunic redirect
+    # count them only while Alternate Assets are on in the resource manager
+    # (toggled, archive removed, Majora's Mask). Display-free and ROM-free.
+    # SKIPs (77) when soh.o2r is not resolvable (netplay-relay's archive-less control run).
+    redship_add_test(NAME OoTCustomEquipmentRefactor COMMAND redship --test oot-custom-equipment-refactor)
+    set_tests_properties(OoTCustomEquipmentRefactor PROPERTIES SKIP_RETURN_CODE 77)
 
     # SoH 847e3cd32 (#1747, the z_map_exp.c hunk only): in a randomizer file
     # Lake Hylia's minimap keyed the lowered-water map on the Water Temple blue
@@ -2344,6 +2358,14 @@ if(BUILD_TESTING)
     # files still follow the Water Medallion; child -> raised. Display-free and
     # ROM-free.
     redship_add_test(NAME OoTLakeHyliaMinimap COMMAND redship --test oot-lake-hylia-minimap)
+
+    # SoH 7b7b799fa, upstream PR 6492 (#1749): in a randomizer file the adult
+    # water switch moves Lake Hylia's water up to 10 units a frame, not 1. The
+    # row runs the REAL BgSpot06Objects_WaterPlaneCutsceneLower and _Rise on a
+    # fake water plane and collision header until each hands the plane over:
+    # randomizer lower and rise about 100 frames (about 690 before); the vanilla
+    # rise keeps its pace. Display-free and ROM-free.
+    redship_add_test(NAME OoTLakeHyliaWaterSpeed COMMAND redship --test oot-lake-hylia-water-speed)
 
     # SoH a089fa60b (#1747): Hover Fishing skipped every cast check; it now
     # restores NTSC 1.0 (only the rod-in-wall check, and Link keeps his speed)
@@ -2360,6 +2382,37 @@ if(BUILD_TESTING)
     # guMtxIdent, checks the exact S15.16 identity words and guMtxL2F round-trip,
     # and locks guMtxF2L/guMtxL2F on -1.5f and 0.25f. Display-free and ROM-free.
     redship_add_test(NAME OoTGuMtxIdent COMMAND redship --test oot-gu-mtx-ident)
+
+    # SoH 5494a81eb, upstream PR 6440 (#1749): Market Sneak replaced text 0x7003
+    # for every night guard. The row runs MarketSneak.cpp's registrar out of
+    # ShipInit's map, then the REAL OnOpenText dispatch with a fake play state:
+    # Kakariko Village -> vanilla text; Market Entrance at night -> the walk
+    # offer; no play state or the option off -> vanilla. Display-free and
+    # ROM-free.
+    redship_add_test(NAME OoTMarketSneakScene COMMAND redship --test oot-market-sneak-scene)
+
+    # SoH 37db03481, upstream PR 6567 (#1749): the injected Gold Skulltula count
+    # said "1 tokens". The row runs InjectItemCounts.cpp's registrar, then the
+    # REAL OnOpenText dispatch on a vanilla file: 1 -> "token", 2 -> "tokens",
+    # French "symbole" / "symboles"; the option off -> vanilla. Display-free and
+    # ROM-free.
+    redship_add_test(NAME OoTSkulltulaTokenCount COMMAND redship --test oot-skulltula-token-count)
+
+    # SoH 25eb09180, 3be7eff02, 38e12a33c; upstream PRs 6490, 6532, 6686
+    # (#1749): Arrow Cycle's rewrite. The row reads ArrowCycle.cpp's own
+    # decisions through two test seams and runs the REAL
+    # VB_PLAYER_ARROW_MAGIC_CONSUMPTION dispatch: child Link, the Shooting
+    # Gallery and minigames cannot cycle; the cycle skips magic arrows the
+    # magic cannot pay for; short of magic the draw keeps the vanilla check.
+    # Display-free and ROM-free.
+    redship_add_test(NAME OoTArrowCycleMagic COMMAND redship --test oot-arrow-cycle-magic)
+
+    # SoH d097e0f60, upstream PR 7592 (#1917): the screen reader's scene bank
+    # named the Ganon's Castle interior (13) "Ganon's Castle" and left the
+    # grounds (100) empty. The row reads the three source banks through
+    # RSBS_SOURCE_DIR: English 13 "Inside Ganon's Castle", 100 in English,
+    # French and German set. Display-free and ROM-free.
+    redship_add_test(NAME OoTTtsSceneNames COMMAND redship --test oot-tts-scene-names)
 
     # #1737 (SoH 2af5d2112 #6322): Reworked Targeting. Enhancements/QoL/ReworkedTargeting.cpp answers
     # VB_TOGGLE_Z_TARGET_SWITCH_TARGETS and VB_TOGGLE_Z_TARGET_SWITCH_DIRECTION only while the setting is on. The row
@@ -2410,6 +2463,23 @@ if(BUILD_TESTING)
     # Display-free and ROM-free.
     redship_add_test(NAME OoTQolOptions1747 COMMAND redship --test oot-qol-options-1747)
 
+    # #1917 (SoH 1a8528752, upstream PR 7261): PauseWarp.cpp registrar runs out of
+    # ShipInit's map under PauseWarp, verifies TEXT_CANNOT_PLAY_OCARINA_MSG avoids
+    # Song of Soaring's ids and builds its English text, L/Z arrow cursor guard,
+    # delayed retry on air/missing item-button read, and OnSceneInit retry clear.
+    # Display-free and ROM-free.
+    redship_add_test(NAME OoTPauseWarp1917 COMMAND redship --test oot-pause-warp-1917)
+
+    # #1921 (upstream PR 6136, upstream PR 7108): RemoteBombchu.cpp ShipInit
+    # registration under "*" and gEnhancements.RemoteBombchu, key gating of
+    # OnActorInit/OnActorUpdate/OnActorDestroy for ACTOR_EN_BOM_CHU, unconditional
+    # OnPlayDestroy registration, no change when StartControl finds no free
+    # sub-camera, StartControl reached by a moving Bombchu, control cleared by
+    # OoT_RetireAbandonedSession, the option turned off with Majora's Mask running
+    # (no Play touched) or OoT running, and OnPlayDestroy with no Player.
+    # Display-free and ROM-free.
+    redship_add_test(NAME OoTRemoteBombchu COMMAND redship --test oot-remote-bombchu)
+
     # #1909 (upstream PR 6305): DisableKokiriDrawDistance.cpp registrar, VB_FADE_KOKIRI,
     # EnKo table appearDist + fade, and EnMd fade under func_80AAB5A4. Display-free and ROM-free.
     redship_add_test(NAME OoTKokiriFade COMMAND redship --test oot-kokiri-fade)
@@ -2424,9 +2494,17 @@ if(BUILD_TESTING)
     # AlwaysFindRockSirloin, FishermanJumpingGame). Display-free and ROM-free; restores all state.
     redship_add_test(NAME MMSmallOptions1755 COMMAND redship --test mm-small-options-1755)
 
+    # #1927 (tracker #1755): MM Curiosity Shop Refills (2Ship upstream PR 1465/1518/1523/1752) and
+    # Ammo Buyback Seahorse sale. Display-free and ROM-free; restores gSaveContext, CVars, play state, hooks.
+    redship_add_test(NAME MMCuriosityShopRefills1755 COMMAND redship --test mm-curiosity-shop-refills-1755)
+
     # #1884 (tracker #1755): Treasure Chest Shop maze enhancement (Off, Full Height, Tiered; 2Ship upstream PR 1830).
     # Display-free and ROM-free; restores CVar, timer state, and wall arrays.
     redship_add_test(NAME MMTreasureChestShopMaze1755 COMMAND redship --test mm-treasure-chest-shop-maze-1755)
+
+    # #1926 (tracker #1755): Boss Health Multiplier (2Ship upstream PR 1735) and Goron Rolling Spikes Require Shield
+    # (2Ship upstream PR 1818). Display-free and ROM-free; restores gSaveContext, CVars, play state, input, and hooks.
+    redship_add_test(NAME MMDifficultyOptions1755 COMMAND redship --test mm-difficulty-options-1755)
 
     # #682: the curated MM enhancement toggles, in two halves that fail
     # differently on purpose.
@@ -2476,6 +2554,11 @@ if(BUILD_TESTING)
     # Drives IngoRaceOnce.cpp, HorsebackArchery.cpp, DivingGameTimer.cpp, and RupeeDash.cpp
     # registrars and real GameInteractor_Should / OnPlayerUpdate dispatch. Display-free, ROM-free.
     redship_add_test(NAME OoTMinigameOptions COMMAND redship --test oot-minigame-options)
+
+    # #1930: OoT runtime enhancement backports (upstream PR 7126, 7542, 7555, 7554, 7528).
+    # Drives StreamedMusic, Disable2DBackgrounds, Scene_CommandLightSettingsList, DisableFixedCamera
+    # shops, and OneHitGoldSkulltulas registrars and dispatches. Display-free, ROM-free.
+    redship_add_test(NAME OoTEnhBackports1917 COMMAND redship --test oot-enh-backports-1917)
 
     # #1747: Minimum heat/water timer backport (upstream PR 7373, commit a93fec263).
     # Drives HazardTimerMin.cpp registrars and real GameInteractor_ExecuteOnGameFrameUpdate
@@ -2664,6 +2747,18 @@ if(BUILD_TESTING)
         LABEL rando
         TIMEOUT 180
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1;RSBS_DIAG_CVARS=gRandoSettings.ShuffleSongs=3")
+    # 490e13616 (#1749): rando-gen's Ice Trap Percent leg at 50%, where every junk item draws one roll, so the
+    # counter that RandoGen's default world asserts at zero is shown to count.
+    redship_add_test(NAME RandoGenIceTrapPercent COMMAND redship --test rando-gen
+        LABEL rando
+        TIMEOUT 180
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1;RSBS_DIAG_CVARS=gRandoSettings.IceTrapPercent=50")
+    # The same leg under Item Pool Plentiful (0), whose extra items shrink the junk room: junk is still added
+    # and Ice Trap Percent 0 still draws no roll for it.
+    redship_add_test(NAME RandoGenIceTrapPlentiful COMMAND redship --test rando-gen
+        LABEL rando
+        TIMEOUT 180
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1;RSBS_DIAG_CVARS=gRandoSettings.ItemPool=0")
 
     # #510: the reverse foreign pool over a REAL OoT fill. In the `rando` tier
     # rather than the display-free one for a correctness reason, not a
@@ -3937,6 +4032,15 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
         LABEL rando
         TIMEOUT 300
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1931: upstream PR 7512 (LinkDefaultNameCursor registration, hook, and
+    # FileChoose_ConfigModeUpdate dispatch) and upstream PR 7574 (Greg and
+    # Fishing Pole Misc-window fallback in UpdateVectors()). Same
+    # TrackerReachabilityBringUp as OoTItemTrackerGatedSections: rando tier.
+    # games/oot/soh/oot_tracker_name_entry_1917_test.cpp.
+    redship_add_test(NAME OoTTrackerNameEntry1917 COMMAND redship --test oot-tracker-name-entry-1917
+        LABEL rando
+        TIMEOUT 300
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     redship_add_test(NAME MMLogicGates COMMAND redship --test mm-logic-gates
         LABEL rando
         TIMEOUT 300
@@ -5080,6 +5184,17 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # OnLoadGame hook that resets lastSaveTimestamp to GetUnixTimestamp().
     # Display-free and ROM-free. games/oot/soh/oot_autosave_load_clock_test.cpp.
     redship_add_test(NAME OoTAutosaveLoadClock COMMAND redship --test oot-autosave-load-clock)
+    # #1749: five small OoT runtime fixes from SoH. Text to speech names Roc's
+    # Feather and the two MM masks on the pause screen and reads "unknown"
+    # instead of throwing (178471bf2, upstream PR 6425); Infinite Ammo holds
+    # bombchus at the Progressive Bombchu Bag's capacity (same commit); the
+    # time-saver success chime counts gameplay frames and is reset on scene
+    # init, and its hooks are registered by ShipInit (f19ad1e75 with 9c321862c,
+    # upstream PRs 6309 and 6512); the blue-warp skip leaves the end credits
+    # alone (3b65eaa4e, upstream PR 6534); containers share one item category
+    # adjustment (4729eef7c, upstream PR 6434). Display-free and ROM-free, no
+    # generation. games/oot/soh/oot_runtime_fixes_1749_test.cpp.
+    redship_add_test(NAME OoTRuntimeFixes1749 COMMAND redship --test oot-runtime-fixes-1749)
     # SoH #7434: the file select's meta read (SaveManager::StartupCheckAndInitMetaImpl)
     # takes an older OoT save, with magicAcquired/doubleMagic, a numeric or absent
     # isMasterQuest, or no sohStats section, instead of throwing a json type_error
