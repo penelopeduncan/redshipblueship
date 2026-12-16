@@ -235,11 +235,8 @@ int BfpRunLegs() {
     BfpSetItemGetInf(ITEMGETINF_11, false);
     BfpSetItemGetInf(ITEMGETINF_12, false);
     const s16 expectedUnclaimed[5] = {
-        EXITEM_BOMB_BAG_BOWLING,
-        EXITEM_HEART_PIECE_BOWLING,
-        EXITEM_BOMBCHUS_BOWLING,
-        EXITEM_PURPLE_RUPEE_BOWLING,
-        EXITEM_BOMBS_BOWLING,
+        EXITEM_BOMB_BAG_BOWLING,     EXITEM_HEART_PIECE_BOWLING, EXITEM_BOMBCHUS_BOWLING,
+        EXITEM_PURPLE_RUPEE_BOWLING, EXITEM_BOMBS_BOWLING,
     };
     for (s16 select = 0; select < 5; select++) {
         sBfpBowlMan.prizeSelect = select;
