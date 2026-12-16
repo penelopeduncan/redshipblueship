@@ -1869,6 +1869,10 @@ if(BUILD_TESTING)
     # BetterOwlWarp_NextCursorPoint, BetterOwlWarp_IsCutoffOnSide, and VB_OWL_WARP_MENU_USE_LINEAR_CURSOR over a
     # calloc'd stand-in PlayState. Pure (no display, no ROM); games/mm/2s2h/mm_better_owl_warp_menu_test.cpp.
     redship_add_test(NAME MMBetterOwlWarpMenu COMMAND redship --test mm-better-owl-warp-menu)
+    # #1919 (tracker #1917): MM No Random Drops stray fairy exception (2Ship 6d9dffcf1,
+    # upstream PR 2049). Calls GameInteractor_Should(VB_DROP_COLLECTIBLE, ...) over a calloc'd
+    # stand-in PlayState. Pure (no display, no ROM); games/mm/2s2h/mm_no_random_drops_stray_fairy_test.cpp.
+    redship_add_test(NAME MMNoRandomDropsStrayFairy COMMAND redship --test mm-no-random-drops-stray-fairy)
     # #1754: Song of Soaring (2Ship e3bfae008 + 74e519def) and Bank Reward (2Ship 2056ebc7a)
     # hint options: live checkbox descriptors, HintSources Listed/Resolve/Legacy parity, and
     # EnTimeTag/BankSignHint OnOpenText hooks over a calloc'd play state with a three-row
@@ -2233,11 +2237,21 @@ if(BUILD_TESTING)
     # the Bombchu Bowling, frogs' Ocarina game and Shooting Gallery options
     # live in Enhancements/Minigames/{BombchuBowling,FrogsOcarinaGame,
     # ShootingGallery}.cpp as GameInteractor_Should hooks. The row runs those
-    # ten registrars out of ShipInit's map (under "*" and under each CVar key),
+    # eleven registrars out of ShipInit's map (under "*" and under each CVar key),
     # then the REAL GameInteractor_Should dispatch with the arguments the
     # actors pass: options off -> every answer vanilla; one leg per moved
     # behaviour (ten) with the option on. Display-free and ROM-free.
     redship_add_test(NAME OoTMinigameHookify COMMAND redship --test oot-minigame-hookify)
+
+    # Backport #1925 (slice of #1753; SoH ca0a17cfe, upstream PR 7070):
+    # Bombchu Bowling's First Prize option sets prizeSelect before the vanilla
+    # roll on non-randomizer files when CustomizeBombchuBowling is on, and the
+    # randomizer's prize-select and prize-order logic lives in
+    # RandomizerOnVanillaBehaviorHandler. The row checks BombchuBowling.cpp's
+    # ShipInit registrars, runs GameInteractor_Should across Random/all five
+    # prizes/QUEST_RANDOMIZER/master-off, and verifies the randomizer's five
+    # prizes and claimed-flag fallbacks. Display-free and ROM-free.
+    redship_add_test(NAME OoTBombchuBowlingFirstPrize COMMAND redship --test oot-bombchu-bowling-first-prize)
     # Backport #1847 (slice of #1751; SoH 1c58bcc3e, 65ffd5445): Ivan the Fairy
     # ShipInit registration, immediate despawn on toggle-off, and ShouldActorUpdate
     # distance patch/clamp for far pots and crates. Display-free and ROM-free.
@@ -2442,6 +2456,16 @@ if(BUILD_TESTING)
     # Display-free and ROM-free.
     redship_add_test(NAME OoTQolOptions1747 COMMAND redship --test oot-qol-options-1747)
 
+    # #1921 (upstream PR 6136, upstream PR 7108): RemoteBombchu.cpp ShipInit
+    # registration under "*" and gEnhancements.RemoteBombchu, key gating of
+    # OnActorInit/OnActorUpdate/OnActorDestroy for ACTOR_EN_BOM_CHU, unconditional
+    # OnPlayDestroy registration, no change when StartControl finds no free
+    # sub-camera, StartControl reached by a moving Bombchu, control cleared by
+    # OoT_RetireAbandonedSession, the option turned off with Majora's Mask running
+    # (no Play touched) or OoT running, and OnPlayDestroy with no Player.
+    # Display-free and ROM-free.
+    redship_add_test(NAME OoTRemoteBombchu COMMAND redship --test oot-remote-bombchu)
+
     # #1909 (upstream PR 6305): DisableKokiriDrawDistance.cpp registrar, VB_FADE_KOKIRI,
     # EnKo table appearDist + fade, and EnMd fade under func_80AAB5A4. Display-free and ROM-free.
     redship_add_test(NAME OoTKokiriFade COMMAND redship --test oot-kokiri-fade)
@@ -2459,6 +2483,10 @@ if(BUILD_TESTING)
     # #1884 (tracker #1755): Treasure Chest Shop maze enhancement (Off, Full Height, Tiered; 2Ship upstream PR 1830).
     # Display-free and ROM-free; restores CVar, timer state, and wall arrays.
     redship_add_test(NAME MMTreasureChestShopMaze1755 COMMAND redship --test mm-treasure-chest-shop-maze-1755)
+
+    # #1926 (tracker #1755): Boss Health Multiplier (2Ship upstream PR 1735) and Goron Rolling Spikes Require Shield
+    # (2Ship upstream PR 1818). Display-free and ROM-free; restores gSaveContext, CVars, play state, input, and hooks.
+    redship_add_test(NAME MMDifficultyOptions1755 COMMAND redship --test mm-difficulty-options-1755)
 
     # #682: the curated MM enhancement toggles, in two halves that fail
     # differently on purpose.
@@ -2508,6 +2536,11 @@ if(BUILD_TESTING)
     # Drives IngoRaceOnce.cpp, HorsebackArchery.cpp, DivingGameTimer.cpp, and RupeeDash.cpp
     # registrars and real GameInteractor_Should / OnPlayerUpdate dispatch. Display-free, ROM-free.
     redship_add_test(NAME OoTMinigameOptions COMMAND redship --test oot-minigame-options)
+
+    # #1930: OoT runtime enhancement backports (upstream PR 7126, 7542, 7555, 7554, 7528).
+    # Drives StreamedMusic, Disable2DBackgrounds, Scene_CommandLightSettingsList, DisableFixedCamera
+    # shops, and OneHitGoldSkulltulas registrars and dispatches. Display-free, ROM-free.
+    redship_add_test(NAME OoTEnhBackports1917 COMMAND redship --test oot-enh-backports-1917)
 
     # #1747: Minimum heat/water timer backport (upstream PR 7373, commit a93fec263).
     # Drives HazardTimerMin.cpp registrars and real GameInteractor_ExecuteOnGameFrameUpdate

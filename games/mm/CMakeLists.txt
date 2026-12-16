@@ -847,6 +847,17 @@ if(SINGLE_EXECUTABLE_BUILD)
         # MMBetterOwlWarpMenu names the TU's two extern "C" functions (harmless because PauseOwlWarp.cpp already
         # references both, which is also why this list line cannot be mutated).
         "2s2h/Enhancements/Songs/BetterOwlWarpMenu.cpp"
+        # #1926 (tracker #1755): 2Ship upstream PR 1735 (BossHealthMultiplier), drawn in Enhancements > Difficulty,
+        # Majora's Mask block (SohMenuHostedMmModesDifficulty.cpp). Registers through a file-scope RegisterShipInitFunc
+        # on its own MM key as upstream's; rides OnActorUpdate and OnActorDestroy for the five boss ids (ACTOR_BOSS_01,
+        # ACTOR_BOSS_HAKUGIN, ACTOR_BOSS_03, ACTOR_BOSS_02, ACTOR_BOSS_07), dispatched by
+        # MM_GameHooks_ExecuteOnActorUpdate (from Actor_UpdateActor, z_actor.c) and MM_GameHooks_ExecuteOnActorDestroy
+        # (from MM_Actor_Delete, z_actor.c). Its update body reads MM_gPlayState only behind upstream's own null check;
+        # no stub in mm_stubs.c; no twin in games/oot of RegisterBossHealthMultiplier, HandleBossHealthMultiplier or
+        # ClearBossHealthMultiplier. MMRegistrarCoverage's key-gap table and MMDifficultyOptions1755 attribute it.
+        # MM_RetireAbandonedSession (GameExports_SingleExe.cpp) names its extern "C" clear function (#1926), so the
+        # object always links and this list line cannot be mutated.
+        "2s2h/Enhancements/DifficultyOptions/BossHealthMultiplier.cpp"
     )
     list(REMOVE_ITEM ship__Enhancements ${ship__Enh_registrars})
 

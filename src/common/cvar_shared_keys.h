@@ -710,6 +710,7 @@ struct DistinctPair {
 #define RSBS_CVAR_MM_MASKS_PERSISTENT_BUNNY_HOOD "gEnhancements.Masks.PersistentBunnyHood.Enabled"
 #define RSBS_CVAR_MM_MASKS_NO_BLAST_MASK_COOLDOWN "gEnhancements.Masks.NoBlastMaskCooldown"
 #define RSBS_CVAR_MM_MASKS_GORON_ROLLING_IGNORES_MAGIC "gEnhancements.Masks.GoronRollingIgnoresMagic"
+#define RSBS_CVAR_MM_MASKS_GORON_ROLLING_SPIKES_REQUIRE_SHIELD "gEnhancements.Masks.GoronRollingSpikesRequireShield"
 #define RSBS_CVAR_MM_MASKS_GORON_ROLLING_FAST_SPIKES "gEnhancements.Masks.GoronRollingFastSpikes"
 // #1426: Lenient Goron Spikes (OoTMM lenientSpikes), this project's own key: 2Ship has no such setting
 // (kTwoShipDoNotImport). Read with an IS_RANDO default by Masks/GoronRollingLenientSpikes.cpp.
@@ -789,6 +790,7 @@ struct DistinctPair {
 #define RSBS_CVAR_MM_MODES_PLAY_AS_KAFEI "gModes.PlayAsKafei"
 #define RSBS_CVAR_MM_MODES_HYRULE_WARRIORS_STYLED_LINK "gModes.HyruleWarriorsStyledLink"
 #define RSBS_CVAR_MM_MODES_TIME_MOVES_WHEN_YOU_MOVE "gModes.TimeMovesWhenYouMove"
+#define RSBS_CVAR_MM_DIFFICULTY_BOSS_HEALTH_MULTIPLIER "gEnhancements.DifficultyOptions.BossHealthMultiplier"
 #define RSBS_CVAR_MM_DIFFICULTY_JINXED_TIMER "gEnhancements.DifficultyOptions.JinxedTimer"
 #define RSBS_CVAR_MM_DIFFICULTY_LOWER_BANK_REWARD_THRESHOLDS "gEnhancements.DifficultyOptions.LowerBankRewardThresholds"
 #define RSBS_CVAR_MM_DIFFICULTY_DISABLE_TAKKURI_STEAL "gEnhancements.DifficultyOptions.DisableTakkuriSteal"
@@ -999,12 +1001,12 @@ inline constexpr DistinctPair kMustStayDistinct[] = {
       "stops the random drops of grass, beehives and the Shadow Temple's giant skull jar), and its row says random "
       "drops only, 'except from the Goron Pot, Dampe, and Bosses'. 2Ship's NoRandomDrops.cpp ('Prevents spawning of "
       "any collectibles.') cancels VB_DROP_COLLECTIBLE in MM_Item_DropCollectible as well as "
-      "MM_Item_DropCollectibleRandom, so SET drops vanish too: a stray fairy in a pot, the Hero's Shield a Like Like "
-      "gives back, the Swordsman's School gong rupee, a rupee trap's rupees. It spares only arrows and magic in a "
-      "few rooms that need them. On SoH's key one switch would delete Termina contents its row never mentions, so "
-      "the keys stay distinct and MM's row is hosted beside SoH's on Enhancements > Difficulty > Drops. Converging "
-      "needs MM's rule narrowed to random drops first. MM-only key: an importer must carry it as MM's own and never "
-      "onto SoH's." },
+      "MM_Item_DropCollectibleRandom, so SET drops vanish too: the Hero's Shield a Like Like gives back, the "
+      "Swordsman's School gong rupee, a rupee trap's rupees. It spares stray fairies (2Ship 6d9dffcf1, #1919), and "
+      "arrows and magic in a few rooms that need them. On SoH's key one switch would delete Termina contents its row "
+      "never mentions, so the keys stay distinct and MM's row is hosted beside SoH's on Enhancements > Difficulty > "
+      "Drops. Converging needs MM's rule narrowed to random drops first. MM-only key: an importer must carry it as "
+      "MM's own and never onto SoH's." },
     { "PARKED: infinite ammo scope", RSBS_CVAR_MM_CHEATS_INFINITE_CONSUMABLES, "gCheats.InfiniteAmmo",
       "MM's 'consumables' scope may be wider than OoT's 'ammo'. Pending a maintainer answer; do not "
       "converge until it lands." },
@@ -1239,6 +1241,7 @@ inline constexpr std::size_t kTranslatedKeyCount = sizeof(kTranslatedKeys) / siz
     X(RSBS_CVAR_MM_MASKS_PERSISTENT_BUNNY_HOOD)                      \
     X(RSBS_CVAR_MM_MASKS_NO_BLAST_MASK_COOLDOWN)                     \
     X(RSBS_CVAR_MM_MASKS_GORON_ROLLING_IGNORES_MAGIC)                \
+    X(RSBS_CVAR_MM_MASKS_GORON_ROLLING_SPIKES_REQUIRE_SHIELD)        \
     X(RSBS_CVAR_MM_MASKS_GORON_ROLLING_FAST_SPIKES)                  \
     X(RSBS_CVAR_MM_SONGS_PAUSE_OWL_WARP)                             \
     X(RSBS_CVAR_MM_SONGS_BETTER_OWL_WARP_MENU)                       \
@@ -1297,6 +1300,7 @@ inline constexpr std::size_t kTranslatedKeyCount = sizeof(kTranslatedKeys) / siz
     X(RSBS_CVAR_MM_MODES_PLAY_AS_KAFEI)                              \
     X(RSBS_CVAR_MM_MODES_HYRULE_WARRIORS_STYLED_LINK)                \
     X(RSBS_CVAR_MM_MODES_TIME_MOVES_WHEN_YOU_MOVE)                   \
+    X(RSBS_CVAR_MM_DIFFICULTY_BOSS_HEALTH_MULTIPLIER)                \
     X(RSBS_CVAR_MM_DIFFICULTY_JINXED_TIMER)                          \
     X(RSBS_CVAR_MM_DIFFICULTY_LOWER_BANK_REWARD_THRESHOLDS)          \
     X(RSBS_CVAR_MM_DIFFICULTY_DISABLE_TAKKURI_STEAL)                 \
