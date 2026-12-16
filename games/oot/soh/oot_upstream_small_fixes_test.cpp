@@ -404,7 +404,7 @@ extern "C" int OoT_TitleCardCvars_RunHeadless(void) {
 
 void OoT_CosmeticsEditor_ApplySideEffectsById(const char* id);            // CosmeticsEditor.cpp
 void OoT_CosmeticsEditor_RandomizeColorById(const char* id, bool manual); // CosmeticsEditor.cpp
-ImVec4 GetRandomValue(uint64_t* state = nullptr);                         // SohGui/UIWidgets.cpp
+ImVec4 GetRandomValue(uint64_t* state);                                   // SohGui/UIWidgets.cpp
 extern "C" {
 extern MtxF* OoT_sCurrentMatrix; // sys_matrix.c; no header declares it
 s32 OoT_Player_OverrideLimbDrawGameplayCommon(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot,
@@ -557,16 +557,19 @@ int UsfSeededColourLegs(void) {
     USF_ASSERT(UsfColorIs(tunic, want.r, want.g, want.b), "(f): the seeded Kokiri Tunic is not the file seed's colour");
     // (g) unseeded draws in between (the manual button and a picker's Random) do not move the seeded colour.
     OoT_CosmeticsEditor_RandomizeColorById("Link.KokiriTunic", true);
-    (void)GetRandomValue();
+    (void)GetRandomValue(nullptr);
     OoT_CosmeticsEditor_RandomizeColorById("Link.KokiriTunic", false);
     UsfPrintColor("(g) seeded Kokiri Tunic again", tunic);
     USF_ASSERT(UsfColorIs(tunic, want.r, want.g, want.b), "(g): an unseeded draw moved the seeded colour");
     // (h) the state a caller passes is the only state a seeded draw reads and advances.
+    // The unseeded draws above and below advance ShipUtils' device-seeded default state and are not undone: nothing
+    // reads that state deterministically, and its init flag is file static, so restoring the state alone could not
+    // put it back.
     uint64_t state = 0;
     ShipUtils::RandInit(7, &state);
     const ImVec4 first = GetRandomValue(&state);
     ShipUtils::RandInit(7, &state);
-    (void)GetRandomValue();
+    (void)GetRandomValue(nullptr);
     const ImVec4 again = GetRandomValue(&state);
     USF_ASSERT(first.x == again.x && first.y == again.y && first.z == again.z,
                "(h): the same seed gave two colours with an unseeded draw in between");
