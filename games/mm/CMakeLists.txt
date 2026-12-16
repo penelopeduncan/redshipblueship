@@ -694,6 +694,14 @@ if(SINGLE_EXECUTABLE_BUILD)
         "2s2h/Enhancements/Minigames/FrogChoirCount.cpp"
         "2s2h/Enhancements/Minigames/CremiaHugs.cpp"
         "2s2h/Enhancements/Items/AmmoBuyback.cpp"
+        # #1927: 2Ship upstream PR 1465 / 1518 / 1752 (CuriosityShopRefills), drawn in Enhancements > Difficulty,
+        # Majora's Mask block (SohMenuHostedMmModesDifficulty.cpp) after Ammo Buyback Options. Its registrar is
+        # file-static, so the archive gate covers it by member. Four hooks and dispatchers: OnActorInit[ACTOR_EN_FSN]
+        # (z_actor.c -> MM_GameHooks_ExecuteOnActorInit), VB_EN_FSN_HAS_ITEMS (z_en_fsn.c ->
+        # MM_GameHooks_ExecuteVBShould), and OnOpenText[0x0841 / 0x0842] (z_message.c ->
+        # MM_GameHooks_ExecuteOnOpenText). Every body guards MM_gPlayState; no stub in mm_stubs.c; no twin in
+        # games/oot. MMRegistrarCoverage's key-gap table and MMCuriosityShopRefills1755 attribute it.
+        "2s2h/Enhancements/Timesavers/CuriosityShopRefills.cpp"
         # #1038 (N64 Weird Frames, VB_LOAD_PLAYER_ANIMATION_FRAME from z_skelanime; OoT ships an identically named
         # WeirdAnimation class, which MM's copy fences into S2H under RSBS_SINGLE_EXECUTABLE, so both files link)
         "2s2h/Enhancements/Restorations/N64WeirdFrames/N64WeirdFrames.cpp"

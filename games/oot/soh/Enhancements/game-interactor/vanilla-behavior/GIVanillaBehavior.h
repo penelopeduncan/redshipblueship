@@ -3737,6 +3737,15 @@ typedef enum {
     // - `*EnMs`
     VB_MAGIC_BEAN_SALESMAN_TAKE_MONEY,
 
+    // Fires once after the file name keyboard has been initialized.
+    // #### `result`
+    // ```c
+    // true (unused)
+    // ```
+    // #### `args`
+    // - `*FileChooseContext`
+    VB_FILE_SELECT_NAME_ENTRY_READY,
+
     // [RSBS #1749] Appended last so no existing id shifts. Upstream SoH 015b5d68a (upstream PR 7595),
     // z_en_takara_man.c func_80B1778C: whether the shopkeeper switches to his final ("Real Gambler") text.
     // #### `result`
@@ -3746,6 +3755,41 @@ typedef enum {
     // #### `args`
     // - `*EnTakaraMan`
     VB_TAKARA_MAN_SET_FINAL_ROOM_TEXT,
+
+    // [RSBS] placed near the end (SoH 0e5083931, upstream PR 6708, inserts the hookshot ids after VB_DRAW_AMMO_COUNT
+    // and the limb-draw ids after VB_PLAYER_ARROW_MAGIC_CONSUMPTION).
+    // #### `args`
+    // - `Player*` player
+    // - `PlayState*` play
+    VB_DRAW_HOOKSHOT_CHAIN,
+    VB_DRAW_HOOKSHOT_TIP,
+
+    // #### `args`
+    // - `s32` limbIndex
+    // - `Gfx**` dList (write to *dList to replace the resolved display list)
+    // - `void*` player (Player*)
+    // - `PlayState*` play
+    VB_PLAYER_OVERRIDE_LIMB_DRAW,
+
+    // Fired from Player_OverrideLimbDrawPause (pause/equipment screen character only).
+    // #### `args`
+    // - `s32` limbIndex
+    // - `Gfx**` dList (write to *dList to replace the resolved display list)
+    // - `void*` player (Player*)
+    // - `PlayState*` play
+    VB_PLAYER_OVERRIDE_LIMB_DRAW_PAUSE,
+
+    // [RSBS] placed near the end (SoH cb215ede8, upstream PR 6780, inserts VB_PLAYER_DRAW_BOTTLE after
+    // VB_PLAYER_ARROW_MAGIC_CONSUMPTION and VB_PLAYER_UPDATE_BOTTLE_HELD after VB_PLAYER_OVERRIDE_LIMB_DRAW_PAUSE).
+    // #### `args`
+    // - `void*` player (Player*)
+    // - `PlayState*` play
+    VB_PLAYER_DRAW_BOTTLE,
+
+    // #### `args`
+    // - `*Player`
+    // - `*PlayState`
+    VB_PLAYER_UPDATE_BOTTLE_HELD,
 
     // #### `result`
     // ```c

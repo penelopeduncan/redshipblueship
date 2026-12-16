@@ -710,6 +710,9 @@ int OoT_VanillaMagicBoundary_RunHeadless(const char* sourceDir);
 // #1755: five small MM options (PictoBoxOnCUp, AlwaysShowShrineFeathers, DashAfterRoll, AlwaysFindRockSirloin,
 // FishermanJumpingGame). Display-free and ROM-free; body in games/mm/2s2h/mm_small_options_1755_test.cpp.
 int MM_SmallOptions1755_RunHeadless(void);
+// #1927 (tracker #1755): MM Curiosity Shop Refills (2Ship upstream PR 1465/1518/1523/1752) and Ammo Buyback Seahorse.
+// Display-free and ROM-free; body in games/mm/2s2h/mm_curiosity_shop_refills_1755_test.cpp.
+int MM_CuriosityShopRefills1755_RunHeadless(void);
 // #1884 (tracker #1755): Treasure Chest Shop maze enhancement (Off, Full Height, Tiered; 2Ship upstream PR 1830).
 // Display-free and ROM-free; body in games/mm/2s2h/mm_treasure_chest_shop_maze_test.cpp.
 int MM_TreasureChestShopMaze1755_RunHeadless(void);
@@ -1237,18 +1240,6 @@ extern "C" int MM_VolumeLiveApply_RunHeadless(void);
 // OoT's SkeletonPatcher through C-linkage seams and both games' SkelAnime size
 // exports, and registers through the production ResourceMgr_LoadSkeletonByName.
 #include "tests/test_skeleton_patcher_layout.c"
-
-// #1846 (SoH 6e4c010ff) OoT custom equipment fallback source lock. FILE SCOPE
-// (compiled as C++): reads games/oot/soh/Enhancements/customequipment.cpp
-// through RSBS_SOURCE_DIR and verifies the ported fallback, sword lookup,
-// child hand DL, and dummy-player checks.
-#include "tests/test_oot_custom_equipment_fallback.c"
-
-// #1881 (SoH 8c4d4738c, 30dcd7946) OoT custom equipment cleanup and FPS model
-// source lock. FILE SCOPE (compiled as C++): reuses Cef* helpers from
-// test_oot_custom_equipment_fallback.c to verify customequipment.cpp and
-// object_custom_equip.h via RSBS_SOURCE_DIR.
-#include "tests/test_oot_custom_equipment_fps.c"
 
 // SoH d097e0f60 (#1917) text-to-speech scene names of Ganon's Castle. FILE
 // SCOPE (compiled as C++): reads the three scenes_*.json banks through
@@ -2181,16 +2172,30 @@ static TestResult Test_OoTBowBodyCosmetic(void) {
     return OoT_BowBodyCosmetic_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
-// SoH 6e4c010ff (#1846): OoT custom equipment fallback source lock. Body in
-// src/common/tests/test_oot_custom_equipment_fallback.c; display-free and ROM-free, no Context needed.
-static TestResult Test_OoTCustomEquipmentFallback(void) {
-    return OoTCustomEquipmentFallback_Run();
-}
-
-// SoH 8c4d4738c, 30dcd7946 (#1881): OoT custom equipment cleanup and FPS model source lock.
-// Body in src/common/tests/test_oot_custom_equipment_fps.c; display-free and ROM-free, no Context needed.
-static TestResult Test_OoTCustomEquipmentFps(void) {
-    return OoTCustomEquipmentFps_Run();
+// #1924 (SoH bf37645d7, 0e5083931, e9bdda9c8, 6a5172019, cb215ede8): OoT custom equipment rewrite,
+// milk held-bottle handler, limb-draw/pause dispatches, and Cosmetics Editor OnAssetAltChange hook.
+// Body in games/oot/soh/oot_custom_equipment_refactor_test.cpp; display-free and ROM-free.
+extern "C" int OoT_CustomEquipmentRefactor_RunHeadless(void);
+// SKIP (not FAIL) when soh.o2r is unresolvable, the same policy as mm-text-mods: with no archive mounted at the
+// bring-up libultraship pauses the resource thread pool, so ResourceGetIsCustomByName on an absent path never returns.
+static TestResult Test_OoTCustomEquipmentRefactor(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    const std::string sohArchive = Ship::Context::LocateFileAcrossAppDirs("soh.o2r");
+    if (!std::filesystem::exists(sohArchive)) {
+        printf("[TEST] SKIP: no soh.o2r resolvable (tried '%s'): the archive-less redship control run keeps this row "
+               "skipped by design (#562)\n",
+               sohArchive.c_str());
+        return TEST_SKIP;
+    }
+    if (OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_CustomEquipmentRefactor_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
 // SoH 847e3cd32 (#1747): Lake Hylia's minimap follows the raised-water flag. Body in
@@ -2380,6 +2385,19 @@ static TestResult Test_OoTQolOptions1747(void) {
     return OoT_QolOptions1747_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// #1917 (SoH 1a8528752, upstream PR 7261): Pause Warp L/Z and ocarina checks. Body in
+// games/oot/soh/oot_pause_warp_1917_test.cpp; return 0 on pass. Display-free shared Context bring-up (writes/clears
+// PauseWarp in memory only).
+extern "C" int OoT_PauseWarp1917_RunHeadless(void);
+static TestResult Test_OoTPauseWarp1917(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_PauseWarp1917_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // #1921 (upstream PR 6136, upstream PR 7108): Remote Bombchu registration, key gating, unconditional OnPlayDestroy,
 // StartControl reached and the no-free-sub-camera case, the departure reset, the option-off path with either game
 // running, and the teardown stop with no Player. Body in games/oot/soh/oot_remote_bombchu_test.cpp; return 0 on pass.
@@ -2421,6 +2439,16 @@ static TestResult Test_MMSmallOptions1755(void) {
         return TEST_FAIL;
     }
     return MM_SmallOptions1755_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// #1927 (tracker #1755): MM Curiosity Shop Refills + Ammo Buyback Seahorse (display-free shared Context bring-up).
+static TestResult Test_MMCuriosityShopRefills1755(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return MM_CuriosityShopRefills1755_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
 // #1884 (tracker #1755): Treasure Chest Shop maze enhancement (display-free shared Context bring-up).
@@ -11104,6 +11132,7 @@ TestResult Test_TrackerOoTPanelList(void) {
 extern "C" int OoT_LogicGates_RunHeadless(void);
 extern "C" int OoT_SpoilerJsonSections_RunHeadless(void);
 extern "C" int OoT_ItemTrackerGatedSections_RunHeadless(void);
+extern "C" int OoT_TrackerNameEntry1917_RunHeadless(void);
 extern "C" int MM_LogicGates_RunHeadless(void);
 TestResult Test_OoTLogicGates(void) {
     if (!TrackerReachabilityBringUp()) {
@@ -11125,6 +11154,16 @@ TestResult Test_OoTItemTrackerGatedSections(void) {
         return TEST_FAIL;
     }
     return OoT_ItemTrackerGatedSections_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+// #1931: SoH 9757ed672 LinkDefaultNameCursor registration/hook/dispatch and
+// SoH e43d7e3c0 Item Tracker Misc-window fallback for Greg and Fishing Pole.
+// Same bring-up as Test_OoTItemTrackerGatedSections; body in
+// games/oot/soh/oot_tracker_name_entry_1917_test.cpp.
+TestResult Test_OoTTrackerNameEntry1917(void) {
+    if (!TrackerReachabilityBringUp()) {
+        return TEST_FAIL;
+    }
+    return OoT_TrackerNameEntry1917_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 TestResult Test_MMLogicGates(void) {
     if (!TrackerReachabilityBringUp()) {
@@ -12990,16 +13029,12 @@ const TestDescriptor gTests[] = {
       "Editing Bow Body keeps the picked colour and derives Bow Tips and Bow Handle from it, not from a cached "
       "default (SoH 11fd0e0e7)",
       Test_OoTBowBodyCosmetic },
-    // #1846: display-free and ROM-free source lock; reads customequipment.cpp via RSBS_SOURCE_DIR.
-    { "oot-custom-equipment-fallback",
-      "OoT custom equipment resolves custom-only DLs, follows the equipped sword, uses child fist for BGS, and checks "
-      "IsDummyPlayer (SoH 6e4c010ff)",
-      Test_OoTCustomEquipmentFallback },
-    // #1881: display-free and ROM-free source lock; reads customequipment.cpp and object_custom_equip.h.
-    { "oot-custom-equipment-fps",
-      "OoT custom equipment folds guards, moves registrar to EOF, and resolves FPS bow/slingshot/hookshot/longshot "
-      "DLs (SoH 8c4d4738c, 30dcd7946)",
-      Test_OoTCustomEquipmentFps },
+    // #1924: display-free and ROM-free; restores AltAssets, EquipmentAlwaysVisible, ScaleAdultEquipmentAsChild,
+    // OoT_gPlayState, linkAge, InvisibleLinkActive, and re-runs registrars under "*".
+    { "oot-custom-equipment-refactor",
+      "OoT custom equipment registrar, milk held-bottle handler, pause/gameplay limb-draw dispatches, "
+      "Cosmetics Editor OnAssetAltChange hook, and alt/-only paths counted only while Alternate Assets are on (#1924)",
+      Test_OoTCustomEquipmentRefactor },
     // SoH 847e3cd32: display-free, ROM-free; restores the gSaveContext fields it writes.
     { "oot-lake-hylia-minimap",
       "In a randomizer file Lake Hylia's minimap shows the lowered-water map exactly when the raised-water flag is "
@@ -13098,6 +13133,12 @@ const TestDescriptor gTests[] = {
       "Goron Pot spin, heat haze, Saria's gesture, dropping throw-only actors, roll chaining and roll steering follow "
       "their options and are vanilla with them off (SoH #6138, #6663, #6569, #7023, #6604)",
       Test_OoTQolOptions1747 },
+    // #1917 (SoH 1a8528752, upstream PR 7261): display-free and ROM-free; restores PauseWarp (cleared, never stored,
+    // when unset), registrar state, gSaveContext, OoT_gPlayState, gGameInfo and the current game.
+    { "oot-pause-warp-1917",
+      "Pause Warp ignores L/Z arrows, builds cannot-play text off Soaring ids, waits for grounded item-button read, "
+      "and drops retry on scene init (SoH 1a8528752, upstream PR 7261)",
+      Test_OoTPauseWarp1917 },
     // #1921 (upstream PR 6136, upstream PR 7108): display-free and ROM-free; restores gEnhancements.RemoteBombchu
     // (cleared, never stored, when unset), registrar state, the control state, OoT_gPlayState, gGameInfo and the
     // current game.
@@ -13119,6 +13160,10 @@ const TestDescriptor gTests[] = {
     // #1755: five small MM options (display-free and ROM-free; restores gSaveContext, CVars, play state, hooks).
     { "mm-small-options-1755", "MM five small enhancement options (2Ship #1558/#1594/#1905/#1938/#1944/#1947)",
       Test_MMSmallOptions1755 },
+    // #1927 (tracker #1755): MM Curiosity Shop Refills + Ammo Buyback Seahorse (display-free, ROM-free).
+    { "mm-curiosity-shop-refills-1755",
+      "MM Curiosity Shop Refills and Ammo Buyback Seahorse sale (2Ship upstream PR 1465/1518/1523/1752)",
+      Test_MMCuriosityShopRefills1755 },
     // #1884 (tracker #1755): Treasure Chest Shop maze enhancement (display-free, ROM-free; restores state).
     { "mm-treasure-chest-shop-maze-1755",
       "MM Treasure Chest Shop maze: Off, Full Height and Tiered (2Ship upstream PR 1830)",
@@ -13422,6 +13467,10 @@ const TestDescriptor gTests[] = {
       "OoT's retired Item Tracker UpdateVectors gates Greg on IS_RANDO, Jabber Nuts on RSK_SHUFFLE_SPEAK, and Fishing "
       "Pole on RSK_SHUFFLE_FISHING_POLE, and hides them when keys are cleared (SoH 18f8770ea, #1748)",
       Test_OoTItemTrackerGatedSections },
+    { "oot-tracker-name-entry-1917",
+      "LinkDefaultNameCursor starts on END when prefilled (upstream PR 7512) and Greg/Fishing Pole fall back to "
+      "mainWindowItems when Misc is in the main window (upstream PR 7574) (#1931)",
+      Test_OoTTrackerNameEntry1917 },
     { "mm-logic-gates",
       "Romani Ranch's cows, Epona's Song and the alien drop need the Milk Road boulder broken on Day 1, and the "
       "Circus Leader's Mask needs Romani's Mask (#1168)",
@@ -14564,6 +14613,7 @@ int TestRunner_Run(const char* testName) {
                 strcmp(gTests[i].name, "oot-logic-gates") == 0 ||
                 strcmp(gTests[i].name, "oot-spoiler-json-sections") == 0 ||
                 strcmp(gTests[i].name, "oot-item-tracker-gated-sections") == 0 ||
+                strcmp(gTests[i].name, "oot-tracker-name-entry-1917") == 0 ||
                 strcmp(gTests[i].name, "mm-logic-gates") == 0 || strcmp(gTests[i].name, "mm-time-edges") == 0 ||
                 strcmp(gTests[i].name, "oot-masks-mm-logic") == 0 ||
                 strcmp(gTests[i].name, "mm-fortress-evade-gerudo") == 0 ||
