@@ -41,7 +41,24 @@ void Anchor::HandlePacket_UnsetFlag(nlohmann::json payload) {
     s16 flagType = payload.at("flagType").get<s16>();
     s16 flag = payload.at("flag").get<s16>();
 
+    // sceneNum == SCENE_ID_MAX is a sentinel meaning "global flag" (handled below); only larger
+    // values would index gSaveContext.sceneFlags out of bounds.
+    if (sceneNum < 0 || sceneNum > SCENE_ID_MAX) {
+        SPDLOG_ERROR("[Anchor] UNSET_FLAG: sceneNum {} out of range", sceneNum);
+        return;
+    }
+
     if (sceneNum == SCENE_ID_MAX) {
+        // RSBS: the flag number indexes a gSaveContext array unchecked (GameInteractor::RawAction).
+        if (!IsGlobalFlagInSave(flagType, flag)) {
+            SPDLOG_ERROR("[Anchor] UNSET_FLAG: flag {} of type {} out of range", flag, flagType);
+            return;
+        }
+        // RSBS: GameInteractor::RawAction::UnsetFlag asserts on a randomizer flag outside a randomizer save.
+        if (flagType == FLAG_RANDOMIZER_INF && !IS_RANDO) {
+            SPDLOG_ERROR("[Anchor] UNSET_FLAG: randomizer flag {} on a save that is not a randomizer save", flag);
+            return;
+        }
         auto effect = new GameInteractionEffect::UnsetFlag();
         effect->parameters[0] = flagType;
         effect->parameters[1] = flag;

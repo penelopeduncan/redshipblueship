@@ -620,7 +620,6 @@ extern "C" s32 MM_OTRfunc_8009728C(PlayState* play, RoomContext* roomCtx, s32 ro
         // DmaMgr_SendRequest2(&roomCtx->dmaRequest, roomCtx->unk_34, play->roomList.romFiles[roomNum].vromStart, size,
         // 0,
         //&roomCtx->loadQueue, NULL, __FILE__, __LINE__);
-        printf("File Name %s\n", play->roomList.romFiles[roomNum].fileName);
         auto roomData = std::static_pointer_cast<S2H::Scene>(ResourceLoad(play->roomList.romFiles[roomNum].fileName));
         if (roomData == nullptr) {
             // Fail loudly, same policy as MM_OTRPlay_SpawnScene's scene guard:

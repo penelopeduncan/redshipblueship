@@ -189,8 +189,10 @@ struct ComboHintPaneGroups {
  * its location group; in the Journal only read rows, by their journal group,
  * with Hide Found (`hideFound`) dropping the found ones. Group counts count
  * every row the view files there; entries are the rows `search` (ImGui's filter
- * syntax, SoH's box) passes on the entry's name or its group's name. A group the
- * search empties is dropped while the search is active.
+ * syntax, SoH's box) passes on the entry's name, its group's name and, for a read
+ * row drawn with its text (not a compact Journal line), that text, as SoH's list
+ * does since upstream PR 7568; an unread row's text is never searched. A group
+ * the search empties is dropped while the search is active.
  */
 void ComboGroupHintRows(const std::vector<ComboHintRowData>& rows, bool journal, const char* search, bool hideFound,
                         ComboHintPaneGroups& out);
