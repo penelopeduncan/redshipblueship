@@ -2326,6 +2326,17 @@ static TestResult Test_OoTHazardTimerMin(void) {
     return OoT_HazardTimerMin_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// #1930 (#1917): OoT streamed music, 2D background / weather fixes, shop fixed camera, and One-Hit Gold Skulltulas.
+extern "C" int OoT_EnhBackports1917_RunHeadless(void);
+static TestResult Test_OoTEnhBackports1917(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_EnhBackports1917_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // #1420 (see the extern decl beside oot-price-range-minimum). The display-free shared bring-up, because leg 1 writes
 // and clears the randomizer's Triforce Hunt and Ganon's Boss Key keys and the [Both Games] goal (in memory only).
 static TestResult Test_OoTTrackerSohFixes(void) {
@@ -13028,6 +13039,11 @@ const TestDescriptor gTests[] = {
       "HazardTimerMin registrar and OnGameFrameUpdate hook clamp timerSeconds in PREVIEW when a save is loaded "
       "(upstream PR 7373)",
       Test_OoTHazardTimerMin },
+    // #1930 (#1917): display-free and ROM-free; restores CVars, gSaveContext, OoT_gPlayState, gGameInfo, audio, hooks.
+    { "oot-enh-backports-1917",
+      "StreamedMusic, Disable2DBackgrounds, Scene_CommandLightSettingsList, DisableFixedCamera shops, and "
+      "OneHitGoldSkulltulas registrars and dispatches (#1930)",
+      Test_OoTEnhBackports1917 },
     // #1336: display-free and ROM-free: func_80096A74 short-circuits via
     // VB_SHOULD_LOAD_BG_IMAGE when camDataIdx == -1, loads normally when
     // camDataIdx >= 0, and Goron.cpp registers RegisterGoronMessages.

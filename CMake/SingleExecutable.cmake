@@ -2523,6 +2523,11 @@ if(BUILD_TESTING)
     # registrars and real GameInteractor_Should / OnPlayerUpdate dispatch. Display-free, ROM-free.
     redship_add_test(NAME OoTMinigameOptions COMMAND redship --test oot-minigame-options)
 
+    # #1930: OoT runtime enhancement backports (upstream PR 7126, 7542, 7555, 7554, 7528).
+    # Drives StreamedMusic, Disable2DBackgrounds, Scene_CommandLightSettingsList, DisableFixedCamera
+    # shops, and OneHitGoldSkulltulas registrars and dispatches. Display-free, ROM-free.
+    redship_add_test(NAME OoTEnhBackports1917 COMMAND redship --test oot-enh-backports-1917)
+
     # #1747: Minimum heat/water timer backport (upstream PR 7373, commit a93fec263).
     # Drives HazardTimerMin.cpp registrars and real GameInteractor_ExecuteOnGameFrameUpdate
     # dispatch across save-load and timer-state legs. Display-free, ROM-free.
