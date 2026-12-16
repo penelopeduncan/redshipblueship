@@ -31,11 +31,13 @@
  *      step 5 asks it next to `cycleObtained`: kMhcGates gives each file's
  *      count of calls (ObjTsubo, ObjKibako, ObjTaru, ObjSnowball, ObjGrass five,
  *      ObjTree two, ObjComb two, EnButte, EnItem00 two, EnTakaraya, WonderItems
- *      five, EnRuppecrow, EnGamelupy; since step 7 ItemBHeart, EnSi, EnElforg three, EnCow, EnMinifrog), and every
- *      call sits within a few lines of a `cycleObtained` read (EnTakaraya's: of
- *      the check id's range test, as it gates the swap to the rando's action;
- *      ItemBHeart's: of its save check's read). Red when a gate
- *      is reverted or a new copy of one is added without the helper.
+ *      five, EnRuppecrow, EnGamelupy; since step 7 ItemBHeart, EnSi, EnElforg
+ *      three, EnCow, EnMinifrog, ObjWarpstone two), and every call sits within
+ *      a few lines of a `cycleObtained` read (EnTakaraya's: of the check id's
+ *      range test, as it gates the swap to the rando's action; ItemBHeart's: of
+ *      its save check's read; EnSi's: of its `shuffled` test; EnElforg's: of a
+ *      stray fairy name). Red when a gate is reverted or a new copy of one is
+ *      added without the helper.
  *  Then the runtime legs in games/mm/2s2h/mm_host_actor_arming_test.cpp
  *  (MM_HostActorArming_Run), told whether (r) passed: its spawn-gate legs run
  *  only then, as a reverted spawn gate would spawn into a stand-in play state.
@@ -234,6 +236,7 @@ const MhcGateFile kMhcGates[] = {
     // A spent cow, frog or owl statue behaves as one taken this cycle.
     { "games/mm/2s2h/Rando/ActorBehavior/EnCow.cpp", 1, "cycleObtained" },
     { "games/mm/2s2h/Rando/ActorBehavior/EnMinifrog.cpp", 1, "cycleObtained" },
+    { "games/mm/2s2h/Rando/ActorBehavior/ObjWarpstone.cpp", 2, "cycleObtained" },
 };
 
 /** (r); the number of failures. */

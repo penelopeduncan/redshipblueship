@@ -75,8 +75,9 @@
  *       red before: false, as its flag is cycle-reset) and no longer arms (a).
  *   (c) AS IF TAKEN THIS CYCLE (#1600 step 7): a spent frog stays away
  *       (VB_DESPAWN_FROG), as one taken this cycle does (red before: it came
- *       back each cycle and said "Take this", giving nothing). Fresh (N1) it
- *       stays.
+ *       back each cycle and said "Take this", giving nothing); a spent owl
+ *       statue shows active (VB_OWL_STATUE_BE_ACTIVE; red before: inactive
+ *       until hit, then hit for nothing). Fresh (N1) each answers as before.
  *   (a) THE ARMING HOOKS that arm a check without an identification gate of
  *       this list, each driven once: EnCow (identify, then
  *       VB_GIVE_ITEM_FROM_COW), ObjWarpstone (VB_OWL_STATUE_ACTIVATE),
@@ -183,10 +184,9 @@ const char* const kArmRow = "mm-host-actor-arming";
 // arm reaches CheckQueue, which consumes it with nothing queued, shown or
 // recorded (#1605), and this row asserts that consume.
 const char* const kArmsSpentHost[] = {
-    "ObjWarpstone", // an owl statue reads cycleObtained; VB_OWL_STATUE_BE_ACTIVE shows it inactive again
-    "EnKnight",     // Igos du Ikana's song arms on every defeat
-    "EnMnk",        // the Deku King's monkey arms on every lesson
-    "EnMa4",        // Romani's song arms on every lesson
+    "EnKnight", // Igos du Ikana's song arms on every defeat
+    "EnMnk",    // the Deku King's monkey arms on every lesson
+    "EnMa4",    // Romani's song arms on every lesson
 };
 
 // Check types whose respawn sites still read only cycleObtained, so a spent
@@ -953,12 +953,15 @@ int TakenLeg(const char* name, RandoCheckId id, const std::function<bool()>& dri
 }
 
 int TakenLegs(Blocks& blocks) {
-    return TakenLeg("EnMinifrog (VB_DESPAWN_FROG, the Laundry Pool frog)", Id("RC_CLOCK_TOWN_LAUNDRY_FROG"),
-                    [&blocks]() {
-                        EnMinifrog* frog = (EnMinifrog*)blocks.Make(ACTOR_EN_MINIFROG, 0);
-                        frog->frogIndex = 4; // GetFrogCheck(4): the Laundry Pool frog
-                        return GameInteractor_Should(VB_DESPAWN_FROG, false, frog);
-                    });
+    if (TakenLeg("EnMinifrog (VB_DESPAWN_FROG, the Laundry Pool frog)", Id("RC_CLOCK_TOWN_LAUNDRY_FROG"), [&blocks]() {
+            EnMinifrog* frog = (EnMinifrog*)blocks.Make(ACTOR_EN_MINIFROG, 0);
+            frog->frogIndex = 4; // GetFrogCheck(4): the Laundry Pool frog
+            return GameInteractor_Should(VB_DESPAWN_FROG, false, frog);
+        }) != 0) {
+        return 1;
+    }
+    return TakenLeg("ObjWarpstone (VB_OWL_STATUE_BE_ACTIVE, Clock Town's statue)", Id("RC_CLOCK_TOWN_SOUTH_OWL_STATUE"),
+                    []() { return GameInteractor_Should(VB_OWL_STATUE_BE_ACTIVE, false, (u32)4); });
 }
 
 } // namespace
