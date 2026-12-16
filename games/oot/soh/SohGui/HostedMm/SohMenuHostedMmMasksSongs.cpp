@@ -13,7 +13,7 @@
  * "Majora's Mask" block after SoH's ocarina rows (Pause Owl Warp, Better Owl Warp Menu, Enable Sun's Song, Zora Eggs
  * for Bossa Nova, Skip Soaring Cutscene, Underwater Ocarina). Underwater Ocarina is a Player key in 2Ship; its row
  * belongs with the Ocarina.
- *  - Items > Masks: a "Majora's Mask" block after SoH's mask rows (the eight 2Ship Masks options, then #1426's Lenient
+ *  - Items > Masks: a "Majora's Mask" block after SoH's mask rows (the nine 2Ship Masks options, then #1426's Lenient
  * Goron Spikes, OoTMM's lenientSpikes). None has an SoH twin.
  *
  * CROSS-GAME MASKS (#975). None of the mask rows reads where a mask came from. A shared mask found in Hyrule is
@@ -116,6 +116,12 @@ void AddMmMasksRows(SohMenu& menu, WidgetPath& path) {
         .CVar(RSBS_CVAR_MM_MASKS_GORON_ROLLING_FAST_SPIKES)
         .Options(CheckboxOptions().Tooltip(
             "Speeds up the wind-up to a spiked Goron roll to near instant. Majora's Mask only."));
+    // 2Ship upstream PR 1818: "Goron Rolling Spikes Require Shield Button Press", shortened to the length of its
+    // sibling row Goron Rolling Ignores Magic.
+    AddHostedMmWidget(menu, path, kHostedMmBlockLabel, "Goron Spikes Require Shield", WIDGET_CVAR_CHECKBOX)
+        .CVar(RSBS_CVAR_MM_MASKS_GORON_ROLLING_SPIKES_REQUIRE_SHIELD)
+        .Options(CheckboxOptions().Tooltip("Goron rolling will only use spikes if the Shield button is pressed, "
+                                           "similar to Zora Link's swimming magic shield. Majora's Mask only."));
     // #1426: OoTMM's lenientSpikes, on by default for a rando file (its reader's IS_RANDO default), as OoTMM ships it.
     AddHostedMmWidget(menu, path, kHostedMmBlockLabel, "Lenient Goron Spikes", WIDGET_CVAR_CHECKBOX)
         .CVar(RSBS_CVAR_MM_MASKS_GORON_ROLLING_LENIENT_SPIKES)
