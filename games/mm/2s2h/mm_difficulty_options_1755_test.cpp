@@ -7,14 +7,16 @@
  *
  * Legs (driving production registrars solely through CVarSetInteger / CVarClear + ShipInit::Init; nothing defined by
  * BossHealthMultiplier.cpp, GoronRollingIgnoresMagic.cpp or GoronRollingLenientSpikes.cpp is named here):
- *   B0. Control (off): key 0 leaves all 5 boss ids at 20; records baseline OnActorUpdate bucket counts and ACTOR_BOSS_04.
+ *   B0. Control (off): key 0 leaves all 5 boss ids at 20; records baseline OnActorUpdate bucket counts and
+ *       ACTOR_BOSS_04.
  *   B1. Arm: key 1 increments OnActorUpdate bucket count by 1 for each of the 5 boss ids; ACTOR_BOSS_04 is unchanged.
  *   B2. Each boss: key 1 scales 20 -> 25 on first dispatch and keeps 25 on second dispatch; ACTOR_BOSS_04 stays 20.
  *   B3. Every value: keys 1, 2, 3, 4 scale 20 -> 25, 30, 35, 40; out-of-range key 7 clamps to 1x (20).
  *   B4. Refill and destroy: damage (25 -> 10) is not multiplied; a rise (16 -> 20, 24 -> 30) is; destroy erases entry.
  *   B5. Cutscene: PLAYER_STATE1_DEAD skips multiplier (20 -> 20); clearing stateFlags1 scales (20 -> 25).
  *   G0. Control (off): cleared shield key preserves vanilla charge (0x4000) and spikes (speed 20, A held, R released).
- *   G1. Arm: key 1 raises VB_GORON_ROLL_INCREASE_SPIKE_LEVEL and VB_GORON_ROLL_DISABLE_SPIKE_MODE by 1, consume unchanged.
+ *   G1. Arm: key 1 raises VB_GORON_ROLL_INCREASE_SPIKE_LEVEL and VB_GORON_ROLL_DISABLE_SPIKE_MODE by 1, consume
+ *       unchanged.
  *   G2. Shield alone: gates charge and spike retention on BTN_R without lifting the magic gate (0 magic still fails).
  *   G3. With Ignores Magic: 0 magic charges and keeps spikes when BTN_R is held, refuses when BTN_R is released.
  *   G4. With Lenient Goron Spikes: in both registration orders, 0x2000 charge and speed 6 spikes require BTN_R.
@@ -67,9 +69,7 @@ constexpr const char* kDopIgnoresMagicKey = "gEnhancements.Masks.GoronRollingIgn
 constexpr const char* kDopFastSpikesKey = "gEnhancements.Masks.GoronRollingFastSpikes";
 constexpr const char* kDopLenientSpikesKey = "gEnhancements.Masks.GoronRollingLenientSpikes";
 
-constexpr s16 kDopBossIds[] = {
-    ACTOR_BOSS_01, ACTOR_BOSS_HAKUGIN, ACTOR_BOSS_03, ACTOR_BOSS_02, ACTOR_BOSS_07,
-};
+constexpr s16 kDopBossIds[] = { ACTOR_BOSS_01, ACTOR_BOSS_HAKUGIN, ACTOR_BOSS_03, ACTOR_BOSS_02, ACTOR_BOSS_07 };
 
 template <typename H> size_t DopSettledCountForId(int32_t forId) {
     S2H::GameHooks::FlushPendingUnregistrations<H>();
@@ -123,18 +123,20 @@ struct DopScopedState {
     std::unique_ptr<uint8_t[]> savedSave;
     PlayState* savedPlay;
     Input* savedInput;
-    DopSavedKey savedKeys[5];
+    DopSavedKey savedBossHealthKey;
+    DopSavedKey savedRequireShieldKey;
+    DopSavedKey savedIgnoresMagicKey;
+    DopSavedKey savedFastSpikesKey;
+    DopSavedKey savedLenientSpikesKey;
     PlayState* play;
     Player* player;
     Input* input;
 
     DopScopedState()
         : savedSave(std::make_unique<uint8_t[]>(sizeof(gSaveContext))), savedPlay(MM_gPlayState),
-          savedInput(sPlayerControlInput),
-          savedKeys{
-              DopSavedKey(kDopBossHealthKey), DopSavedKey(kDopRequireShieldKey), DopSavedKey(kDopIgnoresMagicKey),
-              DopSavedKey(kDopFastSpikesKey), DopSavedKey(kDopLenientSpikesKey),
-          },
+          savedInput(sPlayerControlInput), savedBossHealthKey(kDopBossHealthKey),
+          savedRequireShieldKey(kDopRequireShieldKey), savedIgnoresMagicKey(kDopIgnoresMagicKey),
+          savedFastSpikesKey(kDopFastSpikesKey), savedLenientSpikesKey(kDopLenientSpikesKey),
           play(static_cast<PlayState*>(calloc(1, sizeof(PlayState)))),
           player(static_cast<Player*>(calloc(1, sizeof(Player)))),
           input(static_cast<Input*>(calloc(1, sizeof(Input)))) {
@@ -145,10 +147,13 @@ struct DopScopedState {
         MM_gPlayState = savedPlay;
         sPlayerControlInput = savedInput;
         memcpy(&gSaveContext, savedSave.get(), sizeof(gSaveContext));
-        for (const DopSavedKey& key : savedKeys) {
-            key.Restore();
-        }
+        savedBossHealthKey.Restore();
+        savedRequireShieldKey.Restore();
+        savedIgnoresMagicKey.Restore();
+        savedFastSpikesKey.Restore();
+        savedLenientSpikesKey.Restore();
         S2H::GameHooks::FlushPendingUnregistrations<GameInteractor::OnActorUpdate>();
+        S2H::GameHooks::FlushPendingUnregistrations<GameInteractor::OnActorDestroy>();
         S2H::GameHooks::FlushPendingUnregistrations<GameInteractor::ShouldVanillaBehavior>();
         free(input);
         free(player);
@@ -303,15 +308,15 @@ int DopRunGoronLegs(const DopRollProbe& p) {
 
     // G1: Arm.
     DopDriveKey(kDopRequireShieldKey, 1);
-    DOP_ASSERT(DopSettledCountForId<GameInteractor::ShouldVanillaBehavior>(VB_GORON_ROLL_INCREASE_SPIKE_LEVEL) ==
-                   baseIncrease + 1,
-               21, "G1: VB_GORON_ROLL_INCREASE_SPIKE_LEVEL did not arm");
-    DOP_ASSERT(DopSettledCountForId<GameInteractor::ShouldVanillaBehavior>(VB_GORON_ROLL_DISABLE_SPIKE_MODE) ==
-                   baseDisable + 1,
-               21, "G1: VB_GORON_ROLL_DISABLE_SPIKE_MODE did not arm");
-    DOP_ASSERT(
-        DopSettledCountForId<GameInteractor::ShouldVanillaBehavior>(VB_GORON_ROLL_CONSUME_MAGIC) == baseConsume, 21,
-        "G1: VB_GORON_ROLL_CONSUME_MAGIC changed when only RequireShield armed");
+    const size_t curIncrease =
+        DopSettledCountForId<GameInteractor::ShouldVanillaBehavior>(VB_GORON_ROLL_INCREASE_SPIKE_LEVEL);
+    const size_t curDisable =
+        DopSettledCountForId<GameInteractor::ShouldVanillaBehavior>(VB_GORON_ROLL_DISABLE_SPIKE_MODE);
+    const size_t curConsume =
+        DopSettledCountForId<GameInteractor::ShouldVanillaBehavior>(VB_GORON_ROLL_CONSUME_MAGIC);
+    DOP_ASSERT(curIncrease == baseIncrease + 1, 21, "G1: VB_GORON_ROLL_INCREASE_SPIKE_LEVEL did not arm");
+    DOP_ASSERT(curDisable == baseDisable + 1, 21, "G1: VB_GORON_ROLL_DISABLE_SPIKE_MODE did not arm");
+    DOP_ASSERT(curConsume == baseConsume, 21, "G1: VB_GORON_ROLL_CONSUME_MAGIC changed when only RequireShield armed");
 
     // G2: Shield alone (48 magic, then 0 magic).
     DopSetMagic(MAGIC_STATE_IDLE, 48);
@@ -344,12 +349,9 @@ int DopRunGoronLegs(const DopRollProbe& p) {
         } else {
             DopDriveKey(kDopLenientSpikesKey, 1);
         }
-        DOP_ASSERT(!DopIncreaseSpikeLevel(p, 0x2000, false), 24,
-                   "G4: lenient charged at 0x2000 with R released");
-        DOP_ASSERT(DopIncreaseSpikeLevel(p, 0x2000, true), 24,
-                   "G4: lenient failed to charge at 0x2000 with R held");
-        DOP_ASSERT(DopDisableSpikeMode(p, 6.0f, true, false), 24,
-                   "G4: lenient kept spikes at speed 6 with R released");
+        DOP_ASSERT(!DopIncreaseSpikeLevel(p, 0x2000, false), 24, "G4: lenient charged at 0x2000 with R released");
+        DOP_ASSERT(DopIncreaseSpikeLevel(p, 0x2000, true), 24, "G4: lenient failed to charge at 0x2000 with R held");
+        DOP_ASSERT(DopDisableSpikeMode(p, 6.0f, true, false), 24, "G4: lenient kept spikes at speed 6 with R released");
         DOP_ASSERT(!DopDisableSpikeMode(p, 6.0f, true, true), 24,
                    "G4: lenient dropped spikes at speed 6 with A and R held");
     }
