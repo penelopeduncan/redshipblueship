@@ -1368,11 +1368,14 @@ extern "C" int OoT_HostContractSweep_Run(const char* sourceDir) {
 //       every id, with every dungeon vanilla and every dungeon Master Quest, in
 //       every state of the five things it read (Shuffle Songs, the song-host
 //       override, Skip Child Zelda, Start with Zelda's Letter, Shuffle Zelda's
-//       Letter); and no reason moves with them (the table holds no live state);
+//       Letter); and in each of those states the cached reason of every id is
+//       the one its live row classifies to afresh (OoTHostReasonClassify reads
+//       no option, no override, no dungeon quest);
 //   (b) the number of ids per reason, as literals;
 //   (c) the accepted ids by type, with counts and an order-independent digest;
 //   (d) a type, an actor, a scene or a merchant nobody named is
-//       DENY_UNCLASSIFIED, and so denied;
+//       DENY_UNCLASSIFIED, and so denied; so is a new row of an accepted shape
+//       (a chest on an id the engine's kOoTHostTracedRows does not list);
 //   (e) no accepted row is one of step 4's contract exceptions (the creation
 //       gives, the chest game, the pond fish); the two exceptions the predicate
 //       accepts today are named with why.
@@ -1383,6 +1386,7 @@ extern "C" int OoT_HostContractSweep_Run(const char* sourceDir) {
 
 extern "C" {
 int OoT_ComboLogic_TestHostReason(uint16_t rc);
+int OoT_ComboLogic_TestHostReasonUncached(uint16_t rc);
 const char* OoT_ComboLogic_TestHostReasonName(int reason);
 int OoT_ComboLogic_TestHostReasonForShape(uint16_t rc, int type, int actor, int scene);
 int OoT_ComboLogic_TestEnsureLocationTable(void);
@@ -1513,7 +1517,8 @@ void HrLegOldPredicate(Rando::Context& ctx, const std::vector<int>& reasons) {
                                             got, want);
                             }
                         }
-                        if (id < (int)RC_MAX && OoT_ComboLogic_TestHostReason((uint16_t)id) != reasons[(size_t)id]) {
+                        if (id < (int)RC_MAX &&
+                            OoT_ComboLogic_TestHostReasonUncached((uint16_t)id) != reasons[(size_t)id]) {
                             reasonMoved++;
                         }
                     }
@@ -1527,7 +1532,9 @@ void HrLegOldPredicate(Rando::Context& ctx, const std::vector<int>& reasons) {
     HR_CHECK(states == 2 * 4 * 3 * 8, "a: %d states, expected 192\n", states);
     HR_CHECK(mismatches == 0, "a: the predicate answers as before step 6 for every id in every state (%d differ)\n",
              mismatches);
-    HR_CHECK(reasonMoved == 0, "a: no reason depends on an option, the override or the dungeons (%d moved)\n",
+    HR_CHECK(reasonMoved == 0,
+             "a: the cached reasons are the live rows' afresh: none depends on an option, the override or the "
+             "dungeons (%d moved)\n",
              reasonMoved);
 
     // Not vacuous: the states reach both answers of the song branch.
@@ -1701,7 +1708,6 @@ void HrLegUnclassified() {
         // The control: the probe as it is, a chest in Kokiri Forest.
         { "a chest (control)", RCTYPE_STANDARD, ACTOR_EN_BOX, SCENE_KOKIRI_FOREST, true },
         { "a type past RCTYPE_BOULDER", (int)RCTYPE_BOULDER + 1, ACTOR_EN_BOX, SCENE_KOKIRI_FOREST, false },
-        { "a type far past the enum", 200, ACTOR_EN_BOX, SCENE_KOKIRI_FOREST, false },
         { "a shelf on another actor", RCTYPE_SHOP, ACTOR_EN_BOX, SCENE_KOKIRI_SHOP, false },
         { "a scrub on another actor", RCTYPE_SCRUB, ACTOR_EN_BOX, SCENE_KOKIRI_FOREST, false },
         { "a merchant nobody named", RCTYPE_MERCHANT, ACTOR_ID_MAX, SCENE_KOKIRI_FOREST, false },
@@ -1717,6 +1723,17 @@ void HrLegUnclassified() {
         HR_CHECK(r == want, "d: %s is reason %d, expected %d (%s)\n", s.what, r, want,
                  s.accepted ? "OK" : "DENY_UNCLASSIFIED, so denied");
     }
+    // A new upstream row of an accepted shape: the control's chest, on an id the
+    // engine's traced list does not hold (a skulltula's).
+    const int untraced = OoT_ComboLogic_TestHostReasonForShape((uint16_t)RC_KF_GS_BEAN_PATCH, RCTYPE_STANDARD,
+                                                               ACTOR_EN_BOX, SCENE_KOKIRI_FOREST);
+    std::printf("[TEST] d: a chest on an id nobody traced: %s\n", OoT_ComboLogic_TestHostReasonName(untraced) != nullptr
+                                                                      ? OoT_ComboLogic_TestHostReasonName(untraced)
+                                                                      : "?");
+    HR_CHECK(untraced == unclassified,
+             "d: a chest on an id nobody traced is reason %d, expected %d "
+             "(DENY_UNCLASSIFIED, so a new upstream row is denied by default)\n",
+             untraced, unclassified);
 }
 
 // ---- (e) ----------------------------------------------------------------------

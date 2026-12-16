@@ -3661,8 +3661,12 @@ void Rando::Foreign::RunPairedSingleBagFill(std::vector<RandoCheckId>& checkPool
             itemIdx.data(), hostIdx.data(), (int)rest.size(), &unhosted);
         if (renewPlanned < 0) {
             // Refused (critical_renewables.c logs why): never a plan cut short.
+            // A list larger than the host cap, not a world dead end: another seed
+            // cannot change it, so this is not a ladder rung.
             Combo_Logic_ResetPlacements();
-            throw std::runtime_error("single-bag fill: the critical-renewables plan was refused");
+            throw Rando::Foreign::PairedFillRefused(
+                "single-bag fill refused: the critical-renewables plan does not fit its capacity (not a world dead "
+                "end; no re-seed can fix it)");
         }
         if (unhosted != 0u) {
             // Every renewing host is taken (by the bag) and a first copy is still
