@@ -121,6 +121,8 @@ class Anchor : public Network {
 
   public:
     uint32_t ownClientId;
+    // RSBS: whether a PLAYER_SFX id's bank is one of gSoundBanks; the sound engine indexes by it unchecked.
+    static bool IsSfxInSoundBanks(u16 sfxId);
 
     /**
      * Anchor's compatibility interlock. This MUST stay RedShipBlueShip-distinct —

@@ -99,6 +99,13 @@ void Anchor::HandlePacket_PlayerUpdate(nlohmann::json payload) {
                          clientId, linkAge, (int)currentBoots, (int)currentShield, (int)currentTunic, (int)modelGroup);
             return;
         }
+        // RSBS: the room window names the scene through SohUtils::GetSceneName, whose table ends at SCENE_ID_MAX.
+        const s16 sceneNum = payload.value("sceneNum", (s16)SCENE_ID_MAX);
+        if (sceneNum < 0 || sceneNum > SCENE_ID_MAX) {
+            SPDLOG_ERROR("[Anchor] PLAYER_UPDATE: client {} sent sceneNum {} outside the scene table", clientId,
+                         sceneNum);
+            return;
+        }
 
         if (client.linkAge != payload.value("linkAge", (s32)LINK_AGE_ADULT)) {
             shouldRefreshActors = true;

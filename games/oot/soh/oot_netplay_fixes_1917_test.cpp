@@ -12,7 +12,9 @@
  * reporting, and Crowd Control version responses. NF8-NF13: Anchor packets from another player's game carrying a
  * number one past what it indexes, -1, and the last valid value, sent through Anchor::OnIncomingJson and
  * ProcessIncomingPacketQueue (SET_FLAG, UNSET_FLAG, TELEPORT_TO, UPDATE_DUNGEON_ITEMS, SET_CHECK_STATUS, GIVE_ITEM,
- * PLAYER_SFX, and UPDATE_TEAM_STATE's scene flags and queue), most with a compare of the whole save.
+ * PLAYER_SFX, and UPDATE_TEAM_STATE's scene flags and queue), most with a compare of the whole save. NF14: UNSET_FLAG
+ * of a randomizer flag on a save that is not a randomizer save. NF15: a client state's sceneNum outside the scene
+ * names. NF16: TELEPORT_TO's room past the destination's rooms, through OoT_Room_GetFrontRoom (z_room.c).
  *
  * WHAT ONLY A PERSON IN-GAME CAN CHECK. A live Crowd Control socket session across both games
  * and crossings, disabling Crowd Control with an active timed effect during a textbox or MM,
@@ -51,6 +53,8 @@ extern PlayState* OoT_gPlayState;
 // code_800F7260.c: the sound request ring's write cursor (oot_runtime_fixes_1749_test.cpp reads it the same way).
 extern u8 sSoundRequestWriteIndex;
 u8 Return_Item(u8 itemID, ModIndex modId, ItemID returnItem);
+// z_room.c: the room a scene loads first.
+s32 OoT_Room_GetFrontRoom(PlayState* play);
 }
 
 namespace {
@@ -407,6 +411,13 @@ int RunAnchorUpstreamBoundsLegs() {
         NF1917_ASSERT(queued[0] == 0, "NF12: PLAYER_SFX with an id in bank 7 (one past the banks) queued a sound");
         NF1917_ASSERT(queued[1] == 0, "NF12: PLAYER_SFX with id 0xFFFF queued a sound");
         NF1917_ASSERT(queued[2] == 1, "NF12: PLAYER_SFX with an id in the last sound bank queued no sound");
+        // The two legs above pass on unfixed code when the byte after gSoundBankMuted happens to be non-zero, so the
+        // bound the handler applies is also checked on its own.
+        NF1917_ASSERT(!Anchor::IsSfxInSoundBanks(static_cast<u16>(banks << 12)),
+                      "NF12: a sound id in bank 7 (one past the banks) counts as in a sound bank");
+        NF1917_ASSERT(!Anchor::IsSfxInSoundBanks(0xFFFF), "NF12: sound id 0xFFFF counts as in a sound bank");
+        NF1917_ASSERT(Anchor::IsSfxInSoundBanks(static_cast<u16>(((banks - 1) << 12) | 0x0FFF)),
+                      "NF12: a sound id in the last sound bank does not count as in a sound bank");
     }
 
     // NF13: a team queue's packets without a string "type" are dropped where they are queued, so the next
@@ -429,39 +440,92 @@ int RunAnchorUpstreamBoundsLegs() {
                       "NF13: the valid packet after the dropped ones in a team queue was not applied");
     }
 
+    // NF15: a sceneNum outside the scene names (0..SCENE_ID_MAX, SohUtils::GetSceneName) in a client state, as
+    // UPDATE_CLIENT_STATE and ALL_CLIENT_STATE decode it, becomes SCENE_ID_MAX; SCENE_ID_MAX and the last real scene
+    // are kept.
+    {
+        constexpr uint32_t kStateClientId = 0x4E33;
+        Nf1917SetupFakeSaveLoaded();
+        anchor->clients[kStateClientId].clientId = kStateClientId;
+        const int sceneNums[4] = { SCENE_ID_MAX + 1, -1, SCENE_ID_MAX, SCENE_ID_MAX - 1 };
+        const int wantScenes[4] = { SCENE_ID_MAX, SCENE_ID_MAX, SCENE_ID_MAX, SCENE_ID_MAX - 1 };
+        int gotScenes[4] = {};
+        int decodedScenes[4] = {};
+        for (int i = 0; i < 4; i++) {
+            const nlohmann::json state = { { "isSaveLoaded", true }, { "sceneNum", sceneNums[i] } };
+            anchor->clients[kStateClientId].sceneNum = 0x12;
+            Nf1917Deliver(*anchor, nlohmann::json{ { "type", Anchor::UPDATE_CLIENT_STATE },
+                                                   { "clientId", kStateClientId },
+                                                   { "state", state } });
+            gotScenes[i] = anchor->clients[kStateClientId].sceneNum;
+            decodedScenes[i] = state.get<AnchorClient>().sceneNum;
+        }
+        anchor->clients.erase(kStateClientId);
+        for (int i = 0; i < 4; i++) {
+            char msg[160];
+            snprintf(msg, sizeof(msg), "NF15: UPDATE_CLIENT_STATE with sceneNum %d stored %d (want %d)", sceneNums[i],
+                     gotScenes[i], wantScenes[i]);
+            NF1917_ASSERT(gotScenes[i] == wantScenes[i], msg);
+            snprintf(msg, sizeof(msg), "NF15: a client state with sceneNum %d decoded as %d (want %d)", sceneNums[i],
+                     decodedScenes[i], wantScenes[i]);
+            NF1917_ASSERT(decodedScenes[i] == wantScenes[i], msg);
+        }
+    }
+
+    // NF16: TELEPORT_TO's room number past the destination's rooms falls back to the entrance's room where the
+    // scene picks its first room (OoT_Room_GetFrontRoom), instead of reaching func_8009728C, which loads nothing.
+    {
+        Nf1917SetupFakeSaveLoaded();
+        EntranceEntry entrances[1] = { { 0, 2 } };
+        sPlayState.setupEntranceList = entrances;
+        sPlayState.curSpawn = 0;
+        sPlayState.numRooms = 5;
+        Nf1917Deliver(*anchor, Nf1917TeleportPacket(0, 5));
+        const s32 pastEndRoom = OoT_Room_GetFrontRoom(&sPlayState);
+        Nf1917Deliver(*anchor, Nf1917TeleportPacket(0, 4));
+        const s32 lastRoom = OoT_Room_GetFrontRoom(&sPlayState);
+        gSaveContext.respawnFlag = 0;
+        const s32 noRespawnRoom = OoT_Room_GetFrontRoom(&sPlayState);
+        sPlayState.setupEntranceList = nullptr;
+        NF1917_ASSERT(pastEndRoom == 2, "NF16: TELEPORT_TO with a room one past the scene's rooms loads that room");
+        NF1917_ASSERT(lastRoom == 4, "NF16: TELEPORT_TO with the scene's last room does not load it");
+        NF1917_ASSERT(noRespawnRoom == 2, "NF16: with no respawn the scene does not load the entrance's room");
+    }
+
     return 0;
 }
 
 struct Nf1917GlobalFlagRow {
     int flagType;
     u16* words;
-    int rows;
+    int flags; // how many flag numbers a peer may name
     const char* name;
 };
 
 int RunAnchorGlobalFlagLegs(Anchor& anchor) {
     // NF9(a): SET_FLAG with the SCENE_ID_MAX sentinel refuses a flag number past its save array, or below 0.
+    // randomizerInf's array holds RSBS_OOT_RAND_INF_CAP flags, but only those below RAND_INF_MAX are read.
     const Nf1917GlobalFlagRow globalRows[] = {
-        { FLAG_EVENT_CHECK_INF, gSaveContext.eventChkInf, ARRAY_COUNT(gSaveContext.eventChkInf), "eventChkInf" },
-        { FLAG_ITEM_GET_INF, gSaveContext.itemGetInf, ARRAY_COUNT(gSaveContext.itemGetInf), "itemGetInf" },
-        { FLAG_INF_TABLE, gSaveContext.infTable, ARRAY_COUNT(gSaveContext.infTable), "infTable" },
-        { FLAG_EVENT_INF, gSaveContext.eventInf, ARRAY_COUNT(gSaveContext.eventInf), "eventInf" },
-        { FLAG_RANDOMIZER_INF, gSaveContext.ship.randomizerInf, ARRAY_COUNT(gSaveContext.ship.randomizerInf),
-          "randomizerInf" },
+        { FLAG_EVENT_CHECK_INF, gSaveContext.eventChkInf, ARRAY_COUNT(gSaveContext.eventChkInf) * 16, "eventChkInf" },
+        { FLAG_ITEM_GET_INF, gSaveContext.itemGetInf, ARRAY_COUNT(gSaveContext.itemGetInf) * 16, "itemGetInf" },
+        { FLAG_INF_TABLE, gSaveContext.infTable, ARRAY_COUNT(gSaveContext.infTable) * 16, "infTable" },
+        { FLAG_EVENT_INF, gSaveContext.eventInf, ARRAY_COUNT(gSaveContext.eventInf) * 16, "eventInf" },
+        { FLAG_RANDOMIZER_INF, gSaveContext.ship.randomizerInf, RAND_INF_MAX, "randomizerInf" },
     };
     for (const Nf1917GlobalFlagRow& row : globalRows) {
         char msg[160];
         Nf1917SetupFakeSaveLoaded();
         Nf1917SnapshotSave();
-        Nf1917Deliver(anchor, Nf1917FlagPacket(Anchor::SET_FLAG, SCENE_ID_MAX, row.flagType, row.rows * 16));
-        snprintf(msg, sizeof(msg), "NF9(a): SET_FLAG %s flag one past the array changed the save", row.name);
+        Nf1917Deliver(anchor, Nf1917FlagPacket(Anchor::SET_FLAG, SCENE_ID_MAX, row.flagType, row.flags));
+        snprintf(msg, sizeof(msg), "NF9(a): SET_FLAG %s flag one past the last changed the save", row.name);
         NF1917_ASSERT(Nf1917SaveUnchanged(), msg);
         Nf1917Deliver(anchor, Nf1917FlagPacket(Anchor::SET_FLAG, SCENE_ID_MAX, row.flagType, -1));
         snprintf(msg, sizeof(msg), "NF9(a): SET_FLAG %s flag -1 changed the save", row.name);
         NF1917_ASSERT(Nf1917SaveUnchanged(), msg);
-        Nf1917Deliver(anchor, Nf1917FlagPacket(Anchor::SET_FLAG, SCENE_ID_MAX, row.flagType, row.rows * 16 - 1));
+        const int last = row.flags - 1;
+        Nf1917Deliver(anchor, Nf1917FlagPacket(Anchor::SET_FLAG, SCENE_ID_MAX, row.flagType, last));
         snprintf(msg, sizeof(msg), "NF9(a): SET_FLAG %s last flag was not applied", row.name);
-        NF1917_ASSERT((row.words[row.rows - 1] & 0x8000) != 0, msg);
+        NF1917_ASSERT((row.words[last >> 4] & (1 << (last & 0xF))) != 0, msg);
     }
 
     // NF9(b): a Gold Skulltula flag's index (bits 8-12) selects gsFlags[index >> 2].
@@ -487,6 +551,22 @@ int RunAnchorGlobalFlagLegs(Anchor& anchor) {
     Nf1917Deliver(anchor, Nf1917FlagPacket(Anchor::UNSET_FLAG, SCENE_ID_MAX, FLAG_EVENT_CHECK_INF, eventRows * 16 - 1));
     NF1917_ASSERT((gSaveContext.eventChkInf[eventRows - 1] & 0x8000) == 0,
                   "NF9(c): UNSET_FLAG eventChkInf last flag was not applied");
+
+    // NF14: UNSET_FLAG of a randomizer flag on a save that is not a randomizer save is refused before
+    // GameInteractor::RawAction::UnsetFlag, which asserts there, and before the adult trade item swap after it.
+    Nf1917SetupFakeSaveLoaded();
+    INV_CONTENT(ITEM_TRADE_ADULT) = static_cast<u8>(ITEM_POCKET_EGG);
+    Nf1917SnapshotSave();
+    Nf1917Deliver(anchor, Nf1917FlagPacket(Anchor::UNSET_FLAG, SCENE_ID_MAX, FLAG_RANDOMIZER_INF,
+                                           RAND_INF_ADULT_TRADES_HAS_POCKET_EGG));
+    NF1917_ASSERT(Nf1917SaveUnchanged(), "NF14: UNSET_FLAG of a randomizer flag on a vanilla save changed the save");
+    const int eggFlag = RAND_INF_ADULT_TRADES_HAS_POCKET_EGG;
+    gSaveContext.ship.quest.id = QUEST_RANDOMIZER;
+    gSaveContext.ship.randomizerInf[eggFlag >> 4] |= static_cast<u16>(1 << (eggFlag & 0xF));
+    Nf1917Deliver(anchor, Nf1917FlagPacket(Anchor::UNSET_FLAG, SCENE_ID_MAX, FLAG_RANDOMIZER_INF,
+                                           RAND_INF_ADULT_TRADES_HAS_POCKET_EGG));
+    NF1917_ASSERT((gSaveContext.ship.randomizerInf[eggFlag >> 4] & (1 << (eggFlag & 0xF))) == 0,
+                  "NF14: UNSET_FLAG of a randomizer flag on a randomizer save was not applied");
     return 0;
 }
 

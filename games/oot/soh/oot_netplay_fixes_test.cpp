@@ -9,7 +9,9 @@
  *       applies defaults, while a complete payload populates client fields.
  *   (a2) A PLAYER_UPDATE whose linkAge, boots, shield, tunic or model group
  *       lies outside the player tables (one past the end, or -1) is dropped
- *       whole; the last valid value of each is applied (#1917).
+ *       whole; the last valid value of each is applied (#1917). So is one
+ *       whose sceneNum lies outside 0..SCENE_ID_MAX, the scene names the
+ *       Anchor room window reads; SCENE_ID_MAX itself is applied.
  *   (b) DummyPlayer_Update: a client.unk_862 (draw id + 1) past this tree's
  *       draw table row count (GID_MAXIMUM, GID_MAXIMUM + 1) clamps to
  *       GID_STONE_OF_AGONY instead of indexing past OoT_sDrawItemTable; the
@@ -315,6 +317,25 @@ extern "C" int OoT_NetplayFixes_RunHeadless(void) {
             return 1;
         }
     }
+    // A sceneNum outside the scene names (SohUtils::GetSceneName, 0..SCENE_ID_MAX) drops the update too
+    // (entranceIndex stays put); SCENE_ID_MAX, the "no scene" value, is applied.
+    for (int badScene : { (int)SCENE_ID_MAX + 1, -1 }) {
+        client.sceneNum = 0x55;
+        client.entranceIndex = 0x11;
+        AnchorNetplayFixesTestAccess::HandlePlayerUpdate(
+            *anchor, nlohmann::json{ { "clientId", kClientId }, { "sceneNum", badScene }, { "entranceIndex", 0x22 } });
+        if (client.sceneNum != 0x55 || client.entranceIndex != 0x11) {
+            printf("[TEST] FAIL (oot-netplay-fixes): PLAYER_UPDATE with sceneNum %d outside the scene table was "
+                   "applied\n",
+                   badScene);
+            return 1;
+        }
+    }
+    AnchorNetplayFixesTestAccess::HandlePlayerUpdate(
+        *anchor,
+        nlohmann::json{ { "clientId", kClientId }, { "sceneNum", (int)SCENE_ID_MAX }, { "entranceIndex", 0x22 } });
+    NETPLAY_ASSERT(client.sceneNum == (s16)SCENE_ID_MAX && client.entranceIndex == 0x22,
+                   "PLAYER_UPDATE with sceneNum SCENE_ID_MAX was dropped");
     client.sceneNum = 0x55;
 
     // ---- (b) DummyPlayer_Update unk_862 clamp ----

@@ -54,6 +54,11 @@ void Anchor::HandlePacket_UnsetFlag(nlohmann::json payload) {
             SPDLOG_ERROR("[Anchor] UNSET_FLAG: flag {} of type {} out of range", flag, flagType);
             return;
         }
+        // RSBS: GameInteractor::RawAction::UnsetFlag asserts on a randomizer flag outside a randomizer save.
+        if (flagType == FLAG_RANDOMIZER_INF && !IS_RANDO) {
+            SPDLOG_ERROR("[Anchor] UNSET_FLAG: randomizer flag {} on a save that is not a randomizer save", flag);
+            return;
+        }
         auto effect = new GameInteractionEffect::UnsetFlag();
         effect->parameters[0] = flagType;
         effect->parameters[1] = flag;

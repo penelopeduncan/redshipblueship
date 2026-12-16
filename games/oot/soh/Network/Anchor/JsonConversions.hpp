@@ -62,6 +62,11 @@ inline void from_json(const json& j, AnchorClient& client) {
     client.isSaveLoaded = j.value("isSaveLoaded", false);
     client.isGameComplete = j.value("isGameComplete", false);
     client.sceneNum = j.value("sceneNum", (s16)SCENE_ID_MAX);
+    // RSBS: the room window names the scene through SohUtils::GetSceneName, whose table ends at SCENE_ID_MAX.
+    if (client.sceneNum < 0 || client.sceneNum > SCENE_ID_MAX) {
+        SPDLOG_ERROR("[Anchor] client {} sent sceneNum {} outside the scene table", client.clientId, client.sceneNum);
+        client.sceneNum = SCENE_ID_MAX;
+    }
     client.entranceIndex = j.value("entranceIndex", (s32)0);
     client.self = j.value("self", false);
 }

@@ -47,7 +47,8 @@ bool Anchor::IsGlobalFlagInSave(s16 flagType, s16 flag) {
         case FLAG_EVENT_INF:
             return (flag >> 4) < ARRAY_COUNT(gSaveContext.eventInf);
         case FLAG_RANDOMIZER_INF:
-            return (flag >> 4) < ARRAY_COUNT(gSaveContext.ship.randomizerInf);
+            // The array holds RSBS_OOT_RAND_INF_CAP flags; the accessors ignore every one at or past RAND_INF_MAX.
+            return flag < RAND_INF_MAX;
         case FLAG_GS_TOKEN:
             // SET_GS_FLAGS((flag & 0x1F00) >> 8, ...) writes gsFlags[index >> 2].
             return (((flag & 0x1F00) >> 8) >> 2) < ARRAY_COUNT(gSaveContext.gsFlags);
