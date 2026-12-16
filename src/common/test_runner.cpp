@@ -12577,8 +12577,7 @@ const TestDescriptor gTests[] = {
     // Crowd Control game-thread execution, AddOrTakeAmmo clamp & Giant's Knife
     // Return_Item (#1929, slice of #1917; upstream PR 6650 / 7493 / 7550):
     // display-free, ROM-free, connection-free.
-    { "oot-netplay-fixes-1917",
-      "Crowd Control game-thread queue, ammo floor & Giant's Knife Return_Item (#1929)",
+    { "oot-netplay-fixes-1917", "Crowd Control game-thread queue, ammo floor & Giant's Knife Return_Item (#1929)",
       Test_OoTNetplayFixes1917 },
     // #618 (#516 Phase 3): the ExtensionCache rescan MM's two remaining InitOTR
     // entries depend on. Placed near the END on purpose — it MOUNTS an extra MM
