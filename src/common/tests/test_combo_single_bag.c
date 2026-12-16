@@ -1595,7 +1595,12 @@ TestResult ComboSingleBag_Run(void) {
     {
         const int storedHosts = Combo_Crossings_Count(GAME_OOT);
         const int priorNative = OoT_ComboLogic_TestSetNativeGeneralPass(1);
-        const char* kCsbSoloPinnedSeed = "RSBSH3BSOLOWORLD";
+        // The seed is chosen for a property of its world, not pinned by a digest: the
+        // hint check needs the solo world to draw at least one junk hint. It is seed 2
+        // since the fixes of #1749 (PR #1954) moved every world: the first seed's new
+        // world draws none. When a re-pin moves this world again, pick the next suffix
+        // whose row passes (RSBS_CSB_SOLO_SEED=<seed>, not set by CTest).
+        const char* kCsbSoloPinnedSeed = "RSBSH3BSOLOWORLD2";
         const char* csbSoloSeed = std::getenv("RSBS_CSB_SOLO_SEED");
         if (csbSoloSeed == nullptr || csbSoloSeed[0] == '\0') {
             csbSoloSeed = kCsbSoloPinnedSeed;

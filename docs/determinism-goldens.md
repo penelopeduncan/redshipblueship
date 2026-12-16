@@ -1330,9 +1330,29 @@ released files too. Hint Clarity does not reach a Majora's Mask item hosted on a
 OoT check: its hint names it exactly, in English, at every clarity, as before
 (epic #575, decision 3).
 
-<which golden files were regenerated, and which fields of each moved>
-<which hand pins moved: RandoStaticHintOrder's kStaticHintTextDigest, ComboSingleBag's leg G, GoldenSeedsRoundBudget, CreationHeavyProfileBudget>
-<which seeds, if any, were re-chosen>
+All 14 golden files were regenerated. No identity field moves in any of them
+(`seed`, `settingsHash`, `comboSettingsHash`, `mmFinalSeed`, `bagSeed`), and
+neither do the number of bag rows, the starting items or Majora's Mask's prices.
+`seed-digest-armed-caps` moves in `placementHash` alone. In the other 12 seed
+digests `placementHash`, the first field the missing rolls reach, moves with
+`mmPlacementHash`, `ootFinalPlacementHash`, `coordinatorDigest`, the crossings and
+the hints; the leftover counts move in all of them but `seed-digest-new-options`.
+`paired-attempt-digest` holds no `placementHash` and moves in its placement,
+crossing and hint fields. What is drawn after the item pool moves where a golden
+turns it on: the entrance table in `seed-digest-entrances`, and Ocarina of Time's
+prices in `seed-digest-shopsanity` (114 checks have a price above 0, 113 before).
+The Linux build of PR #1954 produced the same 14 worlds as the Windows build the
+files were regenerated with.
+
+`RandoStaticHintOrder`'s hand pin `kStaticHintTextDigest` moved in the same
+re-pin (`2E5688A6` to `B456D406`, still 17 hints). `GoldenSeedsRoundBudget`,
+which reads its pins from the goldens, and `CreationHeavyProfileBudget` pass as
+they were. Two rows took the next seed whose world has what they test:
+`ComboSingleBag`'s solo world (leg D2b) went from `RSBSH3BSOLOWORLD` to
+`RSBSH3BSOLOWORLD2`, because the first seed's new world draws no junk hint, and
+`ComboWarpTravelRounds` went from `RSBSXW9TRAVEL5` to `RSBSXW9TRAVEL6`, because
+seed 5's new world gives no raw Soaring fact. `ComboSingleBag`'s leg G keeps its
+seed.
 
 The residual: a world made by an earlier build of generator 8 has the same
 identity as the one this build makes from the same seed, and can differ from it.

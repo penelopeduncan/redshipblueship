@@ -3314,7 +3314,11 @@ extern "C" int OoT_HintArea_TestSetArea(uint16_t rc, int ra);
 // paired world freezes the two split rules, folds them into its identity and
 // keeps each game's Bomb Bags in its own pool; each pinned seed is a different
 // world (docs/determinism-goldens.md has the fields); the count stays 17.
-static const uint32_t kStaticHintTextDigest = 0x2E5688A6u;
+// Re-pinned again by the upstream generation fixes of #1749 and #1746 (PR #1954;
+// generator 8, was 0x2E5688A6): an Ice Trap Percent of 0 no longer draws a roll
+// per junk slot, so the same pinned seed is a different world with the same
+// identity (docs/determinism-goldens.md has the fields); the count stays 17.
+static const uint32_t kStaticHintTextDigest = 0xB456D406u;
 static const int kStaticHintCount = 17;
 static const char* const kStaticHintSeed = "RSBSUNIFIED1";
 
