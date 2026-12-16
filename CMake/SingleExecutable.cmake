@@ -2325,7 +2325,9 @@ if(BUILD_TESTING)
     # alt/-only display lists, that custom-equipment paths and the tunic redirect
     # count them only while Alternate Assets are on in the resource manager
     # (toggled, archive removed, Majora's Mask). Display-free and ROM-free.
+    # SKIPs (77) when soh.o2r is not resolvable (netplay-relay's archive-less control run).
     redship_add_test(NAME OoTCustomEquipmentRefactor COMMAND redship --test oot-custom-equipment-refactor)
+    set_tests_properties(OoTCustomEquipmentRefactor PROPERTIES SKIP_RETURN_CODE 77)
 
     # SoH 847e3cd32 (#1747, the z_map_exp.c hunk only): in a randomizer file
     # Lake Hylia's minimap keyed the lowered-water map on the Water Temple blue

@@ -2148,9 +2148,22 @@ static TestResult Test_OoTBowBodyCosmetic(void) {
 // milk held-bottle handler, limb-draw/pause dispatches, and Cosmetics Editor OnAssetAltChange hook.
 // Body in games/oot/soh/oot_custom_equipment_refactor_test.cpp; display-free and ROM-free.
 extern "C" int OoT_CustomEquipmentRefactor_RunHeadless(void);
+// SKIP (not FAIL) when soh.o2r is unresolvable, the same policy as mm-text-mods: with no archive mounted at the
+// bring-up libultraship pauses the resource thread pool, so ResourceGetIsCustomByName on an absent path never returns.
 static TestResult Test_OoTCustomEquipmentRefactor(void) {
     auto ctx = CreateHarnessStyleContext();
-    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    const std::string sohArchive = Ship::Context::LocateFileAcrossAppDirs("soh.o2r");
+    if (!std::filesystem::exists(sohArchive)) {
+        printf("[TEST] SKIP: no soh.o2r resolvable (tried '%s'): the archive-less redship control run keeps this row "
+               "skipped by design (#562)\n",
+               sohArchive.c_str());
+        return TEST_SKIP;
+    }
+    if (OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
         printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
         return TEST_FAIL;
     }
