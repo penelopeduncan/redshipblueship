@@ -3769,6 +3769,18 @@ typedef enum {
     // - `void*` player (Player*)
     // - `PlayState*` play
     VB_PLAYER_OVERRIDE_LIMB_DRAW_PAUSE,
+
+    // [RSBS] placed at the end (SoH cb215ede8, upstream PR 6780, inserts VB_PLAYER_DRAW_BOTTLE after
+    // VB_PLAYER_ARROW_MAGIC_CONSUMPTION and VB_PLAYER_UPDATE_BOTTLE_HELD after VB_PLAYER_OVERRIDE_LIMB_DRAW_PAUSE).
+    // #### `args`
+    // - `void*` player (Player*)
+    // - `PlayState*` play
+    VB_PLAYER_DRAW_BOTTLE,
+
+    // #### `args`
+    // - `*Player`
+    // - `*PlayState`
+    VB_PLAYER_UPDATE_BOTTLE_HELD,
 } GIVanillaBehavior;
 
 #endif
