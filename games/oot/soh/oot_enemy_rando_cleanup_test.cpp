@@ -23,7 +23,10 @@
  *   clear/timed room refactor, Bari-from-Bari refusal, Baby Dodongo room 1 exclusion, MQ Fire ceiling height check,
  *   Stalfos in child Spirit room 1, Fire Temple rooms 3/24, and preserved later rules (Withered Deku Baba, Spirit
  *   room 2 Lizalfos).
+ * - Leg (p2) locks the MQ Jabu-Jabu room 13 and MQ Fire Temple room 24 clear rooms, leg (r) the refactored timed rooms
+ *   (GTG room 1 both modes, non-MQ Jabu-Jabu room 12), leg (s) the narrowed Gohma-room refusals.
  * - Leg (q) drives the real OoT_Actor_UpdateBgCheckInfo -> VB_AFTER_ACTOR_UPDATE_BGCHECKINFO out-of-bounds enemy kill.
+ *   It also checks the 1500-unit kill height of non-MQ Fire Temple room 24 against room 3's 1000.
  */
 
 #ifdef RSBS_SINGLE_EXECUTABLE
@@ -160,6 +163,7 @@ struct ErcStateGuard {
     GameId prevGame;
     ErcSavedCvar enemyRando;
     ErcSavedCvar mqWarpMode;
+    ErcSavedCvar airWalk;
     PlayState* prevPlayState;
     GameInfo* prevGameInfo;
     bool ownsActorDB = false;
@@ -167,7 +171,8 @@ struct ErcStateGuard {
 
     ErcStateGuard()
         : prevGame(Context_GetCurrentGame()), enemyRando(ErcSaveCvar(kErcEnemyRandoKey)),
-          mqWarpMode(ErcSaveCvar(kErcMqWarpModeKey)), prevPlayState(OoT_gPlayState), prevGameInfo(gGameInfo) {
+          mqWarpMode(ErcSaveCvar(kErcMqWarpModeKey)), airWalk(ErcSaveCvar(kErcAirWalkVoidoutsKey)),
+          prevPlayState(OoT_gPlayState), prevGameInfo(gGameInfo) {
         if (ActorDB::Instance == nullptr) {
             ActorDB::Instance = new ActorDB();
             ownsActorDB = true;
@@ -188,6 +193,8 @@ struct ErcStateGuard {
             delete ActorDB::Instance;
             ActorDB::Instance = nullptr;
         }
+        // Also runs when a leg returns early, so every CVar a leg clears or sets is put back.
+        ErcRestoreCvar(airWalk);
         ErcRestoreCvar(mqWarpMode);
         ErcRestoreCvar(enemyRando);
         ErcRunRegistrar(kErcEnemyRandoKey, "EnemyRandomizer.cpp");
@@ -421,7 +428,37 @@ int ErcRunTests() {
                "(m): Freezard must be excluded from MQ Dodongo's Cavern room 6 clear room");
     ERC_ASSERT(OoT_EnemyRandomizer_TestAllowedToSpawn(SCENE_DODONGOS_CAVERN, 7, ACTOR_EN_FZ, 0, 0, 0) == 1,
                "(m): Freezard must be allowed in MQ Dodongo's Cavern room 7");
+    // (p2) MQ clear rooms added by SoH e93ea5b91 / 3a8c68be6: Jabu-Jabu room 13 and Fire Temple room 24.
+    ERC_ASSERT(OoT_EnemyRandomizer_TestAllowedToSpawn(SCENE_JABU_JABU, 13, ACTOR_EN_FZ, 0, 0, 0) == 0,
+               "(p2): Freezard must be excluded from MQ Jabu-Jabu room 13 clear room");
+    ERC_ASSERT(OoT_EnemyRandomizer_TestAllowedToSpawn(SCENE_JABU_JABU, 12, ACTOR_EN_FZ, 0, 0, 0) == 1,
+               "(p2): Freezard must be allowed in MQ Jabu-Jabu room 12");
+    ERC_ASSERT(OoT_EnemyRandomizer_TestAllowedToSpawn(SCENE_FIRE_TEMPLE, 24, ACTOR_EN_FZ, 0, 0, 0) == 0,
+               "(p2): Freezard must be excluded from MQ Fire Temple room 24 clear room");
+    ERC_ASSERT(OoT_EnemyRandomizer_TestAllowedToSpawn(SCENE_FIRE_TEMPLE, 23, ACTOR_EN_FZ, 0, 0, 0) == 1,
+               "(p2): Freezard must be allowed in MQ Fire Temple room 23");
+    // (r) MQ Gerudo Training Ground room 1 is a timed room (refactored IsTimedRoom): no Bari.
+    ERC_ASSERT(OoT_EnemyRandomizer_TestAllowedToSpawn(SCENE_GERUDO_TRAINING_GROUND, 1, ACTOR_EN_VALI, -1, 0, 0) == 0,
+               "(r): Bari must be refused in MQ Gerudo Training Ground timed room 1");
     CVarSetInteger(kErcMqWarpModeKey, WARP_MODE_OVERRIDE_VANILLA_AS_MQ);
+
+    // (r) Non-MQ timed rooms: Gerudo Training Ground room 1 and Jabu-Jabu room 12 refuse a Bari; GTG room 2 does not.
+    ERC_ASSERT(OoT_EnemyRandomizer_TestAllowedToSpawn(SCENE_GERUDO_TRAINING_GROUND, 1, ACTOR_EN_VALI, -1, 0, 0) == 0,
+               "(r): Bari must be refused in non-MQ Gerudo Training Ground timed room 1");
+    ERC_ASSERT(OoT_EnemyRandomizer_TestAllowedToSpawn(SCENE_GERUDO_TRAINING_GROUND, 2, ACTOR_EN_VALI, -1, 0, 0) == 1,
+               "(r): Bari must be allowed in non-MQ Gerudo Training Ground room 2");
+    ERC_ASSERT(OoT_EnemyRandomizer_TestAllowedToSpawn(SCENE_JABU_JABU, 12, ACTOR_EN_VALI, -1, 0, 0) == 0,
+               "(r): Bari must be refused in non-MQ Jabu-Jabu timed room 12");
+
+    // (s) Gohma's room refuses only big Stalchildren, big Peahats and Baris (no clear/timed-room exclusions).
+    ERC_ASSERT(OoT_EnemyRandomizer_TestAllowedToSpawn(SCENE_DEKU_TREE_BOSS, 0, ACTOR_EN_FZ, 0, 0, 0) == 1,
+               "(s): Freezard must be allowed in Gohma's room");
+    ERC_ASSERT(OoT_EnemyRandomizer_TestAllowedToSpawn(SCENE_DEKU_TREE_BOSS, 0, ACTOR_EN_VALI, -1, 0, 0) == 0,
+               "(s): Bari must be refused in Gohma's room");
+    ERC_ASSERT(OoT_EnemyRandomizer_TestAllowedToSpawn(SCENE_DEKU_TREE_BOSS, 0, ACTOR_EN_SKB, 20, 0, 0) == 0,
+               "(s): big Stalchild must be refused in Gohma's room");
+    ERC_ASSERT(OoT_EnemyRandomizer_TestAllowedToSpawn(SCENE_DEKU_TREE_BOSS, 0, ACTOR_EN_PEEHAT, -1, 0, 0) == 0,
+               "(s): big Peahat must be refused in Gohma's room");
 
     // (n) Right Baby Dodongo in Dodongo's Cavern room 1 (posX == 1972.0f) is kept unrandomized.
     ERC_ASSERT(OoT_EnemyRandomizer_TestFoundToRandomize(SCENE_DODONGOS_CAVERN, 1, ACTOR_EN_DODOJR, 0, 1972.0f) == 0,
@@ -447,9 +484,9 @@ int ErcRunTests() {
     ERC_ASSERT(OoT_EnemyRandomizer_TestAllowedToSpawn(SCENE_FIRE_TEMPLE, 4, ACTOR_EN_FZ, 0, 0, 0) == 1,
                "(p): Freezard must be allowed in non-MQ Fire Temple room 4");
 
-    // (q) Out-of-bounds enemy kill through OoT_Actor_UpdateBgCheckInfo -> VB_AFTER_ACTOR_UPDATE_BGCHECKINFO.
+    // (q) Out-of-bounds enemy kill through OoT_Actor_UpdateBgCheckInfo -> VB_AFTER_ACTOR_UPDATE_BGCHECKINFO. The kill
+    // does not depend on EnemyRandomizerAirWalkVoidouts, so the option is cleared here (ErcStateGuard restores it).
     {
-        const ErcSavedCvar airWalkSaved = ErcSaveCvar(kErcAirWalkVoidoutsKey);
         CVarClear(kErcAirWalkVoidoutsKey);
 
         CVarSetInteger(kErcEnemyRandoKey, ENEMY_RANDOMIZER_RANDOM);
@@ -483,6 +520,28 @@ int ErcRunTests() {
         enemy.draw = ErcNoopActorFunc;
         OoT_Actor_UpdateBgCheckInfo(&play, &enemy, 0.0f, 0.0f, 0.0f, 0);
         ERC_ASSERT(enemy.update != nullptr, "(q): enemy within 1000 units below player must not be killed");
+
+        // Non-MQ Fire Temple room 24 kills only past 1500 units; room 3 (also a clear room) at 1000.
+        play.sceneNum = SCENE_FIRE_TEMPLE;
+        play.roomCtx.curRoom.num = 24;
+        enemy.world.pos.y = -1200.0f;
+        enemy.update = ErcNoopActorFunc;
+        enemy.draw = ErcNoopActorFunc;
+        OoT_Actor_UpdateBgCheckInfo(&play, &enemy, 0.0f, 0.0f, 0.0f, 0);
+        ERC_ASSERT(enemy.update != nullptr, "(q): Fire Temple room 24 enemy 1200 below player must not be killed");
+        enemy.world.pos.y = -1600.0f;
+        enemy.update = ErcNoopActorFunc;
+        enemy.draw = ErcNoopActorFunc;
+        OoT_Actor_UpdateBgCheckInfo(&play, &enemy, 0.0f, 0.0f, 0.0f, 0);
+        ERC_ASSERT(enemy.update == nullptr, "(q): Fire Temple room 24 enemy 1600 below player must be killed");
+        play.roomCtx.curRoom.num = 3;
+        enemy.world.pos.y = -1200.0f;
+        enemy.update = ErcNoopActorFunc;
+        enemy.draw = ErcNoopActorFunc;
+        OoT_Actor_UpdateBgCheckInfo(&play, &enemy, 0.0f, 0.0f, 0.0f, 0);
+        ERC_ASSERT(enemy.update == nullptr, "(q): Fire Temple room 3 enemy 1200 below player must be killed");
+        play.sceneNum = SCENE_SPIRIT_TEMPLE;
+        play.roomCtx.curRoom.num = 1;
 
         // Do not kill non-enemy categories.
         enemy.world.pos.y = -2000.0f;
@@ -519,7 +578,6 @@ int ErcRunTests() {
 
         play.roomCtx.curRoom.num = 0;
         play.actorCtx.actorLists[ACTORCAT_PLAYER].head = nullptr;
-        ErcRestoreCvar(airWalkSaved);
     }
 
     return 0;
