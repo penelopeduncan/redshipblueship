@@ -1361,10 +1361,11 @@ extern "C" int OoT_HostContractSweep_Run(const char* sourceDir) {
 // ============================================================================
 //
 // The predicate became "accepted unless a reason denies it" (ComboLogicEngineOoT.cpp,
-// OoTHostReason). This row proves no verdict moved and pins the table:
+// OoTHostReason). This row proves no verdict moved but step 7's, and pins the table:
 //   (a) the predicate BEFORE step 6, restated here from its code at 1d2d6e9c1
 //       (HrOldAnswer: no engine function, no reason, the song rule from the
-//       context's options and the override), answers as the real predicate for
+//       context's options and the override), plus step 7's world pickups from a
+//       list of this row's own (HrWorldShape), answers as the real predicate for
 //       every id, with every dungeon vanilla and every dungeon Master Quest, in
 //       every state of the five things it read (Shuffle Songs, the song-host
 //       override, Skip Child Zelda, Start with Zelda's Letter, Shuffle Zelda's
@@ -1375,7 +1376,9 @@ extern "C" int OoT_HostContractSweep_Run(const char* sourceDir) {
 //   (c) the accepted ids by type, with counts and an order-independent digest;
 //   (d) a type, an actor, a scene or a merchant nobody named is
 //       DENY_UNCLASSIFIED, and so denied; so is a new row of an accepted shape
-//       (a chest on an id the engine's kOoTHostTracedRows does not list);
+//       (a chest on an id the engine's kOoTHostTracedRows does not list); a
+//       world pickup is OK on any id (#1600 step 7: the traced list holds no
+//       world row, and (c)'s counts and digest catch a new one);
 //   (e) no accepted row is one of step 4's contract exceptions (the creation
 //       gives, the chest game, the pond fish); the two exceptions the predicate
 //       accepts today are named with why.
@@ -1390,6 +1393,7 @@ int OoT_ComboLogic_TestHostReasonUncached(uint16_t rc);
 const char* OoT_ComboLogic_TestHostReasonName(int reason);
 int OoT_ComboLogic_TestHostReasonForShape(uint16_t rc, int type, int actor, int scene);
 int OoT_ComboLogic_TestEnsureLocationTable(void);
+int OoT_ComboLogic_HostIsWorldPickup(uint16_t rc);
 }
 
 namespace {
@@ -1414,6 +1418,57 @@ const RandomizerCheck kHrSongChecks[] = {
     RC_SONG_FROM_WINDMILL,        RC_SHEIK_IN_KAKARIKO, RC_SHEIK_IN_CRATER,
     RC_SHEIK_IN_ICE_CAVERN,       RC_SHEIK_AT_COLOSSUS, RC_SHEIK_AT_TEMPLE,
 };
+
+// #1600 step 7's world pickups, restated from the plan, not read from the engine:
+// twenty-three types, the fish outside the fishing pond, and a key, map, compass,
+// heart piece or boss heart lying in the world (ACTOR_EN_ITEM00 or
+// ACTOR_ITEM_B_HEART), but not Dampé's paid tour (a paid minigame until step 8).
+const RandomizerCheckType kHrWorldTypes[] = {
+    RCTYPE_SKULL_TOKEN,    RCTYPE_COW,
+    RCTYPE_GF_KEY,         RCTYPE_POT,
+    RCTYPE_CRATE,          RCTYPE_NLCRATE,
+    RCTYPE_SMALL_CRATE,    RCTYPE_TREE,
+    RCTYPE_NLTREE,         RCTYPE_BUSH,
+    RCTYPE_BEEHIVE,        RCTYPE_FREESTANDING,
+    RCTYPE_FOUNTAIN_FAIRY, RCTYPE_STONE_FAIRY,
+    RCTYPE_BEAN_FAIRY,     RCTYPE_SONG_FAIRY,
+    RCTYPE_GRASS,          RCTYPE_BUTTERFLY_FAIRY,
+    RCTYPE_WONDER_ITEM,    RCTYPE_ICICLE,
+    RCTYPE_RED_ICE,        RCTYPE_ROCK,
+    RCTYPE_BOULDER,
+};
+const RandomizerCheckType kHrCollectibleTypes[] = {
+    RCTYPE_STANDARD,
+    RCTYPE_MAP,
+    RCTYPE_COMPASS,
+    RCTYPE_SMALL_KEY,
+    RCTYPE_BOSS_KEY,
+    RCTYPE_GANON_BOSS_KEY,
+    RCTYPE_BOSS_HEART_OR_OTHER_REWARD,
+};
+
+bool HrWorldShape(RandomizerCheck rc, const Rando::Location& loc) {
+    if (rc == RC_GRAVEYARD_DAMPE_GRAVEDIGGING_TOUR || rc == RC_LH_HYRULE_LOACH || rc == RC_LINKS_POCKET ||
+        rc == RC_HC_ZELDAS_LETTER || rc == RC_HC_MALON_EGG || rc == RC_TOT_MASTER_SWORD || rc == RC_GANON ||
+        rc == RC_TRIFORCE_COMPLETED) {
+        return false;
+    }
+    const RandomizerCheckType type = loc.GetRCType();
+    for (RandomizerCheckType world : kHrWorldTypes) {
+        if (type == world) {
+            return true;
+        }
+    }
+    if (type == RCTYPE_FISH) {
+        return loc.GetScene() != SCENE_FISHING_POND;
+    }
+    for (RandomizerCheckType collectible : kHrCollectibleTypes) {
+        if (type == collectible) {
+            return loc.GetActorID() == ACTOR_EN_ITEM00 || loc.GetActorID() == ACTOR_ITEM_B_HEART;
+        }
+    }
+    return false;
+}
 
 /**
  * OoT_ComboLogic_HostAcceptsForeign as it was at 1d2d6e9c1, restated. The song
@@ -1448,6 +1503,10 @@ int HrOldAnswer(Rando::Context& ctx, int id) {
     }
     if (checkType == RCTYPE_MERCHANT && (rc == RC_ZR_MAGIC_BEAN_SALESMAN || rc == RC_GC_MEDIGORON ||
                                          rc == RC_KAK_GRANNYS_SHOP || rc == RC_WASTELAND_BOMBCHU_SALESMAN)) {
+        return 1;
+    }
+    // #1600 step 7 (Flip W), from this row's own list.
+    if (HrWorldShape(rc, *loc)) {
         return 1;
     }
     if (loc->GetActorID() != ACTOR_EN_BOX) {
@@ -1511,7 +1570,8 @@ void HrLegOldPredicate(Rando::Context& ctx, const std::vector<int>& reasons) {
                             if (mismatches <= 20) {
                                 const Rando::Location* loc = RealLocation(id);
                                 std::printf("[TEST]   a: %s dungeons, songs %d, override %d, skip %d, letter %d, "
-                                            "shuffled letter %d: %d (%s) answers %d, the old predicate %d\n",
+                                            "shuffled letter %d: %d (%s) answers %d, the predicate before step 6, "
+                                            "plus step 7's world list, %d\n",
                                             mq ? "MQ" : "vanilla", songs, forced, bits & 1, (bits >> 1) & 1,
                                             (bits >> 2) & 1, id, loc != nullptr ? loc->GetName().c_str() : "no row",
                                             got, want);
@@ -1527,10 +1587,13 @@ void HrLegOldPredicate(Rando::Context& ctx, const std::vector<int>& reasons) {
         }
     }
     Combo_SongHostsForceForTest(-1);
-    std::printf("[TEST] a: %d states x %d ids: %d answers differ from the old predicate, %d reasons moved\n", states,
-                kHrIdEnd, mismatches, reasonMoved);
+    std::printf("[TEST] a: %d states x %d ids: %d answers differ from the predicate before step 6, plus step 7's "
+                "world list; %d reasons moved\n",
+                states, kHrIdEnd, mismatches, reasonMoved);
     HR_CHECK(states == 2 * 4 * 3 * 8, "a: %d states, expected 192\n", states);
-    HR_CHECK(mismatches == 0, "a: the predicate answers as before step 6 for every id in every state (%d differ)\n",
+    HR_CHECK(mismatches == 0,
+             "a: the predicate answers as before step 6, plus step 7's world list, for every id in every state (%d "
+             "differ)\n",
              mismatches);
     HR_CHECK(reasonMoved == 0,
              "a: the cached reasons are the live rows' afresh: none depends on an option, the override or the "
@@ -1550,8 +1613,8 @@ void HrLegOldPredicate(Rando::Context& ctx, const std::vector<int>& reasons) {
     std::printf("[TEST] a: accepted: %d under Shuffle Songs Off, %d under Song Locations, %d with Child Zelda "
                 "skipped, %d with the letter started and unshuffled\n",
                 off, songLocations, skipped, letterStarted);
-    HR_CHECK(off == 409 && songLocations == 421 && skipped == 420 && letterStarted == 420,
-             "a: accepted %d / %d / %d / %d, expected 409 / 421 / 420 / 420\n", off, songLocations, skipped,
+    HR_CHECK(off == 3025 && songLocations == 3037 && skipped == 3036 && letterStarted == 3036,
+             "a: accepted %d / %d / %d / %d, expected 3025 / 3037 / 3036 / 3036\n", off, songLocations, skipped,
              letterStarted);
 }
 
@@ -1564,15 +1627,15 @@ struct HrReasonCount {
 
 // Every id of the table, 0 to RC_MAX - 1 (3379 ids: 3371 rows and 8 that are none).
 const HrReasonCount kHrReasonCounts[] = {
-    { "OK", 409 },                    // chests 295, shelves 64, scrubs 46, merchants 4
+    { "OK", 3025 },                   // chests 295, shelves 64, scrubs 46, merchants 4, world pickups 2616
     { "SONG", 12 },                   // the twelve song checks
     { "DENY_UNKNOWN_ROW", 8 },        // RC_UNKNOWN_CHECK, the five jail rows, RC_PIERRE, RC_DELIVER_RUTOS_LETTER
-    { "DENY_WORLD_PICKUP", 2617 },    // step 7
+    { "DENY_WORLD_PICKUP", 0 },       // lifted by step 7 (Dampé's tour moved to NAMED)
     { "DENY_SILVER_RUPEE", 154 },     // stays denied
     { "DENY_CHEST_GAME", 11 },        // stays denied
     { "DENY_POND_FISH", 34 },         // 33 pond fish and the Hyrule Loach
     { "DENY_CREATION_GIVE", 4 },      // Link's Pocket, the letter, the egg, the Master Sword
-    { "DENY_NAMED_BEFORE_GIVE", 60 }, // step 8
+    { "DENY_NAMED_BEFORE_GIVE", 61 }, // step 8; Dampé's paid tour since step 7
     { "DENY_REWARD", 9 },             // step 9
     { "DENY_NO_FLAG", 61 },           // 40 gossip stones, 19 static hints, Ganon, the triforce goal
     { "DENY_UNCLASSIFIED", 0 },       // nothing today
@@ -1612,23 +1675,49 @@ void HrLegCounts(const std::vector<int>& reasons) {
 
 // ---- (c) ----------------------------------------------------------------------
 
-// The accepted rows (reason OK) by type: 409.
+// The accepted rows (reason OK) by type: 3025 (409 before step 7). Counted from
+// location_list.cpp and its includes by a script.
 const TypeCount kHrAcceptedByType[] = {
-    { RCTYPE_STANDARD, 172 },                 // chests, and the chest game's reward
-    { RCTYPE_MAP, 20 },                       // chests
-    { RCTYPE_COMPASS, 20 },                   // chests
-    { RCTYPE_SMALL_KEY, 68 },                 // chests
-    { RCTYPE_BOSS_KEY, 10 },                  // chests
-    { RCTYPE_GANON_BOSS_KEY, 1 },             // a chest
-    { RCTYPE_BOSS_HEART_OR_OTHER_REWARD, 4 }, // chests
-    { RCTYPE_SHOP, 64 },                      // plain shelves (ACTOR_EN_GIRLA)
-    { RCTYPE_SCRUB, 46 },                     // Business Scrubs (ACTOR_EN_DNS)
-    { RCTYPE_MERCHANT, 4 },                   // the four traced merchants
+    { RCTYPE_STANDARD, 192 },                  // chests, the chest game's reward, 20 heart pieces lying about
+    { RCTYPE_MAP, 20 },                        // chests
+    { RCTYPE_COMPASS, 20 },                    // chests
+    { RCTYPE_SMALL_KEY, 77 },                  // chests, and 9 collectible keys
+    { RCTYPE_BOSS_KEY, 10 },                   // chests
+    { RCTYPE_GANON_BOSS_KEY, 1 },              // a chest
+    { RCTYPE_BOSS_HEART_OR_OTHER_REWARD, 12 }, // chests, and the 8 boss hearts
+    { RCTYPE_SHOP, 64 },                       // plain shelves (ACTOR_EN_GIRLA)
+    { RCTYPE_SCRUB, 46 },                      // Business Scrubs (ACTOR_EN_DNS)
+    { RCTYPE_MERCHANT, 4 },                    // the four traced merchants
+    // #1600 step 7's world pickups.
+    { RCTYPE_BEAN_FAIRY, 30 },
+    { RCTYPE_BEEHIVE, 32 },
+    { RCTYPE_BOULDER, 164 },
+    { RCTYPE_BUSH, 64 },
+    { RCTYPE_BUTTERFLY_FAIRY, 20 },
+    { RCTYPE_COW, 10 },
+    { RCTYPE_CRATE, 213 },
+    { RCTYPE_FISH, 14 }, // the overworld fish: 9 grotto fish and 5 in Zora's Domain
+    { RCTYPE_FOUNTAIN_FAIRY, 72 },
+    { RCTYPE_FREESTANDING, 201 },
+    { RCTYPE_GF_KEY, 4 },
+    { RCTYPE_GRASS, 344 },
+    { RCTYPE_ICICLE, 149 },
+    { RCTYPE_NLCRATE, 5 },
+    { RCTYPE_NLTREE, 2 },
+    { RCTYPE_POT, 540 },
+    { RCTYPE_RED_ICE, 42 },
+    { RCTYPE_ROCK, 121 },
+    { RCTYPE_SKULL_TOKEN, 144 },
+    { RCTYPE_SMALL_CRATE, 35 },
+    { RCTYPE_SONG_FAIRY, 29 },
+    { RCTYPE_STONE_FAIRY, 82 },
+    { RCTYPE_TREE, 61 },
+    { RCTYPE_WONDER_ITEM, 201 },
 };
-constexpr int kHrAccepted = 409;
+constexpr int kHrAccepted = 3025;
 // Over the accepted ids: the sum and the xor of HrMix(id), mod 2^32.
-constexpr uint32_t kHrDigestSum = 0x90C5BDA8u;
-constexpr uint32_t kHrDigestXor = 0x52EBE5A4u;
+constexpr uint32_t kHrDigestSum = 0x1BEE33C8u;
+constexpr uint32_t kHrDigestXor = 0x7A1DB86Au;
 
 uint32_t HrMix(uint32_t x) {
     x ^= x >> 16;
@@ -1644,6 +1733,8 @@ void HrLegAccepted(const std::vector<int>& reasons) {
     int other = 0;
     int accepted = 0;
     int notChest = 0;
+    int world = 0;
+    int worldExported = 0;
     uint32_t sum = 0u;
     uint32_t xr = 0u;
     for (int id = 0; id < (int)RC_MAX; id++) {
@@ -1667,8 +1758,11 @@ void HrLegAccepted(const std::vector<int>& reasons) {
         }
         other += listed ? 0 : 1;
         const RandomizerCheckType type = loc->GetRCType();
+        const bool worldRow = HrWorldShape((RandomizerCheck)id, *loc);
+        world += worldRow ? 1 : 0;
+        worldExported += OoT_ComboLogic_HostIsWorldPickup((uint16_t)id) == (worldRow ? 1 : 0) ? 0 : 1;
         if (type != RCTYPE_SHOP && type != RCTYPE_SCRUB && type != RCTYPE_MERCHANT &&
-            loc->GetActorID() != ACTOR_EN_BOX) {
+            loc->GetActorID() != ACTOR_EN_BOX && !worldRow) {
             notChest++;
         }
     }
@@ -1680,7 +1774,13 @@ void HrLegAccepted(const std::vector<int>& reasons) {
                  (int)kHrAcceptedByType[t].type, byType[t], kHrAcceptedByType[t].count);
     }
     HR_CHECK(other == 0, "c: %d accepted rows of another type, or no row at all\n", other);
-    HR_CHECK(notChest == 0, "c: %d accepted rows are neither a chest, a shelf, a scrub nor a merchant\n", notChest);
+    HR_CHECK(notChest == 0,
+             "c: %d accepted rows are neither a chest, a shelf, a scrub, a merchant nor a world pickup\n", notChest);
+    // The golden digests count world-pickup crossings through the engine's export:
+    // it names exactly the accepted rows of this row's world list (2616).
+    std::printf("[TEST] c: %d accepted world pickups; the engine's export disagrees on %d\n", world, worldExported);
+    HR_CHECK(world == 2616 && worldExported == 0, "c: %d accepted world pickups (expected 2616), %d disagree\n", world,
+             worldExported);
     HR_CHECK(sum == kHrDigestSum && xr == kHrDigestXor,
              "c: the accepted ids' digest is 0x%08X / 0x%08X, expected 0x%08X / 0x%08X\n", (unsigned)sum, (unsigned)xr,
              (unsigned)kHrDigestSum, (unsigned)kHrDigestXor);
@@ -1734,6 +1834,14 @@ void HrLegUnclassified() {
              "d: a chest on an id nobody traced is reason %d, expected %d "
              "(DENY_UNCLASSIFIED, so a new upstream row is denied by default)\n",
              untraced, unclassified);
+    // #1600 step 7: a world pickup on the same untraced id is OK, because the
+    // traced list holds no world row (a new world row is caught by (c)).
+    const int pot = OoT_ComboLogic_TestHostReasonForShape((uint16_t)RC_KF_GS_BEAN_PATCH, RCTYPE_POT, ACTOR_OBJ_TSUBO,
+                                                          SCENE_KOKIRI_FOREST);
+    std::printf("[TEST] d: a pot on an id nobody traced: %s\n",
+                OoT_ComboLogic_TestHostReasonName(pot) != nullptr ? OoT_ComboLogic_TestHostReasonName(pot) : "?");
+    HR_CHECK(pot == ok, "d: a pot on an id nobody traced is reason %d, expected %d (OK: a world pickup, step 7)\n", pot,
+             ok);
 }
 
 // ---- (e) ----------------------------------------------------------------------
@@ -1803,7 +1911,7 @@ void HrLegExceptions(Rando::Context& ctx) {
 /** @return 0 when every leg holds, 1 otherwise. */
 extern "C" int OoT_HostReasons_Run(void) {
     std::printf("[TEST] oot-host-reasons: the Ocarina of Time host predicate is \"accepted unless a reason denies "
-                "it\" and answers as before (#1600 step 6)\n");
+                "it\" and answers as before, plus step 7's world pickups (#1600 steps 6 and 7)\n");
     sHrFailures = 0;
     if (OTRGlobals::Instance == nullptr || OTRGlobals::Instance->gRandoContext == nullptr) {
         std::printf("[TEST] FAIL (oot-host-reasons): needs OTRGlobals' randomizer context\n");
