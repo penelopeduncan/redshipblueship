@@ -37,6 +37,32 @@
  *      (d) 0x1C14 with bank check shuffled and unobtained: load false, source marked read.
  *      (e) 0x1C14 with bank check obtained: load true, bit stays clear.
  *      (f) Bank option set to 0 and BankSignHint() re-run: 0x1C14 leaves load true.
+ *   6. (Moon Gossip Stones, 2Ship 966bff624, upstream PR 1903) Descriptor: a LIVE
+ *      checkbox under Hints, default 0, labelled "Moon Gossip Stone Hints".
+ *   7. The stone table: exactly the 20 stones of the Moon's trials carry a mask,
+ *      each the one z_en_gs.c's unk_195 names at its (scene, x, z) (kHo1754MoonStones,
+ *      read off the scene actor lists), and no other row does.
+ *   8. Listed: a Moon stone is listed with Moon Gossip Stones on (and gossip hints
+ *      off), not with both off; a stone outside the Moon never by this option.
+ *   9. Resolve, all 20 Moon stones: each mask on its own MM check (20 areas) is
+ *      named by its own stone (ITEM, that check, that mask, that area, text naming
+ *      the mask and "%y<area>%w"); with the option off and gossip hints on the stone
+ *      gives its free hint (ResolveStone) instead. The Mask of Truth hosted in
+ *      Ocarina of Time (a crossing row) names the OoT check, never "nowhere"; as a
+ *      shared family (Shared Mask of Truth frozen) hosted in Kakariko Village it
+ *      names Kakariko, started it names Link's Pocket; held by no check it reads
+ *      the plain "nowhere in this world" line with no check and no area.
+ *  10. The hooks over the calloc'd PlayState, a stand-in Player talking to a
+ *      stand-in EnGs (the Mask of Truth's stone, SCENE_LAST_LINK (0, -1120)), with
+ *      msgCtx.textboxSegment and the B-button do-action flag supplied so
+ *      MM_Message_ContinueTextbox writes only into the test's buffers:
+ *      (a) option on: VB_GS_CONSIDER_MASK_OF_TRUTH_EQUIPPED is forced true for it
+ *          and left alone for an ENGS_3 stone;
+ *      (b) VB_GS_CONTINUE_TEXTBOX returns false and continues with text 0x20D4,
+ *          whose hook loads "They say ..." and marks the stone's source read;
+ *      (c) gossip hints on as well: 0x20D1 keeps its table text (load stays true)
+ *          and the stone still continues with 0x20D4;
+ *      (d) option off: both VB keep the vanilla verdicts and 0x20D4 is not hooked.
  *
  * ENTRY. The tables legs 3 and 4 read must be empty: the pinned foreign
  * placements (Combo_CountForeignPlacements; the bank text reaches them through
@@ -47,10 +73,11 @@
  * Combo_ForeignPairingActive.
  *
  * CLEANUP. Restores the whole combo context (leg 3b freezes a record and authors
- * shared-pair host rows; restored right after it and again at the end),
+ * shared-pair host rows; restored right after it and again at the end; leg 9
+ * the same, and the crossing store to its entry state: empty, frozen or not),
  * SaveContext, MM_gPlayState, the bank threshold key, both option
- * CVars, and both read bits, then re-runs InitEnTimeTagBehavior() and BankSignHint()
- * under the restored save.
+ * CVars, and both read bits, then re-runs InitEnTimeTagBehavior(), BankSignHint() and
+ * InitEnGsBehavior() under the restored save.
  */
 
 #include "global.h"
@@ -91,6 +118,7 @@ extern "C" int MM_HintOptions1754_RunHeadless(void) {
 extern "C" {
 #include "variables.h"
 #include "message_data_static.h"
+#include "overlays/actors/ovl_En_Gs/z_en_gs.h"
 int MM_HintSources_TestLegacyFixedText(uint16_t source, char* out, int cap);
 int MM_HintSources_TestTextboxText(uint16_t source, char* out, int cap);
 }
@@ -178,6 +206,18 @@ int Ho1754RunDescriptorLeg() {
     HO1754_ASSERT(bank->defaultValue == 0, 20, "RO_HINTS_BANK_SIGN default is not 0");
     HO1754_ASSERT(bank->label != nullptr && std::strcmp(bank->label, "Bank Reward Hint") == 0, 21,
                   "RO_HINTS_BANK_SIGN label is not 'Bank Reward Hint'");
+
+    // Leg 6: Moon Gossip Stones.
+    const ComboMMOptionDesc* moon = Combo_MMOptionById((uint16_t)RO_HINTS_MOON_GOSSIP_STONES);
+    HO1754_ASSERT(moon != nullptr, 90, "RO_HINTS_MOON_GOSSIP_STONES has no UI descriptor");
+    HO1754_ASSERT(moon->group == COMBO_MM_GROUP_HINTS, 91, "RO_HINTS_MOON_GOSSIP_STONES is not under Hints");
+    HO1754_ASSERT(moon->widget == COMBO_MM_WIDGET_CHECKBOX, 92, "RO_HINTS_MOON_GOSSIP_STONES is not a checkbox");
+    HO1754_ASSERT(moon->liveness == COMBO_MM_LIVENESS_LIVE, 93, "RO_HINTS_MOON_GOSSIP_STONES is not LIVE");
+    HO1754_ASSERT(moon->defaultValue == 0, 94, "RO_HINTS_MOON_GOSSIP_STONES default is not 0");
+    HO1754_ASSERT(moon->label != nullptr && std::strcmp(moon->label, "Moon Gossip Stone Hints") == 0, 95,
+                  "RO_HINTS_MOON_GOSSIP_STONES label is not 'Moon Gossip Stone Hints'");
+    HO1754_ASSERT(Rando::StaticData::Options[RO_HINTS_MOON_GOSSIP_STONES].defaultValue == 0, 96,
+                  "RO_HINTS_MOON_GOSSIP_STONES' StaticData default is not 0 (off)");
     return 0;
 }
 
@@ -479,10 +519,360 @@ int Ho1754RunHookLegs(PlayState* play) {
     return 0;
 }
 
+// ---- Legs 7-10: Moon Gossip Stones ------------------------------------------
+
+// The 20 stones of the Moon's trials and the mask each describes: z_en_gs.c's
+// unk_195 for the ENGS_0 stone placed at (scene, x, z), read off the scene actor
+// lists (actor 0xEF), and the mask ITEM_MASK_TRUTH + unk_195 - 1 names.
+struct Ho1754MoonStone {
+    int16_t sceneId;
+    int16_t x;
+    int16_t z;
+    RandoItemId mask;
+};
+
+const Ho1754MoonStone kHo1754MoonStones[20] = {
+    { SCENE_LAST_LINK, 0, -1120, RI_MASK_TRUTH },            // unk_195 1
+    { SCENE_LAST_LINK, 0, -2280, RI_MASK_KAFEIS_MASK },      // 2
+    { SCENE_LAST_LINK, -210, -3180, RI_MASK_ALL_NIGHT },     // 3
+    { SCENE_LAST_LINK, 210, -3180, RI_MASK_BUNNY },          // 4
+    { SCENE_LAST_LINK, 0, -3720, RI_MASK_KEATON },           // 5
+    { SCENE_LAST_DEKU, 761, -1144, RI_MASK_GARO },           // 6
+    { SCENE_LAST_DEKU, 780, 0, RI_MASK_ROMANI },             // 7
+    { SCENE_LAST_DEKU, 1710, -1140, RI_MASK_CIRCUS_LEADER }, // 8
+    { SCENE_LAST_DEKU, 1800, 120, RI_MASK_POSTMAN },         // 9
+    { SCENE_LAST_DEKU, 3048, 284, RI_MASK_COUPLE },          // 10
+    { SCENE_LAST_GORON, -6780, -1560, RI_MASK_GREAT_FAIRY }, // 11
+    { SCENE_LAST_GORON, -3195, -2490, RI_MASK_GIBDO },       // 12
+    { SCENE_LAST_GORON, -2985, -2490, RI_MASK_DON_GERO },    // 13
+    { SCENE_LAST_GORON, -4995, -2280, RI_MASK_KAMARO },      // 14
+    { SCENE_LAST_GORON, -4785, -2280, RI_MASK_CAPTAIN },     // 15
+    { SCENE_LAST_ZORA, 9377, -3555, RI_MASK_STONE },         // 16
+    { SCENE_LAST_ZORA, 9377, -2901, RI_MASK_BREMEN },        // 17
+    { SCENE_LAST_ZORA, 9377, -1788, RI_MASK_BLAST },         // 18
+    { SCENE_LAST_ZORA, 9377, -1221, RI_MASK_SCENTS },        // 19
+    { SCENE_LAST_ZORA, 9377, -666, RI_MASK_GIANT },          // 20
+};
+
+/** The kMmGossipStones row placed at (scene, x, z), or -1. */
+int Ho1754StoneRow(int16_t sceneId, int16_t x, int16_t z) {
+    for (int i = 0; i < Rando::HintSources::StoneCount(); i++) {
+        int16_t rowScene = 0;
+        int16_t rowX = 0;
+        int16_t rowZ = 0;
+        if (Rando::HintSources::StoneAt(i, &rowScene, &rowX, &rowZ) && rowScene == sceneId && rowX == x && rowZ == z) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+uint16_t Ho1754StoneSource(int row) {
+    return (uint16_t)(RSBS_MM_HINT_SRC_STONE_FIRST + row);
+}
+
+/** Twenty MM checks with an area each, every area different, in check order. */
+bool Ho1754PickMaskChecks(RandoCheckId out[20]) {
+    int found = 0;
+    for (auto& [id, check] : Rando::StaticData::Checks) {
+        if (found == 20) {
+            break;
+        }
+        if (id == RC_UNKNOWN) {
+            continue;
+        }
+        const ComboArea area = Combo_Area_OfCheck((uint8_t)GAME_MM, (uint16_t)id);
+        if (area.area == COMBO_AREA_NONE || area.area == COMBO_AREA_POCKET) {
+            continue;
+        }
+        bool seen = false;
+        for (int i = 0; i < found; i++) {
+            const ComboArea other = Combo_Area_OfCheck((uint8_t)GAME_MM, (uint16_t)out[i]);
+            seen = seen || other.area == area.area;
+        }
+        if (!seen) {
+            out[found++] = id;
+        }
+    }
+    return found == 20;
+}
+
+/** Freeze a combo record whose first rules word is @p rules1 (the second off). */
+void Ho1754FreezeRules1(uint32_t rules1) {
+    gComboCtx.sourceIsRando = true;
+    gComboCtx.sharedRandoSeed = 0x17540001u;
+    gComboCtx.sharedRandoSettingsHash = 0x17540002u;
+    gComboCtx.mmProfileDigest = 0x17540003u;
+    ComboSettingsRecord rec;
+    Combo_ComboSettingsDefaults(&rec);
+    ComboItemRulesRecord rules;
+    std::memset(&rules, 0, sizeof(rules));
+    rules.crossItemFlags = rules1;
+    (void)Combo_FreezeComboSettingsEx2(&rec, &rules, 0u);
+}
+
+/** Legs 7-9. The caller saved gComboCtx and the crossing store and restores them. */
+int Ho1754RunMoonStoneLegs() {
+    // Leg 7: the table.
+    int rows[20];
+    for (int i = 0; i < 20; i++) {
+        const Ho1754MoonStone& stone = kHo1754MoonStones[i];
+        rows[i] = Ho1754StoneRow(stone.sceneId, stone.x, stone.z);
+        HO1754_ASSERT(rows[i] >= 0, 100, "a stone of the Moon's trials is not a row of kMmGossipStones");
+        // Catches a row given another stone's mask number (the mask the Resolve leg checks by item).
+        HO1754_ASSERT(Rando::HintSources::StoneMoonMask(rows[i]) == (uint8_t)(i + 1), 101,
+                      "a Moon stone's mask number is not the unk_195 its placement carries");
+    }
+    int moonRows = 0;
+    for (int i = 0; i < Rando::HintSources::StoneCount(); i++) {
+        moonRows += Rando::HintSources::StoneMoonMask(i) != 0 ? 1 : 0;
+    }
+    HO1754_ASSERT(moonRows == 20, 102, "kMmGossipStones does not carry a mask on exactly 20 rows");
+    HO1754_ASSERT(Rando::HintSources::StoneMoonMask(-1) == 0 &&
+                      Rando::HintSources::StoneMoonMask(Rando::HintSources::StoneCount()) == 0,
+                  103, "StoneMoonMask answers out of range");
+    const int notMoon = Ho1754StoneRow(SCENE_ROMANYMAE, -4467, 1198); // Milk Road's stone
+    HO1754_ASSERT(notMoon >= 0 && Rando::HintSources::StoneMoonMask(notMoon) == 0, 104,
+                  "the Milk Road stone carries a Moon mask");
+
+    // Leg 8: Listed.
+    auto save = std::make_unique<SaveContext>();
+    Ho1754InitAuthoredSave(save.get());
+    u32* const options = save->save.shipSaveInfo.rando.randoSaveOptions;
+    HO1754_ASSERT(!Rando::HintSources::Listed(save.get(), Ho1754StoneSource(rows[0])), 105,
+                  "a Moon stone is listed with gossip hints and Moon Gossip Stones off");
+    options[RO_HINTS_MOON_GOSSIP_STONES] = 1;
+    for (int i = 0; i < 20; i++) {
+        HO1754_ASSERT(Rando::HintSources::Listed(save.get(), Ho1754StoneSource(rows[i])), 106,
+                      "a Moon stone is not listed with Moon Gossip Stones on");
+    }
+    HO1754_ASSERT(!Rando::HintSources::Listed(save.get(), Ho1754StoneSource(notMoon)), 107,
+                  "a stone outside the Moon is listed by Moon Gossip Stones alone");
+
+    // Leg 9: every Moon stone names its own mask's place.
+    RandoCheckId checks[20];
+    HO1754_ASSERT(Ho1754PickMaskChecks(checks), 108, "fewer than 20 MM checks with 20 different areas");
+    RandoSaveCheck* const table = save->save.shipSaveInfo.rando.randoSaveChecks;
+    for (int i = 0; i < 20; i++) {
+        table[checks[i]].randoItemId = kHo1754MoonStones[i].mask;
+        table[checks[i]].shuffled = true;
+    }
+    for (int i = 0; i < 20; i++) {
+        const RandoItemId mask = kHo1754MoonStones[i].mask;
+        ComboHintResolution res{};
+        HO1754_ASSERT(Rando::HintSources::Resolve(save.get(), Ho1754StoneSource(rows[i]), &res), 110,
+                      "a Moon stone did not resolve with Moon Gossip Stones on");
+        const ComboArea area = Combo_Area_OfCheck((uint8_t)GAME_MM, (uint16_t)checks[i]);
+        if (i == 0) {
+            printf("[TEST] mm-hint-options-1754: (9) the Mask of Truth's stone reads \"%s\"\n", res.text);
+        }
+        // Catches a stone that names another mask, the wrong check, or no area.
+        HO1754_ASSERT(res.type == (uint8_t)COMBO_HINT_TYPE_ITEM && res.targetCount == 1 &&
+                          res.targets[0].checkGame == (uint8_t)GAME_MM && res.targets[0].check == (uint16_t)checks[i] &&
+                          res.targets[0].itemGame == (uint8_t)GAME_MM && res.targets[0].item == (uint16_t)mask &&
+                          res.targets[0].area.game == area.game && res.targets[0].area.area == area.area &&
+                          res.areaCount == 1 && res.areas[0].area == area.area,
+                      111, "a Moon stone's resolution does not name its own mask on its own check and area");
+        const std::string wantPlace = std::string("%y") + Combo_Area_Name(area) + "%w...";
+        const std::string wantItem = std::string("They say %g") + Rando::StaticData::GetItemName(mask) + "%w";
+        HO1754_ASSERT(std::strstr(res.text, wantPlace.c_str()) != nullptr &&
+                          std::strncmp(res.text, wantItem.c_str(), wantItem.size()) == 0,
+                      112, "a Moon stone's text does not name its own mask and that mask's area");
+    }
+
+    // Off, with gossip hints on: the stone gives its free hint, as before the option.
+    options[RO_HINTS_MOON_GOSSIP_STONES] = 0;
+    options[RO_HINTS_GOSSIP_STONES] = 1;
+    {
+        ComboHintResolution viaResolve{};
+        ComboHintResolution freeStone{};
+        const bool a = Rando::HintSources::Resolve(save.get(), Ho1754StoneSource(rows[0]), &viaResolve);
+        const bool b =
+            Rando::HintSources::ResolveStone(table, save->save.shipSaveInfo.rando.finalSeed, rows[0], &freeStone);
+        HO1754_ASSERT(a == b && std::strcmp(viaResolve.text, freeStone.text) == 0, 113,
+                      "with Moon Gossip Stones off a Moon stone does not give its free hint");
+    }
+    options[RO_HINTS_GOSSIP_STONES] = 0;
+    options[RO_HINTS_MOON_GOSSIP_STONES] = 1;
+
+    // The Mask of Truth hosted in Ocarina of Time (a crossing row): no MM check holds it.
+    table[checks[0]].randoItemId = RI_UNKNOWN;
+    Combo_Crossings_Clear();
+    ComboCrossing crossing;
+    std::memset(&crossing, 0, sizeof(crossing));
+    crossing.hostCheck = kHo1754OoTHost;
+    crossing.itemClass = (uint16_t)RSBS_ITEMCLASS_PROGRESSION;
+    crossing.item.originGame = (uint8_t)GAME_MM;
+    crossing.item.id = (uint16_t)RI_MASK_TRUTH;
+    const int replaced = Combo_Crossings_Replace(&crossing, 1, nullptr, 0);
+    HO1754_ASSERT(replaced == 1, 114, "(9) could not author the OoT-hosted Mask of Truth crossing");
+    {
+        ComboHintResolution res{};
+        HO1754_ASSERT(Rando::HintSources::Resolve(save.get(), Ho1754StoneSource(rows[0]), &res), 115,
+                      "(9) the Mask of Truth's stone did not resolve with the mask in Ocarina of Time");
+        printf("[TEST] mm-hint-options-1754: (9) Mask of Truth hosted in OoT reads \"%s\"\n", res.text);
+        // Catches the crossing host not being taken (no check, or an MM check).
+        HO1754_ASSERT(res.targetCount == 1 && res.targets[0].checkGame == (uint8_t)GAME_OOT &&
+                          res.targets[0].check == kHo1754OoTHost && res.targets[0].item == (uint16_t)RI_MASK_TRUTH,
+                      116, "(9) the Mask of Truth's stone does not name its OoT host");
+        HO1754_ASSERT(std::strstr(res.text, "nowhere") == nullptr, 117,
+                      "(9) the Mask of Truth hosted in Ocarina of Time is said to be nowhere");
+        if (res.targets[0].area.area != COMBO_AREA_NONE) {
+            const std::string wantPlace = std::string("%y") + Combo_Area_Name(res.targets[0].area) + "%w";
+            HO1754_ASSERT(std::strstr(res.text, wantPlace.c_str()) != nullptr, 118,
+                          "(9) the Mask of Truth's stone does not name its OoT host's area");
+        }
+    }
+    Combo_Crossings_Clear();
+
+    // As a shared family (Shared Mask of Truth frozen): hosted in Kakariko Village, then started.
+    Ho1754FreezeRules1(RSBS_XITEM_SHARED_TRUTH);
+    HO1754_ASSERT(Combo_SharedFamilyArmedBitOf(GAME_MM, (uint16_t)RI_MASK_TRUTH) == RSBS_XITEM_SHARED_TRUTH, 119,
+                  "(9) precondition: the frozen Shared Mask of Truth rule does not arm RI_MASK_TRUTH");
+    Ho1754AuthorSharedHostRow(kHo1754OoTHost, (uint16_t)RI_MASK_TRUTH, (uint8_t)GAME_MM,
+                              (uint8_t)COMBO_AREA_OOT_KAKARIKO_VILLAGE);
+    {
+        ComboHintResolution res{};
+        HO1754_ASSERT(Rando::HintSources::Resolve(save.get(), Ho1754StoneSource(rows[0]), &res), 120,
+                      "(9) the Mask of Truth's stone did not resolve with the shared copy in Kakariko Village");
+        printf("[TEST] mm-hint-options-1754: (9) shared Mask of Truth in Kakariko reads \"%s\"\n", res.text);
+        const ComboArea kakariko = { (uint8_t)GAME_OOT, (uint8_t)COMBO_AREA_OOT_KAKARIKO_VILLAGE };
+        const std::string wantPlace = std::string("%y") + Combo_Area_Name(kakariko) + "%w";
+        HO1754_ASSERT(res.targetCount == 1 && res.targets[0].checkGame == (uint8_t)GAME_OOT &&
+                          res.targets[0].check == kHo1754OoTHost && res.targets[0].area.area == kakariko.area &&
+                          std::strstr(res.text, wantPlace.c_str()) != nullptr,
+                      121, "(9) the shared Mask of Truth's stone does not name Kakariko Village");
+    }
+    Ho1754AuthorSharedHostRow(0u, (uint16_t)RI_MASK_TRUTH, (uint8_t)GAME_MM, (uint8_t)COMBO_AREA_POCKET);
+    {
+        ComboHintResolution res{};
+        HO1754_ASSERT(Rando::HintSources::Resolve(save.get(), Ho1754StoneSource(rows[0]), &res), 122,
+                      "(9) the Mask of Truth's stone did not resolve for a started shared family");
+        printf("[TEST] mm-hint-options-1754: (9) started shared Mask of Truth reads \"%s\"\n", res.text);
+        HO1754_ASSERT(res.targetCount == 1 && res.targets[0].checkGame == (uint8_t)GAME_NONE &&
+                          res.targets[0].check == 0u && res.targets[0].area.area == (uint8_t)COMBO_AREA_POCKET &&
+                          std::strstr(res.text, "inside %yLink's Pocket%w") != nullptr,
+                      123, "(9) a started shared Mask of Truth is not in Link's Pocket");
+    }
+    std::memset(&gComboCtx.comboSharedHosts, 0, sizeof(gComboCtx.comboSharedHosts));
+
+    // Held by no check, in neither game: the plain line, never a place.
+    {
+        ComboHintResolution res{};
+        HO1754_ASSERT(Rando::HintSources::Resolve(save.get(), Ho1754StoneSource(rows[0]), &res), 124,
+                      "(9) the Mask of Truth's stone did not resolve with the mask held nowhere");
+        printf("[TEST] mm-hint-options-1754: (9) unplaced Mask of Truth reads \"%s\"\n", res.text);
+        HO1754_ASSERT(res.targetCount == 1 && res.targets[0].check == 0u && res.areaCount == 0 &&
+                          std::strstr(res.text, "is hidden nowhere in this world") != nullptr &&
+                          std::strstr(res.text, "%y") == nullptr,
+                      125, "(9) a mask no check holds is not given the plain line");
+    }
+    return 0;
+}
+
+// The Moon hook leg's message table: the stone's opening line, its mask line
+// (the Mask of Truth's, and the moon hint's id), the purchase line.
+MessageTableEntry kHo1754MoonMessageTable[4] = {
+    { 0x20D1, 0, kEmptyVanillaMsg, (u32)sizeof(kEmptyVanillaMsg) },
+    { 0x20D4, 0, kEmptyVanillaMsg, (u32)sizeof(kEmptyVanillaMsg) },
+    { 0x20C0, 0, kEmptyVanillaMsg, (u32)sizeof(kEmptyVanillaMsg) },
+    { 0xFFFF, 0, nullptr, 0 },
+};
+
+/** Leg 10. `play` is the calloc'd stand-in; the caller restores the save, the
+ *  options and MM_gPlayState, and re-runs InitEnGsBehavior. */
+int Ho1754RunMoonHookLegs(PlayState* play) {
+    static char* textboxSegment[TEXTBOX_SEG_MAX] = {};
+    play->msgCtx.messageTableNES = kHo1754MoonMessageTable;
+    play->msgCtx.textboxSegment = textboxSegment;
+    play->interfaceCtx.bButtonInterfaceDoActionActive = true; // no A-button do-action segment to write
+    play->sceneId = SCENE_LAST_LINK;
+    MM_gPlayState = play;
+
+    auto player = std::unique_ptr<Player, decltype(&free)>(static_cast<Player*>(calloc(1, sizeof(Player))), &free);
+    auto stone = std::unique_ptr<EnGs, decltype(&free)>(static_cast<EnGs*>(calloc(1, sizeof(EnGs))), &free);
+    auto other = std::unique_ptr<EnGs, decltype(&free)>(static_cast<EnGs*>(calloc(1, sizeof(EnGs))), &free);
+    HO1754_ASSERT(player && stone && other, 130, "could not allocate the stand-in Player and stones");
+    play->actorCtx.actorLists[ACTORCAT_PLAYER].first = &player->actor;
+    // The Mask of Truth's stone (unk_195 1) where kMmGossipStones has it.
+    stone->actor.id = ACTOR_EN_GS;
+    stone->actor.params = ENGS_0;
+    stone->unk_195 = 1;
+    stone->actor.home.pos.x = 0.0f;
+    stone->actor.home.pos.z = -1120.0f;
+    other->actor.id = ACTOR_EN_GS;
+    other->actor.params = ENGS_3;
+    other->unk_195 = 1;
+    player->talkActor = &stone->actor;
+    const int row = Ho1754StoneRow(SCENE_LAST_LINK, 0, -1120);
+    HO1754_ASSERT(row >= 0, 131, "the Mask of Truth's stone is not a row of kMmGossipStones");
+    const uint16_t source = Ho1754StoneSource(row);
+
+    RandoCheckId checks[20];
+    HO1754_ASSERT(Ho1754PickMaskChecks(checks), 132, "fewer than 20 MM checks with 20 different areas");
+    Ho1754InitAuthoredSave(&gSaveContext);
+    RANDO_SAVE_CHECKS[checks[0]].randoItemId = RI_MASK_TRUTH;
+    RANDO_SAVE_CHECKS[checks[0]].shuffled = true;
+    RANDO_SAVE_OPTIONS[RO_HINTS_GOSSIP_STONES] = 0;
+    RANDO_SAVE_OPTIONS[RO_HINTS_PURCHASEABLE] = 0;
+    RANDO_SAVE_OPTIONS[RO_HINTS_MOON_GOSSIP_STONES] = 1;
+    Rando::ActorBehavior::InitEnGsBehavior();
+
+    // (a) The Mask of Truth is not needed for a Moon stone; an ENGS_3 stone is left alone.
+    HO1754_ASSERT(GameInteractor_Should(VB_GS_CONSIDER_MASK_OF_TRUTH_EQUIPPED, false, stone.get()), 133,
+                  "(a) a Moon stone still asks for the Mask of Truth with Moon Gossip Stones on");
+    HO1754_ASSERT(!GameInteractor_Should(VB_GS_CONSIDER_MASK_OF_TRUTH_EQUIPPED, false, other.get()), 134,
+                  "(a) an ENGS_3 stone was let through by Moon Gossip Stones");
+
+    // (b) The stone continues with the mask hint, which marks its source read.
+    Ho1754SetReadBit(source, false);
+    HO1754_ASSERT(!GameInteractor_Should(VB_GS_CONTINUE_TEXTBOX, true, stone.get()), 135,
+                  "(b) VB_GS_CONTINUE_TEXTBOX kept the vanilla continuation for a Moon stone");
+    HO1754_ASSERT(play->msgCtx.currentTextId == 0x20D4, 136, "(b) the Moon stone did not continue with text 0x20D4");
+    static const char kSays[] = "They say ";
+    HO1754_ASSERT(std::memcmp(&play->msgCtx.font.msgBuf.schar[MESSAGE_HEADER_SIZE], kSays, sizeof(kSays) - 1) == 0, 137,
+                  "(b) text 0x20D4 was not loaded with the mask hint");
+    HO1754_ASSERT(Combo_HintIsRead((uint8_t)GAME_MM, source), 138, "(b) the Moon stone's source was not marked read");
+    HO1754_ASSERT(GameInteractor_Should(VB_GS_CONTINUE_TEXTBOX, true, other.get()), 139,
+                  "(b) an ENGS_3 stone's continuation was taken by Moon Gossip Stones");
+
+    // (c) Gossip hints on as well: the opening line stays the table's, the mask hint still follows.
+    RANDO_SAVE_OPTIONS[RO_HINTS_GOSSIP_STONES] = 1;
+    Rando::ActorBehavior::InitEnGsBehavior();
+    u16 textId = 0x20D1;
+    bool load = true;
+    MM_GameHooks_ExecuteOnOpenText(&textId, &load);
+    HO1754_ASSERT(load, 140, "(c) a Moon stone's opening line was replaced by the free hint");
+    play->msgCtx.currentTextId = 0;
+    HO1754_ASSERT(!GameInteractor_Should(VB_GS_CONTINUE_TEXTBOX, true, stone.get()) &&
+                      play->msgCtx.currentTextId == 0x20D4,
+                  141, "(c) with gossip hints on a Moon stone did not continue with text 0x20D4");
+
+    // (d) Off: the vanilla verdicts, and 0x20D4 is the table's.
+    RANDO_SAVE_OPTIONS[RO_HINTS_GOSSIP_STONES] = 0;
+    RANDO_SAVE_OPTIONS[RO_HINTS_MOON_GOSSIP_STONES] = 0;
+    Rando::ActorBehavior::InitEnGsBehavior();
+    HO1754_ASSERT(!GameInteractor_Should(VB_GS_CONSIDER_MASK_OF_TRUTH_EQUIPPED, false, stone.get()), 142,
+                  "(d) with the option off a Moon stone no longer asks for the Mask of Truth");
+    HO1754_ASSERT(GameInteractor_Should(VB_GS_CONTINUE_TEXTBOX, true, stone.get()), 143,
+                  "(d) with the option off a Moon stone's continuation was taken");
+    Ho1754SetReadBit(source, false);
+    textId = 0x20D4;
+    load = true;
+    MM_GameHooks_ExecuteOnOpenText(&textId, &load);
+    HO1754_ASSERT(load && !Combo_HintIsRead((uint8_t)GAME_MM, source), 144,
+                  "(d) with the option off text 0x20D4 was hooked");
+
+    play->actorCtx.actorLists[ACTORCAT_PLAYER].first = nullptr;
+    play->msgCtx.textboxSegment = nullptr;
+    return 0;
+}
+
 } // namespace
 
 extern "C" int MM_HintOptions1754_RunHeadless(void) {
-    printf("[TEST] mm-hint-options-1754: Song of Soaring and Bank Reward hint options (#1754)\n");
+    printf("[TEST] mm-hint-options-1754: Song of Soaring, Bank Reward and Moon Gossip Stones hint options "
+           "(#1754)\n");
 
     auto ctx = Ship::Context::GetInstance();
     HO1754_ASSERT(ctx != nullptr, 1, "Ship::Context singleton missing - run the shared bring-up first");
@@ -511,7 +901,10 @@ extern "C" int MM_HintOptions1754_RunHeadless(void) {
         Ho1754SavedKey(kBankThresholdCVar),
         Ho1754SavedKey(Rando::StaticData::Options[RO_HINTS_SONG_OF_SOARING].cvar),
         Ho1754SavedKey(Rando::StaticData::Options[RO_HINTS_BANK_SIGN].cvar),
+        Ho1754SavedKey(Rando::StaticData::Options[RO_HINTS_MOON_GOSSIP_STONES].cvar),
     };
+    // Leg 9 authors crossing rows: the store goes back to empty, frozen as it was.
+    const bool savedCrossingsFrozen = Combo_Crossings_IsFrozen();
 
     PlayState* play = static_cast<PlayState*>(calloc(1, sizeof(PlayState)));
     int rc = 1;
@@ -527,6 +920,13 @@ extern "C" int MM_HintOptions1754_RunHeadless(void) {
         if (rc == 0) {
             rc = Ho1754RunHookLegs(play);
         }
+        if (rc == 0) {
+            rc = Ho1754RunMoonStoneLegs();
+            std::memcpy(&gComboCtx, savedCombo.get(), sizeof(ComboContext));
+        }
+        if (rc == 0) {
+            rc = Ho1754RunMoonHookLegs(play);
+        }
     } else {
         printf("[TEST] FAIL(1): mm-hint-options-1754: could not allocate stand-in PlayState\n");
     }
@@ -540,8 +940,13 @@ extern "C" int MM_HintOptions1754_RunHeadless(void) {
     std::memcpy(&gComboCtx, savedCombo.get(), sizeof(ComboContext));
     Ho1754SetReadBit(RSBS_MM_HINT_SRC_SONG_OF_SOARING, savedSoaringRead);
     Ho1754SetReadBit(RSBS_MM_HINT_SRC_BANK_REWARD, savedBankRead);
+    Combo_Crossings_Clear();
+    if (savedCrossingsFrozen) {
+        (void)Combo_Crossings_Replace(nullptr, 0, nullptr, 0);
+    }
     Rando::ActorBehavior::InitEnTimeTagBehavior();
     Rando::MiscBehavior::BankSignHint();
+    Rando::ActorBehavior::InitEnGsBehavior();
     free(play);
 
     if (rc != 0) {
@@ -549,7 +954,8 @@ extern "C" int MM_HintOptions1754_RunHeadless(void) {
     }
     printf("[TEST] mm-hint-options-1754: PASS (descriptors LIVE under Hints, Listed/Resolve/Legacy parity hold, "
            "the OoT-hosted and started shared Song of Soaring are named, EnTimeTag and BankSignHint OnOpenText hooks "
-           "pass all six legs)\n");
+           "pass all six legs, each of the 20 Moon stones names its own mask's place in either game and its hooks "
+           "follow the option)\n");
     return 0;
 }
 

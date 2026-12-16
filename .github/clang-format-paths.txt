@@ -419,6 +419,7 @@ games/oot/soh/oot_shuffle_silver_test.cpp
 games/oot/soh/oot_shuffle_wonder_items_test.cpp
 games/oot/soh/oot_gameplay_stats_test.cpp
 games/oot/soh/oot_wonder_items_paired_test.cpp
+games/oot/soh/oot_world_pickup_draw_test.cpp
 games/oot/soh/oot_shuffle_ice_test.cpp
 games/mm/2s2h/mm_text_mods_test.cpp
 games/mm/2s2h/mm_small_options_1755_test.cpp
@@ -443,4 +444,4 @@ games/oot/soh/oot_cutscene_time_test.cpp
 games/oot/soh/oot_bombchu_bowling_first_prize_test.cpp
 games/oot/soh/oot_minigame_hookify_test.cpp
 games/oot/soh/oot_links_pocket_reward_test.cpp
-games/oot/soh/oot_world_pickup_draw_test.cpp
+games/oot/soh/Enhancements/FirstPerson.cpp
