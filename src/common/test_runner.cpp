@@ -11658,8 +11658,8 @@ static TestResult Test_OoTAutosaveLoadClock(void) {
 // games/oot/soh/oot_runtime_fixes_1749_test.cpp (#1749): spoken names for the
 // custom pause items, Infinite Ammo bombchus, the time-saver chime and hooks, the
 // credits blue warp, the container item categories, the speed modifier
-// slider's range (the real Enhancements menu, built headless) and the fishing
-// owner's no-record length. Display-free shared
+// slider's range (the real Enhancements menu, built headless), the fishing
+// owner's no-record length and the dropped config's page refresh. Display-free shared
 // bring-up because the row reads, writes and clears the TimeSavers keys; the
 // source tree for the banks and the source legs.
 extern "C" int OoT_RuntimeFixes1749_RunHeadless(const char* sourceDir);
@@ -14240,8 +14240,8 @@ const TestDescriptor gTests[] = {
       "Text to speech speaks Roc's Feather and the Blast and Stone Masks and never throws on a missing key, Infinite "
       "Ammo holds bombchus at the progressive bag, the time-saver chime counts gameplay frames and resets on scene "
       "init, the blue-warp skip leaves the credits alone, containers share one item category adjustment, the speed "
-      "modifier slider goes below 100%, and with no record the fishing owner quotes Customize Fishing's minimum "
-      "(#1749)",
+      "modifier slider goes below 100%, with no record the fishing owner quotes Customize Fishing's minimum, and a "
+      "dropped config marks the Locations and Tricks pages for a re-read (#1749)",
       Test_OoTRuntimeFixes1749 },
     { "oot-older-save-meta",
       "The file select reads an older OoT save (magicAcquired/doubleMagic, a numeric or absent isMasterQuest, no "

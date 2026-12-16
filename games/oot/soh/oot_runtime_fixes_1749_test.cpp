@@ -1,6 +1,6 @@
 /**
  * @file oot_runtime_fixes_1749_test.cpp
- * ROM-free, display-free lock for seven small Ocarina of Time runtime fixes taken
+ * ROM-free, display-free lock for eight small Ocarina of Time runtime fixes taken
  * from Ship of Harkinian for #1749. CTest label "redship", row
  * OoTRuntimeFixes1749 in CMake/SingleExecutable.cmake, dispatch
  * "oot-runtime-fixes-1749" in src/common/test_runner.cpp. Generates nothing.
@@ -45,6 +45,10 @@
  *   (h) Fishing record (256ab0163, upstream PR 6523): from source, Fishing_Init's
  *       no-record branch, child and adult, takes Customize Fishing's minimum
  *       (Fishing_GetMinimumRequiredScore) before the vanilla 6 or 7 lbs length.
+ *   (i) Dropped config (ccfa31a24, upstream PR 6559): from source,
+ *       SoH_HandleConfigDrop calls SohGui::MarkRandomizerMenusDirty after
+ *       UpdateAllOptions, and that function marks both the Locations and the
+ *       Tricks page.
  *
  * Every global the row writes (gSaveContext, OoT_gPlayState, the TTS banks, the
  * TimeSavers keys, the chime cooldown, the hooks it registered, the Rando
@@ -791,11 +795,34 @@ void Rf1749FishingLegs(const std::string& sourceDir) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// (i) a dropped config refreshes the Locations and Tricks pages
+
+void Rf1749ConfigDropLegs(const std::string& sourceDir) {
+    const std::string globals = Rf1749StripLineComments(Rf1749FunctionBody(
+        Rf1749ReadFile(sourceDir + "/games/oot/soh/OTRGlobals.cpp"), "\nbool SoH_HandleConfigDrop(char* filePath) {"));
+    const size_t options = globals.find("Rando::Settings::GetInstance()->UpdateAllOptions();");
+    const size_t dirty = globals.find("SohGui::MarkRandomizerMenusDirty();");
+    // ccfa31a24: the Locations and Tricks pages cache the lists they show and re-read the CVars only when marked
+    // dirty, so a dropped config that rewrites ExcludedLocations or EnabledTricks must mark them, or the page shows
+    // (and its next click writes back) the old list.
+    RF1749_CHECK(options != std::string::npos && dirty != std::string::npos && dirty > options,
+                 "(i) SoH_HandleConfigDrop does not mark the randomizer pages dirty after UpdateAllOptions "
+                 "(UpdateAllOptions at %d, MarkRandomizerMenusDirty at %d)",
+                 options == std::string::npos ? -1 : (int)options, dirty == std::string::npos ? -1 : (int)dirty);
+    const std::string mark = Rf1749StripLineComments(
+        Rf1749FunctionBody(Rf1749ReadFile(sourceDir + "/games/oot/soh/SohGui/SohMenuRandomizer.cpp"),
+                           "\nvoid MarkRandomizerMenusDirty() {"));
+    RF1749_CHECK(mark.find("locationsDirty = true;") != std::string::npos &&
+                     mark.find("tricksDirty = true;") != std::string::npos,
+                 "(i) MarkRandomizerMenusDirty does not mark both the Locations and the Tricks page");
+}
+
 } // namespace
 
 extern "C" int OoT_RuntimeFixes1749_RunHeadless(const char* sourceDir) {
     printf("[TEST] oot-runtime-fixes-1749: spoken names, Infinite Ammo bombchus, chime cooldown, time-saver hooks, "
-           "credits blue warp, item categories, speed below 100%%, fishing minimum (#1749)\n");
+           "credits blue warp, item categories, speed below 100%%, fishing minimum, dropped config (#1749)\n");
     sRf1749Failures = 0;
     if (sourceDir == nullptr || sourceDir[0] == '\0') {
         printf("[TEST] FAIL (oot-runtime-fixes-1749): no source directory\n");
@@ -854,6 +881,7 @@ extern "C" int OoT_RuntimeFixes1749_RunHeadless(const char* sourceDir) {
     Rf1749CategoryLegs(sourceDir);
     Rf1749SpeedModifierLegs();
     Rf1749FishingLegs(sourceDir);
+    Rf1749ConfigDropLegs(sourceDir);
 
     // Teardown, on pass or fail. The keys and the save go back first, so a
     // restoring registrar pass sees the conditions the boot pass saw.
