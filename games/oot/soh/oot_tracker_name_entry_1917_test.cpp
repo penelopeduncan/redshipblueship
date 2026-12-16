@@ -61,14 +61,14 @@ namespace {
 
 int sTne1917Failures = 0;
 
-#define TNE1917_CHECK(cond, ...)                                       \
-    do {                                                               \
-        if (!(cond)) {                                                 \
+#define TNE1917_CHECK(cond, ...)                                        \
+    do {                                                                \
+        if (!(cond)) {                                                  \
             std::printf("[TEST] FAIL (oot-tracker-name-entry-1917): "); \
-            std::printf(__VA_ARGS__);                                  \
-            std::printf(" (%s:%d)\n", __FILE__, __LINE__);             \
-            sTne1917Failures++;                                        \
-        }                                                              \
+            std::printf(__VA_ARGS__);                                   \
+            std::printf(" (%s:%d)\n", __FILE__, __LINE__);              \
+            sTne1917Failures++;                                         \
+        }                                                               \
     } while (0)
 
 const char* const kTne1917LinkDefaultNameKey = CVAR_ENHANCEMENT("LinkDefaultName");
@@ -160,7 +160,8 @@ bool Tne1917LegRegistration() {
     const int starCount = Tne1917CountRegistrars("*", kTne1917RegistrarFile);
     const int keyCount = Tne1917CountRegistrars(kTne1917LinkDefaultNameKey, kTne1917RegistrarFile);
     TNE1917_CHECK(starCount == 1, "leg (r): expected 1 registrar under \"*\", got %d", starCount);
-    TNE1917_CHECK(keyCount == 1, "leg (r): expected 1 registrar under %s, got %d", kTne1917LinkDefaultNameKey, keyCount);
+    TNE1917_CHECK(keyCount == 1, "leg (r): expected 1 registrar under %s, got %d", kTne1917LinkDefaultNameKey,
+                  keyCount);
     return starCount == 1 && keyCount == 1;
 }
 
@@ -233,8 +234,8 @@ void Tne1917LegDispatch() {
                   (int)sTne1917Ctx.configMode, (int)CM_NAME_ENTRY);
     TNE1917_CHECK((int)sTne1917Ctx.kbdButton == (int)FS_KBD_BTN_END, "leg (d1): kbdButton=%d (want %d)",
                   (int)sTne1917Ctx.kbdButton, (int)FS_KBD_BTN_END);
-    TNE1917_CHECK((int)sTne1917Ctx.kbdX == (int)FS_KBD_BTN_END, "leg (d1): kbdX=%d (want %d)",
-                  (int)sTne1917Ctx.kbdX, (int)FS_KBD_BTN_END);
+    TNE1917_CHECK((int)sTne1917Ctx.kbdX == (int)FS_KBD_BTN_END, "leg (d1): kbdX=%d (want %d)", (int)sTne1917Ctx.kbdX,
+                  (int)FS_KBD_BTN_END);
     TNE1917_CHECK((int)sTne1917Ctx.kbdY == 5, "leg (d1): kbdY=%d (want 5)", (int)sTne1917Ctx.kbdY);
 
     // (d2) Key on, still sliding in (no transition yet).
@@ -291,8 +292,8 @@ void Tne1917LegMiscFallback(const std::shared_ptr<Rando::Context>& randoCtx) {
     TNE1917_CHECK(Tne1917Count(mainWindowItems, ITEM_RUPEE_GREEN) == g0 + 1,
                   "leg (i1): mainWindowItems Greg count=%zu (want %zu)",
                   Tne1917Count(mainWindowItems, ITEM_RUPEE_GREEN), g0 + 1);
-    TNE1917_CHECK(Tne1917Count(miscItems, ITEM_RUPEE_GREEN) == 0,
-                  "leg (i1): miscItems Greg count=%zu (want 0)", Tne1917Count(miscItems, ITEM_RUPEE_GREEN));
+    TNE1917_CHECK(Tne1917Count(miscItems, ITEM_RUPEE_GREEN) == 0, "leg (i1): miscItems Greg count=%zu (want 0)",
+                  Tne1917Count(miscItems, ITEM_RUPEE_GREEN));
 
     // (i2) FishingPole = Misc Window (2), Misc = Main Window (cleared) -> Fishing Pole falls back to mainWindowItems.
     CVarClear(kTne1917GregKey);
@@ -310,8 +311,8 @@ void Tne1917LegMiscFallback(const std::shared_ptr<Rando::Context>& randoCtx) {
     CVarSetInteger(kTne1917MiscKey, 2);
     CVarClear(kTne1917FishingPoleKey);
     Tne1917UpdateTracker();
-    TNE1917_CHECK(Tne1917Count(miscItems, ITEM_RUPEE_GREEN) == 1,
-                  "leg (i3): miscItems Greg count=%zu (want 1)", Tne1917Count(miscItems, ITEM_RUPEE_GREEN));
+    TNE1917_CHECK(Tne1917Count(miscItems, ITEM_RUPEE_GREEN) == 1, "leg (i3): miscItems Greg count=%zu (want 1)",
+                  Tne1917Count(miscItems, ITEM_RUPEE_GREEN));
     TNE1917_CHECK(Tne1917Count(mainWindowItems, ITEM_RUPEE_GREEN) == g0,
                   "leg (i3): mainWindowItems Greg count=%zu (want %zu)",
                   Tne1917Count(mainWindowItems, ITEM_RUPEE_GREEN), g0);
@@ -322,8 +323,8 @@ void Tne1917LegMiscFallback(const std::shared_ptr<Rando::Context>& randoCtx) {
     TNE1917_CHECK(Tne1917Count(mainWindowItems, ITEM_RUPEE_GREEN) == g0 + 1,
                   "leg (i4): mainWindowItems Greg count=%zu (want %zu)",
                   Tne1917Count(mainWindowItems, ITEM_RUPEE_GREEN), g0 + 1);
-    TNE1917_CHECK(Tne1917Count(miscItems, ITEM_RUPEE_GREEN) == 0,
-                  "leg (i4): miscItems Greg count=%zu (want 0)", Tne1917Count(miscItems, ITEM_RUPEE_GREEN));
+    TNE1917_CHECK(Tne1917Count(miscItems, ITEM_RUPEE_GREEN) == 0, "leg (i4): miscItems Greg count=%zu (want 0)",
+                  Tne1917Count(miscItems, ITEM_RUPEE_GREEN));
 }
 
 } // namespace
