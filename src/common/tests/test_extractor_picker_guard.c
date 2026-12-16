@@ -319,16 +319,23 @@ void EpgCheckOotStaleArchiveRemoval(void) {
         return;
     }
 
+    // Definition plus the two calls in RunExtract: an extra call (another archive) turns this red.
+    EPG_CHECK(EpgCountOccurrences(EpgNormalizeCode(src), "RemoveArchiveAcrossAppDirs(") == 3,
+              "%s: expected RemoveArchiveAcrossAppDirs( exactly 3 times (definition + oot.o2r + oot-mq.o2r)\n",
+              relPath);
+
     const std::string helperBody =
         EpgFunctionBody(src, "static bool RemoveArchiveAcrossAppDirs(const std::string& fileName)");
     EPG_CHECK(!helperBody.empty(), "%s: missing RemoveArchiveAcrossAppDirs\n", relPath);
     if (!helperBody.empty()) {
         const std::string helperNorm = EpgNormalizeCode(helperBody);
+        // The whole for-range header pins the three candidate paths; the full if pins the remove test's sense.
         const char* helperNeedles[] = {
-            "Ship::Context::GetPathRelativeToAppDirectory(fileName, appShortName)",
-            "Ship::Context::GetPathRelativeToAppBundle(fileName)",
-            "\"./\" + fileName",
-            "std::filesystem::remove(path, err)",
+            "for (const std::string& path : { Ship::Context::GetPathRelativeToAppDirectory(fileName, appShortName), "
+            "Ship::Context::GetPathRelativeToAppBundle(fileName), \"./\" + fileName }) {",
+            "std::error_code err;",
+            "if (std::filesystem::remove(path, err)) {",
+            "} else if (err) {",
             "return !std::filesystem::exists(Ship::Context::LocateFileAcrossAppDirs(fileName, appShortName));",
         };
         for (const char* needle : helperNeedles) {
@@ -338,6 +345,8 @@ void EpgCheckOotStaleArchiveRemoval(void) {
         EPG_CHECK(EpgInOrder(helperNorm, { helperNeedles[0], helperNeedles[1], helperNeedles[2], helperNeedles[3],
                                            helperNeedles[4] }),
                   "%s: RemoveArchiveAcrossAppDirs steps out of order\n", relPath);
+        EPG_CHECK(EpgCountOccurrences(helperNorm, "std::filesystem::remove(") == 1,
+                  "%s: RemoveArchiveAcrossAppDirs expected 1 std::filesystem::remove( call\n", relPath);
     }
 
     const std::string runExtract = EpgFunctionBody(src, "void OTRGlobals::RunExtract(int argc, char* argv[])");
@@ -365,6 +374,8 @@ void EpgCheckOotStaleArchiveRemoval(void) {
     }
     EPG_CHECK(EpgInOrder(norm, { regenNeedles[0], regenNeedles[1], regenNeedles[2], regenNeedles[3], regenNeedles[4] }),
               "%s: RunExtract shouldRegen branch steps out of order\n", relPath);
+    EPG_CHECK(EpgCountOccurrences(norm, "RemoveArchiveAcrossAppDirs(") == 2,
+              "%s: RunExtract expected 2 RemoveArchiveAcrossAppDirs( calls\n", relPath);
 
     const char* absInstall =
         "std::string installPath = std::filesystem::absolute(Ship::Context::GetAppBundlePath()).string();";
