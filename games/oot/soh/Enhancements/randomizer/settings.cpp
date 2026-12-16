@@ -49,7 +49,50 @@ std::vector<std::string> MultiVecOpts(const std::vector<std::vector<std::string>
     return options;
 }
 
+// [RSBS] SoH 92a1d260d's two callbacks (Shuffle Dungeon Rewards and Link's Pocket) in one rule. Upstream's Shuffle
+// Dungeon Rewards callback only ever unhides Reward Type outside Vanilla, so switching Vanilla -> Any Dungeon with
+// Link's Pocket on Advancement showed it while the Link's Pocket callback would hide it; both callbacks call this
+// helper instead, with the Link's Pocket callback's rule (upstream's self-consistent one) and the Vanilla text.
+void Settings::HandleLinksPocketRewardUI() {
+    const int dungeonRewards =
+        CVarGetInteger(CVAR_RANDOMIZER_SETTING("ShuffleDungeonReward"), RO_DUNGEON_REWARDS_END_OF_DUNGEON);
+    const int linksPocket = CVarGetInteger(CVAR_RANDOMIZER_SETTING("LinksPocket"), RO_LINKS_POCKET_DUNGEON_REWARD);
+    if (dungeonRewards == RO_DUNGEON_REWARDS_VANILLA) {
+        mOptions[RSK_LINKS_POCKET_REWARD].Disable(
+            "This option is disabled because \"Dungeon Rewards\" are shuffled to \"Vanilla\".");
+        mOptions[RSK_LINKS_POCKET_REWARD].Hide();
+        return;
+    }
+    mOptions[RSK_LINKS_POCKET_REWARD].Enable();
+    if (LinksPocketRewardActs(static_cast<uint8_t>(dungeonRewards), static_cast<uint8_t>(linksPocket))) {
+        mOptions[RSK_LINKS_POCKET_REWARD].Unhide();
+    } else {
+        mOptions[RSK_LINKS_POCKET_REWARD].Hide();
+    }
+}
+
+bool Settings::LinksPocketRewardActs(uint8_t dungeonRewards, uint8_t linksPocket) {
+    return dungeonRewards != RO_DUNGEON_REWARDS_VANILLA &&
+           (dungeonRewards == RO_DUNGEON_REWARDS_END_OF_DUNGEON || linksPocket == RO_LINKS_POCKET_DUNGEON_REWARD);
+}
+
 void Settings::HandleShopsanityPriceUI() {
+    // SoH f8ee7aaae (upstream PR 7590): with Shop Shuffle off the price rows stay hidden, whichever callback runs
+    // last (the Shops Prices callback runs after Shop Shuffle's at boot).
+    if (CVarGetInteger(CVAR_RANDOMIZER_SETTING("Shopsanity"), RO_SHOPSANITY_OFF) == RO_SHOPSANITY_OFF) {
+        mOptions[RSK_SHOPSANITY].AddFlag(IMFLAG_SEPARATOR_BOTTOM);
+        mOptions[RSK_SHOPSANITY_PRICES].Hide();
+        mOptions[RSK_SHOPSANITY_PRICES_AFFORDABLE].Hide();
+        mOptions[RSK_SHOPSANITY_PRICES_FIXED_PRICE].Hide();
+        mOptions[RSK_SHOPSANITY_PRICES_RANGE_1].Hide();
+        mOptions[RSK_SHOPSANITY_PRICES_RANGE_2].Hide();
+        mOptions[RSK_SHOPSANITY_PRICES_NO_WALLET_WEIGHT].Hide();
+        mOptions[RSK_SHOPSANITY_PRICES_CHILD_WALLET_WEIGHT].Hide();
+        mOptions[RSK_SHOPSANITY_PRICES_ADULT_WALLET_WEIGHT].Hide();
+        mOptions[RSK_SHOPSANITY_PRICES_GIANT_WALLET_WEIGHT].Hide();
+        mOptions[RSK_SHOPSANITY_PRICES_TYCOON_WALLET_WEIGHT].Hide();
+        return;
+    }
     bool isTycoon = CVarGetInteger(CVAR_RANDOMIZER_SETTING("IncludeTycoonWallet"), RO_GENERIC_OFF);
     mOptions[RSK_SHOPSANITY].RemoveFlag(IMFLAG_SEPARATOR_BOTTOM);
     mOptions[RSK_SHOPSANITY_PRICES].Unhide();
@@ -226,7 +269,7 @@ void Settings::CreateOptions() {
         HandleStartingAgeUI();
     });
     OPT_U8(RSK_ZORAS_FOUNTAIN, "Zora's Fountain", {"Closed", "Closed as child", "Open"}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("ZorasFountain"), mOptionDescriptions[RSK_ZORAS_FOUNTAIN]);
-    OPT_U8(RSK_SLEEPING_WATERFALL, "Sleeping Waterfall", {"Closed", "Open"}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("SleepingWaterfall"), mOptionDescriptions[RSK_SLEEPING_WATERFALL]);
+    OPT_U8(RSK_SLEEPLESS_WATERFALL, "Sleepless Waterfall", {"Closed", "Open"}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("SleeplessWaterfall"), mOptionDescriptions[RSK_SLEEPLESS_WATERFALL]);
     OPT_U8(RSK_JABU_OPEN, "Jabu-Jabu", {"Closed", "Open"}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("JabuJabu"), mOptionDescriptions[RSK_JABU_OPEN]);
     OPT_BOOL(RSK_LOCK_OVERWORLD_DOORS, "Lock Overworld Doors", CVAR_RANDOMIZER_SETTING("LockOverworldDoors"), mOptionDescriptions[RSK_LOCK_OVERWORLD_DOORS]);
     OPT_U8(RSK_GERUDO_FORTRESS, "Fortress Carpenters", {"Normal", "Fast", "Free"}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("FortressCarpenters"), mOptionDescriptions[RSK_GERUDO_FORTRESS]);
@@ -276,11 +319,6 @@ void Settings::CreateOptions() {
                 break;
         }
     });
-    OPT_U8(RSK_RAINBOW_BRIDGE_STONE_COUNT, "Bridge Stone Count", {NumOpts(0, 4)}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("StoneCount"), "", WIDGET_CVAR_SLIDER_INT, 3, true);
-    OPT_U8(RSK_RAINBOW_BRIDGE_MEDALLION_COUNT, "Bridge Medallion Count", {NumOpts(0, 7)}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("MedallionCount"), "", WIDGET_CVAR_SLIDER_INT, 6, true);
-    OPT_U8(RSK_RAINBOW_BRIDGE_REWARD_COUNT, "Bridge Reward Count", {NumOpts(0, 10)}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("RewardCount"), "", WIDGET_CVAR_SLIDER_INT, 9, true);
-    OPT_U8(RSK_RAINBOW_BRIDGE_DUNGEON_COUNT, "Bridge Dungeon Count", {NumOpts(0, 9)}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("DungeonCount"), "", WIDGET_CVAR_SLIDER_INT, 8, true);
-    OPT_U8(RSK_RAINBOW_BRIDGE_TOKEN_COUNT, "Bridge Token Count", {NumOpts(0, 100)}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("TokenCount"), "", WIDGET_CVAR_SLIDER_INT, 100, true);
     OPT_U8(RSK_RAINBOW_BRIDGE_STONE_COUNT, "Bridge Stone Count", {NumOpts(0, 4)}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("StoneCount"), "", WIDGET_CVAR_SLIDER_INT, 3, true);
     OPT_U8(RSK_RAINBOW_BRIDGE_MEDALLION_COUNT, "Bridge Medallion Count", {NumOpts(0, 7)}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("MedallionCount"), "", WIDGET_CVAR_SLIDER_INT, 6, true);
     OPT_U8(RSK_RAINBOW_BRIDGE_REWARD_COUNT, "Bridge Reward Count", {NumOpts(0, 10)}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("RewardCount"), "", WIDGET_CVAR_SLIDER_INT, 9, true);
@@ -647,37 +685,24 @@ void Settings::CreateOptions() {
         } else {
             mOptions[RSK_LINKS_POCKET].Enable();
         }
+        HandleLinksPocketRewardUI(); // [RSBS] SoH 92a1d260d, see the helper
     });
     OPT_U8(RSK_LINKS_POCKET, "Link's Pocket", {"Dungeon Reward", "Advancement", "Anything", "Nothing"}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("LinksPocket"), "", WIDGET_CVAR_COMBOBOX, RO_LINKS_POCKET_DUNGEON_REWARD);
+    OPT_CALLBACK(RSK_LINKS_POCKET, {
+        // Only show the dungeon reward type if Link's Pocket is set to Dungeon Reward and Dungeon Rewards are not Vanilla, OR Dungeon Rewards are end of dungeon
+        HandleLinksPocketRewardUI();
+    });
+    // SoH 92a1d260d. [RSBS] The key is appended after RSK_SWORDLESS_EPONA_ITEMS (randoSettings is saved by index).
+    OPT_U8(RSK_LINKS_POCKET_REWARD, "Link's Pocket Reward Type", {"Dungeon Reward", "Stone", "Medallion"}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("LinksPocketReward"), mOptionDescriptions[RSK_LINKS_POCKET_REWARD], WIDGET_CVAR_COMBOBOX, RO_LINKS_POCKET_REWARD);
     OPT_U8(RSK_SHUFFLE_SONGS, "Shuffle Songs", {"Off", "Song Locations", "Dungeon Rewards", "Anywhere"}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("ShuffleSongs"), mOptionDescriptions[RSK_SHUFFLE_SONGS], WIDGET_CVAR_COMBOBOX, RO_SONG_SHUFFLE_SONG_LOCATIONS);
     OPT_U8(RSK_SHOPSANITY, "Shop Shuffle", {"Off", "Specific Count", "Random"}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("Shopsanity"), mOptionDescriptions[RSK_SHOPSANITY], WIDGET_CVAR_COMBOBOX, RO_SHOPSANITY_OFF);
     OPT_CALLBACK(RSK_SHOPSANITY, {
-        // Hide shopsanity prices if shopsanity is off or OoT_zero
-        switch (CVarGetInteger(CVAR_RANDOMIZER_SETTING("Shopsanity"), RO_SHOPSANITY_OFF)) {
-            case RO_SHOPSANITY_OFF:
-                mOptions[RSK_SHOPSANITY].AddFlag(IMFLAG_SEPARATOR_BOTTOM);
-                mOptions[RSK_SHOPSANITY_COUNT].Hide();
-                mOptions[RSK_SHOPSANITY_COUNT].Hide();
-                mOptions[RSK_SHOPSANITY_PRICES].Hide();
-                mOptions[RSK_SHOPSANITY_PRICES_AFFORDABLE].Hide();
-                mOptions[RSK_SHOPSANITY_PRICES_FIXED_PRICE].Hide();
-                mOptions[RSK_SHOPSANITY_PRICES_RANGE_1].Hide();
-                mOptions[RSK_SHOPSANITY_PRICES_RANGE_2].Hide();
-                mOptions[RSK_SHOPSANITY_PRICES_NO_WALLET_WEIGHT].Hide();
-                mOptions[RSK_SHOPSANITY_PRICES_CHILD_WALLET_WEIGHT].Hide();
-                mOptions[RSK_SHOPSANITY_PRICES_ADULT_WALLET_WEIGHT].Hide();
-                mOptions[RSK_SHOPSANITY_PRICES_GIANT_WALLET_WEIGHT].Hide();
-                mOptions[RSK_SHOPSANITY_PRICES_TYCOON_WALLET_WEIGHT].Hide();
-                break;
-            case RO_SHOPSANITY_SPECIFIC_COUNT:
-                mOptions[RSK_SHOPSANITY_COUNT].Unhide();
-                HandleShopsanityPriceUI();
-                break;
-            case RO_SHOPSANITY_RANDOM:
-                mOptions[RSK_SHOPSANITY_COUNT].Hide();
-                HandleShopsanityPriceUI();
-                break;
+        if (CVarGetInteger(CVAR_RANDOMIZER_SETTING("Shopsanity"), RO_SHOPSANITY_OFF) == RO_SHOPSANITY_SPECIFIC_COUNT) {
+            mOptions[RSK_SHOPSANITY_COUNT].Unhide();
+        } else {
+            mOptions[RSK_SHOPSANITY_COUNT].Hide();
         }
+        HandleShopsanityPriceUI();
     });
     OPT_U8(RSK_SHOPSANITY_COUNT, "Shops Item Count", {NumOpts(0, 7/*8*/)}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("ShopsanityCount"), mOptionDescriptions[RSK_SHOPSANITY_COUNT], WIDGET_CVAR_SLIDER_INT, 0, false, nullptr, IMFLAG_NONE);
     OPT_U8(RSK_SHOPSANITY_PRICES, "Shops Prices", {"Vanilla", "Cheap Balanced", "Balanced", "Fixed", "Range", "Set By Wallet"}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("ShopsanityPrices"), mOptionDescriptions[RSK_SHOPSANITY_PRICES], WIDGET_CVAR_COMBOBOX, RO_PRICE_VANILLA, false, nullptr, IMFLAG_NONE);
@@ -938,7 +963,10 @@ void Settings::CreateOptions() {
     OPT_BOOL(RSK_SHUFFLE_GERUDO_MEMBERSHIP_CARD, "Shuffle Gerudo Membership Card", CVAR_RANDOMIZER_SETTING("ShuffleGerudoToken"), mOptionDescriptions[RSK_SHUFFLE_GERUDO_MEMBERSHIP_CARD]);
 #endif
     OPT_U8(RSK_SHUFFLE_POTS, "Shuffle Pots", {"Off", "Dungeons", "Overworld", "All Pots"}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("ShufflePots"), mOptionDescriptions[RSK_SHUFFLE_POTS], WIDGET_CVAR_COMBOBOX, RO_SHUFFLE_POTS_OFF);
-    OPT_U8(RSK_SHUFFLE_GRASS, "Shuffle Grass", {"Off", "Dungeons", "Overworld", "All Grass/Bushes"}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("ShuffleGrass"), mOptionDescriptions[RSK_SHUFFLE_GRASS], WIDGET_CVAR_COMBOBOX, RO_SHUFFLE_GRASS_OFF);
+    OPT_U8(RSK_SHUFFLE_GRASS, "Shuffle Grass", {"Off", "Dungeons", "Overworld", "All Grass"}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("ShuffleGrass"), mOptionDescriptions[RSK_SHUFFLE_GRASS], WIDGET_CVAR_COMBOBOX, RO_SHUFFLE_GRASS_OFF);
+    // [RSBS] SoH 63859efa4 (upstream PR 6335) renamed "All Grass/Bushes"; spoiler logs and settings files written
+    // before it still load as All Grass.
+    mOptions[RSK_SHUFFLE_GRASS].AddTextAlias("All Grass/Bushes", RO_SHUFFLE_GRASS_ALL);
     OPT_U8(RSK_SHUFFLE_CRATES, "Shuffle Crates", {"Off", "Dungeons", "Overworld", "All Crates"}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("ShuffleCrates"), mOptionDescriptions[RSK_SHUFFLE_CRATES], WIDGET_CVAR_COMBOBOX, RO_SHUFFLE_CRATES_OFF);
     OPT_BOOL(RSK_SHUFFLE_ROCKS, "Shuffle Rocks", CVAR_RANDOMIZER_SETTING("ShuffleRocks"), mOptionDescriptions[RSK_SHUFFLE_ROCKS]);
     OPT_U8(RSK_SHUFFLE_BOULDERS, "Shuffle Boulders", {"Off", "Dungeons", "Overworld", "All Boulders"}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("ShuffleBoulders"), mOptionDescriptions[RSK_SHUFFLE_BOULDERS], WIDGET_CVAR_COMBOBOX, RO_SHUFFLE_BOULDERS_OFF);
@@ -1687,7 +1715,6 @@ void Settings::CreateOptions() {
     OPT_TRICK(RT_ITEM_EXTENSION, RCQUEST_BOTH, RA_NONE, { Tricks::Tag::INTERMEDIATE }, "Item Extension", "HSExt",
               "Slightly extends the range of projectiles such as Hookshot, Bow or Slingshot. Also allows clipping "
               "projectile past collision. Used for:\n"
-              "- Crossing Gerudo Valley with Hookshot\n"
               "- Retrieving DMT Gold Skulltula beside bomb flower\n"
               "- Hitting switch through wall in Spirit Temple's big mirror room with Bow, Slingshot, or Hookshot\n"
               "- Hitting switch through wall in Spirit Trial with Bow or Slingshot\n"
@@ -1900,6 +1927,11 @@ void Settings::CreateOptions() {
     OPT_TRICK(RT_GV_CHILD_CUCCO_JUMP, RCQUEST_BOTH, RA_GERUDO_VALLEY, { Tricks::Tag::INTERMEDIATE },
               "Gerudo Valley Jump Fence with Cucco", "GVCUC",
               "Using cucco as child, it's possible to jumpslash over the gate.");
+    // [RSBS] SoH 178471bf2 (GV part only); the enum value is appended (randomizerTypes.h), the menu row is here.
+    OPT_TRICK(RT_GV_HOOKSHOT_BRIDGE, RCQUEST_BOTH, RA_GERUDO_VALLEY, { Tricks::Tag::ADVANCED },
+              "Gerudo Valley Bridge with only Hookshot", "GVHSBrg",
+              "Using Hookshot Extension and a precise setup, you can cross the broken bridge in Gerudo Valley with "
+              "only a Hookshot.");
     OPT_TRICK(RT_PASS_GUARDS_WITH_NOTHING, RCQUEST_BOTH, RA_GERUDO_FORTRESS, { Tricks::Tag::NOVICE },
               "Sneak Past Moving Gerudo Guards with No Items", "Guards",
               "The logic normally guarantees Bow or Hookshot to stun them from a distance,"
@@ -1977,6 +2009,11 @@ void Settings::CreateOptions() {
               "Dodongo\'s Cavern Vines GS from Below with Longshot", "DCGSLS",
               "The vines upon which this Skulltula rests are one-sided collision. You can use the Longshot to get it "
               "from below, by shooting it through the vines, bypassing the need to lower the staircase.");
+    // [RSBS] SoH c76d17552; the enum value is appended (randomizerTypes.h), the menu row is here.
+    OPT_TRICK(RT_DC_ALCOVE_GS, RCQUEST_VANILLA, RA_DODONGOS_CAVERN, { Tricks::Tag::INTERMEDIATE },
+              "Dodongo\'s Cavern Alcove GS from Below with Longshot", "DCAGSLS",
+              "The floor blocking Skulltula from below are one-sided collision. You can use the Longshot to get it "
+              "from below with a precise angle, bypassing the need to lower the staircase.");
     OPT_TRICK(RT_DC_STAIRS_WITH_BOW, RCQUEST_VANILLA, RA_DODONGOS_CAVERN, { Tricks::Tag::NOVICE },
               "Dodongo\'s Cavern Stairs with Bow", "DCStaBow",
               "The Bow can be used to knock down the stairs with two well-timed shots.");
@@ -2601,7 +2638,7 @@ void Settings::CreateOptions() {
                                   &mOptions[RSK_FOREST],
                                   &mOptions[RSK_DOOR_OF_TIME],
                                   &mOptions[RSK_ZORAS_FOUNTAIN],
-                                  &mOptions[RSK_SLEEPING_WATERFALL],
+                                  &mOptions[RSK_SLEEPLESS_WATERFALL],
                                   &mOptions[RSK_JABU_OPEN],
                                   &mOptions[RSK_LOCK_OVERWORLD_DOORS],
                                   &mOptions[RSK_GERUDO_FORTRESS],
@@ -2859,7 +2896,7 @@ void Settings::CreateOptions() {
                                                                &mOptions[RSK_KAK_GATE],
                                                                &mOptions[RSK_DOOR_OF_TIME],
                                                                &mOptions[RSK_ZORAS_FOUNTAIN],
-                                                               &mOptions[RSK_SLEEPING_WATERFALL],
+                                                               &mOptions[RSK_SLEEPLESS_WATERFALL],
                                                                &mOptions[RSK_JABU_OPEN],
                                                                &mOptions[RSK_LOCK_OVERWORLD_DOORS],
                                                                &mOptions[RSK_GERUDO_FORTRESS],
@@ -2914,6 +2951,7 @@ void Settings::CreateOptions() {
         OptionGroup("Shuffle Settings", {
                                             &mOptions[RSK_SHUFFLE_DUNGEON_REWARDS],
                                             &mOptions[RSK_LINKS_POCKET],
+                                            &mOptions[RSK_LINKS_POCKET_REWARD],
                                             &mOptions[RSK_SHUFFLE_SONGS],
                                             &mOptions[RSK_SHOPSANITY],
                                             &mOptions[RSK_SHOPSANITY_COUNT],
@@ -3247,6 +3285,10 @@ std::unordered_map<std::string, RandomizerSettingKey> Settings::PopulateOptionNa
     for (size_t count = 0; count < RSK_MAX; count++) {
         output[mOptions[count].GetName()] = static_cast<RandomizerSettingKey>(count);
     }
+    // [RSBS] SoH d923dd3a4 (upstream PR 7514) renamed Sleeping Waterfall to Sleepless Waterfall. A spoiler log or
+    // settings file written before it names the option the old way, and ParseJson skips a name it does not know, which
+    // would load "Open" as the default Closed. The old name stays a load key; emplace never shadows a real name.
+    output.emplace("Sleeping Waterfall", RSK_SLEEPLESS_WATERFALL);
     return output;
 }
 

@@ -40,6 +40,8 @@ ConfigVersion11Updater::ConfigVersion11Updater() : ConfigVersionUpdater(11) {
 }
 ConfigVersion12Updater::ConfigVersion12Updater() : ConfigVersionUpdater(12) {
 }
+ConfigVersion13Updater::ConfigVersion13Updater() : ConfigVersionUpdater(13) {
+}
 
 void ConfigVersion1Updater::Update(Ship::Config* conf) {
     if (conf->GetInt("Window.Width", 640) == 640) {
@@ -339,15 +341,39 @@ void ConfigVersion12Updater::Update(Ship::Config* conf) {
     }
 }
 
+// ============================================================================
+// Version 13 — SoH d923dd3a4 (upstream PR 7514): Sleeping Waterfall -> Sleepless Waterfall
+// ============================================================================
+
+/**
+ * Upstream's ConfigVersion 8 renames both keys outright; here a player's own value under the new name is never
+ * overwritten (version 10's conflict rule: the new key wins, the old key is cleared either way). A "merge" preset
+ * that still holds the old key therefore yields to a live Sleepless value, as every rename-if-absent row does.
+ */
+void ConfigVersion13Updater::Update(Ship::Config* conf) {
+    for (Migration migration : version13Migrations) {
+        if (migration.action == MigrationAction::RenameIfAbsent) {
+            if (ShouldAdoptLegacyValue(CVarPresent(migration.from.c_str()),
+                                       CVarPresent(migration.to.value().c_str()))) {
+                CVarCopy(migration.from.c_str(), migration.to.value().c_str());
+            }
+        } else if (migration.action == MigrationAction::Rename) {
+            CVarCopy(migration.from.c_str(), migration.to.value().c_str());
+        }
+        CVarClear(migration.from.c_str());
+    }
+}
+
 // v4+ also run on dropped configs and presets
 static const auto& GetVersionUpdaters() {
-    static const std::array<std::shared_ptr<Ship::ConfigVersionUpdater>, 12> updaters = {
+    static const std::array<std::shared_ptr<Ship::ConfigVersionUpdater>, 13> updaters = {
         std::make_shared<ConfigVersion1Updater>(),  std::make_shared<ConfigVersion2Updater>(),
         std::make_shared<ConfigVersion3Updater>(),  std::make_shared<ConfigVersion4Updater>(),
         std::make_shared<ConfigVersion5Updater>(),  std::make_shared<ConfigVersion6Updater>(),
         std::make_shared<ConfigVersion7Updater>(),  std::make_shared<ConfigVersion8Updater>(),
         std::make_shared<ConfigVersion9Updater>(),  std::make_shared<ConfigVersion10Updater>(),
         std::make_shared<ConfigVersion11Updater>(), std::make_shared<ConfigVersion12Updater>(),
+        std::make_shared<ConfigVersion13Updater>(),
     };
     return updaters;
 }

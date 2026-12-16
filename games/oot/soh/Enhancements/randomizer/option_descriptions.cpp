@@ -36,11 +36,11 @@ void Settings::CreateOptionDescriptions() {
                                               "\n"
                                               "Open - King Zora has already mweeped out of the way in both "
                                               "time periods. Ruto's Letter is removed from the item pool.";
-    mOptionDescriptions[RSK_SLEEPING_WATERFALL] = "Closed - Sleeping Waterfall obstructs the entrance to Zora's "
+    mOptionDescriptions[RSK_SLEEPLESS_WATERFALL] = "Closed - Sleepless Waterfall obstructs the entrance to Zora's "
                                                   "Domain. Zelda's Lullaby must be played in order to open it "
                                                   "(but only once; then it stays open in both time periods).\n"
                                                   "\n"
-                                                  "Open - Sleeping Waterfall is always open. "
+                                                  "Open - Sleepless Waterfall is always open. "
                                                   "Link may always enter Zora's Domain.";
     mOptionDescriptions[RSK_JABU_OPEN] = "Closed - A fish is required to open Jabu-Jabu's mouth.\n\n"
                                          "Open - Jabu-Jabu's mouth opens without the need for a fish.";
@@ -272,6 +272,14 @@ void Settings::CreateOptionDescriptions() {
         "\n"
         "When disabled, the B button is forced to the bow and the C buttons are disabled while swordless "
         "on Epona, blocking the glitch.";
+    // [RSBS] SoH 92a1d260d's Link's Pocket Reward Type (upstream PR 6213 shipped no description; this is
+    // upstream develop's later en_US text, limited to the three values this option has).
+    mOptionDescriptions[RSK_LINKS_POCKET_REWARD] =
+        "Dungeon Reward - Link starts with a random Spiritual Stone or Medallion.\n"
+        "\n"
+        "Stone - Link starts with a random Spiritual Stone.\n"
+        "\n"
+        "Medallion - Link starts with a random Medallion.";
     mOptionDescriptions[RSK_SHUFFLE_CHILD_WALLET] = "Enabling this shuffles the Child's Wallet into the item pool.\n"
                                                     "\n"
                                                     "You will not be able to carry any rupees until you find a wallet.";
@@ -611,7 +619,7 @@ void Settings::CreateOptionDescriptions() {
         "\n"
         "Overworld - Only shuffle grass that is outside of dungeons.\n"
         "\n"
-        "All Grass/Bushes - Shuffle all grass.";
+        "All Grass - Shuffle all grass.";
     mOptionDescriptions[RSK_SHUFFLE_DUNGEON_REWARDS] =
         "Shuffles the location of Spiritual Stones and medallions.\n"
         "Vanilla - Spiritual Stones and medallions will be given by their respective boss.\n"

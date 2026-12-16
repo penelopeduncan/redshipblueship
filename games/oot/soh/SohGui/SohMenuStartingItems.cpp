@@ -156,8 +156,12 @@ static void StartingItemCombobox(RandomizerSettingKey rsk) {
     // rewards), greyed with its reason as the page greys its other widgets.
     const bool disabled = option.IsDisabled();
     ImGui::BeginDisabled(disabled);
-    CVarCombobox(option.GetName().c_str(), option.GetCVarName().c_str(), entries,
-                 ComboboxOptions().Color(THEME_COLOR).LabelPosition(LabelPositions::Above));
+    // [RSBS] This page draws its options outside Option::AddWidget, so their callbacks (Link's Pocket's shows or
+    // hides Link's Pocket Reward Type, SoH 92a1d260d) must run here when the value changes.
+    if (CVarCombobox(option.GetName().c_str(), option.GetCVarName().c_str(), entries,
+                     ComboboxOptions().Color(THEME_COLOR).LabelPosition(LabelPositions::Above))) {
+        option.RunCallback();
+    }
     ImGui::EndDisabled();
     if (disabled && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
         ImGui::SetTooltip("%s", option.GetDisabledText().c_str());
@@ -384,6 +388,10 @@ void DrawStartingItemsMenu(WidgetInfo& info) {
 
     ImGui::SeparatorText("Other");
     StartingItemCombobox(RSK_LINKS_POCKET);
+    // SoH 92a1d260d: Link's Pocket Reward Type, shown under the rule its callbacks keep (HandleLinksPocketRewardUI).
+    if (!Rando::Settings::GetInstance()->GetOption(RSK_LINKS_POCKET_REWARD).IsHidden()) {
+        StartingItemCombobox(RSK_LINKS_POCKET_REWARD);
+    }
     StartingItemCount(RSK_STARTING_SKULLTULA_TOKEN, ITEM_SKULL_TOKEN);
     StartingItemCount(RSK_STARTING_HEARTS, ITEM_HEART_CONTAINER);
 

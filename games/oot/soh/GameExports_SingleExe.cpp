@@ -253,7 +253,10 @@ static_assert(RSK_MASKS_AS_ADULT == RSK_BUNNY_HOOD + 1 && RSK_MASKS_AS_ADULT == 
 // SoH 360f4882d's Swordless Epona Items seed setting (#1736), appended after the Masks as Adult key.
 static_assert(RSK_SWORDLESS_EPONA_ITEMS == RSK_MASKS_AS_ADULT + 1 && RSK_SWORDLESS_EPONA_ITEMS == 287,
               "OoT's Swordless Epona Items key (SoH 360f4882d) is 287, after the Masks as Adult key");
-static_assert(RSK_MAX == 288, "OoT's RSK_MAX is 288 after the Swordless Epona Items key (SoH 360f4882d)");
+// SoH 92a1d260d's Link's Pocket Reward Type seed setting, appended after the Swordless Epona Items key.
+static_assert(RSK_LINKS_POCKET_REWARD == RSK_SWORDLESS_EPONA_ITEMS + 1 && RSK_LINKS_POCKET_REWARD == 288,
+              "OoT's Link's Pocket Reward Type key (SoH 92a1d260d) is 288, after the Swordless Epona Items key");
+static_assert(RSK_MAX == 289, "OoT's RSK_MAX is 289 after the Link's Pocket Reward Type key (SoH 92a1d260d)");
 static_assert(RT_BOMB_DETONATION == RT_GTG_STATUE_JUMP + 1,
               "OoT's RT_BOMB_DETONATION (#1409) is appended after #1405's RT_GTG_STATUE_JUMP");
 static_assert(RT_WATER_HIGH_EMBLEM_JUMP == RT_BOMB_DETONATION + 1 &&
@@ -261,8 +264,12 @@ static_assert(RT_WATER_HIGH_EMBLEM_JUMP == RT_BOMB_DETONATION + 1 &&
               "OoT's RT_DC_EYES_BUNNYHOVERS (SoH eca767dcb) is appended after RT_WATER_HIGH_EMBLEM_JUMP");
 static_assert(RT_VOIDOUT_COLLECTION == RT_DC_EYES_BUNNYHOVERS + 1,
               "OoT's RT_VOIDOUT_COLLECTION (SoH e86e0ff69) is appended after RT_DC_EYES_BUNNYHOVERS");
-static_assert(RT_GTG_MQ_LAVA_ROOM == RT_VOIDOUT_COLLECTION + 1 && RT_MAX == RT_GTG_MQ_LAVA_ROOM + 1,
+static_assert(RT_GTG_MQ_LAVA_ROOM == RT_VOIDOUT_COLLECTION + 1,
               "OoT's RT_GTG_MQ_LAVA_ROOM (SoH eca767dcb) is appended after RT_VOIDOUT_COLLECTION");
+static_assert(RT_DC_ALCOVE_GS == RT_GTG_MQ_LAVA_ROOM + 1 && RT_GV_HOOKSHOT_BRIDGE == RT_DC_ALCOVE_GS + 1 &&
+                  RT_MAX == RT_GV_HOOKSHOT_BRIDGE + 1,
+              "OoT's RT_DC_ALCOVE_GS (SoH c76d17552) and RT_GV_HOOKSHOT_BRIDGE (SoH 178471bf2) are appended "
+              "after RT_GTG_MQ_LAVA_ROOM");
 // THE LAYOUT PINS (src/common/save_layout_pins.h): 0 until measured, then exact.
 RSBS_LAYOUT_PIN_ASSERT(RSBS_PIN_OOT_SAVE_CONTEXT_SIZEOF, sizeof(SaveContext));
 RSBS_LAYOUT_PIN_ASSERT(RSBS_PIN_OOT_SHIP, offsetof(SaveContext, ship));

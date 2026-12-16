@@ -16,10 +16,13 @@
  *   N3  the writer (FormatEnabledTricks) writes tags, and hidden tricks as their
  *       legacy numbers; slot 4 is not written.
  *   N4  every trick in [0, RT_MAX) is writable and reads back as itself, with the
- *       exact counts of 4cae's set on our tree (199 tags, 74 hidden numbers).
+ *       exact counts of 4cae's set on our tree (201 tags, 74 hidden numbers).
  *   N5  what Enable All stores (every slot) reads back whole, minus slot 4.
  *   N6  the Tricks page's reader takes a mixed list without throwing, and the
  *       tags are registered once CreateOptions has run.
+ *   N7  the two tricks appended after the legacy range (SoH c76d17552's DCAGSLS,
+ *       SoH 178471bf2's GVHSBrg) are saved by tag only: the tag reads back as the
+ *       trick, and their indices (274, 275) are NOT legacy numbers.
  */
 
 #include "soh/cvar_prefixes.h"
@@ -104,9 +107,13 @@ void Tnt1749CheckSet(const char* leg, const std::set<RandomizerTrick>& got, cons
 
 // The counts of 4cae's tag set on this tree at 324cac6a8. A backport that adds a trick
 // changes them on purpose, together with its tag and the legacy table comment.
-constexpr int kTnt1749NamedTricks = 199;
+// 199 + 2: SoH c76d17552's RT_DC_ALCOVE_GS and SoH 178471bf2's RT_GV_HOOKSHOT_BRIDGE.
+constexpr int kTnt1749NamedTricks = 201;
 constexpr int kTnt1749HiddenTricks = 74;
 constexpr int kTnt1749LegacyNumbers = 273;
+// Every writable slot: the named tricks as tags plus the hidden ones as numbers. It equalled
+// kTnt1749LegacyNumbers until a trick was appended after the frozen legacy range.
+constexpr int kTnt1749WritableTricks = kTnt1749NamedTricks + kTnt1749HiddenTricks;
 
 } // namespace
 
@@ -247,7 +254,7 @@ extern "C" int OoT_TrickNameTagsTest_Run(void) {
                 nonNumericFields++;
             }
         }
-        Tnt1749CheckInt("N5", fields, kTnt1749LegacyNumbers, "Enable All writes one field per writable slot");
+        Tnt1749CheckInt("N5", fields, kTnt1749WritableTricks, "Enable All writes one field per writable slot");
         Tnt1749CheckInt("N5", nonNumericFields, kTnt1749NamedTricks, "Enable All writes every named trick as a tag");
         std::set<RandomizerTrick> everySlotButFour = everySlot;
         everySlotButFour.erase(static_cast<RandomizerTrick>(4));
@@ -255,6 +262,18 @@ extern "C" int OoT_TrickNameTagsTest_Run(void) {
         Tnt1749CheckSet("N5", Rando::Settings::ParseEnabledTricks(allWritten.c_str(), &allDropped), everySlotButFour,
                         "Enable All's list reads back as every slot but 4");
         Tnt1749CheckInt("N5", allDropped, 0, "Enable All's list drops nothing");
+
+        // N7: the tricks appended after the legacy range are saved by tag only.
+        Tnt1749CheckSet("N7", Rando::Settings::ParseEnabledTricks("DCAGSLS,GVHSBrg", &dropped),
+                        { RT_DC_ALCOVE_GS, RT_GV_HOOKSHOT_BRIDGE },
+                        "the tags DCAGSLS and GVHSBrg read back as the two appended tricks");
+        Tnt1749CheckInt("N7", dropped, 0, "the two appended tags drop nothing");
+        Tnt1749CheckStr("N7", settings->FormatEnabledTricks({ RT_DC_ALCOVE_GS, RT_GV_HOOKSHOT_BRIDGE }),
+                        "DCAGSLS,GVHSBrg", "the two appended tricks are written as their tags");
+        Tnt1749CheckInt("N7", static_cast<int>(RT_DC_ALCOVE_GS), 274, "RT_DC_ALCOVE_GS is appended at 274");
+        Tnt1749CheckSet("N7", Rando::Settings::ParseEnabledTricks("274,275", &dropped), {},
+                        "the appended tricks' indices are not legacy numbers");
+        Tnt1749CheckInt("N7", dropped, 2, "274 and 275 are counted as dropped");
 
         // N6: the Tricks page's reader takes a mixed list without throwing.
         CVarSetString(tricksKey, "NoSoA,abc,16,,4,274,2x,164");

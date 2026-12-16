@@ -1799,6 +1799,11 @@ if(BUILD_TESTING)
     # display, no ROM, no Ship::Context, no connection), so it runs in this
     # redship tier.
     redship_add_test(NAME OoTNetplayFixes COMMAND redship --test oot-netplay-fixes)
+    # #1929 (slice of #1917; upstream PR 6650, upstream PR 7493, upstream PR 7550):
+    # Crowd Control game-thread queue, timed-effect removal retry, version
+    # response, AddOrTakeAmmo floor clamp, and Return_Item Giant's Knife.
+    # Display-free, ROM-free, connection-free, so it runs in this redship tier.
+    redship_add_test(NAME OoTNetplayFixes1917 COMMAND redship --test oot-netplay-fixes-1917)
     # The MM twin of the row above, and the same elided-registrar class (#678).
     # games/mm/2s2h/Enhancements/Songs/BetterSongOfDoubleTime.cpp and
     # SkipSoTCutscenes.cpp register only through a file-scope
@@ -2085,7 +2090,7 @@ if(BUILD_TESTING)
     redship_add_test(NAME PresetsSkipNonJson COMMAND redship --test presets-skip-non-json)
     # #1842 (backport #1733): ConfigVersion migrations on presets and dropped
     # configs (upstream PR 7312) and custom preset DeletePreset (upstream PR
-    # 5994). Checks GetConfigVersion, GetLatestConfigVersion == 12,
+    # 5994). Checks GetConfigVersion, GetLatestConfigVersion == 13,
     # RunVersionUpdatesFrom (v11 SkipChildZelda -> StartingZeldasLetter +
     # ShuffleWeirdEgg), the nine shipped built-in preset stamps, DeletePreset
     # via its seam, and source call sites. Display-free and ROM-free.
@@ -2331,17 +2336,17 @@ if(BUILD_TESTING)
     # a x2 copy saturates at 255. Display-free and ROM-free.
     redship_add_test(NAME OoTBowBodyCosmetic COMMAND redship --test oot-bow-body-cosmetic)
 
-    # SoH 6e4c010ff (#1846): custom equipment fallback, sword lookup from
-    # CUR_EQUIP_VALUE, child-aware leftHandClosed for BGS/Giant's Knife,
-    # IsDummyPlayer guard, and removal of HasDummyPlayers and the
-    # EquipmentAlwaysVisible hand-swap block. Display-free and ROM-free.
-    redship_add_test(NAME OoTCustomEquipmentFallback COMMAND redship --test oot-custom-equipment-fallback)
-
-    # SoH 8c4d4738c, upstream PR 6396; 30dcd7946, upstream PR 6543 (#1881):
-    # custom equipment cleanup (extern "C" include block, folded guards,
-    # end-of-file registrar) and first-person bow/slingshot/hookshot/longshot
-    # custom DL resolvers with third-person fallback. Display-free and ROM-free.
-    redship_add_test(NAME OoTCustomEquipmentFps COMMAND redship --test oot-custom-equipment-fps)
+    # #1924 (SoH bf37645d7, 0e5083931, e9bdda9c8, 6a5172019, cb215ede8): custom
+    # equipment rewrite with tunic hands and bottle contents. Drives
+    # customequipment.cpp ShipInit registration, milk held-bottle handler,
+    # pause/gameplay limb-draw VB dispatches, Cosmetics Editor OnAssetAltChange
+    # hook, the order of the new VB ids, and, over a staged loose folder with
+    # alt/-only display lists, that custom-equipment paths and the tunic redirect
+    # count them only while Alternate Assets are on in the resource manager
+    # (toggled, archive removed, Majora's Mask). Display-free and ROM-free.
+    # SKIPs (77) when soh.o2r is not resolvable (netplay-relay's archive-less control run).
+    redship_add_test(NAME OoTCustomEquipmentRefactor COMMAND redship --test oot-custom-equipment-refactor)
+    set_tests_properties(OoTCustomEquipmentRefactor PROPERTIES SKIP_RETURN_CODE 77)
 
     # SoH 847e3cd32 (#1747, the z_map_exp.c hunk only): in a randomizer file
     # Lake Hylia's minimap keyed the lowered-water map on the Water Temple blue
@@ -2456,6 +2461,13 @@ if(BUILD_TESTING)
     # Display-free and ROM-free.
     redship_add_test(NAME OoTQolOptions1747 COMMAND redship --test oot-qol-options-1747)
 
+    # #1917 (SoH 1a8528752, upstream PR 7261): PauseWarp.cpp registrar runs out of
+    # ShipInit's map under PauseWarp, verifies TEXT_CANNOT_PLAY_OCARINA_MSG avoids
+    # Song of Soaring's ids and builds its English text, L/Z arrow cursor guard,
+    # delayed retry on air/missing item-button read, and OnSceneInit retry clear.
+    # Display-free and ROM-free.
+    redship_add_test(NAME OoTPauseWarp1917 COMMAND redship --test oot-pause-warp-1917)
+
     # #1921 (upstream PR 6136, upstream PR 7108): RemoteBombchu.cpp ShipInit
     # registration under "*" and gEnhancements.RemoteBombchu, key gating of
     # OnActorInit/OnActorUpdate/OnActorDestroy for ACTOR_EN_BOM_CHU, unconditional
@@ -2479,6 +2491,10 @@ if(BUILD_TESTING)
     # #1755: five small MM options (PictoBoxOnCUp, AlwaysShowShrineFeathers, DashAfterRoll,
     # AlwaysFindRockSirloin, FishermanJumpingGame). Display-free and ROM-free; restores all state.
     redship_add_test(NAME MMSmallOptions1755 COMMAND redship --test mm-small-options-1755)
+
+    # #1927 (tracker #1755): MM Curiosity Shop Refills (2Ship upstream PR 1465/1518/1523/1752) and
+    # Ammo Buyback Seahorse sale. Display-free and ROM-free; restores gSaveContext, CVars, play state, hooks.
+    redship_add_test(NAME MMCuriosityShopRefills1755 COMMAND redship --test mm-curiosity-shop-refills-1755)
 
     # #1884 (tracker #1755): Treasure Chest Shop maze enhancement (Off, Full Height, Tiered; 2Ship upstream PR 1830).
     # Display-free and ROM-free; restores CVar, timer state, and wall arrays.
@@ -4014,6 +4030,15 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
         LABEL rando
         TIMEOUT 300
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1931: upstream PR 7512 (LinkDefaultNameCursor registration, hook, and
+    # FileChoose_ConfigModeUpdate dispatch) and upstream PR 7574 (Greg and
+    # Fishing Pole Misc-window fallback in UpdateVectors()). Same
+    # TrackerReachabilityBringUp as OoTItemTrackerGatedSections: rando tier.
+    # games/oot/soh/oot_tracker_name_entry_1917_test.cpp.
+    redship_add_test(NAME OoTTrackerNameEntry1917 COMMAND redship --test oot-tracker-name-entry-1917
+        LABEL rando
+        TIMEOUT 300
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     redship_add_test(NAME MMLogicGates COMMAND redship --test mm-logic-gates
         LABEL rando
         TIMEOUT 300
@@ -4995,6 +5020,19 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     redship_add_test(NAME OoTSwordlessEponaItems COMMAND redship --test oot-swordless-epona-items
         LABEL rando
         TIMEOUT 300
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1749 lane w8-names (SoH 92a1d260d, upstream PR 6213): Link's Pocket Reward
+    # Type's option and menu state, nine real generations (the default folds no new
+    # line; Stone and Medallion put one in Link's Pocket under End of Dungeons on
+    # three seeds each, Stone under Any Dungeon with Link's Pocket on Dungeon Reward,
+    # and Stone where the draw never reads it folds nothing), the load aliases of
+    # the lane's renames (Sleeping Waterfall, All Grass/Bushes, the grotto stone and
+    # fairy names, six French item names) and the Hell Mode preset. Nine
+    # generations, so a longer timeout than oot-chest-game-shuffle's two. Same
+    # bring-up as the row above. games/oot/soh/oot_links_pocket_reward_test.cpp.
+    redship_add_test(NAME OoTLinksPocketReward COMMAND redship --test oot-links-pocket-reward
+        LABEL rando
+        TIMEOUT 1200
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     # #1364 / #1530: Shuffle Treasure Chest Game (SoH 6706b49d1) ships off and
     # enabled; default generation folds none of the lines it added (the default

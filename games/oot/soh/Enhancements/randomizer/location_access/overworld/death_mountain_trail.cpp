@@ -72,7 +72,7 @@ void RegionTable_Init_DeathMountainTrail() {
     }, {
         //Exits
         Entrance(RR_DEATH_MOUNTAIN_TRAIL,  []{return true;}),
-        Entrance(RR_DEATH_MOUNTAIN_SUMMIT, []{return logic->HasItem(RG_CLIMB) && (logic->IsAdult || ctx->GetTrickOption(RT_DMT_SHIELDLESS_CLIMB) || logic->CanUse(RG_HYLIAN_SHIELD) || logic->CanUse(RG_NAYRUS_LOVE));}),
+        Entrance(RR_DEATH_MOUNTAIN_SUMMIT, []{return logic->HasItem(RG_CLIMB) && (logic->IsAdult || ctx->GetTrickOption(RT_DMT_SHIELDLESS_CLIMB) || logic->HasItem(RG_HYLIAN_SHIELD) || logic->CanUse(RG_NAYRUS_LOVE));}),
         Entrance(RR_DMT_COW_GROTTO,        []{return AnyAgeTime([]{return logic->BlastOrSmash();});}),
     });
 

@@ -160,6 +160,8 @@ s32 MM_ActorOverlayTable_RetireAbandonedClients(void);
 void MM_RetireAbandonedSession(void);
 // [RSBS #1926] Drops Boss Health Multiplier's per-actor entries (BossHealthMultiplier.cpp).
 size_t MM_BossHealthMultiplier_RetireAbandonedSession(void);
+// Ammo Buyback's open sale, which OnActorDestroy would have cleared (Enhancements/Items/AmmoBuyback.cpp, #1927).
+void MM_AmmoBuyback_RetireAbandonedSale(void);
 // Audio reset for cross-game switch (issue #157) and suspend (issue #270)
 extern s32 gAudioCtxInitalized;
 void AudioThread_InitMesgQueues(void);
@@ -4071,6 +4073,7 @@ extern "C" void MM_RetireAbandonedSession(void) {
     if (bossHealthEntries != 0) {
         fprintf(stderr, "[MM] Boss Health Multiplier: %zu entries dropped at departure\n", bossHealthEntries);
     }
+    MM_AmmoBuyback_RetireAbandonedSale(); // [RSBS #1927] its sale state outlives a skipped OnActorDestroy
 
     fprintf(stderr, "[MM] Abandoned session retired: %d overlay(s) reset, %zu object extension entries dropped\n",
             (int)overlays, extensions);
