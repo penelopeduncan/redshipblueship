@@ -74,6 +74,10 @@
  *       H13 a Green Rupee disguise named "One Ruby" reads "One Ruby", not "a One Ruby".
  *       H14 GetIceTrapName keeps an empty article slot empty: "Gilded Sword" (Master
  *           Sword) has no French article (red: the English "the " filled in).
+ *       H15 A SHOP SHELF'S BARE NAME (SoH 072838613, upstream PR 6522): a Progressive Hookshot on a
+ *           Kokiri Shop shelf and on a Kakariko Bazaar shelf, at Clear and at Ambiguous: both offers
+ *           name "Progressive Hookshot". Red without SCENE_TEST01 in Location::IsShop: the bazaar's
+ *           shelves are tabled under that scene, so the bazaar shelf read the hint text.
  *       H8 the same world stamped by generator 7: every text as before (item-table
  *          name, no clarity, "my", the scrub's "a "); a trap with a stored article
  *          still reads its bare trick name in the item hint and at Medigoron.
@@ -138,6 +142,8 @@ extern "C" int Rando_HeadlessSeedTest(const char* seedStr);
 extern "C" uint8_t OoT_HintArea_ComboAreaOfRandomizerArea(int ra);
 // Messages/MerchantMessages.cpp: the scrub offer's English text under the live settings (#1746 H7).
 extern "C" int OoT_Rando_ScrubOfferText(uint16_t rc, char* out, size_t cap);
+// Messages/MerchantMessages.cpp: a shop shelf's offer, as BuildShopMessage builds it (#1749 H15).
+extern "C" int OoT_Rando_ShopOfferText(uint16_t rc, int bought, int confirm, int mysterious, char* out, size_t cap);
 // hook_handlers.cpp: the handler RandomizerRegisterHooks registers on a randomizer load.
 void RandomizerOnVanillaBehaviorHandler(GIVanillaBehavior id, bool* should, va_list originalArgs);
 // Messages/MerchantMessages.cpp and Messages/StaticHints.cpp: the OnOpenText builders.
@@ -670,6 +676,51 @@ void MtfStampGenerator(uint32_t version) {
         gComboCtx.sharedRandoSettingsHash, gComboCtx.mmProfileDigest, version);
 }
 
+/** H15 (#1749, SoH 072838613, upstream PR 6522): a shelf's offer at Clear and at Ambiguous names `item` by its
+ *  item-table name, in the Kokiri Shop (the control) and in the Kakariko Bazaar, whose shelves are tabled under
+ *  SCENE_TEST01, outside Location::IsShop's scene range before the fix: red then, the bazaar shelf reads the hint text
+ *  ("a Hookshot" at Clear, the vague name at Ambiguous). Generator 8 world (MtfCheckHintClarity); both shelves and
+ *  the clarity are put back. */
+void MtfCheckShelfNames(Rando::Context& world, const Rando::Item& item) {
+    const std::string bare = CustomMessage(item.GetName()).GetEnglish(MF_CLEAN); // "Progressive Hookshot"
+    const struct {
+        RandomizerCheck rc;
+        const char* name;
+    } kShelves[] = { { RC_KF_SHOP_ITEM_1, "Kokiri Shop" }, { RC_KAK_BAZAAR_ITEM_1, "Kakariko Bazaar" } };
+    MTF_CHECK(Rando::StaticData::GetLocation(RC_KAK_BAZAAR_ITEM_1)->IsShop(),
+              "H15: the Kakariko Bazaar's shelf is no shop to Location::IsShop");
+    for (const auto& shelf : kShelves) {
+        Rando::ItemLocation* loc = world.GetItemLocation(shelf.rc);
+        const Rando::ItemLocation savedLoc = *loc;
+        const bool hadOverride = world.overrides.count(shelf.rc) != 0;
+        const Rando::ItemOverride priorOverride = hadOverride ? world.overrides[shelf.rc] : Rando::ItemOverride();
+        world.overrides.erase(shelf.rc);
+        loc->SetPlacedItem(item.GetRandomizerGet());
+        loc->SetPrice(30);
+        const uint8_t clarities[] = { RO_HINT_CLARITY_CLEAR, RO_HINT_CLARITY_AMBIGUOUS };
+        for (const uint8_t clarity : clarities) {
+            world.GetOption(RSK_HINT_CLARITY).Set(clarity);
+            char buf[512] = {};
+            const int got = OoT_Rando_ShopOfferText(static_cast<uint16_t>(shelf.rc), 0, 0, 0, buf, sizeof(buf));
+            std::string text = got > 0 ? std::string(buf) : std::string();
+            for (char& c : text) {
+                if (c == '\n') {
+                    c = ' ';
+                }
+            }
+            printf("[TEST] H15: the %s shelf at clarity %u offers \"%s\"\n", shelf.name, (unsigned)clarity,
+                   text.c_str());
+            MTF_CHECK(MtfHas(text, bare), "H15: the %s shelf at clarity %u offers \"%s\", not the bare \"%s\"",
+                      shelf.name, (unsigned)clarity, text.c_str(), bare.c_str());
+        }
+        world.GetOption(RSK_HINT_CLARITY).Set(RO_HINT_CLARITY_CLEAR);
+        *loc = savedLoc;
+        if (hadOverride) {
+            world.overrides[shelf.rc] = priorOverride;
+        }
+    }
+}
+
 void MtfCheckHintClarity(Rando::Context& world, PlayState* play, Actor* talkActor) {
     MtfSavedCheck savedMedigoron(world, RC_GC_MEDIGORON);
     MtfSavedCheck saved10(world, RC_KAK_10_GOLD_SKULLTULA_REWARD);
@@ -760,6 +811,10 @@ void MtfCheckHintClarity(Rando::Context& world, PlayState* play, Actor* talkActo
     const std::string h7 = MtfSpaced(scrub);
     MTF_CHECK(!MtfHas(h7, "sell you a ") && MtfColouredRun(h7, '\x42', "Hookshot") == clearHookshot,
               "H7: the scrub's offer is \"%s\"", h7.c_str());
+
+    // H15: a shop shelf names its item bare, never by hint text, at every Hint Clarity; the Kakariko Bazaar's
+    // shelves too, though they are tabled under SCENE_TEST01 (SoH 072838613, upstream PR 6522).
+    MtfCheckShelfNames(world, hookshot);
 
     // H8: THE VINTAGE GATE. The same world stamped by a released generator (7) keeps every text it had.
     if (!Combo_ComboSettingsFrozen()) {
