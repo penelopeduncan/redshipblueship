@@ -3755,6 +3755,14 @@ typedef enum {
     // - `*EnPeehat`
     // - `*PlayState`
     VB_PEEHAT_SPAWN_LARVAS,
+
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // #### `args`
+    // - `*Actor`
+    VB_AFTER_ACTOR_UPDATE_BGCHECKINFO,
 } GIVanillaBehavior;
 
 #endif
