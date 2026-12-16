@@ -96,6 +96,10 @@ int OoT_Rando_Foreign_HostCollected(uint16_t rc); // ForeignItemsSingleExe.cpp (
 int OoT_Rando_Foreign_HostsForeign(uint16_t rc);  // ForeignItemsSingleExe.cpp (#800)
 // ForeignModelHostOoT.cpp (#800): the MM model OoT check `rc` hosts, drawn.
 int OoT_ForeignModel_DrawForOoTCheck(PlayState* play, uint16_t rc);
+// ForeignModelHostOoT.cpp (#1600 step 7): a world pickup's host record.
+void OoT_WorldPickup_NoteHost(const void* actor, uint16_t rc);
+void OoT_WorldPickup_ArmDrop(EnItem00* item00, uint16_t rc);
+uint16_t OoT_WorldPickup_ForeignCheck(const void* actor);
 #endif
 extern void func_80ABA778(EnNiwLady* enNiwLady, PlayState* play);
 extern void EnDntJiji_GivePrize(EnDntJiji* enDntJiji, PlayState* play);
@@ -902,9 +906,53 @@ void EnExItem_WaitForObjectRandomized(EnExItem* enExItem, PlayState* play) {
     }
 }
 
+#ifdef RSBS_SINGLE_EXECUTABLE
+// #800 pass 2, #1600 step 7: the MM item OoT check `rc` hosts, drawn where a
+// display or a world pickup draws its item: its model (MM's descriptor, drawn by
+// ForeignModelHostOoT.cpp, or for a colliding one OoT's own row for it), never
+// the junk cover the OoT table holds there. Where OoT cannot draw the model, the
+// mystery item stands in, as on a shop shelf.
+static void DrawForeignHostedItem(Actor* actor, PlayState* play, uint16_t rc) {
+    func_8002EBCC(actor, play, 0);
+    func_8002ED80(actor, play, 0);
+    if (OoT_ForeignModel_DrawForOoTCheck(play, rc)) {
+        return;
+    }
+    GetItemEntry standIn = GET_ITEM_MYSTERY;
+    EnItem00_CustomItemsParticles(actor, play, standIn);
+    GetItemEntry_Draw(play, standIn);
+}
+
+// #1600 step 7: a world pickup (a dropped item, a boss heart, a token, a fairy,
+// an overworld fish) that hosts an MM item draws that item, under `scale` (0:
+// the caller's matrix as it is). Whether it hosts one is its host record
+// (OoT_WorldPickup_NoteHost), taken once when the actor learnt its check, so a
+// frame asks no placement scan. true: drawn. false: a native pickup, or
+// Mysterious Shuffle (which draws the mystery item at every pickup); the caller
+// draws as before.
+bool OoT_DrawForeignWorldItem(Actor* actor, PlayState* play, f32 scale) {
+    const uint16_t rc = OoT_WorldPickup_ForeignCheck(actor);
+    if (rc == 0 || CVarGetInteger(CVAR_RANDOMIZER_ENHANCEMENT("MysteriousShuffle"), 0)) {
+        return false;
+    }
+    OoT_Matrix_Push();
+    if (scale != 0.0f) {
+        OoT_Matrix_Scale(scale, scale, scale, MTXMODE_APPLY);
+    }
+    DrawForeignHostedItem(actor, play, rc);
+    OoT_Matrix_Pop();
+    return true;
+}
+#endif
+
 void EnItem00_DrawRandomizedItem(EnItem00* enItem00, PlayState* play) {
     f32 mtxScale = CVarGetFloat(CVAR_RANDOMIZER_ENHANCEMENT("TimeSavers.SkipGetItemAnimationScale"), 10.0f);
     OoT_Matrix_Scale(mtxScale, mtxScale, mtxScale, MTXMODE_APPLY);
+#ifdef RSBS_SINGLE_EXECUTABLE
+    if (OoT_DrawForeignWorldItem(&enItem00->actor, play, 0.0f)) {
+        return;
+    }
+#endif
     GetItemEntry randoItem = enItem00->itemEntry;
     if (CVarGetInteger(CVAR_RANDOMIZER_ENHANCEMENT("MysteriousShuffle"), 0) &&
         enItem00->actor.params != ITEM00_SOH_GIVE_ITEM_ENTRY) {
@@ -917,6 +965,11 @@ void EnItem00_DrawRandomizedItem(EnItem00* enItem00, PlayState* play) {
 }
 
 void ItemBHeart_DrawRandomizedItem(ItemBHeart* itemBHeart, PlayState* play) {
+#ifdef RSBS_SINGLE_EXECUTABLE
+    if (OoT_DrawForeignWorldItem(&itemBHeart->actor, play, 0.0f)) {
+        return;
+    }
+#endif
     GetItemEntry randoItem = itemBHeart->sohItemEntry;
     if (CVarGetInteger(CVAR_RANDOMIZER_ENHANCEMENT("MysteriousShuffle"), 0)) {
         randoItem = GET_ITEM_MYSTERY;
@@ -956,14 +1009,7 @@ static bool ItemEtcetera_DrawForeignItem(ItemEtcetera* itemEtcetera, PlayState* 
     if (!OoT_Rando_Foreign_HostsForeign((uint16_t)rc)) {
         return false;
     }
-    func_8002EBCC(&itemEtcetera->actor, play, 0);
-    func_8002ED80(&itemEtcetera->actor, play, 0);
-    if (OoT_ForeignModel_DrawForOoTCheck(play, (uint16_t)rc)) {
-        return true;
-    }
-    GetItemEntry standIn = GET_ITEM_MYSTERY;
-    EnItem00_CustomItemsParticles(&itemEtcetera->actor, play, standIn);
-    GetItemEntry_Draw(play, standIn);
+    DrawForeignHostedItem(&itemEtcetera->actor, play, (uint16_t)rc);
     return true;
 }
 #endif
@@ -1630,6 +1676,9 @@ void RandomizerOnVanillaBehaviorHandler(GIVanillaBehavior id, bool* should, va_l
                     item00->itemEntry = Rando::Context::GetInstance()->GetFinalGIEntry(
                         rc, true, (GetItemID)Rando::StaticData::GetLocation(rc)->GetVanillaItem());
                     item00->actor.draw = (ActorFunc)EnItem00_DrawRandomizedItem;
+#ifdef RSBS_SINGLE_EXECUTABLE
+                    OoT_WorldPickup_ArmDrop(item00, (uint16_t)rc); // #1600 step 7: its check, and an MM item's draw
+#endif
                     *should = Rando::Context::GetInstance()->GetItemLocation(rc)->HasObtained();
                 }
             } else if (item00->actor.params == ITEM00_SOH_GIVE_ITEM_ENTRY ||
@@ -1659,6 +1708,9 @@ void RandomizerOnVanillaBehaviorHandler(GIVanillaBehavior id, bool* should, va_l
                     rc, true, (GetItemID)Rando::StaticData::GetLocation(rc)->GetVanillaItem());
                 itemBHeart->actor.draw = (ActorFunc)ItemBHeart_DrawRandomizedItem;
                 itemBHeart->actor.update = (ActorFunc)ItemBHeart_UpdateRandomizedItem;
+#ifdef RSBS_SINGLE_EXECUTABLE
+                OoT_WorldPickup_NoteHost(&itemBHeart->actor, (uint16_t)rc); // #1600 step 7: an MM item's draw
+#endif
                 *should = Rando::Context::GetInstance()->GetItemLocation(rc)->HasObtained();
             }
             break;
@@ -2802,6 +2854,11 @@ void RandomizerAfterSceneCommandsHandler(int16_t sceneNum) {
 }
 
 void EnSi_DrawRandomizedItem(EnSi* enSi, PlayState* play) {
+#ifdef RSBS_SINGLE_EXECUTABLE
+    if (OoT_DrawForeignWorldItem(&enSi->actor, play, 0.0f)) {
+        return;
+    }
+#endif
     GetItemEntry randoItem = enSi->sohGetItemEntry;
     if (CVarGetInteger(CVAR_RANDOMIZER_ENHANCEMENT("MysteriousShuffle"), 0)) {
         randoItem = GET_ITEM_MYSTERY;
@@ -2904,6 +2961,9 @@ void RandomizerOnActorInitHandler(void* actorRef) {
             enSi->sohGetItemEntry = Rando::Context::GetInstance()->GetFinalGIEntry(
                 rc, true, (GetItemID)Rando::StaticData::GetLocation(rc)->GetVanillaItem());
             actor->draw = (ActorFunc)EnSi_DrawRandomizedItem;
+#ifdef RSBS_SINGLE_EXECUTABLE
+            OoT_WorldPickup_NoteHost(actor, (uint16_t)rc); // #1600 step 7: an MM item's draw
+#endif
         }
     }
 
