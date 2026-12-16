@@ -3763,6 +3763,29 @@ typedef enum {
     // #### `args`
     // - `*EnBomBowlMan`
     VB_SET_BOMBCHU_BOWLING_PRIZE_SELECT,
+
+    // [RSBS #1922] Appended last so no existing id shifts. Upstream SoH e93ea5b91 (upstream PR 6518),
+    // EnPeehat_HitWhenGrounded: guards the vanilla larva spawn loop of a grounded Peahat; upstream places it after
+    // VB_SHOULD_LOAD_BG_IMAGE.
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // #### `args`
+    // - `*EnPeehat`
+    // - `*PlayState`
+    VB_PEEHAT_SPAWN_LARVAS,
+
+    // [RSBS #1922] Appended last so no existing id shifts. Upstream SoH 3a8c68be6 (upstream PR 7005),
+    // OoT_Actor_UpdateBgCheckInfo: side-effect hook after an actor's floor check; upstream places it after
+    // VB_MORI_BIGST_SUMMON_STALFOS_PAIR.
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // #### `args`
+    // - `*Actor`
+    VB_AFTER_ACTOR_UPDATE_BGCHECKINFO,
 } GIVanillaBehavior;
 
 #endif
