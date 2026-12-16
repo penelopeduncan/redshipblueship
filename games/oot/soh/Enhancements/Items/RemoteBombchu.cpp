@@ -76,7 +76,9 @@ static void StopControl(PlayState* play) {
     }
 
     Player* player = GET_PLAYER(play);
-    player->stateFlags1 &= ~PLAYER_STATE1_INPUT_DISABLED;
+    if (player != NULL) {
+        player->stateFlags1 &= ~PLAYER_STATE1_INPUT_DISABLED;
+    }
 
     sState.activeChu = nullptr;
     sState.isActive = false;
@@ -172,6 +174,12 @@ static void OnActorDestroy(void* refActor) {
     }
 }
 
+// Scene teardown deletes player before bombchu, stop while everything valid
+static void OnPlayDestroy() {
+    StopControl(OoT_gPlayState);
+    sState.activeChu = nullptr;
+}
+
 // Main update logic
 static void OnActorUpdate(void* refActor) {
     if (refActor != sState.activeChu)
@@ -199,6 +207,12 @@ static void OnActorUpdate(void* refActor) {
 }
 
 void RegisterRemoteBombchu() {
+    // Turning off mid-flight would drop hooks with disabled input
+    if (!CVAR_REMOTE_BOMBCHU_VALUE && sState.isActive) {
+        StopControl(OoT_gPlayState);
+    }
+
+    COND_HOOK(OnPlayDestroy, true, OnPlayDestroy);
     COND_ID_HOOK(OnActorInit, ACTOR_EN_BOM_CHU, CVAR_REMOTE_BOMBCHU_VALUE, OnActorInit);
     COND_ID_HOOK(OnActorDestroy, ACTOR_EN_BOM_CHU, CVAR_REMOTE_BOMBCHU_VALUE, OnActorDestroy);
     COND_ID_HOOK(OnActorUpdate, ACTOR_EN_BOM_CHU, CVAR_REMOTE_BOMBCHU_VALUE, OnActorUpdate);
