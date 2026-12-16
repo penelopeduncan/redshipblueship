@@ -30,6 +30,10 @@
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 #include "soh/Enhancements/item-tables/ItemTableManager.h"
+#include "soh/Network/Anchor/Anchor.h"
+#include "soh/Network/Anchor/JsonConversions.hpp"
+#include "soh/Enhancements/randomizer/SeedContext.h"
+#include "soh/Enhancements/randomizer/logic.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -169,6 +173,176 @@ class Nf1917Capture : public CrowdControl {
         sent.push_back(packet);
     }
 };
+
+// ---- Anchor packets from another player's game (b61db7702 remainder and #1917's own sweep) ----
+
+// The whole save as bytes, padding included, so a stray write anywhere in it shows.
+std::vector<unsigned char> sNf1917SaveBytes;
+int sNf1917CheckStatusCalls = 0;
+
+void Nf1917SnapshotSave() {
+    sNf1917SaveBytes.resize(sizeof(SaveContext));
+    std::memcpy(sNf1917SaveBytes.data(), &gSaveContext, sizeof(SaveContext));
+}
+
+bool Nf1917SaveUnchanged() {
+    return std::memcmp(sNf1917SaveBytes.data(), &gSaveContext, sizeof(SaveContext)) == 0;
+}
+
+// Every save byte set, so a stray clear shows as well as a stray set.
+void Nf1917SetupFakeSaveAllOnes() {
+    Nf1917SetupFakeSaveLoaded();
+    std::memset(&gSaveContext, 0xFF, sizeof(gSaveContext));
+    gSaveContext.gameMode = GAMEMODE_NORMAL;
+    gSaveContext.fileNum = 0;
+}
+
+// The way a packet arrives: the network thread queues it, the game thread handles it.
+void Nf1917Deliver(Anchor& anchor, nlohmann::json payload) {
+    anchor.OnIncomingJson(std::move(payload));
+    anchor.ProcessIncomingPacketQueue();
+}
+
+nlohmann::json Nf1917FlagPacket(const std::string& type, int sceneNum, int flagType, int flag) {
+    return nlohmann::json{ { "type", type }, { "sceneNum", sceneNum }, { "flagType", flagType }, { "flag", flag } };
+}
+
+nlohmann::json Nf1917DungeonItemsPacket(int mapIndex) {
+    return nlohmann::json{
+        { "type", Anchor::UPDATE_DUNGEON_ITEMS }, { "mapIndex", mapIndex }, { "dungeonItems", 7 }, { "dungeonKeys", 3 }
+    };
+}
+
+nlohmann::json Nf1917TeleportPacket(int entranceIndex, int roomIndex) {
+    return nlohmann::json{ { "type", Anchor::TELEPORT_TO },
+                           { "entranceIndex", entranceIndex },
+                           { "roomIndex", roomIndex },
+                           { "posRot",
+                             { { "pos", { { "x", 1.0f }, { "y", 2.0f }, { "z", 3.0f } } },
+                               { "rot", { { "x", 0 }, { "y", 0x4000 }, { "z", 0 } } } } } };
+}
+
+nlohmann::json Nf1917CheckStatusPacket(int rc) {
+    return nlohmann::json{
+        { "type", Anchor::SET_CHECK_STATUS }, { "rc", rc }, { "status", RCSHOW_SAVED }, { "skipped", true }
+    };
+}
+
+int RunAnchorUpstreamBoundsLegs() {
+    auto anchor = std::make_unique<Anchor>();
+    anchor->roomState.syncItemsAndFlags = 1;
+
+    // NF8(a): UPDATE_DUNGEON_ITEMS refuses a mapIndex past dungeonKeys (19 rows, one fewer than dungeonItems).
+    Nf1917SetupFakeSaveLoaded();
+    const int keyRows = ARRAY_COUNT(gSaveContext.inventory.dungeonKeys);
+    Nf1917SnapshotSave();
+    Nf1917Deliver(*anchor, Nf1917DungeonItemsPacket(keyRows));
+    NF1917_ASSERT(Nf1917SaveUnchanged(),
+                  "NF8(a): UPDATE_DUNGEON_ITEMS with mapIndex one past dungeonKeys changed the save");
+    Nf1917Deliver(*anchor, Nf1917DungeonItemsPacket(-1));
+    NF1917_ASSERT(Nf1917SaveUnchanged(), "NF8(a): UPDATE_DUNGEON_ITEMS with mapIndex -1 changed the save");
+    Nf1917Deliver(*anchor, Nf1917DungeonItemsPacket(keyRows - 1));
+    NF1917_ASSERT(gSaveContext.inventory.dungeonItems[keyRows - 1] == 7 &&
+                      gSaveContext.inventory.dungeonKeys[keyRows - 1] == 3,
+                  "NF8(a): UPDATE_DUNGEON_ITEMS with the last valid mapIndex was not applied");
+
+    // NF8(b): SET_FLAG refuses a sceneNum past SCENE_ID_MAX or below 0, and keeps the SCENE_ID_MAX sentinel.
+    Nf1917SetupFakeSaveLoaded();
+    Nf1917SnapshotSave();
+    Nf1917Deliver(*anchor, Nf1917FlagPacket(Anchor::SET_FLAG, SCENE_ID_MAX + 1, FLAG_SCENE_SWITCH, 1));
+    NF1917_ASSERT(Nf1917SaveUnchanged(), "NF8(b): SET_FLAG with sceneNum SCENE_ID_MAX + 1 changed the save");
+    Nf1917Deliver(*anchor, Nf1917FlagPacket(Anchor::SET_FLAG, -1, FLAG_SCENE_SWITCH, 1));
+    NF1917_ASSERT(Nf1917SaveUnchanged(), "NF8(b): SET_FLAG with sceneNum -1 changed the save");
+    Nf1917Deliver(*anchor, Nf1917FlagPacket(Anchor::SET_FLAG, SCENE_ID_MAX - 1, FLAG_SCENE_SWITCH, 1));
+    NF1917_ASSERT(gSaveContext.sceneFlags[SCENE_ID_MAX - 1].swch == 2u,
+                  "NF8(b): SET_FLAG with the last real scene was not applied");
+    Nf1917Deliver(*anchor, Nf1917FlagPacket(Anchor::SET_FLAG, SCENE_ID_MAX, FLAG_EVENT_CHECK_INF, 0));
+    NF1917_ASSERT((gSaveContext.eventChkInf[0] & 1) != 0,
+                  "NF8(b): SET_FLAG with the SCENE_ID_MAX global-flag sentinel was not applied");
+
+    // NF8(c): UNSET_FLAG, the same bounds, on a save with every bit set.
+    Nf1917SetupFakeSaveAllOnes();
+    Nf1917SnapshotSave();
+    Nf1917Deliver(*anchor, Nf1917FlagPacket(Anchor::UNSET_FLAG, SCENE_ID_MAX + 1, FLAG_SCENE_SWITCH, 1));
+    NF1917_ASSERT(Nf1917SaveUnchanged(), "NF8(c): UNSET_FLAG with sceneNum SCENE_ID_MAX + 1 changed the save");
+    Nf1917Deliver(*anchor, Nf1917FlagPacket(Anchor::UNSET_FLAG, -1, FLAG_SCENE_SWITCH, 1));
+    NF1917_ASSERT(Nf1917SaveUnchanged(), "NF8(c): UNSET_FLAG with sceneNum -1 changed the save");
+    Nf1917Deliver(*anchor, Nf1917FlagPacket(Anchor::UNSET_FLAG, SCENE_ID_MAX - 1, FLAG_SCENE_SWITCH, 1));
+    NF1917_ASSERT((gSaveContext.sceneFlags[SCENE_ID_MAX - 1].swch & 2u) == 0,
+                  "NF8(c): UNSET_FLAG with the last real scene was not applied");
+    Nf1917Deliver(*anchor, Nf1917FlagPacket(Anchor::UNSET_FLAG, SCENE_ID_MAX, FLAG_EVENT_CHECK_INF, 0));
+    NF1917_ASSERT((gSaveContext.eventChkInf[0] & 1) == 0,
+                  "NF8(c): UNSET_FLAG with the SCENE_ID_MAX global-flag sentinel was not applied");
+
+    // NF8(d): TELEPORT_TO refuses a negative entrance or room and changes nothing.
+    Nf1917SetupFakeSaveLoaded();
+    sPlayState.nextEntranceIndex = 0x0123;
+    Nf1917SnapshotSave();
+    Nf1917Deliver(*anchor, Nf1917TeleportPacket(-1, 0));
+    NF1917_ASSERT(Nf1917SaveUnchanged() && sPlayState.nextEntranceIndex == 0x0123 &&
+                      sPlayState.transitionTrigger == TRANS_TRIGGER_OFF,
+                  "NF8(d): TELEPORT_TO with entranceIndex -1 changed the save or started a transition");
+    Nf1917Deliver(*anchor, Nf1917TeleportPacket(0, -1));
+    NF1917_ASSERT(Nf1917SaveUnchanged() && sPlayState.nextEntranceIndex == 0x0123 &&
+                      sPlayState.transitionTrigger == TRANS_TRIGGER_OFF,
+                  "NF8(d): TELEPORT_TO with roomIndex -1 changed the save or started a transition");
+    Nf1917Deliver(*anchor, Nf1917TeleportPacket(ENTR_MAX - 1, 0));
+    NF1917_ASSERT(gSaveContext.respawn[RESPAWN_MODE_DOWN].entranceIndex == ENTR_MAX - 1 &&
+                      sPlayState.nextEntranceIndex == ENTR_MAX - 1,
+                  "NF8(d): TELEPORT_TO with the last entrance in the table was not applied");
+
+    // NF8(e): SET_CHECK_STATUS refuses an rc at or past RC_MAX, or below 0, before touching the location table.
+    {
+        std::shared_ptr<Rando::Context> ctx = Rando::Context::GetInstance();
+        std::shared_ptr<Rando::Context> created;
+        if (ctx == nullptr) {
+            created = Rando::Context::CreateInstance();
+            ctx = created;
+        }
+        NF1917_ASSERT(ctx != nullptr, "NF8(e): could not get a Rando::Context");
+        Rando::ItemLocation* lastLoc = ctx->GetItemLocation(static_cast<RandomizerCheck>(RC_MAX - 1));
+        const RandomizerCheckStatus prevStatus = lastLoc->GetCheckStatus();
+        const bool prevSkipped = lastLoc->GetIsSkipped();
+        lastLoc->SetCheckStatus(RCSHOW_UNCHECKED);
+        lastLoc->SetIsSkipped(false);
+
+        Nf1917SetupFakeSaveLoaded();
+        sNf1917CheckStatusCalls = 0;
+        const HOOK_ID probeHookId = GameInteractor::Instance->RegisterGameHook<GameInteractor::OnRandoSetCheckStatus>(
+            [](RandomizerCheck, RandomizerCheckStatus) { sNf1917CheckStatusCalls++; });
+        Nf1917Deliver(*anchor, Nf1917CheckStatusPacket(RC_MAX));
+        const int callsPastEnd = sNf1917CheckStatusCalls;
+        Nf1917Deliver(*anchor, Nf1917CheckStatusPacket(-1));
+        const int callsNegative = sNf1917CheckStatusCalls - callsPastEnd;
+        Nf1917Deliver(*anchor, Nf1917CheckStatusPacket(RC_MAX - 1));
+        const bool lastApplied = lastLoc->GetCheckStatus() == RCSHOW_SAVED && lastLoc->GetIsSkipped();
+        GameInteractor::Instance->UnregisterGameHook<GameInteractor::OnRandoSetCheckStatus>(probeHookId);
+
+        lastLoc->SetCheckStatus(prevStatus);
+        lastLoc->SetIsSkipped(prevSkipped);
+        if (created != nullptr) {
+            created->GetLogic()->SetContext(nullptr);
+        }
+
+        NF1917_ASSERT(callsPastEnd == 0, "NF8(e): SET_CHECK_STATUS with rc RC_MAX set a check status");
+        NF1917_ASSERT(callsNegative == 0, "NF8(e): SET_CHECK_STATUS with rc -1 set a check status");
+        NF1917_ASSERT(lastApplied, "NF8(e): SET_CHECK_STATUS with rc RC_MAX - 1 was not applied");
+    }
+
+    // NF8(f): UPDATE_TEAM_STATE pads a short sceneFlags list with zeros instead of reading past it (the old code
+    // indexed an empty vector here).
+    Nf1917SetupFakeSaveLoaded();
+    gSaveContext.sceneFlags[5].chest = 0x1234;
+    {
+        nlohmann::json state = gSaveContext;
+        state["sceneFlags"] = nlohmann::json::array();
+        Nf1917Deliver(*anchor, nlohmann::json{ { "type", Anchor::UPDATE_TEAM_STATE }, { "state", state } });
+    }
+    NF1917_ASSERT(gSaveContext.sceneFlags[5].chest == 0,
+                  "NF8(f): UPDATE_TEAM_STATE with an empty sceneFlags list did not apply zero-padded scene flags");
+
+    return 0;
+}
 
 int RunLegs() {
     // NF0: CrowdControl.cpp boot ("*") and key registrars are each linked once.
@@ -378,7 +552,7 @@ int RunLegs() {
         Nf1917RunRegistrars(kCrowdControlKey, "CrowdControl.cpp");
     }
 
-    return 0;
+    return RunAnchorUpstreamBoundsLegs();
 }
 
 } // namespace
@@ -405,6 +579,8 @@ extern "C" int OoT_NetplayFixes1917_RunHeadless(void) {
     Nf1917HooksAside<GameInteractor::OnGameFrameUpdate> frameUpdateAside;
     Nf1917HooksAside<GameInteractor::OnItemReceive> itemReceiveAside;
     Nf1917HooksAside<GameInteractor::OnVanillaBehavior> vanillaBehaviorAside;
+    Nf1917HooksAside<GameInteractor::OnRandoSetCheckStatus> checkStatusAside;
+    Nf1917HooksAside<GameInteractor::OnRandoSetIsSkipped> isSkippedAside;
     Nf1917RuntimeStateGuard guard;
     Context_SetCurrentGame(GAME_OOT);
 
