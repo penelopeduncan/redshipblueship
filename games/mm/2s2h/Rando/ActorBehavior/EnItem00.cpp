@@ -118,8 +118,14 @@ void Rando::ActorBehavior::InitEnItem00Behavior() {
 
         auto randoSaveCheck = RANDO_SAVE_CHECKS[randoStaticCheck.randoCheckId];
 
-        if (!randoSaveCheck.shuffled || randoSaveCheck.cycleObtained ||
-            Rando::ActorBehavior::IsSpentForeignHost(randoStaticCheck.randoCheckId)) {
+        if (!randoSaveCheck.shuffled || randoSaveCheck.cycleObtained) {
+            return;
+        }
+
+        // #1600: a spent foreign host spawns nothing: the reset cleared its flag,
+        // so a vanilla heart piece or container would be given every cycle.
+        if (Rando::ActorBehavior::IsSpentForeignHost(randoStaticCheck.randoCheckId)) {
+            *should = false;
             return;
         }
 

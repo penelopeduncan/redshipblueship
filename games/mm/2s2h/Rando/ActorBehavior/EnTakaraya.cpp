@@ -15,8 +15,7 @@ void func_80ADF520_modified(EnTakaraya* enTakaraya, PlayState* play) {
         if (MM_Flags_GetTreasure(play, enTakaraya->actor.params)) {
             MM_Flags_SetSwitch(play, enTakaraya->formSwitchFlag);
             play->actorCtx.sceneFlags.chest &= ~TAKARAYA_GET_TREASURE_FLAG(&enTakaraya->actor);
-        } else if (RANDO_SAVE_CHECKS[ENTAKARAYA_RC].cycleObtained ||
-                   Rando::ActorBehavior::IsSpentForeignHost((RandoCheckId)ENTAKARAYA_RC)) {
+        } else if (RANDO_SAVE_CHECKS[ENTAKARAYA_RC].cycleObtained) {
             enTakaraya->timer = 10;
             gSaveContext.timerStates[TIMER_ID_MINIGAME_2] = TIMER_STATE_6;
             func_80ADF608(enTakaraya, play);
@@ -38,8 +37,10 @@ void Rando::ActorBehavior::InitEnTakarayaBehavior() {
             if (box == nullptr) {
                 return;
             }
+            // #1600: a spent foreign host keeps the vanilla game, which ends when the chest is opened.
             if (box->home.rot.x >= RC_CLOCK_TOWN_EAST_TREASURE_CHEST_GAME_DEKU &&
-                box->home.rot.x <= RC_CLOCK_TOWN_EAST_TREASURE_CHEST_GAME_ZORA) {
+                box->home.rot.x <= RC_CLOCK_TOWN_EAST_TREASURE_CHEST_GAME_ZORA &&
+                !Rando::ActorBehavior::IsSpentForeignHost((RandoCheckId)box->home.rot.x)) {
                 ENTAKARAYA_RC = box->home.rot.x;
                 enTakaraya->actionFunc = func_80ADF520_modified;
             }

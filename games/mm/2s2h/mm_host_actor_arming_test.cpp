@@ -15,7 +15,8 @@
  *   the three-day reset (cycleObtained cleared, obtained kept) let a pot, crate,
  *   barrel, snowball, grass, tree, hive, butterfly or freestanding item carry the
  *   check again: it showed an item, and touching it gave nothing (CheckQueue's
- *   silent consume, #1605). Now the actor stays vanilla.
+ *   silent consume, #1605). Now the actor stays vanilla, except a flagged
+ *   freestanding item, which spawns nothing (see (i)).
  *
  *   (h) THE HELPER, its truth table: false for RC_UNKNOWN and RC_MAX, for a
  *       native check in every state (unshuffled, fresh, obtained this cycle,
@@ -37,17 +38,25 @@
  *       Gates: ObjTsubo (IdentifyPot), ObjKibako and ObjKibako2 (IdentifyCrate),
  *       ObjTaru, ObjSnowball and ObjSnowball2 (IdentifySnowball), EnKusa (grass),
  *       the Keaton bush (VB_KEATON_GRASS_ATTACH_CHILD), ObjMure2's grass
- *       (VB_OBJ_MURE2_SET_CHILD_ROOM), ObjComb (hive init), and ObjMure's
- *       butterflies (its update, culled then active).
+ *       (VB_OBJ_MURE2_SET_CHILD_ROOM), ObjComb (hive init), ObjMure's
+ *       butterflies (its update, culled then active), and EnGamelupy (the Deku
+ *       Playground's rupees).
  *   (s) THE SPAWN GATES, where passing the gate spawns a custom item, which needs
  *       the actor heap and gameplay_keep a ROM-free row has not got: driven only
  *       in the states that must NOT spawn (U, N2, F2), and only when the C half
  *       found every gate in source (else a reverted gate would spawn into a
  *       stand-in play state; the C half has already failed the row):
- *       EnItem00's ShouldActorInit (a flagged freestanding item), ObjMure3's
- *       ring (VB_OBJ_MURE3_DROP_COLLECTIBLE), ObjTree (a tree and the Termina
- *       Field man in the tree's second rupee), the hive's
- *       VB_BEEHIVE_ALREADY_BROKEN, and the Keaton ring's wonder item drop.
+ *       ObjMure3's ring (VB_OBJ_MURE3_DROP_COLLECTIBLE), ObjTree (a tree and
+ *       the Termina Field man in the tree's second rupee), the Keaton ring's
+ *       wonder item drop, the Guay's rupee (VB_GUAY_DROP_RUPEE) and the Termina
+ *       Field pillar wonder item (EnScopecoin, WonderItemInit). The hive's
+ *       VB_BEEHIVE_ALREADY_BROKEN gate is read from source only: its hook never
+ *       writes `*should`, so nothing a stand-in can observe tells its answers apart.
+ *   (i) ENITEM00'S SHOULDACTORINIT, for a flagged freestanding rupee and a
+ *       Piece of Heart: in U and N2 the vanilla item spawns (its flag, set in N2,
+ *       removes it); in F2 NOTHING spawns, neither the custom item nor the
+ *       vanilla one, as the reset cleared the flag a heart piece or container
+ *       would be given by every cycle (red before: the vanilla item spawned).
  *   (a) THE ARMING HOOKS that arm a check without an identification gate of
  *       this list, each driven once: EnCow (identify, then
  *       VB_GIVE_ITEM_FROM_COW), ObjWarpstone (VB_OWL_STATUE_ACTIVATE),
@@ -57,10 +66,17 @@
  *       spent host (F2), each with its cause: CheckQueue then consumes it with
  *       nothing queued and nothing recorded, which this row also asserts.
  *
+ *   (k) KNOWN GAPS: kSpentHostGaps is the literal list of check types whose
+ *       respawn sites still read only `cycleObtained`, each with its sites; the
+ *       row asserts that no check of a listed type can host a foreign item yet
+ *       (Rando::Foreign::IsForeignHostClass), so opening one fails here until it
+ *       is gated and taken off the list.
+ *
  *   NOT DRIVEN, and why: EnMinifrog (MiniFrog_TalkAndVanish arms inside the
  *   frog's talk action, which kills the actor and plays a sound); EnTakaraya
- *   (its gate runs in a replaced action function that updates the skeleton and
- *   finds the chest through the actor list; the gate is read from source);
+ *   (its gate, on the swap to the rando's action, finds the chest through the
+ *   player and the actor list; a spent host keeps the vanilla game; the gate is
+ *   read from source);
  *   ObjGrass's grass units (the gate walks the static grass manager the overlay
  *   fills); the pickups' own arming (the CustomItem a pot, crate, barrel,
  *   snowball, grass, tree, hive or freestanding item spawns arms on touch; a
@@ -112,6 +128,7 @@ extern "C" {
 #include "overlays/actors/ovl_Obj_Mure/z_obj_mure.h"
 #include "overlays/actors/ovl_Obj_Mure2/z_obj_mure2.h"
 #include "overlays/actors/ovl_Obj_Mure3/z_obj_mure3.h"
+#include "overlays/actors/ovl_En_Ruppecrow/z_en_ruppecrow.h"
 void MM_ObjMure_CulledState(ObjMure*, PlayState*);
 void MM_ObjMure_ActiveState(ObjMure*, PlayState*);
 }
@@ -137,10 +154,25 @@ const char* const kArmsSpentHost[] = {
     "EnMa4",        // Romani's song arms on every lesson
 };
 
+// Check types whose respawn sites still read only cycleObtained, so a spent
+// foreign host there would be offered again on a later cycle. None can host a
+// foreign item yet; (k) fails when one is opened before it is gated.
+struct SpentHostGap {
+    RandoCheckType type;
+    const char* name;
+    const char* sites;
+};
+const SpentHostGap kSpentHostGaps[] = {
+    { RCTYPE_ENEMY_DROP, "RCTYPE_ENEMY_DROP",
+      "EnemyDrops.cpp: ProcessDropProfile, the Boe drop enable (EnMkk init) and the Chuchu draw read only "
+      "cycleObtained; the Captain Keeta, Igos du Ikana and Gomess drops read nothing" },
+};
+
 // Every side actor is a block this large, zeroed; each cast type fits.
 constexpr size_t kActorBlock = 0x1000;
 static_assert(sizeof(EnCow) <= kActorBlock && sizeof(EnKusa2) <= kActorBlock && sizeof(ObjMure) <= kActorBlock &&
-                  sizeof(ObjMure2) <= kActorBlock && sizeof(ObjMure3) <= kActorBlock && sizeof(EnItem00) <= kActorBlock,
+                  sizeof(ObjMure2) <= kActorBlock && sizeof(ObjMure3) <= kActorBlock &&
+                  sizeof(EnItem00) <= kActorBlock && sizeof(EnRuppecrow) <= kActorBlock,
               "a side actor block is too small");
 
 #define MHAA_ASSERT(cond, ...)                                     \
@@ -207,8 +239,9 @@ struct ArmRestore {
     }
 };
 
-/** A live rando save with butterflies, cows and tree drops shuffled, the actor
- *  registrars armed as a rando load arms them, a live pairing, and no record. */
+/** A live rando save with butterflies, cows, tree drops and wonder items
+ *  shuffled, the actor registrars armed as a rando load arms them, a live
+ *  pairing, and no record. */
 void ArmSave() {
     memset(&gSaveContext, 0, sizeof(SaveContext));
     memset(gSaveContext.save.saveInfo.inventory.items, ITEM_NONE, sizeof(gSaveContext.save.saveInfo.inventory.items));
@@ -220,6 +253,7 @@ void ArmSave() {
     RANDO_SAVE_OPTIONS[RO_SHUFFLE_BUTTERFLIES] = RO_GENERIC_ON;
     RANDO_SAVE_OPTIONS[RO_SHUFFLE_COWS] = RO_GENERIC_ON;
     RANDO_SAVE_OPTIONS[RO_SHUFFLE_TREE_DROPS] = RO_GENERIC_ON;
+    RANDO_SAVE_OPTIONS[RO_SHUFFLE_WONDER_ITEMS] = RO_GENERIC_ON;
     Rando::ActorBehavior::OnFileLoad();
     Rando::MiscBehavior::CheckQueueReset();
     MM_GameEvents_Queue().clear();
@@ -475,6 +509,17 @@ int GateLegs(Blocks& blocks, PlayState* play, bool spawnGatesSafe) {
                          return Rando::ActorBehavior::GetObjectRandoCheckId(b) == butterfly;
                      } });
 
+    const RandoCheckId playground = Id("RC_DEKU_PLAYGROUND_DAY_1_RUPEE_01");
+    gates.push_back({ "EnGamelupy (the Deku Playground's rupee)", playground, [&blocks, play, playground]() {
+                         Actor* a = blocks.Make(ACTOR_EN_GAMELUPY, 0);
+                         Place(play, a, SCENE_DEKUTES, 0, 0);
+                         gSaveContext.save.day = 1;
+                         a->home.pos.x = -100.0f; // its day 1 spot
+                         a->home.pos.z = 150.0f;
+                         RunInit(a);
+                         return a->home.rot.x == (s16)playground;
+                     } });
+
     for (const GateCase& gate : gates) {
         if (RunGate(gate, false) != 0) {
             return 1;
@@ -489,14 +534,6 @@ int GateLegs(Blocks& blocks, PlayState* play, bool spawnGatesSafe) {
         return 1;
     }
     std::vector<GateCase> spawns;
-    const RandoCheckId freestanding = FirstCollectibleRow(RCTYPE_FREESTANDING);
-    spawns.push_back(
-        { "EnItem00 (ShouldActorInit, a flagged freestanding item)", freestanding, [&blocks, play, freestanding]() {
-             const auto& row = Rando::StaticData::Checks.at(freestanding);
-             Actor* a = blocks.Make(ACTOR_EN_ITEM00, (s16)(((row.flag & 0x7F) << 8) | ITEM00_RUPEE_GREEN));
-             Place(play, a, (s16)row.sceneId, 0, 0);
-             return !RunShouldInit(a); // the vanilla item pre-empted
-         } });
     const RandoCheckId ringRupee = Id("RC_DEKU_PALACE_FREESTANDING_RUPEE_12");
     spawns.push_back({ "ObjMure3 (VB_OBJ_MURE3_DROP_COLLECTIBLE)", ringRupee, [&blocks, play]() {
                           Actor* a = blocks.Make(ACTOR_OBJ_MURE3, 0);
@@ -517,11 +554,6 @@ int GateLegs(Blocks& blocks, PlayState* play, bool spawnGatesSafe) {
                           RunInit(a);
                           return Rando::ActorBehavior::GetObjectRandoCheckId(a) != RC_UNKNOWN;
                       } });
-    spawns.push_back({ "ObjComb (VB_BEEHIVE_ALREADY_BROKEN)", hive, [&blocks, play]() {
-                          Actor* a = blocks.Make(ACTOR_OBJ_COMB, 0);
-                          Place(play, a, SCENE_KINSTA1, 2, 9);
-                          return !GameInteractor_Should(VB_BEEHIVE_ALREADY_BROKEN, true, a);
-                      } });
     const RandoCheckId ringWonder = Id("RC_CLOCK_TOWN_NORTH_KEATON_GRASS_WONDER_ITEM");
     spawns.push_back({ "EnKusa2 (the Keaton ring's wonder item drop)", ringWonder, [&blocks, play]() {
                           EnKusa2* ring = (EnKusa2*)blocks.Make(ACTOR_EN_KUSA2, 0);
@@ -532,10 +564,82 @@ int GateLegs(Blocks& blocks, PlayState* play, bool spawnGatesSafe) {
                           bush->unk_1C0 = ring;
                           return !GameInteractor_Should(VB_GRASS_DROP_COLLECTIBLE, true, (int32_t)ACTOR_EN_KUSA2, bush);
                       } });
+    const RandoCheckId guay = Id("RC_TERMINA_FIELD_GUAY_RUPEE_DROP_01");
+    spawns.push_back({ "EnRuppecrow (VB_GUAY_DROP_RUPEE)", guay, [&blocks, play]() {
+                          EnRuppecrow* crow = (EnRuppecrow*)blocks.Make(ACTOR_EN_RUPPECROW, 0);
+                          Place(play, &crow->actor, SCENE_00KEIKOKU, 0, 0);
+                          crow->rupeeIndex = 0; // its first rupee
+                          return !GameInteractor_Should(VB_GUAY_DROP_RUPEE, true, crow);
+                      } });
+    const RandoCheckId pillar = Id("RC_TERMINA_FIELD_WONDER_ITEM_21");
+    spawns.push_back({ "EnScopecoin (WonderItemInit, the pillar rupee)", pillar, [&blocks, play]() {
+                          Actor* a = blocks.Make(ACTOR_EN_SCOPECOIN, 0);
+                          Place(play, a, SCENE_00KEIKOKU, 0, 207);
+                          return !RunShouldInit(a); // the vanilla coin pre-empted
+                      } });
     for (const GateCase& gate : spawns) {
         if (RunGate(gate, true) != 0) {
             return 1;
         }
+    }
+    return 0;
+}
+
+// ---- (i) -------------------------------------------------------------------
+
+/** EnItem00's ShouldActorInit on a flagged `item00` at check `id`, in U, N2 and
+ *  F2: the vanilla item spawns in U and N2, nothing spawns in F2. */
+int Item00Leg(Blocks& blocks, PlayState* play, const char* name, RandoCheckId id, s16 item00) {
+    MHAA_ASSERT(id > RC_UNKNOWN && id < RC_MAX, "(i) %s: its check is not in the table\n", name);
+    const auto& row = Rando::StaticData::Checks.at(id);
+    MHAA_ASSERT(
+        row.flagType == FLAG_CYCL_SCENE_COLLECTIBLE && row.flag >= 0 && row.flag <= 0x7F &&
+            Rando::StaticData::GetCheckFromFlag(FLAG_CYCL_SCENE_COLLECTIBLE, row.flag, (s16)row.sceneId).randoCheckId ==
+                id,
+        "(i) %s: its collectible flag does not map back to it\n", name);
+    for (const HostState s : { HostU, HostN2, HostF2 }) {
+        MHAA_ASSERT(SetState(id, s), "(i) %s: could not build state %s\n", name, kStateNames[s]);
+        Actor* a = blocks.Make(ACTOR_EN_ITEM00, (s16)(((row.flag & 0x7F) << 8) | item00));
+        MHAA_ASSERT(a != nullptr, "(i) %s: no actor block\n", name);
+        Place(play, a, (s16)row.sceneId, 0, 0);
+        const bool vanilla = RunShouldInit(a);
+        MHAA_ASSERT(vanilla == (s != HostF2), "(i) %s: in state %s the vanilla item spawned=%d, expected %d%s\n", name,
+                    kStateNames[s], vanilla ? 1 : 0, s != HostF2 ? 1 : 0,
+                    s == HostF2 ? " (a spent host spawns nothing: its flag was cleared by the reset)" : "");
+        memset(&RANDO_SAVE_CHECKS[id], 0, sizeof(RandoSaveCheck));
+    }
+    ClearRecords();
+    printf("[TEST] %s: (i) %s spawns the vanilla item in U and N2 and nothing in F2\n", kArmRow, name);
+    return 0;
+}
+
+int Item00Legs(Blocks& blocks, PlayState* play) {
+    if (Item00Leg(blocks, play, "EnItem00 (a flagged freestanding rupee)", FirstCollectibleRow(RCTYPE_FREESTANDING),
+                  ITEM00_RUPEE_GREEN) != 0) {
+        return 1;
+    }
+    return Item00Leg(blocks, play, "EnItem00 (Deku Palace's Piece of Heart)", Id("RC_DEKU_PALACE_PIECE_OF_HEART"),
+                     ITEM00_HEART_PIECE);
+}
+
+// ---- (k) -------------------------------------------------------------------
+
+int GapLegs() {
+    for (const SpentHostGap& gap : kSpentHostGaps) {
+        int checks = 0;
+        for (const auto& [id, row] : Rando::StaticData::Checks) {
+            if (row.randoCheckType != gap.type) {
+                continue;
+            }
+            checks++;
+            MHAA_ASSERT(!Rando::Foreign::IsForeignHostClass(id),
+                        "(k) %s can now host a foreign item, but its respawn sites are not gated (%s): gate them with "
+                        "IsSpentForeignHost and take the type off kSpentHostGaps\n",
+                        gap.name, gap.sites);
+        }
+        MHAA_ASSERT(checks > 0, "(k) %s has no check: take it off kSpentHostGaps\n", gap.name);
+        printf("[TEST] %s: (k) %s (%d checks) cannot host a foreign item yet; its respawn sites are a known gap\n",
+               kArmRow, gap.name, checks);
     }
     return 0;
 }
@@ -641,7 +745,13 @@ extern "C" int MM_HostActorArming_Run(uint8_t ootOrigin, uint16_t ootItemId, int
                 rc = GateLegs(blocks, play, gatesInSource != 0);
             }
             if (rc == 0) {
+                rc = Item00Legs(blocks, play);
+            }
+            if (rc == 0) {
                 rc = ArmLegs(blocks, play);
+            }
+            if (rc == 0) {
+                rc = GapLegs();
             }
         }
     }

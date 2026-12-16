@@ -29,8 +29,10 @@
  *      Rando::Foreign::IsDeliveredForeignHost, and each respawn gate of #1600
  *      step 5 asks it next to `cycleObtained`: kMhcGates gives each file's
  *      count of calls (ObjTsubo, ObjKibako, ObjTaru, ObjSnowball, ObjGrass five,
- *      ObjTree two, ObjComb two, EnButte, EnItem00 two, EnTakaraya), and every
- *      call sits within a few lines of a `cycleObtained` read. Red when a gate
+ *      ObjTree two, ObjComb two, EnButte, EnItem00 two, EnTakaraya, WonderItems
+ *      five, EnRuppecrow, EnGamelupy), and every call sits within a few lines
+ *      of a `cycleObtained` read (EnTakaraya's: of the check id's range test,
+ *      as it gates the swap to the rando's action). Red when a gate
  *      is reverted or a new copy of one is added without the helper.
  *  Then the runtime legs in games/mm/2s2h/mm_host_actor_arming_test.cpp
  *  (MM_HostActorArming_Run), told whether (r) passed: its spawn-gate legs run
@@ -183,17 +185,29 @@ void MhcCheckArmingTable() {
 #endif
 }
 
-// (r) Each respawn gate's file and its count of IsSpentForeignHost calls.
+// (r) Each respawn gate's file, its count of IsSpentForeignHost calls, and the
+// text each call sits beside: `cycleObtained`, except the Treasure Chest Shop,
+// whose call gates the swap to the rando's action (the check id's range test),
+// so a spent host keeps the vanilla game.
 struct MhcGateFile {
     const char* file;
     int calls;
+    const char* beside;
 };
 const MhcGateFile kMhcGates[] = {
-    { "games/mm/2s2h/Rando/ActorBehavior/ObjTsubo.cpp", 1 }, { "games/mm/2s2h/Rando/ActorBehavior/ObjKibako.cpp", 1 },
-    { "games/mm/2s2h/Rando/ActorBehavior/ObjTaru.cpp", 1 },  { "games/mm/2s2h/Rando/ActorBehavior/ObjSnowball.cpp", 1 },
-    { "games/mm/2s2h/Rando/ActorBehavior/ObjGrass.cpp", 5 }, { "games/mm/2s2h/Rando/ActorBehavior/ObjTree.cpp", 2 },
-    { "games/mm/2s2h/Rando/ActorBehavior/ObjComb.cpp", 2 },  { "games/mm/2s2h/Rando/ActorBehavior/EnButte.cpp", 1 },
-    { "games/mm/2s2h/Rando/ActorBehavior/EnItem00.cpp", 2 }, { "games/mm/2s2h/Rando/ActorBehavior/EnTakaraya.cpp", 1 },
+    { "games/mm/2s2h/Rando/ActorBehavior/ObjTsubo.cpp", 1, "cycleObtained" },
+    { "games/mm/2s2h/Rando/ActorBehavior/ObjKibako.cpp", 1, "cycleObtained" },
+    { "games/mm/2s2h/Rando/ActorBehavior/ObjTaru.cpp", 1, "cycleObtained" },
+    { "games/mm/2s2h/Rando/ActorBehavior/ObjSnowball.cpp", 1, "cycleObtained" },
+    { "games/mm/2s2h/Rando/ActorBehavior/ObjGrass.cpp", 5, "cycleObtained" },
+    { "games/mm/2s2h/Rando/ActorBehavior/ObjTree.cpp", 2, "cycleObtained" },
+    { "games/mm/2s2h/Rando/ActorBehavior/ObjComb.cpp", 2, "cycleObtained" },
+    { "games/mm/2s2h/Rando/ActorBehavior/EnButte.cpp", 1, "cycleObtained" },
+    { "games/mm/2s2h/Rando/ActorBehavior/EnItem00.cpp", 2, "cycleObtained" },
+    { "games/mm/2s2h/Rando/ActorBehavior/EnTakaraya.cpp", 1, "RC_CLOCK_TOWN_EAST_TREASURE_CHEST_GAME_ZORA" },
+    { "games/mm/2s2h/Rando/ActorBehavior/WonderItems.cpp", 5, "cycleObtained" },
+    { "games/mm/2s2h/Rando/ActorBehavior/EnRuppecrow.cpp", 1, "cycleObtained" },
+    { "games/mm/2s2h/Rando/ActorBehavior/EnGamelupy.cpp", 1, "cycleObtained" },
 };
 
 /** (r); the number of failures. */
@@ -221,15 +235,14 @@ int MhcCheckGatesInSource() {
         for (size_t at = text.find(call); at != std::string::npos; at = text.find(call, at + 1)) {
             calls++;
             const size_t from = at > 240 ? at - 240 : 0;
-            if (text.substr(from, at - from).find("cycleObtained") == std::string::npos) {
+            if (text.substr(from, at - from).find(gate.beside) == std::string::npos) {
                 unpaired++;
             }
         }
         if (text.empty() || calls != gate.calls || unpaired != 0) {
-            printf("[TEST] FAIL (mm-host-actor-arming): (r) %s asks IsSpentForeignHost %d time(s) (%d away from a "
-                   "cycleObtained read), expected %d, each beside cycleObtained: a respawn gate lost the "
-                   "delivered-means-spent rule\n",
-                   gate.file, calls, unpaired, gate.calls);
+            printf("[TEST] FAIL (mm-host-actor-arming): (r) %s asks IsSpentForeignHost %d time(s) (%d away from "
+                   "%s), expected %d, each beside it: a respawn gate lost the delivered-means-spent rule\n",
+                   gate.file, calls, unpaired, gate.beside, gate.calls);
             failures++;
         }
     }
