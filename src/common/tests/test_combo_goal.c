@@ -780,8 +780,11 @@ TestResult Test_ComboGoalEnding(void) {
               { "gSaveContext.ship.quest.data.randomizer.triforcePiecesCollected++;",
                 "GameInteractor_SetTriforceHuntPieceGiven(true);", "" },
               kOoTArm,
-              { "gSaveContext.ship.stats.itemTimestamp[TIMESTAMP_TRIFORCE_COMPLETED] =",
-                "static_cast<u32>(GAMEPLAYSTAT_TOTAL_TIME);", "gSaveContext.ship.stats.gameComplete = 1;" } },
+              // 39dcc0a73: the arm only arms the credits warp; the warp block
+              // in hook_handlers.cpp stamps, completes and saves once the item
+              // queue has drained.
+              { "// Save and warp are deferred until item queue drains",
+                "GameInteractor_SetTriforceHuntCreditsWarpActive(true);" } },
             { "MM's triforce piece threshold",
               kMMGive,
               "void Rando::GiveItem(RandoItemId randoItemId) {",
@@ -870,9 +873,9 @@ TestResult Test_ComboGoalEnding(void) {
         const Writer kOoTWriters[] = {
             { kStamps, 1, "the final-blow completion, gated (E7)" },
             { kSplits, 1, "Time Splits' completion, gated (E7)" },
-            { "games/oot/soh/Enhancements/randomizer/randomizer.cpp", 1,
-              "the triforce piece's win arm, gated (E7): the combo hunt's requirement, or unpaired OoT's own "
-              "\"Win\"; never a half's own hunt under a boss goal (#768)" },
+            { "games/oot/soh/Enhancements/randomizer/hook_handlers.cpp", 1,
+              "the triforce hunt credits warp: armed only by the gated piece arm in randomizer.cpp (E7), written "
+              "once the item queue drains (39dcc0a73)" },
             { "games/oot/soh/Enhancements/boss-rush/BossRush.cpp", 1, "Boss Rush mode, never a paired world" },
         };
         const Writer kMMWriters[] = {

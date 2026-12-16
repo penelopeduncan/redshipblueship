@@ -14,6 +14,7 @@ void AudioPlayback_NoteInitForLayer(Note* note, SequenceLayer* layer);
 SoundFont* ResourceMgr_LoadAudioSoundFontByName(const char* path);
 
 extern char** gFontMap;
+extern size_t gFontMapSize;
 
 void AudioPlayback_InitSampleState(Note* note, NoteSampleState* sampleState, NoteSubAttributes* subAttrs) {
     f32 volLeft;
@@ -379,7 +380,8 @@ TunedSample* AudioPlayback_GetInstrumentTunedSample(Instrument* instrument, s32 
 Instrument* AudioPlayback_GetInstrumentInner(s32 fontId, s32 instId) {
     Instrument* inst;
 
-    if (fontId == 0xFF) {
+    // RSBS (#1467 item 1): 2Ship checks only the sentinel (0xFFFF); ids are 16-bit now, so also bound to gFontMap.
+    if (!MM_AudioLoad_FontIdInMapFor(fontId, gFontMapSize)) {
         return NULL;
     }
 
@@ -408,7 +410,8 @@ Instrument* AudioPlayback_GetInstrumentInner(s32 fontId, s32 instId) {
 Drum* AudioPlayback_GetDrum(s32 fontId, s32 drumId) {
     Drum* drum = NULL;
 
-    if (fontId == 0xFF) {
+    // RSBS (#1467 item 1): 2Ship checks only the sentinel (0xFFFF); ids are 16-bit now, so also bound to gFontMap.
+    if (!MM_AudioLoad_FontIdInMapFor(fontId, gFontMapSize)) {
         return NULL;
     }
 
@@ -432,7 +435,8 @@ Drum* AudioPlayback_GetDrum(s32 fontId, s32 drumId) {
 SoundEffect* AudioPlayback_GetSoundEffect(s32 fontId, s32 sfxId) {
     SoundEffect* soundEffect;
 
-    if (fontId == 0xFF) {
+    // RSBS (#1467 item 1): 2Ship checks only the sentinel (0xFFFF); ids are 16-bit now, so also bound to gFontMap.
+    if (!MM_AudioLoad_FontIdInMapFor(fontId, gFontMapSize)) {
         return NULL;
     }
 
@@ -458,7 +462,8 @@ SoundEffect* AudioPlayback_GetSoundEffect(s32 fontId, s32 sfxId) {
 }
 
 s32 AudioPlayback_SetFontInstrument(s32 instrumentType, s32 fontId, s32 index, void* value) {
-    if (fontId == 0xFF) {
+    // RSBS (#1467 item 1): 2Ship checks only the sentinel (0xFFFF); ids are 16-bit now, so also bound to gFontMap.
+    if (!MM_AudioLoad_FontIdInMapFor(fontId, gFontMapSize)) {
         return -1;
     }
 

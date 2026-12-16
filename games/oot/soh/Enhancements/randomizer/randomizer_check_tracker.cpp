@@ -2675,7 +2675,7 @@ void DrawLocation(RandomizerCheck rc) {
                             gSaveContext.language == LANGUAGE_JPN) {
                             txt = Rando::StaticData::RetrieveItem(loc->GetVanillaItem()).GetName().english;
                         } else if (gSaveContext.language == LANGUAGE_FRA) {
-                            txt = Rando::StaticData::RetrieveItem(loc->GetVanillaItem()).GetName().french;
+                            txt = Rando::StaticData::RetrieveItem(loc->GetVanillaItem()).GetName().GetFrench();
                         }
                     }
                 }
@@ -2720,7 +2720,7 @@ void DrawLocation(RandomizerCheck rc) {
                             gSaveContext.language == LANGUAGE_JPN) {
                             txt = Rando::StaticData::RetrieveItem(loc->GetVanillaItem()).GetName().english;
                         } else if (gSaveContext.language == LANGUAGE_FRA) {
-                            txt = Rando::StaticData::RetrieveItem(loc->GetVanillaItem()).GetName().french;
+                            txt = Rando::StaticData::RetrieveItem(loc->GetVanillaItem()).GetName().GetFrench();
                         }
                     }
                 }

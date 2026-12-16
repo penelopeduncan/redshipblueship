@@ -530,6 +530,22 @@ static std::string Item00ToastItemName(uint16_t rgid, const std::string& name) {
     const char* shared = Combo_SharedItemDisplayName((uint8_t)GAME_OOT, rgid);
     return shared != nullptr ? std::string(shared) : name;
 }
+#endif
+
+// #1949: the item table's name for `rgid` in `language`, through Text's getter,
+// so a missing translation reads as the English name and never "TranslateThis".
+static std::string Item00ToastRandoItemName(uint16_t rgid, uint8_t language) {
+    return Rando::StaticData::RetrieveItem((RandomizerGet)rgid).GetName().GetForLanguage(language);
+}
+
+#ifdef RSBS_SINGLE_EXECUTABLE
+// TEST BRIDGE (rando-one-off-obtainability, #1949): the name the pickup toast
+// prints for `rgid` in `language`, written to `out`.
+extern "C" void OoT_Rando_TestItem00ToastRandoItemName(uint16_t rgid, uint8_t language, char* out, size_t cap) {
+    if (out != nullptr && cap > 0) {
+        snprintf(out, cap, "%s", Item00ToastRandoItemName(rgid, language).c_str());
+    }
+}
 
 // #1222: the toast for a pickup the drain HOLDS because every shared row is full
 // (OoT_Rando_Foreign_HoldPickup); MM's twin says "cross to Hyrule".
@@ -1785,24 +1801,18 @@ void RandomizerOnVanillaBehaviorHandler(GIVanillaBehavior id, bool* should, va_l
                     switch (gSaveContext.language) {
                         case LANGUAGE_FRA:
                             message = "Vous obtenez: ";
-                            itemName = Rando::StaticData::RetrieveItem((RandomizerGet)item00->itemEntry.getItemId)
-                                           .GetName()
-                                           .french;
                             break;
                         case LANGUAGE_GER:
                             message = "Du erhältst: ";
-                            itemName = Rando::StaticData::RetrieveItem((RandomizerGet)item00->itemEntry.getItemId)
-                                           .GetName()
-                                           .german;
                             break;
                         case LANGUAGE_ENG:
                         default:
                             message = "You found ";
-                            itemName = Rando::StaticData::RetrieveItem((RandomizerGet)item00->itemEntry.getItemId)
-                                           .GetName()
-                                           .english;
                             break;
                     }
+                    // RSBS #1949: through the getter, which falls back to English where a translation is missing (the
+                    // raw .french / .german members printed "TranslateThis" for the silver rupee items).
+                    itemName = Item00ToastRandoItemName((uint16_t)item00->itemEntry.getItemId, gSaveContext.language);
 #ifdef RSBS_SINGLE_EXECUTABLE
                     itemName = Item00ToastItemName((uint16_t)item00->itemEntry.getItemId, itemName); // #1698
 #endif
@@ -2621,6 +2631,14 @@ static void RandomizerTestVanillaBehavior(GIVanillaBehavior id, bool* should, ..
     va_end(args);
 }
 
+// TEST BRIDGE (rando-one-off-obtainability, #1949): the real VB_GIVE_ITEM_FROM_ITEM_00
+// case for `item00` (its give and its pickup toast). Returns the hook's answer.
+extern "C" int OoT_Rando_TestItem00Give(EnItem00* item00) {
+    bool should = true;
+    RandomizerTestVanillaBehavior(VB_GIVE_ITEM_FROM_ITEM_00, &should, item00);
+    return should ? 1 : 0;
+}
+
 // The bean salesman's case of OoT_Rando_Foreign_TestMerchantSells (#800 pass 2).
 // He has no sale gate of his own: OoT_EnMs_Talk asks the two hooks above,
 // VB_BE_ELIGIBLE_FOR_MAGIC_BEANS_PURCHASE and then
@@ -3386,6 +3404,63 @@ u8 Randomizer_SwimVoidRespawnRoom(s16 sceneNum, s32 entranceIndex, const Entranc
 
 f32 triforcePieceScale;
 
+// 39dcc0a73 (upstream PR 6519): the triforce hunt's save and credits warp wait
+// for the item queue to drain, so the items queued behind the last piece are
+// given before the autosave. Upstream's block, factored out so the row
+// rando-triforce-hunt-win can drive it (RSBS); returns true when it warped.
+static bool RandomizerTriforceHuntCreditsWarp(PlayState* play) {
+    if (GameInteractor::State::TriforceHuntCreditsWarpActive && randomizerQueuedChecks.empty() &&
+        randomizerQueuedCheck == RC_UNKNOWN_CHECK) {
+        gSaveContext.ship.stats.itemTimestamp[TIMESTAMP_TRIFORCE_COMPLETED] = static_cast<u32>(GAMEPLAYSTAT_TOTAL_TIME);
+        gSaveContext.ship.stats.gameComplete = 1;
+        Play_PerformSave(play);
+        Notification::Emit({ .message = "Game autosaved" });
+        play->nextEntranceIndex = ENTR_CHAMBER_OF_THE_SAGES_0;
+        gSaveContext.nextCutsceneIndex = 0xFFF2;
+        play->transitionTrigger = TRANS_TRIGGER_START;
+        play->transitionType = TRANS_TYPE_FADE_WHITE;
+        GameInteractor::State::TriforceHuntCreditsWarpActive = 0;
+        return true;
+    }
+    return false;
+}
+
+#ifdef RSBS_SINGLE_EXECUTABLE
+extern "C" int OoT_ComboGoal_TriforceHuntEnds(int ownModeIsWin); // ComboGoalEndingOoT.cpp
+
+// RSBS (39dcc0a73's inverse at load): the warp now waits for the queue, so a
+// file can be saved between the last piece and the credits (the pause-menu
+// save and the item autosaves stay open while the queue drains). A load drops
+// the previous file's armed warp, and a randomizer file whose OoT give reached
+// the hunt's requirement (RAND_INF_GRANT_GANONS_BOSSKEY, written only by that
+// arm in randomizer.cpp) with the Win ending (the frozen goal's answer, as the
+// arm asks it) and whose credits never played (gameComplete 0) is armed again,
+// so the credits play once after the queue drains.
+static void RandomizerTriforceHuntCreditsResetForLoad() {
+    GameInteractor::State::TriforceHuntCreditsWarpActive = 0;
+}
+
+static void RandomizerTriforceHuntCreditsRearmForLoad() {
+    if (RAND_GET_OPTION(RSK_TRIFORCE_HUNT) != RO_TRIFORCE_HUNT_OFF &&
+        Flags_GetRandomizerInf(RAND_INF_GRANT_GANONS_BOSSKEY) && gSaveContext.ship.stats.gameComplete == 0 &&
+        OoT_ComboGoal_TriforceHuntEnds(RAND_GET_OPTION(RSK_TRIFORCE_HUNT) == RO_TRIFORCE_HUNT_WIN)) {
+        GameInteractor::State::TriforceHuntCreditsWarpActive = 1;
+    }
+}
+
+// TEST BRIDGE (rando-triforce-hunt-win, 39dcc0a73): one tick of the warp block.
+extern "C" int OoT_Rando_TestTriforceHuntCreditsWarp(PlayState* play) {
+    return RandomizerTriforceHuntCreditsWarp(play) ? 1 : 0;
+}
+
+// TEST BRIDGE (rando-triforce-hunt-win, 39dcc0a73): what OnLoadGame does to the
+// credits warp for a randomizer file.
+extern "C" void OoT_Rando_TestTriforceHuntCreditsOnLoad(void) {
+    RandomizerTriforceHuntCreditsResetForLoad();
+    RandomizerTriforceHuntCreditsRearmForLoad();
+}
+#endif
+
 void RandomizerOnPlayerUpdateHandler() {
     if ((GET_PLAYER(OoT_gPlayState)->stateFlags1 & PLAYER_STATE1_IN_WATER) && !Flags_GetRandomizerInf(RAND_INF_CAN_SWIM) &&
         CUR_EQUIP_VALUE(EQUIP_TYPE_BOOTS) != EQUIP_VALUE_BOOTS_IRON &&
@@ -3428,14 +3503,8 @@ void RandomizerOnPlayerUpdateHandler() {
     }
 
     if (!GameInteractor::IsGameplayPaused() && RAND_GET_OPTION(RSK_TRIFORCE_HUNT) != RO_TRIFORCE_HUNT_OFF) {
-        // Warp to credits
-        if (GameInteractor::State::TriforceHuntCreditsWarpActive) {
-            OoT_gPlayState->nextEntranceIndex = ENTR_CHAMBER_OF_THE_SAGES_0;
-            gSaveContext.nextCutsceneIndex = 0xFFF2;
-            OoT_gPlayState->transitionTrigger = TRANS_TRIGGER_START;
-            OoT_gPlayState->transitionType = TRANS_TYPE_FADE_WHITE;
-            GameInteractor::State::TriforceHuntCreditsWarpActive = 0;
-        }
+        // Warp to credits once item queue has drained to avoid losing queued items
+        (void)RandomizerTriforceHuntCreditsWarp(OoT_gPlayState);
 
         // Reset Triforce Piece scale for GI animation. Triforce Hunt allows for multiple triforce models,
         // and cycles through them based on the amount of triforce pieces collected. It takes a little while
@@ -3481,6 +3550,13 @@ void RandomizerOnExitGameHandler(int32_t fileNum) {
     // When going from a rando save to a vanilla save within the same game instance
     // we need to reset the entrance table back to its vanilla state
     Entrance_ResetEntranceTable();
+#ifdef RSBS_SINGLE_EXECUTABLE
+    // RSBS (39dcc0a73): the warp waits for the queue now, so a quit to the title
+    // can leave it armed, and OoT's F10 refusal (GameExports_SingleExe.cpp) would
+    // then hold on the title screen and the file select. A file saved during the
+    // drain is armed again by its load.
+    RandomizerTriforceHuntCreditsResetForLoad(); // 39dcc0a73: never onto the title screen
+#endif
 }
 
 void RandomizerOnKaleidoscopeUpdateHandler(int16_t inDungeonScene) {
@@ -3535,6 +3611,7 @@ static void RandomizerRegisterHooks() {
         // #1204, #1222, #1635: the previous file's queues go, the loaded file's
         // pending crossing hosts come back.
         (void)RandomizerResetQueuesForLoad();
+        RandomizerTriforceHuntCreditsResetForLoad(); // 39dcc0a73: never into the next file
 #else
         randomizerQueuedChecks = std::queue<RandomizerCheck>();
         randomizerQueuedCheck = RC_UNKNOWN_CHECK;
@@ -3581,6 +3658,10 @@ static void RandomizerRegisterHooks() {
 
         if (!IS_RANDO)
             return;
+
+#ifdef RSBS_SINGLE_EXECUTABLE
+        RandomizerTriforceHuntCreditsRearmForLoad(); // 39dcc0a73: a save made while the queue drained
+#endif
 
         // ENTRTODO: Move all entrance rando handling to a dedicated file
         // Setup the modified entrance table and entrance shuffle table for rando
