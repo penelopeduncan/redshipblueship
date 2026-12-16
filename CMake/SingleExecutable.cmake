@@ -1799,6 +1799,11 @@ if(BUILD_TESTING)
     # display, no ROM, no Ship::Context, no connection), so it runs in this
     # redship tier.
     redship_add_test(NAME OoTNetplayFixes COMMAND redship --test oot-netplay-fixes)
+    # #1929 (slice of #1917; upstream PR 6650, upstream PR 7493, upstream PR 7550):
+    # Crowd Control game-thread queue, timed-effect removal retry, version
+    # response, AddOrTakeAmmo floor clamp, and Return_Item Giant's Knife.
+    # Display-free, ROM-free, connection-free, so it runs in this redship tier.
+    redship_add_test(NAME OoTNetplayFixes1917 COMMAND redship --test oot-netplay-fixes-1917)
     # The MM twin of the row above, and the same elided-registrar class (#678).
     # games/mm/2s2h/Enhancements/Songs/BetterSongOfDoubleTime.cpp and
     # SkipSoTCutscenes.cpp register only through a file-scope
