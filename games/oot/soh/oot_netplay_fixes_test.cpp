@@ -237,7 +237,7 @@ extern "C" int OoT_NetplayFixes_RunHeadless(void) {
         { "upperLimbRot", { { "x", 11 }, { "y", 22 }, { "z", 33 } } },
         { "currentBoots", 1 },
         { "currentShield", 2 },
-        { "currentTunic", 3 },
+        { "currentTunic", PLAYER_TUNIC_ZORA },
         { "stateFlags1", 0x12345678u },
         { "stateFlags2", 0x00ABCDEFu },
         { "buttonItem0", 4 },
@@ -273,7 +273,7 @@ extern "C" int OoT_NetplayFixes_RunHeadless(void) {
                    "complete PLAYER_UPDATE did not update prevTransl");
     NETPLAY_ASSERT(client.upperLimbRot.x == 11 && client.upperLimbRot.y == 22 && client.upperLimbRot.z == 33,
                    "complete PLAYER_UPDATE did not update upperLimbRot");
-    NETPLAY_ASSERT(client.currentBoots == 1 && client.currentShield == 2 && client.currentTunic == 3,
+    NETPLAY_ASSERT(client.currentBoots == 1 && client.currentShield == 2 && client.currentTunic == PLAYER_TUNIC_ZORA,
                    "complete PLAYER_UPDATE did not update equips");
     NETPLAY_ASSERT(client.stateFlags1 == 0x12345678u && client.stateFlags2 == 0x00ABCDEFu,
                    "complete PLAYER_UPDATE did not update stateFlags");
