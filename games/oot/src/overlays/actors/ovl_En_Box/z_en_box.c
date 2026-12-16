@@ -5,6 +5,7 @@
 #include "soh/OTRGlobals.h"
 #include "soh/ResourceManagerHelpers.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
+#include "soh/Enhancements/randomizer/item_category_adj.h"
 
 #define FLAGS 0
 
@@ -12,6 +13,8 @@
 // #577 M5 (ForeignItemsSingleExe.cpp). games/oot/src has no src/common on its
 // include path, so the call is declared here, as z_en_girla.c does.
 s32 OoT_Rando_Foreign_ChestCategory(u16 rc, s32 coverCategory);
+// #1749 (SoH 4729eef7c): 1 when OoT check `rc` hosts a Majora's Mask item.
+s32 OoT_Rando_Foreign_HostsForeign(u16 rc);
 
 // #1172: SoH ships fairy and mask chest models beside its other "Chest Size &
 // Texture Matches Contents" chests (games/oot/assets/custom/objects/object_box,
@@ -609,23 +612,18 @@ void EnBox_UpdateTexture(EnBox* this, PlayState* play) {
                      !Randomizer_GetSettingValue(RSK_SHUFFLE_CHEST_MINIGAME));
 
     if (!isVanilla) {
-        getItemCategory = chestItem.getItemCategory;
-        // If they have bombchus, don't consider the bombchu item major
-        if (INV_CONTENT(ITEM_BOMBCHU) == ITEM_BOMBCHU &&
-            ((chestItem.modIndex == MOD_RANDOMIZER && chestItem.getItemId == RG_PROGRESSIVE_BOMBCHU_BAG) ||
-             (chestItem.modIndex == MOD_NONE &&
-              (chestItem.getItemId == GI_BOMBCHUS_5 || chestItem.getItemId == GI_BOMBCHUS_10 ||
-               chestItem.getItemId == GI_BOMBCHUS_20)))) {
-            getItemCategory = ITEM_CATEGORY_JUNK;
-            // If it's a bottle and they already have one, consider the item lesser
-        } else if ((chestItem.modIndex == MOD_RANDOMIZER && chestItem.getItemId >= RG_BOTTLE_WITH_RED_POTION &&
-                    chestItem.getItemId <= RG_BOTTLE_WITH_POE) ||
-                   (chestItem.modIndex == MOD_NONE &&
-                    (chestItem.getItemId == GI_BOTTLE || chestItem.getItemId == GI_MILK_BOTTLE))) {
-            if (gSaveContext.inventory.items[SLOT_BOTTLE_1] != ITEM_NONE) {
-                getItemCategory = ITEM_CATEGORY_LESSER;
-            }
+        getItemCategory = Randomizer_AdjustItemCategory(chestItem);
+#ifdef RSBS_SINGLE_EXECUTABLE
+        // [RSBS #1749] A chest hosting a Majora's Mask item wears that item's
+        // category (OoT_Rando_Foreign_ChestCategory, set at init). OoT's Skeleton
+        // Key says nothing about an MM small key, so the helper's downgrade must
+        // not reach it; the lookup runs only when the helper changed something.
+        if (getItemCategory != chestItem.getItemCategory && IS_RANDO &&
+            OoT_Rando_Foreign_HostsForeign(
+                Randomizer_GetCheckFromActor(this->dyna.actor.id, play->sceneNum, this->dyna.actor.params))) {
+            getItemCategory = chestItem.getItemCategory;
         }
+#endif
     }
 
     switch (this->type) {

@@ -2,11 +2,11 @@
 #include "soh/Enhancements/speechsynthesizer/SpeechSynthesizer.h"
 
 #include <cassert>
+#include <cstring>
 #include <ship/resource/File.h>
 #include <ship/resource/type/Json.h>
 #include <libultraship/classes.h>
 #include <nlohmann/json.hpp>
-#include <spdlog/fmt/fmt.h>
 
 #include "soh/OTRGlobals.h"
 #include "soh/ShipInit.hpp"
@@ -36,14 +36,29 @@ nlohmann::json fileChooseMap = nullptr;
 
 // MARK: - Helpers
 
+// [RSBS] SoH 178471bf2 (upstream PR 6425) makes a missing key read "unknown"
+// with json::value(key, "unknown"). That still throws (type_error 306) on a
+// bank that is null json, which InitTTSBank leaves behind when it returns
+// early with no OoT archive or a bank file fails to load, so the lookup is
+// guarded here instead. It also never inserts into the bank, as operator[] did.
+static std::string OoT_TtsBankLookup(const nlohmann::json& bank, const std::string& key) {
+    if (!bank.is_object()) {
+        return "unknown";
+    }
+    auto it = bank.find(key);
+    if (it == bank.end() || !it->is_string()) {
+        return "unknown";
+    }
+    return it->get<std::string>();
+}
+
 std::string GetParameritizedText(std::string key, TextBank bank, const char* arg) {
     switch (bank) {
         case TEXT_BANK_SCENES: {
-            return sceneMap[key].get<std::string>();
-            break;
+            return OoT_TtsBankLookup(sceneMap, key);
         }
         case TEXT_BANK_MISC: {
-            auto value = miscMap[key].get<std::string>();
+            auto value = OoT_TtsBankLookup(miscMap, key);
 
             std::string searchString = "$0";
             size_t index = value.find(searchString);
@@ -51,15 +66,11 @@ std::string GetParameritizedText(std::string key, TextBank bank, const char* arg
             if (index != std::string::npos) {
                 assert(arg != nullptr);
                 value.replace(index, searchString.size(), std::string(arg));
-                return value;
-            } else {
-                return value;
             }
-
-            break;
+            return value;
         }
         case TEXT_BANK_KALEIDO: {
-            auto value = kaleidoMap[key].get<std::string>();
+            auto value = OoT_TtsBankLookup(kaleidoMap, key);
 
             std::string searchString = "$0";
             size_t index = value.find(searchString);
@@ -67,15 +78,11 @@ std::string GetParameritizedText(std::string key, TextBank bank, const char* arg
             if (index != std::string::npos) {
                 assert(arg != nullptr);
                 value.replace(index, searchString.size(), std::string(arg));
-                return value;
-            } else {
-                return value;
             }
-
-            break;
+            return value;
         }
         case TEXT_BANK_FILECHOOSE: {
-            auto value = fileChooseMap[key].get<std::string>();
+            auto value = OoT_TtsBankLookup(fileChooseMap, key);
 
             std::string searchString = "$0";
             size_t index = value.find(searchString);
@@ -83,15 +90,72 @@ std::string GetParameritizedText(std::string key, TextBank bank, const char* arg
             if (index != std::string::npos) {
                 assert(arg != nullptr);
                 value.replace(index, searchString.size(), std::string(arg));
-                return value;
-            } else {
-                return value;
             }
+            return value;
+        }
+    }
+    return "unknown";
+}
 
-            break;
+#ifdef RSBS_SINGLE_EXECUTABLE
+// [RSBS] Test bridges for the OoTRuntimeFixes1749 row. SetBank loads one bank
+// from a json text (null json when the text is null); the first call for a bank
+// keeps its value, and RestoreBanks puts every kept bank back. Lookup reads one
+// key through GetParameritizedText: 1 and the text on success, 0 when it threw.
+static nlohmann::json* OoT_TtsTestBankRef(int bank) {
+    switch (bank) {
+        case TEXT_BANK_SCENES:
+            return &sceneMap;
+        case TEXT_BANK_MISC:
+            return &miscMap;
+        case TEXT_BANK_KALEIDO:
+            return &kaleidoMap;
+        case TEXT_BANK_FILECHOOSE:
+            return &fileChooseMap;
+    }
+    return nullptr;
+}
+
+static nlohmann::json sOoTTtsTestSaved[4];
+static bool sOoTTtsTestHaveSaved[4] = {};
+
+extern "C" int OoT_Tts_TestSetBank(int bank, const char* jsonText) {
+    nlohmann::json* ref = OoT_TtsTestBankRef(bank);
+    if (ref == nullptr) {
+        return 0;
+    }
+    if (!sOoTTtsTestHaveSaved[bank]) {
+        sOoTTtsTestSaved[bank] = *ref;
+        sOoTTtsTestHaveSaved[bank] = true;
+    }
+    *ref = jsonText == nullptr ? nlohmann::json(nullptr) : nlohmann::json::parse(jsonText, nullptr, false);
+    return ref->is_discarded() ? 0 : 1;
+}
+
+extern "C" void OoT_Tts_TestRestoreBanks(void) {
+    for (int bank = 0; bank < 4; bank++) {
+        if (sOoTTtsTestHaveSaved[bank]) {
+            *OoT_TtsTestBankRef(bank) = sOoTTtsTestSaved[bank];
+            sOoTTtsTestSaved[bank] = nullptr;
+            sOoTTtsTestHaveSaved[bank] = false;
         }
     }
 }
+
+extern "C" int OoT_Tts_TestLookup(int bank, const char* key, const char* arg, char* out, size_t cap) {
+    try {
+        std::string text = GetParameritizedText(key, static_cast<TextBank>(bank), arg);
+        if (out != nullptr && cap > 0) {
+            size_t n = text.size() < cap - 1 ? text.size() : cap - 1;
+            memcpy(out, text.data(), n);
+            out[n] = '\0';
+        }
+        return 1;
+    } catch (...) {
+        return 0;
+    }
+}
+#endif
 
 const char* GetLanguageCode() {
     switch (CVarGetInteger(CVAR_SETTING("Languages"), 0)) {

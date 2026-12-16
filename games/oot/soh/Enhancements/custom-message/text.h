@@ -66,6 +66,18 @@ class Text {
         }
     }
 
+    // The slot itself, with no English stand-in for an empty one (an article slot is empty when the name takes none).
+    const std::string& GetRawForLanguage(uint8_t language) const {
+        switch (language) {
+            case 2: // LANGUAGE_FRA
+                return french;
+            case 1: // LANGUAGE_GER
+                return german;
+            default:
+                return english;
+        }
+    }
+
     Text operator+(const Text& right) const {
         return Text{
             english + right.GetEnglish(),

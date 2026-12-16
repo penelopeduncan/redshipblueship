@@ -302,7 +302,7 @@ items" rule of the 2026-09-30 amendment; checks and items stay exactly where tha
 
 **2. Origin-tagged, never merged.** The vocabulary is `ComboArea` = `{game, area}` (`src/common/combo_area.h`),
 where `game` is the `GameId` and `area` indexes that game's own half: OoT's half mirrors SoH's
-`RandomizerArea` one to one (35 areas, each named with OoT's own English text), MM's half is OoTMM's 46 MM
+`RandomizerArea` one to one (36 areas, each named with OoT's own English text; the last, the Thieves' Hideout, was appended for generator 8, and in a file from before it counts as Gerudo's Fortress), MM's half is OoTMM's 46 MM
 regions. The two halves never share a value in meaning: no OoT area equals an MM area, no OoT area's name
 equals an MM area's name (the `ComboAreaVocabulary` lock), and there is **no table that maps one game's area
 to the other's**. Two specials, "nowhere" (`COMBO_AREA_NONE`, never hinted) and "Link's Pocket"

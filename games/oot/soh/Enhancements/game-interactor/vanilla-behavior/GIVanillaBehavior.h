@@ -3737,6 +3737,15 @@ typedef enum {
     // - `*EnMs`
     VB_MAGIC_BEAN_SALESMAN_TAKE_MONEY,
 
+    // Fires once after the file name keyboard has been initialized.
+    // #### `result`
+    // ```c
+    // true (unused)
+    // ```
+    // #### `args`
+    // - `*FileChooseContext`
+    VB_FILE_SELECT_NAME_ENTRY_READY,
+
     // [RSBS #1749] Appended last so no existing id shifts. Upstream SoH 015b5d68a (upstream PR 7595),
     // z_en_takara_man.c func_80B1778C: whether the shopkeeper switches to his final ("Real Gambler") text.
     // #### `result`
@@ -3747,14 +3756,22 @@ typedef enum {
     // - `*EnTakaraMan`
     VB_TAKARA_MAN_SET_FINAL_ROOM_TEXT,
 
-    // Fires once after the file name keyboard has been initialized.
     // #### `result`
     // ```c
-    // true (unused)
+    // true
     // ```
     // #### `args`
-    // - `*FileChooseContext`
-    VB_FILE_SELECT_NAME_ENTRY_READY,
+    // - `*EnBomBowlMan`
+    // - `s16*` (prize to show, an `ExItemType`)
+    VB_SET_BOMBCHU_BOWLING_PRIZE,
+
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // #### `args`
+    // - `*EnBomBowlMan`
+    VB_SET_BOMBCHU_BOWLING_PRIZE_SELECT,
 } GIVanillaBehavior;
 
 #endif

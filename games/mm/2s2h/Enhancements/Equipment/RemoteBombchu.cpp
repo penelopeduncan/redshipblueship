@@ -41,7 +41,7 @@ static void ReleaseBombchuFocus() {
     focused = false;
 }
 
-void RegisterRemoteBombchu() {
+void MM_RegisterRemoteBombchu() {
     // Link can deploy multiple bombchus at once. Only assume control of the last placed one.
     COND_ID_HOOK(OnActorInit, ACTOR_EN_BOM_CHU, CVAR, [](Actor* actor) { activeBombchu = (EnBomChu*)actor; });
 
@@ -104,4 +104,4 @@ void RegisterRemoteBombchu() {
     });
 }
 
-static RegisterShipInitFunc initFunc(RegisterRemoteBombchu, { CVAR_NAME });
+static RegisterShipInitFunc initFunc(MM_RegisterRemoteBombchu, { CVAR_NAME });

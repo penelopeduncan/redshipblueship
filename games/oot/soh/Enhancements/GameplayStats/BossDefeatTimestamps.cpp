@@ -34,9 +34,12 @@ static void RegisterBossDefeatTimestamps() {
     BOSS_DEFEAT_TIMESTAMP(ACTOR_BOSS_SST, TIMESTAMP_DEFEAT_BONGO_BONGO);
     BOSS_DEFEAT_TIMESTAMP(ACTOR_BOSS_TW, TIMESTAMP_DEFEAT_TWINROVA);
     BOSS_DEFEAT_TIMESTAMP(ACTOR_BOSS_GANON, TIMESTAMP_DEFEAT_GANONDORF);
-    BOSS_DEFEAT_TIMESTAMP(ACTOR_BOSS_GANON2, TIMESTAMP_DEFEAT_GANON);
-
-    COND_ID_HOOK(OnBossDefeat, ACTOR_BOSS_GANON2, true, [](void* refActor) { MarkGameCompleteOnGanonDefeat(); });
+    // SoH 1be753367 (upstream PR 6432): one hook, because ID hooks run in unspecified order and
+    // GAMEPLAYSTAT_TOTAL_TIME reads the Ganon timestamp once the game is complete. RSBS keeps the #762 gate.
+    COND_ID_HOOK(OnBossDefeat, ACTOR_BOSS_GANON2, true, [](void* refActor) {
+        gSaveContext.ship.stats.itemTimestamp[TIMESTAMP_DEFEAT_GANON] = GAMEPLAYSTAT_TOTAL_TIME;
+        MarkGameCompleteOnGanonDefeat();
+    });
 }
 
 static RegisterShipInitFunc initFunc(RegisterBossDefeatTimestamps);

@@ -44,6 +44,11 @@ class HintText {
     const CustomMessage GetMessageCopy() const;
     bool operator==(const HintText& right) const;
     bool operator!=(const HintText& right) const;
+#ifdef RSBS_SINGLE_EXECUTABLE
+    // #1746 (SoH ca38dba19, upstream PR 6477): this text's ambiguous and obscure lists with another clear text,
+    // so an item hint that must name a disguise or a shared name at Clear keeps the item's own vaguer names.
+    HintText WithClear(CustomMessage clearText_) const;
+#endif
 
   private:
     CustomMessage clearText;
