@@ -14,6 +14,8 @@
  *   B3. Every value: keys 1, 2, 3, 4 scale 20 -> 25, 30, 35, 40; out-of-range key 7 clamps to 1x (20).
  *   B4. Refill and destroy: damage (25 -> 10) is not multiplied; a rise (16 -> 20, 24 -> 30) is; destroy erases entry.
  *   B5. Cutscene: PLAYER_STATE1_DEAD skips multiplier (20 -> 20); clearing stateFlags1 scales (20 -> 25).
+ *   B6. Departure (RSBS, #1926): an entry left by a boss that was never destroyed (24 -> 30) is dropped by
+ *       MM_RetireAbandonedSession, so a new boss at the same address scales 20 -> 25 instead of keeping 20.
  *   G0. Control (off): cleared shield key preserves vanilla charge (0x4000) and spikes (speed 20, A held, R released).
  *   G1. Arm: key 1 raises VB_GORON_ROLL_INCREASE_SPIKE_LEVEL and VB_GORON_ROLL_DISABLE_SPIKE_MODE by 1, consume
  *       unchanged.
@@ -51,6 +53,7 @@ extern "C" {
 #include "functions.h"
 extern Input* sPlayerControlInput;
 extern void MM_GameHooks_ExecuteOnActorUpdate(Actor* actor);
+extern void MM_RetireAbandonedSession(void);
 }
 
 namespace {
@@ -284,6 +287,20 @@ int DopRunBossLegs(PlayState* play, Player* player) {
         MM_GameHooks_ExecuteOnActorDestroy(&boss);
     }
     MM_gPlayState = nullptr;
+
+    // B6: Departure. A cross-game departure runs no Destroy; the departure's retire call must drop the entry.
+    DopDriveKey(kDopBossHealthKey, 1);
+    {
+        Actor boss = DopMakeActor(ACTOR_BOSS_07, 24);
+        MM_GameHooks_ExecuteOnActorUpdate(&boss);
+        DOP_ASSERT(boss.colChkInfo.health == 30, 16, "B6: boss health did not scale 24 -> 30 before the departure");
+        MM_RetireAbandonedSession();
+        boss.colChkInfo.health = 20;
+        MM_GameHooks_ExecuteOnActorUpdate(&boss);
+        DOP_ASSERT(boss.colChkInfo.health == 25, 16,
+                   "B6: departure left a stale entry; a new boss at the same address kept 20 instead of 25");
+        MM_GameHooks_ExecuteOnActorDestroy(&boss);
+    }
     return 0;
 }
 
@@ -401,8 +418,8 @@ extern "C" int MM_DifficultyOptions1755_RunHeadless(void) {
     }
 
     printf("[TEST] mm-difficulty-options-1755: PASS (Boss Health Multiplier scales all 5 bosses, clamps option 7, "
-           "tracks refills/destroys, and respects blocking cs; Goron Spikes Require Shield gates charge and spikes on "
-           "BTN_R alone, with Ignores Magic, and with Lenient in either order)\n");
+           "tracks refills/destroys, respects blocking cs, and forgets every boss at a departure; Goron Spikes Require "
+           "Shield gates charge and spikes on BTN_R alone, with Ignores Magic, and with Lenient in either order)\n");
     return 0;
 }
 #endif

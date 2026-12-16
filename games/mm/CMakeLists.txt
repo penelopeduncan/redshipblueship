@@ -855,6 +855,8 @@ if(SINGLE_EXECUTABLE_BUILD)
         # (from MM_Actor_Delete, z_actor.c). Its update body reads MM_gPlayState only behind upstream's own null check;
         # no stub in mm_stubs.c; no twin in games/oot of RegisterBossHealthMultiplier, HandleBossHealthMultiplier or
         # ClearBossHealthMultiplier. MMRegistrarCoverage's key-gap table and MMDifficultyOptions1755 attribute it.
+        # MM_RetireAbandonedSession (GameExports_SingleExe.cpp) names its extern "C" clear function (#1926), so the
+        # object always links and this list line cannot be mutated.
         "2s2h/Enhancements/DifficultyOptions/BossHealthMultiplier.cpp"
     )
     list(REMOVE_ITEM ship__Enhancements ${ship__Enh_registrars})

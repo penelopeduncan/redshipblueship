@@ -46,6 +46,15 @@ void ClearBossHealthMultiplier(Actor* actor) {
     sLastBossHealth.erase(actor);
 }
 
+// [RSBS #1926] A cross-game departure skips every actor Destroy, and the next session's arena reuses actor addresses,
+// so an entry left here would stop a new boss at that address from being multiplied. MM_RetireAbandonedSession calls
+// this on every departure from MM.
+extern "C" size_t MM_BossHealthMultiplier_RetireAbandonedSession(void) {
+    const size_t dropped = sLastBossHealth.size();
+    sLastBossHealth.clear();
+    return dropped;
+}
+
 // Registers conditional, ID-specific hooks for both updating and destroying bosses.
 // This optimizes performance by executing logic only for these 5 specific boss actors
 // when the multiplier is active (CVAR > 0), and ensures clean memory management on unload.
