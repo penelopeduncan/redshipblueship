@@ -1378,6 +1378,20 @@ bool Combo_SharedChildWalletForcesRows(void);
  */
 bool Combo_OoTStartingWalletLocked(bool ootShufflesChildWallet, const char** reason);
 
+/**
+ * #1900: is Majora's Mask's Start With Child's Wallet row locked, and why? The twin
+ * of Combo_OoTStartingWalletLocked, from the other side: the row is live only over
+ * a wallet MM must find. Locked while the Shared Child's Wallet rule turns MM's
+ * shuffle on (Combo_SharedChildWalletForcesRows; the rule decides, so its reason,
+ * COMBO_SHARED_CHILD_WALLET_SET_BY_RULE_REASON, wins), else while MM's own Shuffle
+ * Child's Wallet (@p mmShufflesChildWallet, its key) is off, with
+ * COMBO_MM_START_CHILD_WALLET_NEEDS_SHUFFLE_REASON. @p reason (may be NULL) gets the
+ * reason, "" when unlocked. Reads no key of MM's itself and writes none. Majora's
+ * Mask's paired resolution applies the same lock (Foreign.cpp, ResolveProfileValues
+ * step 4), so a greyed row is never granted.
+ */
+bool Combo_MMStartingWalletLocked(bool mmShufflesChildWallet, const char** reason);
+
 /** Which item-rule FIELDS differ between a frozen second word and a live one:
  *  RSBS_COMBO_DIVERGE_CROSS_ITEM_FLAGS when they differ (the one bitset bit both
  *  words share), else 0. */
@@ -1930,6 +1944,27 @@ int Combo_ComboSettingsHashGeneratorVersionEx2(const ComboSettingsRecord* rec, c
  *     Upgrades, can move. No default world moves: every shipped preset starts
  *     with no wallet and has Infinite Upgrades off, and its wallets were already
  *     kept whole.
+ *     Also on 8 (the same unreleased window, #1917): six upstream logic
+ *     corrections. Ocarina of Time: the six trials gate Ganon's Tower stairs
+ *     instead of the castle's way into the tower entryway (moves only worlds
+ *     with Ganon's Tower entrance shuffle or decoupled entrances), the Shadow
+ *     Trial chest platform needs the Longshot and a fire source from the
+ *     torch, and the Thieves' Hideout double cell loses its exit to the
+ *     outskirts (moves only worlds with hideout entrance shuffle). Majora's
+ *     Mask: fight rooms need a kill or a way out (moves only worlds with the
+ *     Song of Time shared or the ocarina or its buttons shuffled), dungeon
+ *     room and kick-out time corrections, and the Goron and the well's hot
+ *     spring water as two events. The Shadow Trial and the Majora's Mask room,
+ *     kick-out time and hot water corrections can move DEFAULT worlds.
+ *     Also on 8 (the same unreleased window, #1736): with Bombchu Drops on and a
+ *     Bombchu Bag setting other than None, Ocarina of Time's junk list also
+ *     holds Bombchus (5) and (10) (upstream PR 6949), so a solo world in that
+ *     configuration moves in progression and junk, and its spoiler playthrough
+ *     may list Bombchu refills; a paired world moves in Ocarina of Time's
+ *     remainder junk only (the packs stay home as filler and Link's Pocket never
+ *     draws one). The Standard, Advanced and Hell Mode presets set both, so
+ *     their worlds move. DEFAULT worlds (Bombchu Bag None) and every golden do
+ *     not.
  */
 #define RSBS_GENERATOR_VERSION 8u
 

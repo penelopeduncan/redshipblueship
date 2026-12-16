@@ -66,7 +66,8 @@ void BuildMerchantMessage(CustomMessage& msg, RandomizerCheck rc, bool mysteriou
     } else if (rgid == RG_ICE_TRAP) {
         rgid = ctx->overrides[rc].LooksLike();
         itemName = CustomMessage(ctx->overrides[rc].GetTrickName());
-        color = "%g";
+        // SoH 6c47bb970 (upstream PR 7545): the colour of the item the trap looks like, not always green
+        color = Rando::StaticData::RetrieveItem(rgid).GetColor();
     } else {
         itemName = CustomMessage(Rando::StaticData::RetrieveItem(rgid).GetName());
 #ifdef RSBS_SINGLE_EXECUTABLE
@@ -131,9 +132,9 @@ void BuildBeanGuyMessage(uint16_t* textId, bool* loadFromMessageTable) {
             "I never thought I'd say this, but I'm selling the last %rMagic Bean%w.^%y99 Rupees%w, no "
             "less.\x1B%gYes&No%w",
             "Ich hätte nie gedacht, daß ich das sage, aber ich verkaufe die letzte^%rWundererbse%w für %y99 "
-            "Rubine%w.\x1B&%gJa&Nein%w",
-            "Je te vends mon dernier %rHaricot&magique%g pour %y99 Rubis%w.\x1B&%gAcheterNe pas acheter%w");
-        msg.Format();
+            "Rubine%w.\x1B%gJa&Nein%w",
+            "Je te vends mon dernier %rHaricot&magique%w pour %y99 Rubis%w.\x1B%gAcheter&Ne pas acheter%w");
+        msg.AutoFormat();
     } else if (*textId == TEXT_BEAN_SALESMAN_BUY_FOR_10) {
         msg = CustomMessage("Want to buy [[color]][[1]]%w for %y[[2]] Rupees%w?\x1B%gYes&No%w",
                             "Möchten Sie [[color]][[1]]%w für %y[[2]] Rubin%w kaufen?\x1B%gJa&Nein%w",
@@ -215,6 +216,9 @@ void BuildCarpetGuyMessage(uint16_t* textId, bool* loadFromMessageTable) {
         BuildMerchantMessage(msg, RC_WASTELAND_BOMBCHU_SALESMAN,
                              RAND_GET_OPTION(RSK_MERCHANT_TEXT_HINT).Is(RO_GENERIC_OFF) ||
                                  CVarGetInteger(CVAR_RANDOMIZER_ENHANCEMENT("MysteriousShuffle"), 0));
+    } else {
+        // SoH b728e671b (upstream PR 6605): his item is bought, so his vanilla Bombchu offer, not a blank box
+        return;
     }
     msg.AutoFormat();
     msg.LoadIntoFont();

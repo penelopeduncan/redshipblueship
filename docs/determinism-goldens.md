@@ -192,7 +192,7 @@ capabilities. Four more profiles, on the same seed and dispatch as
 
 | Golden | Profile | What only it pins |
 |---|---|---|
-| `seed-digest-excludes-tricks` | OoT excludes 24, 44, 144, 194, 301 and tricks 1, 2, 16, 21, 24; MM excluded checks 26, 77, 211; MM tricks `MMRT_LENS`, `MMRT_SCT_NOTHING`, `MMRT_BANK_ONE_WALLET` | a fill with per-check exclusions and extra tricks in both games; `ootExcludedLocations` and `ootEnabledTricks` say the sets took |
+| `seed-digest-excludes-tricks` | OoT excludes 24, 44, 144, 194, 301 and tricks `NoSoA`, `FTR`, 16, 21, `GYPoHRng` (name tags and legacy numbers mixed; the same five tricks as 1, 2, 16, 21, 24); MM excluded checks 26, 77, 211; MM tricks `MMRT_LENS`, `MMRT_SCT_NOTHING`, `MMRT_BANK_ONE_WALLET` | a fill with per-check exclusions and extra tricks in both games; `ootExcludedLocations` and `ootEnabledTricks` say the sets took |
 | `seed-digest-shopsanity` | Shop Shuffle "Specific Count", four items, prices "Balanced" | OoT's drawn prices (`ootPriceDigest`) and shop items in the pool |
 | `seed-digest-mm-nearly-no-logic` | MM logic Nearly No Logic, the explicit choice the paired profile honoured (`Foreign.cpp`) | RETIRED by #1367 (the file deleted by #1367 R5): a paired world's MM Logic derives from [Both Games] Logic, so this profile is the default world (see "The MM Logic variant") |
 | `seed-digest-direction-forward` | combo direction FORWARD (OoT items into MM checks only) | a one-way bag: `crossingsInOoT=0`, `bagHomeOnly` non-zero |
@@ -204,8 +204,11 @@ capabilities. Four more profiles, on the same seed and dispatch as
 **How a profile names its sets.** The harness (`Rando_HeadlessSeedTest`,
 `ReadGoldenProfileSets` in `3drando/menu.cpp`) reads three variables:
 
-- `RSBS_GOLDEN_EXCLUDES` and `RSBS_GOLDEN_TRICKS` hold comma-separated
-  `RandomizerCheck` and `RandomizerTrick` ids. That is the form the menu stores in
+- `RSBS_GOLDEN_EXCLUDES` holds comma-separated `RandomizerCheck` ids, and
+  `RSBS_GOLDEN_TRICKS` comma-separated trick name tags or frozen legacy trick
+  numbers (#1749: a number means the trick at that index in
+  `StaticData::trickToEnum`, frozen, so a trick inserted later does not shift it).
+  Those are the forms the menu stores in
   `gRandoSettings.ExcludedLocations` and `gRandoSettings.EnabledTricks`. The
   harness writes them into those CVars and parses them back with
   `Rando_ReadMenuExcludesAndTricks`. That function is the Generate button's own
@@ -1242,6 +1245,56 @@ item on an Ocarina of Time shop shelf, Business Scrub and merchant.
 The residual is the one the rows are for: a file made by this build with either
 row off holds a rule bit that builds from before this change do not know, and
 they refuse it. A file made with both rows on holds neither bit.
+
+Upstream's logic corrections of November and December 2026 (issue #1917), still
+version 8, in the same unreleased window: Ship of Harkinian `380197938` (upstream
+PR 7546), `f44583b7c` (upstream PR 7559) and `0c9609066` (upstream PR 7505), and
+2Ship2Harkinian `815584836` (upstream PR 2034), `dc83294ff` (upstream PR 2022) and
+`f799f59b4` (upstream PR 2023). They correct region rules in both games; the
+comment above `RSBS_GENERATOR_VERSION` (`src/common/foreign_items.h`) lists them.
+No option, pool row or settings line changes, so no world's identity moves; only
+where the fill puts things can.
+
+Two of the 14 golden files were regenerated: `seed-digest-beatable-only` and
+`seed-digest-excludes-tricks`. In both, the head (`seed`, `settingsHash`,
+`comboSettingsHash`, `mmFinalSeed`, `bagSeed`, `bagRows`) and the prices, starting
+items and entrance table are unchanged; `mmPlacementHash`, `ootFinalPlacementHash`,
+`coordinatorDigest`, the crossings, the leftovers and the hints built from the
+placements move. The other 12 pass as they were, the default seed among them.
+Worlds of other seeds made with the default settings can still move. No hand pin
+moved (`RandoStaticHintOrder`, `ComboSingleBag`, `GoldenSeedsRoundBudget`).
+
+The residual: a world made by an earlier build of generator 8 has the same
+identity as the one this build makes from the same seed, and can differ from it.
+`RE_ACCESS_WELL_HOT_SPRING_WATER` raises Majora's Mask's event count, which every
+save records, so a build from before this change refuses a file that this build
+has written.
+
+Three Ship of Harkinian generation commits (issue #1736), still version 8, in
+the same unreleased window. Upstream PR 7275 (SoH `31c0d8554`) hides the items
+reached only after the win condition while it pares the playthrough, so the
+spoiler log's playthrough, and the Way of the Hero and foolish hints built from
+it, can change in an Ocarina of Time world made without Majora's Mask. A paired
+world never pares (the fill returns at the paired seam before the playthrough),
+so no paired world moves. Upstream PR 6949 (SoH `44909ab23`) adds Bombchus (5)
+and (10) to the junk list when Bombchu Drops is on and the Bombchu Bag is not
+None; with any Bombchu Bag a Bombchus pack is also junk for Link's Pocket, the
+paired export (it stays out of the single bag) and a leftover song check. Worlds
+under the Standard, Advanced and Hell Mode presets can move; the default
+settings (Bombchu Bag None) do not. Upstream PR 6727 (SoH `360f4882d`) adds
+Swordless Epona Items, which changes no world: the settings fold never reads
+it, so every world keeps its fingerprint whichever way it is set.
+
+No golden file, hand pin or seed was touched, and none is expected to move: no
+golden sets a Bombchu Bag, and the goldens are paired worlds. The fold's line
+count is pinned by `OoTEarlyGrannyShop` and, for the new option, by
+`OoTSwordlessEponaItems`. `OoTPlaythroughParing` is a new invariant row, not a
+pin: it hides the advancement items outside the pared playthrough (except spare
+copies of a listed shop item and spare Gold Skulltula tokens) and asks the seed
+to be beatable.
+
+The residual: the new option raises `RSK_MAX`, which every save records, so a
+build from before this change refuses a file that this build has written.
 
 ## Comparing two binaries by hand: never read a file a bare `--test` did not write
 

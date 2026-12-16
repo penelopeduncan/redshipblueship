@@ -3455,6 +3455,13 @@ typedef enum {
     // Wallet whose third step holds 999 here (the shared tier), not upstream's 5000.
     // The identity strings fold it only when it is on (off, 0, is the default).
     RO_SHUFFLE_TYCOON_WALLET,
+    // Appended for the same reason (#1900): the combo's Start With Child's Wallet
+    // for Majora's Mask, a yes/no (RO_GENERIC_*). 2Ship has no such row (its
+    // Starting Items list is link-elided here). It resolves on only while MM's own
+    // Shuffle Child's Wallet is on and the Shared Child's Wallet rule is off
+    // (Foreign.cpp, ResolveProfileValues). The identity strings fold it only when
+    // it is on (off, 0, is the default).
+    RO_STARTING_CHILD_WALLET,
     RO_MAX,
 } RandoOptionId;
 
@@ -3648,7 +3655,9 @@ typedef enum {
     RE_ACCESS_FISH,
     RE_ACCESS_GOLD_DUST,
     RE_ACCESS_GREEN_POTION_REFILL,
-    RE_ACCESS_HOT_SPRING_WATER,
+    // Upstream PR 2023 (2Ship f799f59b4) splits this event by source and inserts the well's beside it;
+    // the Goron hot spring keeps this id (renamed in place) and the well's is appended below.
+    RE_ACCESS_GORON_HOT_SPRING_WATER,
     RE_ACCESS_MILK_REFILL,
     RE_ACCESS_NUT_AMMO,
     RE_ACCESS_PIRATE_PICTURE,
@@ -3727,6 +3736,9 @@ typedef enum {
     // randoEvents bytes are saved by index (GameExports_SingleExe.cpp pins them).
     RE_STONE_TOWER_TEMPLE_DEEP_POOL_UNDERWATER_SWITCH,
     RE_MEET_KOTAKE_WOODS,
+    // Upstream PR 2023 (2Ship f799f59b4) inserts this beside the Goron hot spring water event;
+    // appended here for the same reason.
+    RE_ACCESS_WELL_HOT_SPRING_WATER,
 
     RE_MAX,
 } RandoEvent;

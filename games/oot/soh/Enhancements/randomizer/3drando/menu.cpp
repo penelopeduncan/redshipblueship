@@ -72,9 +72,10 @@ int CountGoldenKeys(const char* list) {
 
 /**
  * #982: a golden profile's OoT exclude and trick sets, and MM's excluded checks,
- * from the environment. RSBS_GOLDEN_EXCLUDES and RSBS_GOLDEN_TRICKS carry
- * comma-separated RandomizerCheck and RandomizerTrick ids, the form the menu stores
- * in gRandoSettings.ExcludedLocations and gRandoSettings.EnabledTricks. They are
+ * from the environment. RSBS_GOLDEN_EXCLUDES carries comma-separated RandomizerCheck
+ * ids and RSBS_GOLDEN_TRICKS comma-separated trick name tags or frozen legacy trick
+ * numbers (#1749, StaticData::trickToEnum), the forms the menu stores in
+ * gRandoSettings.ExcludedLocations and gRandoSettings.EnabledTricks. They are
  * written to those CVars and read back with the Generate button's own parse
  * (Rando_ReadMenuExcludesAndTricks), visibility filter included, so a golden pins
  * the sets a player's generation builds from the same keys. A key the filter drops
@@ -82,7 +83,8 @@ int CountGoldenKeys(const char* list) {
  * written to gRando.ExcludedChecks as given, which MM's pool generation parses and
  * MM's profile digest folds (write it sorted, as MM's menu does). With none of the
  * three set, both sets stay empty, as they were before #982.
- * @return false when a requested key did not take or a key is not a number.
+ * @return false when a requested key did not take (an exclude that is not a visible check id, or a trick key that is
+ * neither a name tag nor a frozen legacy number) or the menu's parse threw.
  */
 bool ReadGoldenProfileSets(std::set<RandomizerCheck>& excludedLocations, std::set<RandomizerTrick>& enabledTricks) {
     sGoldenExcludesRequested = -1;
@@ -114,7 +116,7 @@ bool ReadGoldenProfileSets(std::set<RandomizerCheck>& excludedLocations, std::se
     }
     for (const RandomizerTrick rt : enabledTricks) {
         fprintf(stderr, "[golden-profile] trick %d = %s\n", (int)rt,
-                Rando::Settings::GetInstance()->GetTrickOption(rt).GetName().c_str());
+                Rando::Settings::GetInstance()->GetTrickSetting(rt).GetName().c_str());
     }
     if ((int)excludedLocations.size() != sGoldenExcludesRequested ||
         (int)enabledTricks.size() != sGoldenTricksRequested) {

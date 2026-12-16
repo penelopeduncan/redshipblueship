@@ -245,7 +245,10 @@ static_assert(RSK_BUNNY_HOOD == RSK_SHUFFLE_BOULDERS + 1 && RSK_BUNNY_HOOD == 28
 // SoH eca767dcb's Masks as Adult seed setting, appended after the Bunny Hood Effect key.
 static_assert(RSK_MASKS_AS_ADULT == RSK_BUNNY_HOOD + 1 && RSK_MASKS_AS_ADULT == 286,
               "OoT's Masks as Adult key (SoH eca767dcb) is 286, after the Bunny Hood Effect key");
-static_assert(RSK_MAX == 287, "OoT's RSK_MAX is 287 after the Masks as Adult key (SoH eca767dcb)");
+// SoH 360f4882d's Swordless Epona Items seed setting (#1736), appended after the Masks as Adult key.
+static_assert(RSK_SWORDLESS_EPONA_ITEMS == RSK_MASKS_AS_ADULT + 1 && RSK_SWORDLESS_EPONA_ITEMS == 287,
+              "OoT's Swordless Epona Items key (SoH 360f4882d) is 287, after the Masks as Adult key");
+static_assert(RSK_MAX == 288, "OoT's RSK_MAX is 288 after the Swordless Epona Items key (SoH 360f4882d)");
 static_assert(RT_BOMB_DETONATION == RT_GTG_STATUE_JUMP + 1,
               "OoT's RT_BOMB_DETONATION (#1409) is appended after #1405's RT_GTG_STATUE_JUMP");
 static_assert(RT_WATER_HIGH_EMBLEM_JUMP == RT_BOMB_DETONATION + 1 &&
@@ -1147,7 +1150,7 @@ static int PfcExplicitWorldSettings(char* msg, size_t cap) {
         checkInt(option.GetCVarName());
     }
     for (int i = 0; i < RT_MAX; i++) {
-        checkInt(settings->GetTrickOption(static_cast<RandomizerTrick>(i)).GetCVarName());
+        checkInt(settings->GetTrickSetting(static_cast<RandomizerTrick>(i)).GetCVarName());
     }
     for (int i = 0; i < RC_MAX; i++) {
         Rando::Location* loc = Rando::StaticData::GetLocation(static_cast<RandomizerCheck>(i));

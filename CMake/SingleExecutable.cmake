@@ -2146,6 +2146,14 @@ if(BUILD_TESTING)
     # The end-to-end complement, which needs a real fill, is RandoEntrancePin in
     # the rando tier below.
     redship_add_test(NAME OoTEntrancePin COMMAND redship --test oot-entrance-pin)
+    # #1749: three SoH refactors taken as upstream has them. aa5379a8e removed the
+    # 3drando CustomMessages helpers (the warp-song prompt keeps its 0x1B byte);
+    # 94a5311cb moved Text to custom-message/text.h; 6b160fac1 removed
+    # Getuint32_t; 92ff8407f made AssumeEntrancePool exempt Desert Colossus's
+    # Spirit Temple return by its original region key, not by its name. The row
+    # runs the real AssumeEntrancePool over renamed reverses, so it tells the key
+    # comparison from the old string one. Display-free and ROM-free.
+    redship_add_test(NAME OoTRandoRefactorPins COMMAND redship --test oot-rando-refactor-pins)
 
     # SoH #6474 (Save editor v2) with SoH #7383 hunks 2 and 3: the Save Editor edits
     # the player name as an eight-character text box, stored in the game's PAL or NTSC
@@ -2330,6 +2338,14 @@ if(BUILD_TESTING)
     # ROM-free.
     redship_add_test(NAME OoTLakeHyliaMinimap COMMAND redship --test oot-lake-hylia-minimap)
 
+    # SoH 7b7b799fa, upstream PR 6492 (#1749): in a randomizer file the adult
+    # water switch moves Lake Hylia's water up to 10 units a frame, not 1. The
+    # row runs the REAL BgSpot06Objects_WaterPlaneCutsceneLower and _Rise on a
+    # fake water plane and collision header until each hands the plane over:
+    # randomizer lower and rise about 100 frames (about 690 before); the vanilla
+    # rise keeps its pace. Display-free and ROM-free.
+    redship_add_test(NAME OoTLakeHyliaWaterSpeed COMMAND redship --test oot-lake-hylia-water-speed)
+
     # SoH a089fa60b (#1747): Hover Fishing skipped every cast check; it now
     # restores NTSC 1.0 (only the rod-in-wall check, and Link keeps his speed)
     # through VB_NOT_CAST_FISHING and VB_FISHING_ZERO_XZ. The row runs
@@ -2345,6 +2361,37 @@ if(BUILD_TESTING)
     # guMtxIdent, checks the exact S15.16 identity words and guMtxL2F round-trip,
     # and locks guMtxF2L/guMtxL2F on -1.5f and 0.25f. Display-free and ROM-free.
     redship_add_test(NAME OoTGuMtxIdent COMMAND redship --test oot-gu-mtx-ident)
+
+    # SoH 5494a81eb, upstream PR 6440 (#1749): Market Sneak replaced text 0x7003
+    # for every night guard. The row runs MarketSneak.cpp's registrar out of
+    # ShipInit's map, then the REAL OnOpenText dispatch with a fake play state:
+    # Kakariko Village -> vanilla text; Market Entrance at night -> the walk
+    # offer; no play state or the option off -> vanilla. Display-free and
+    # ROM-free.
+    redship_add_test(NAME OoTMarketSneakScene COMMAND redship --test oot-market-sneak-scene)
+
+    # SoH 37db03481, upstream PR 6567 (#1749): the injected Gold Skulltula count
+    # said "1 tokens". The row runs InjectItemCounts.cpp's registrar, then the
+    # REAL OnOpenText dispatch on a vanilla file: 1 -> "token", 2 -> "tokens",
+    # French "symbole" / "symboles"; the option off -> vanilla. Display-free and
+    # ROM-free.
+    redship_add_test(NAME OoTSkulltulaTokenCount COMMAND redship --test oot-skulltula-token-count)
+
+    # SoH 25eb09180, 3be7eff02, 38e12a33c; upstream PRs 6490, 6532, 6686
+    # (#1749): Arrow Cycle's rewrite. The row reads ArrowCycle.cpp's own
+    # decisions through two test seams and runs the REAL
+    # VB_PLAYER_ARROW_MAGIC_CONSUMPTION dispatch: child Link, the Shooting
+    # Gallery and minigames cannot cycle; the cycle skips magic arrows the
+    # magic cannot pay for; short of magic the draw keeps the vanilla check.
+    # Display-free and ROM-free.
+    redship_add_test(NAME OoTArrowCycleMagic COMMAND redship --test oot-arrow-cycle-magic)
+
+    # SoH d097e0f60, upstream PR 7592 (#1917): the screen reader's scene bank
+    # named the Ganon's Castle interior (13) "Ganon's Castle" and left the
+    # grounds (100) empty. The row reads the three source banks through
+    # RSBS_SOURCE_DIR: English 13 "Inside Ganon's Castle", 100 in English,
+    # French and German set. Display-free and ROM-free.
+    redship_add_test(NAME OoTTtsSceneNames COMMAND redship --test oot-tts-scene-names)
 
     # #1737 (SoH 2af5d2112 #6322): Reworked Targeting. Enhancements/QoL/ReworkedTargeting.cpp answers
     # VB_TOGGLE_Z_TARGET_SWITCH_TARGETS and VB_TOGGLE_Z_TARGET_SWITCH_DIRECTION only while the setting is on. The row
@@ -3048,19 +3095,23 @@ if(BUILD_TESTING)
         # seed-digest-default, each pinning an input no row above varies.
         # Excludes and tricks, both games: every golden above generates with
         # EMPTY exclude and trick sets. The OoT keys are RandomizerCheck and
-        # RandomizerTrick ids in the menu's own CVar form, parsed by the Generate
+        # trick keys in the menu's own CVar form, parsed by the Generate
         # button's code (ReadGoldenProfileSets, 3drando/menu.cpp): excluded
         # 24 RC_KF_MIDOS_TOP_LEFT_CHEST, 44 RC_LW_TARGET_IN_WOODS,
         # 144 RC_KAK_10_GOLD_SKULLTULA_REWARD, 194 RC_GC_DARUNIAS_JOY,
-        # 301 RC_LH_SUN; tricks 1 RT_GROTTOS_WITHOUT_AGONY,
-        # 2 RT_FEWER_TUNIC_REQUIREMENTS, 16 RT_LW_BRIDGE, 21 RT_KAK_TOWER_GS,
-        # 24 RT_GY_POH. MM's excluded checks are RandoCheckId ids in
-        # gRando.ExcludedChecks form (26 RC_CLOCK_TOWN_EAST_TREASURE_CHEST_GAME_GORON,
+        # 301 RC_LH_SUN; tricks NoSoA RT_GROTTOS_WITHOUT_AGONY,
+        # FTR RT_FEWER_TUNIC_REQUIREMENTS, 16 RT_LW_BRIDGE, 21 RT_KAK_TOWER_GS,
+        # GYPoHRng RT_GY_POH: name tags and frozen legacy numbers mixed, so both
+        # forms of #1749's reader stay covered (the same five tricks as the
+        # numbers 1,2,16,21,24 this row pinned before). MM's excluded checks are
+        # RandoCheckId ids in gRando.ExcludedChecks form
+        # (26 RC_CLOCK_TOWN_EAST_TREASURE_CHEST_GAME_GORON,
         # 77 RC_GREAT_BAY_COAST_FISHERMAN_MINIGAME, 211 RC_ROMANI_RANCH_ALIENS);
-        # MM's tricks are their own gRando.Tricks.MMRT_* CVars. An id moved by an
-        # enum insertion moves this golden: read the [golden-profile] log lines,
-        # which name every OoT key, before re-pinning.
-        "GoldenSeedDigestExcludesTricks|seed-digest-excludes-tricks|rando-determinism|RSBS_SEED_DIGEST_OUT|ON|RSBS_GOLDEN_EXCLUDES=24,44,144,194,301^RSBS_GOLDEN_TRICKS=1,2,16,21,24^RSBS_GOLDEN_MM_EXCLUDES=26,77,211^RSBS_DIAG_CVARS=gRando.Tricks.MMRT_LENS=1,gRando.Tricks.MMRT_SCT_NOTHING=1,gRando.Tricks.MMRT_BANK_ONE_WALLET=1"
+        # MM's tricks are their own gRando.Tricks.MMRT_* CVars. OoT trick numbers
+        # are frozen (StaticData::trickToEnum), so an enum insertion no longer
+        # moves this golden; an exclude id moved by an insertion still does: read
+        # the [golden-profile] log lines, which name every OoT key, before re-pinning.
+        "GoldenSeedDigestExcludesTricks|seed-digest-excludes-tricks|rando-determinism|RSBS_SEED_DIGEST_OUT|ON|RSBS_GOLDEN_EXCLUDES=24,44,144,194,301^RSBS_GOLDEN_TRICKS=NoSoA,FTR,16,21,GYPoHRng^RSBS_GOLDEN_MM_EXCLUDES=26,77,211^RSBS_DIAG_CVARS=gRando.Tricks.MMRT_LENS=1,gRando.Tricks.MMRT_SCT_NOTHING=1,gRando.Tricks.MMRT_BANK_ONE_WALLET=1"
         # OoT shopsanity with drawn prices (four items a shop, Balanced): under
         # every profile above OoT's prices are fixed (ootPriceDigest 2F60E6D1 in
         # all of them), so the stream-drawn price path of 3drando/shops.cpp is
@@ -3455,6 +3506,16 @@ if(BUILD_TESTING)
     redship_add_test(NAME RandoEntrancePin COMMAND redship --test rando-entrance-pin
         LABEL rando
         TIMEOUT 300
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1736 (SoH 31c0d8554, upstream PR 7275): four real OoT generations (shipped
+    # defaults and an early win condition, four fixed seeds each) with fill.cpp's
+    # paring probe armed: with every advancement item the pared playthrough does
+    # not list hidden, each seed is still beatable. RSBS_PARING_SEEDS replaces the
+    # seeds for a sweep. Tier `rando` because it reads fills; eight generations, so a
+    # longer timeout than the row above. games/oot/soh/oot_upstream_generation_1736_test.cpp.
+    redship_add_test(NAME OoTPlaythroughParing COMMAND redship --test oot-playthrough-paring
+        LABEL rando
+        TIMEOUT 600
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     # #800 pass 1, MM side: a real paired creation (OoT generation + MM's creation
     # half, as the determinism rows run them) with OoT shopsanity and MM Shuffle
@@ -4202,6 +4263,15 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
         LABEL rando
         TIMEOUT 600
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1900: two paired generations (one seed, OoT's Full Wallets off then on) with
+    # Majora's Mask's Shuffle Child's Wallet and Start With Child's Wallet on: the goal
+    # proven, the start frozen into MM's half, MM born holding its Child's Wallet with
+    # no rupees and no pending fill, no own-child-wallets marker, and the wallet placed
+    # nowhere. Two generations, so twice MMChildWalletWorld's cost under the same timeout.
+    redship_add_test(NAME MMStartChildWalletWorld COMMAND redship --test mm-start-child-wallet-world
+        LABEL rando
+        TIMEOUT 600
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     # #1702 C4: one paired generation with Majora's Mask's own Tycoon's Wallet on
     # (OoT's own Tycoon off, so the compose guard keeps the wallet family whole):
     # the goal proven, the option frozen into MM's half, and all three of MM's
@@ -4370,6 +4440,15 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # OTRGlobals::Instance (same as MasterSwordRespawn): rando tier.
     # games/oot/soh/oot_trick_text_1746_test.cpp.
     redship_add_test(NAME OoTTrickText1746 COMMAND redship --test oot-trick-text-1746
+        LABEL rando
+        TIMEOUT 300
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1749: OoT tricks saved by name tag (SoH 4cae79fd8 / upstream PR 6267): the
+    # stored list's reader and writer, the frozen legacy numbers, every trick's
+    # round trip. Same bring-up as OoTTrickText1746 (CreateOptions registers the
+    # tags): rando tier, no generation (on the --test all skip list for its
+    # bring-up). games/oot/soh/oot_trick_name_tags_test.cpp.
+    redship_add_test(NAME OoTTrickNameTags COMMAND redship --test oot-trick-name-tags
         LABEL rando
         TIMEOUT 300
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
@@ -4742,6 +4821,17 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
         LABEL rando
         TIMEOUT 300
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1749 / #1917: the last Magic Bean costs the 99 rupees its text says (SoH
+    # 14b464bab), its German and French choices work, the bought carpet salesman
+    # keeps the ROM's text (b728e671b), and a disguised ice trap is named and
+    # coloured as its disguise at merchants and the Skulltula house (6c47bb970);
+    # a source anchor that the junk-only get-item skip reads the adjusted item
+    # category (77f288351). One generation for the context, then the real
+    # builders and the real bean sale. games/oot/soh/oot_merchant_text_fixes_test.cpp.
+    redship_add_test(NAME OoTMerchantTextFixes COMMAND redship --test oot-merchant-text-fixes
+        LABEL rando
+        TIMEOUT 300
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     # #1187: a dungeon map's get-item text left "[[name]]" in place and was never
     # auto-formatted, and the Great Deku Tree Compass opened the map's text id.
     # Reads the real builder's text after a generation and every map and compass
@@ -4754,6 +4844,10 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # Bombchu Bag Single with no bomb bag, and cancels a bomb drop under None.
     # Drives z_en_item00.c's func_8001F404 against OTRGlobals' randomizer
     # context. games/oot/soh/oot_shared_bombchu_test.cpp.
+    # #1736 (upstream PR 6949), the row's second half: under a Bombchu Bag a
+    # Bombchus pack is junk (the junk list, Link's Pocket, the paired export, a
+    # leftover song check) and a blue rupee before the bag. No generation.
+    # games/oot/soh/oot_upstream_generation_1736_test.cpp.
     redship_add_test(NAME BombchuDropRule COMMAND redship --test bombchu-drop-rule
         LABEL rando
         TIMEOUT 300
@@ -4844,6 +4938,16 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # the settings fold skips the option, so default worlds keep their fingerprint.
     # games/oot/soh/oot_early_granny_shop_test.cpp.
     redship_add_test(NAME OoTEarlyGrannyShop COMMAND redship --test oot-early-granny-shop
+        LABEL rando
+        TIMEOUT 300
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1736 (SoH 360f4882d, upstream PR 6727): Swordless Epona Items, upstream's
+    # option on the Logic page. Its four temporary-B hooks through the real
+    # handler with the option off and on, the #1327 sword guard, the callers from
+    # source, and the settings fold reading the same lines either way. No
+    # generation; same bring-up as the row above.
+    # games/oot/soh/oot_upstream_generation_1736_test.cpp.
+    redship_add_test(NAME OoTSwordlessEponaItems COMMAND redship --test oot-swordless-epona-items
         LABEL rando
         TIMEOUT 300
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
@@ -5008,6 +5112,17 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # OnLoadGame hook that resets lastSaveTimestamp to GetUnixTimestamp().
     # Display-free and ROM-free. games/oot/soh/oot_autosave_load_clock_test.cpp.
     redship_add_test(NAME OoTAutosaveLoadClock COMMAND redship --test oot-autosave-load-clock)
+    # #1749: five small OoT runtime fixes from SoH. Text to speech names Roc's
+    # Feather and the two MM masks on the pause screen and reads "unknown"
+    # instead of throwing (178471bf2, upstream PR 6425); Infinite Ammo holds
+    # bombchus at the Progressive Bombchu Bag's capacity (same commit); the
+    # time-saver success chime counts gameplay frames and is reset on scene
+    # init, and its hooks are registered by ShipInit (f19ad1e75 with 9c321862c,
+    # upstream PRs 6309 and 6512); the blue-warp skip leaves the end credits
+    # alone (3b65eaa4e, upstream PR 6534); containers share one item category
+    # adjustment (4729eef7c, upstream PR 6434). Display-free and ROM-free, no
+    # generation. games/oot/soh/oot_runtime_fixes_1749_test.cpp.
+    redship_add_test(NAME OoTRuntimeFixes1749 COMMAND redship --test oot-runtime-fixes-1749)
     # SoH #7434: the file select's meta read (SaveManager::StartupCheckAndInitMetaImpl)
     # takes an older OoT save, with magicAcquired/doubleMagic, a numeric or absent
     # isMasterQuest, or no sohStats section, instead of throwing a json type_error

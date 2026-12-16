@@ -823,6 +823,15 @@ const OptionUi kOptionUi[] = {
     { RO_STARTING_MAPS_AND_COMPASSES, COMBO_MM_GROUP_STARTING, COMBO_MM_WIDGET_CHECKBOX,
       "Start With Map & Compass", "Begin with every dungeon map and compass.",
       0, 0, nullptr, 0, COMBO_MM_LIVENESS_GENERATION_ONLY, "" },
+    // #1900: the combo's own row (2Ship's Starting Items list is link-elided here).
+    // Read only at creation (GetComputedStartingItems, the marker) and at a load's
+    // compare, like its siblings, so GENERATION_ONLY. The page greys it while MM's
+    // own Shuffle Child's Wallet is off or the Shared Child's Wallet rule is on
+    // (combo_mm_options_page.c, Combo_MMStartingWalletLocked).
+    { RO_STARTING_CHILD_WALLET, COMBO_MM_GROUP_STARTING, COMBO_MM_WIDGET_CHECKBOX,
+      "Start With Child's Wallet",
+      "Begin with Majora's Mask's Child's Wallet instead of finding it. Only while Shuffle Child's Wallet is on.",
+      0, 0, nullptr, 0, COMBO_MM_LIVENESS_GENERATION_ONLY, "" },
 
     // ---- Hints -------------------------------------------------------------
     // The whole family was gated on "OnOpenText has no MM dispatch point"
@@ -1207,7 +1216,7 @@ const MMRandoTrickId kBoundTricks[] = {
     // part 2. Logic/Regions/Central.cpp — RC_CLOCK_TOWN_WEST_POSTMAN_MINIGAME.
     MMRT_POST_OFFICE_GAME,
     // part 3. Logic/Regions/BeneathTheWell.cpp — the Dexihand room's
-    // RE_ACCESS_HOT_SPRING_WATER.
+    // RE_ACCESS_WELL_HOT_SPRING_WATER.
     MMRT_WELL_HSW,
     // part 3 (second pass). Logic/Regions/GreatBayTemple.cpp — the water-wheel
     // room's connection to the central room; CAN_BE_GORON is the trick's own term.

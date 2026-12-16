@@ -769,6 +769,19 @@ bool Combo_OoTStartingWalletLocked(bool ootShufflesChildWallet, const char** rea
     return why[0] != '\0';
 }
 
+bool Combo_MMStartingWalletLocked(bool mmShufflesChildWallet, const char** reason) {
+    const char* why = "";
+    if (Combo_SharedChildWalletForcesRows()) {
+        why = COMBO_SHARED_CHILD_WALLET_SET_BY_RULE_REASON; // the rule decides (#1702 C5)
+    } else if (!mmShufflesChildWallet) {
+        why = COMBO_MM_START_CHILD_WALLET_NEEDS_SHUFFLE_REASON; // born with the wallet (#1702 C3)
+    }
+    if (reason != NULL) {
+        *reason = why;
+    }
+    return why[0] != '\0';
+}
+
 uint32_t Combo_ComboItemRules2Refused(uint32_t word, char* names, size_t len) {
     if (names != NULL && len > 0) {
         names[0] = '\0';
