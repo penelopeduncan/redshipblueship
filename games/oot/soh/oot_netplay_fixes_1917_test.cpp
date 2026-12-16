@@ -338,31 +338,41 @@ int RunLegs() {
         NF1917_ASSERT(static_cast<int>(AMMO(ITEM_BOMBCHU)) == 1,
                       "NF7(a): queued take_bombchus did not run on the first OoT frame after the return");
 
+        CrowdControl::Instance = nullptr;
+        Nf1917RunRegistrars(kCrowdControlKey, "CrowdControl.cpp");
+    }
+    {
+        // A fresh instance: timed effects tick at most once a second, and NF7(a)'s last frame was instanceC's tick.
+        auto instanceD = std::make_unique<CrowdControl>();
+        instanceD->isEnabled = true;
+        CrowdControl::Instance = instanceD.get();
+        Nf1917RunRegistrars(kCrowdControlKey, "CrowdControl.cpp");
+
         nlohmann::json oneHitKoPayload;
         oneHitKoPayload["id"] = 4;
         oneHitKoPayload["type"] = 0;
         oneHitKoPayload["code"] = "one_hit_ko";
         oneHitKoPayload["viewer"] = "rsbs";
-        instanceC->OnIncomingJson(oneHitKoPayload);
+        instanceD->OnIncomingJson(oneHitKoPayload);
         GameInteractor_ExecuteOnGameFrameUpdate();
         NF1917_ASSERT(GameInteractor::State::OneHitKOActive, "NF7(b): OneHitKO timed effect was not applied");
 
         OoT_gPlayState = nullptr;
         Context_SetCurrentGame(GAME_MM);
-        instanceC->isEnabled = false;
-        instanceC->Disable();
+        instanceD->isEnabled = false;
+        instanceD->Disable();
         NF1917_ASSERT(GameInteractor::State::OneHitKOActive, "NF7(b): OneHitKO was removed with no OoT play state");
-        NF1917_ASSERT(instanceC->NeedsFrameUpdate(), "NF7(b): NeedsFrameUpdate returned false with removal pending");
+        NF1917_ASSERT(instanceD->NeedsFrameUpdate(), "NF7(b): NeedsFrameUpdate returned false with removal pending");
         GameInteractor_ExecuteOnGameFrameUpdate();
         NF1917_ASSERT(GameInteractor::State::OneHitKOActive, "NF7(b): OneHitKO was removed while MM was active");
-        NF1917_ASSERT(instanceC->NeedsFrameUpdate(), "NF7(b): pending removal was dropped while MM was active");
+        NF1917_ASSERT(instanceD->NeedsFrameUpdate(), "NF7(b): pending removal was dropped while MM was active");
 
         Context_SetCurrentGame(GAME_OOT);
         OoT_gPlayState = &sPlayState;
         GameInteractor_ExecuteOnGameFrameUpdate();
         NF1917_ASSERT(!GameInteractor::State::OneHitKOActive,
                       "NF7(b): pending OneHitKO removal did not run on the first OoT frame after the return");
-        NF1917_ASSERT(!instanceC->NeedsFrameUpdate(), "NF7(b): NeedsFrameUpdate stayed true after the removal");
+        NF1917_ASSERT(!instanceD->NeedsFrameUpdate(), "NF7(b): NeedsFrameUpdate stayed true after the removal");
 
         CrowdControl::Instance = nullptr;
         Nf1917RunRegistrars(kCrowdControlKey, "CrowdControl.cpp");
