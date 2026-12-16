@@ -52,12 +52,12 @@ void DisableFixedCamera_CheckCameraState(PlayState* play);
 
 namespace {
 
-#define EB1917_ASSERT(cond, msg)                                                                      \
-    do {                                                                                              \
-        if (!(cond)) {                                                                                \
-            printf("[TEST] FAIL (oot-enh-backports-1917): %s (%s:%d)\n", msg, __FILE__, __LINE__);    \
-            return 1;                                                                                 \
-        }                                                                                             \
+#define EB1917_ASSERT(cond, msg)                                                                   \
+    do {                                                                                           \
+        if (!(cond)) {                                                                             \
+            printf("[TEST] FAIL (oot-enh-backports-1917): %s (%s:%d)\n", msg, __FILE__, __LINE__); \
+            return 1;                                                                              \
+        }                                                                                          \
     } while (0)
 
 const char* const kEb1917OneHitGsKey = CVAR_ENHANCEMENT("OneHitGoldSkulltulas");
