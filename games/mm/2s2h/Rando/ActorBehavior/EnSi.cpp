@@ -38,6 +38,12 @@ void Rando::ActorBehavior::InitEnSiBehavior() {
             return;
         }
 
+        // #1600: a spent foreign host spawns nothing (vanilla gives a token once per file).
+        if (Rando::ActorBehavior::IsSpentForeignHost(randoStaticCheck.randoCheckId)) {
+            MM_Actor_Kill(actor);
+            return;
+        }
+
         actor->draw = EnSi_DrawCustom;
     });
 

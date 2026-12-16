@@ -64,7 +64,7 @@
  *       a kill (both NULL) shows: fresh (N1) each keeps its custom draw; spent
  *       (F2) it spawns nothing, as EnItem00 already does for a heart piece (red
  *       before: the hook dressed it again, and touching it gave nothing).
- *       ItemBHeart (a boss's heart container).
+ *       ItemBHeart (a boss's heart container), EnSi (a Gold Skulltula's token).
  *   (a) THE ARMING HOOKS that arm a check without an identification gate of
  *       this list, each driven once: EnCow (identify, then
  *       VB_GIVE_ITEM_FROM_COW), ObjWarpstone (VB_OWL_STATUE_ACTIVATE),
@@ -146,12 +146,14 @@ extern "C" {
 #include "overlays/actors/ovl_Obj_Mure3/z_obj_mure3.h"
 #include "overlays/actors/ovl_En_Ruppecrow/z_en_ruppecrow.h"
 #include "overlays/actors/ovl_Item_B_Heart/z_item_b_heart.h"
+#include "overlays/actors/ovl_En_Si/z_en_si.h"
 void MM_ObjMure_CulledState(ObjMure*, PlayState*);
 void MM_ObjMure_ActiveState(ObjMure*, PlayState*);
 }
 
 // The custom draws the once-per-file hooks set (Rando/ActorBehavior).
 void ItemBHeart_DrawCustom(Actor* thisx, PlayState* play);
+void EnSi_DrawCustom(Actor* thisx, PlayState* play);
 
 // Rando/MiscBehavior/OnCycleSave.cpp: the three-day reset's scratch copy, which
 // BeforeEndOfCycleSave overwrites; restored on the way out.
@@ -193,7 +195,7 @@ constexpr size_t kActorBlock = 0x1000;
 static_assert(sizeof(EnCow) <= kActorBlock && sizeof(EnKusa2) <= kActorBlock && sizeof(ObjMure) <= kActorBlock &&
                   sizeof(ObjMure2) <= kActorBlock && sizeof(ObjMure3) <= kActorBlock &&
                   sizeof(EnItem00) <= kActorBlock && sizeof(EnRuppecrow) <= kActorBlock &&
-                  sizeof(ItemBHeart) <= kActorBlock,
+                  sizeof(ItemBHeart) <= kActorBlock && sizeof(EnSi) <= kActorBlock,
               "a side actor block is too small");
 
 #define MHAA_ASSERT(cond, ...)                                     \
@@ -806,6 +808,18 @@ bool Killed(const Actor* a) {
     return a->update == nullptr && a->draw == nullptr;
 }
 
+/** The first check of `type` with a `flagType` flag below `flagLimit` that the
+ *  flag lookup in its own scene maps back to it, or RC_UNKNOWN. */
+RandoCheckId FirstFlaggedRow(RandoCheckType type, FlagType flagType, s16 flagLimit) {
+    for (const auto& [id, row] : Rando::StaticData::Checks) {
+        if (row.randoCheckType == type && row.flagType == flagType && row.flag >= 0 && row.flag < flagLimit &&
+            Rando::StaticData::GetCheckFromFlag(flagType, row.flag, (s16)row.sceneId).randoCheckId == id) {
+            return id;
+        }
+    }
+    return RC_UNKNOWN;
+}
+
 /** One once-per-file actor: fresh (N1) it keeps `customDraw`; spent (F2) it is killed. */
 int OnceLeg(Blocks& blocks, PlayState* play, const char* name, RandoCheckId id, s16 actorId, s16 params, s16 sceneId,
             ActorFunc customDraw) {
@@ -834,6 +848,13 @@ int OncePerFileLegs(Blocks& blocks, PlayState* play) {
                 "(o) Odolwa's heart container is not collectible flag 0x1F of his lair\n");
     if (OnceLeg(blocks, play, "ItemBHeart (Odolwa's heart container)", heart, ACTOR_ITEM_B_HEART, 0, SCENE_MITURIN_BS,
                 ItemBHeart_DrawCustom) != 0) {
+        return 1;
+    }
+    const RandoCheckId token = FirstFlaggedRow(RCTYPE_SKULL_TOKEN, FLAG_CYCL_SCENE_CHEST, 0x40);
+    MHAA_ASSERT(token != RC_UNKNOWN, "(o) no Gold Skulltula token has a chest flag its scene maps back to it\n");
+    const auto& tokenRow = Rando::StaticData::Checks.at(token);
+    if (OnceLeg(blocks, play, "EnSi (a Gold Skulltula's token)", token, ACTOR_EN_SI, (s16)(tokenRow.flag << 2),
+                (s16)tokenRow.sceneId, EnSi_DrawCustom) != 0) {
         return 1;
     }
     return 0;
