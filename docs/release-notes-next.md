@@ -371,6 +371,10 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
     Sign (Goron Mask)" and "Clock Town Sign (Zora Mask)". Reading a page counts as reading its row.
   - In a paired file, turning it on makes the same seed give a different world. With it off, this option changes no
     world.
+- **Majora's Mask: the Secret Shrine's first chest is now the "Dinolfos Chest"** (issue #1754), from 2Ship, which
+  fixed the enemy's spelling (it was "Dinalfos") in the check's name: the spoiler log, the Check Tracker and the
+  check lists show the new name. A spoiler log written before the change, which names the old one, still loads with
+  that chest's item.
 - **Majora's Mask: Moon Gossip Stone Hints** (issue #1754), from 2Ship. A new checkbox on Randomizer > MM Randomizer,
   under Hints, after Transformation Mask Hints. It is off by default and acts only in a randomizer file. Like the
   other Majora's Mask randomizer options it is fixed when the file is created.
