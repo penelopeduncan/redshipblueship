@@ -233,16 +233,6 @@ class Option {
     uint8_t GetMenuOptionDefault() const;
 
     /**
-     * @brief Set the delayedOption to the currently selected index so it can be restored later.
-     */
-    void SetDelayedOption();
-
-    /**
-     * @brief Restores the delayedOption back to the selected index.
-     */
-    void RestoreDelayedOption();
-
-    /**
      * @brief Set the rando context index for this Option.
      *
      * @param idx the index to set as the selected index.
@@ -320,19 +310,16 @@ class Option {
 
     void AddWidget(WidgetPath& path);
 
-    bool HasFlag(int imFlag_) const;
     void AddFlag(int imFlag_);
-    void SetFlag(int imFlag_);
     void RemoveFlag(int imFlag_);
 
     uint8_t GetValueFromText(std::string text);
-    void SetContextIndexFromText(std::string text);
     /**
      * @brief [RSBS] Makes an old spelling of one of this option's value texts load as that value.
      *
-     * For a value text renamed after files were written with the old one: GetValueFromText and
-     * SetContextIndexFromText accept the alias, while the menu, the spoiler log and the settings fold keep
-     * using the current text. An alias never replaces a current value text.
+     * For a value text renamed after files were written with the old one: GetValueFromText accepts the
+     * alias, while the menu, the spoiler log and the settings fold keep using the current text. An alias
+     * never replaces a current value text.
      *
      * @param text The old value text.
      * @param value The index it stands for.
@@ -349,14 +336,10 @@ class Option {
     size_t key;
 
   private:
-    bool RenderCheckbox();
-    bool RenderCombobox();
-    bool RenderSlider();
     void PopulateTextToNum();
     std::string name;
     std::vector<std::string> options;
     uint8_t contextSelection = 0;
-    uint8_t delayedSelection = 0;
     bool hidden = false;
     OptionCategory category = OptionCategory::Setting;
     std::string cvarName;

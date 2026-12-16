@@ -23,6 +23,10 @@
  *       Locations page's ParseExcludedLocations, the Generate button's
  *       Rando_ReadMenuExcludesAndTricks (over leg (b)'s bring-up) and the Tricks
  *       page's UpdateMenuTricks. Runs after (b), whose Rando::Context it reuses.
+ *   (h) #1749, SoH eaad45879 (upstream PR 6690), from source: randomizer/option.h and
+ *       option.cpp no longer carry the dead Option methods (SetDelayedOption,
+ *       RestoreDelayedOption, HasFlag, SetFlag, SetContextIndexFromText, RenderCheckbox,
+ *       RenderCombobox, RenderSlider) or the delayedSelection member.
  */
 
 #include <cstdint>
@@ -588,6 +592,35 @@ void CheckCheckboxLabelCallSites(const char* sourceDir) {
              "no widget name may reach WrappedText in Menu::MenuDrawItem");
 }
 
+void MrCheckDeadOptionMethodsGone(const char* sourceDir) {
+    printf("[TEST] oot-menu-robustness: leg (h) the dead Option methods are gone (source, eaad45879)\n");
+    if (sourceDir == nullptr || sourceDir[0] == '\0') {
+        MR_CHECK(false, "the source directory was not passed in");
+        return;
+    }
+    const char* const files[] = { "games/oot/soh/Enhancements/randomizer/option.h",
+                                  "games/oot/soh/Enhancements/randomizer/option.cpp" };
+    // Each file is read for real: both still declare or define AddFlag, which upstream keeps.
+    const char* const kept[] = { "void AddFlag(int imFlag_);", "void Option::AddFlag(const int imFlag_) {" };
+    const char* const gone[] = { "SetDelayedOption", "RestoreDelayedOption",    "delayedSelection", "HasFlag(",
+                                 "SetFlag(",         "SetContextIndexFromText", "RenderCheckbox",   "RenderCombobox",
+                                 "RenderSlider" };
+    for (size_t f = 0; f < 2; f++) {
+        const std::string src = MrReadSource(sourceDir, files[f]);
+        if (src.empty() || src.find(kept[f]) == std::string::npos) {
+            printf("[TEST] oot-menu-robustness: %s is unreadable or no longer has \"%s\"\n", files[f], kept[f]);
+            MR_CHECK(false, "the Option source must be readable under RSBS_SOURCE_DIR");
+            continue;
+        }
+        for (const char* name : gone) {
+            if (src.find(name) != std::string::npos) {
+                printf("[TEST] oot-menu-robustness: %s still contains \"%s\"\n", files[f], name);
+                MR_CHECK(false, "a dead Option method or member is back");
+            }
+        }
+    }
+}
+
 } // namespace
 
 extern "C" int OoT_MenuRobustness_RunHeadless(const char* sourceDir) {
@@ -599,6 +632,7 @@ extern "C" int OoT_MenuRobustness_RunHeadless(const char* sourceDir) {
     CheckSliderVisibleLabels();
     CheckCheckboxLabelWrap();
     CheckCheckboxLabelCallSites(sourceDir);
+    MrCheckDeadOptionMethodsGone(sourceDir);
     printf("[TEST] oot-menu-robustness: completed with %d failure(s)\n", sFailures);
     return sFailures == 0 ? 0 : 1;
 }
