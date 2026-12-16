@@ -2286,6 +2286,19 @@ static TestResult Test_OoTQolOptions1747(void) {
     return OoT_QolOptions1747_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// #1921 (upstream PR 6136, upstream PR 7108): Remote Bombchu registration, key gating, unconditional OnPlayDestroy
+// and SUBCAM_NONE early return. Body in games/oot/soh/oot_remote_bombchu_test.cpp; return 0 on pass. Display-free
+// shared Context bring-up (writes/clears gEnhancements.RemoteBombchu in memory only).
+extern "C" int OoT_RemoteBombchu_RunHeadless(void);
+static TestResult Test_OoTRemoteBombchu(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_RemoteBombchu_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // #1909 (upstream PR 6305): Kokiri fade hookify (VB_FADE_KOKIRI). Body in games/oot/soh/oot_kokiri_fade_test.cpp;
 // return 0 on pass. Display-free shared Context bring-up (writes/clears DisableKokiriDrawDistance in memory only).
 extern "C" int OoT_KokiriFade_RunHeadless(void);
@@ -12869,6 +12882,12 @@ const TestDescriptor gTests[] = {
       "Goron Pot spin, heat haze, Saria's gesture, dropping throw-only actors, roll chaining and roll steering follow "
       "their options and are vanilla with them off (SoH #6138, #6663, #6569, #7023, #6604)",
       Test_OoTQolOptions1747 },
+    // #1921 (upstream PR 6136, upstream PR 7108): display-free and ROM-free; restores gEnhancements.RemoteBombchu
+    // (cleared, never stored, when unset), registrar state, OoT_gPlayState, gGameInfo and the current game.
+    { "oot-remote-bombchu",
+      "Remote Bombchu registration, ACTOR_EN_BOM_CHU hook key gating, unconditional OnPlayDestroy and SUBCAM_NONE "
+      "guard (upstream PR 6136, upstream PR 7108)",
+      Test_OoTRemoteBombchu },
     // #1909 (upstream PR 6305): display-free and ROM-free; restores DisableKokiriDrawDistance (cleared, never stored,
     // when unset), registrar state, OoT_gPlayState, gDbgCamEnabled and the current game.
     { "oot-kokiri-fade",

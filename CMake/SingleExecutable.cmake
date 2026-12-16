@@ -2403,6 +2403,13 @@ if(BUILD_TESTING)
     # Display-free and ROM-free.
     redship_add_test(NAME OoTQolOptions1747 COMMAND redship --test oot-qol-options-1747)
 
+    # #1921 (upstream PR 6136, upstream PR 7108): RemoteBombchu.cpp ShipInit
+    # registration under "*" and gEnhancements.RemoteBombchu, key gating of
+    # OnActorInit/OnActorUpdate/OnActorDestroy for ACTOR_EN_BOM_CHU, unconditional
+    # OnPlayDestroy registration, and StartControl SUBCAM_NONE early return when
+    # all NUM_CAMS slots are occupied. Display-free and ROM-free.
+    redship_add_test(NAME OoTRemoteBombchu COMMAND redship --test oot-remote-bombchu)
+
     # #1909 (upstream PR 6305): DisableKokiriDrawDistance.cpp registrar, VB_FADE_KOKIRI,
     # EnKo table appearDist + fade, and EnMd fade under func_80AAB5A4. Display-free and ROM-free.
     redship_add_test(NAME OoTKokiriFade COMMAND redship --test oot-kokiri-fade)
