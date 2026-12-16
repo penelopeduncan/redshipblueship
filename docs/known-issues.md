@@ -28,6 +28,13 @@ Everything below passed the automated gates. None of it has been checked by a pe
 
 ### Merged after v0.5.3-alpha, not released yet
 
+- World pickups that hold the other game's items (issue #1600). Nobody has played a file with such a pickup in either
+  game. Tests cover which places take part, the drawing, the giving and what the three-day reset does. The size and
+  height of the other game's models in pots, grass and trees, and how smoothly a room full of shuffled grass runs with
+  Containers Match Contents on, can only be judged by looking. One limit is known: in Ocarina of Time an item that has
+  dropped out of a pot or a bush still vanishes after its usual time, so it can be gone when many get-item scenes play
+  one after the other. The item is not lost: the pot or bush gives it again after the room is loaded again. Whether that
+  also holds for a boulder that can be destroyed only once is not known.
 - Shared Bomb Bags and Shared Bombchu (issue #1702). Nobody has played a file with either row off, which is now how
   every new paired file starts. Tests cover the sharing, the pool, the pickups, the Song of Time and the loading of
   files made before and after the change. In such a file Majora's Mask's own bombs and bombchus are lost at the Song of
@@ -461,7 +468,12 @@ game's pool.
   placed on MM checks and MM items on OoT checks, and **a crossed item is no longer also
   in its home pool** (PR [#743](https://github.com/penelopeduncan/redshipblueship/pull/743)). Crossings land on chests, on shop shelves, on Ocarina of Time's Business Scrubs and
   merchants, on the Treasure Chest Game's prize, on Tingle's maps and, under Song Locations, on song checks (see
-  the shops entry below). There is no limit on how many land in one game. Which items may cross depends on the
+  the shops entry below). Since v0.5.3-alpha (issue [#1600](https://github.com/penelopeduncan/redshipblueship/issues/1600)) they also land on the pickups lying in the world, each when its own
+  shuffle is on: in both games pots, grass, crates, trees, beehives, wonder items, freestanding items, Pieces of Heart
+  lying in the open, boss Heart Containers, fairies, butterflies, cows and Gold Skulltula tokens; in Majora's Mask also
+  barrels, snowballs, owl statues and frogs; in Ocarina of Time also rocks, boulders, bushes, icicles, red ice, small keys
+  lying in the open, the Gerudo Fortress keys and the fish outside the fishing pond. Never: silver rupees, the fishing
+  pond, enemy drops, rewards that a character or a minigame hands over, and dungeon rewards. There is no limit on how many land in one game. Which items may cross depends on the
   item and on the Crossing Direction you choose.
 - **Hearts and capacity upgrades are counted once for the pair.** Health is one shared
   bar. On the shipped profile the two pools hold 76 Pieces of Heart, 15 Heart Containers

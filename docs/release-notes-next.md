@@ -262,6 +262,33 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
 
 ### Cross-game randomizer
 
+- **World pickups can hold the other game's items** (issue #1600), as in OoTMM. Until this version an item of the other
+  game could be in a chest, on a shop shelf, with a merchant, on a song check and in a few other places. Now it can also
+  be in almost everything else a shuffle adds to the world. There is no new option: a place takes part when its own
+  shuffle is on and the Crossing Direction lets items into its game.
+  - In both games: pots, grass, crates, trees, beehives, wonder items, freestanding items, Pieces of Heart lying in the
+    open, boss Heart Containers, fairies, butterflies, cows and Gold Skulltula tokens.
+  - In Majora's Mask also barrels, snowballs, owl statues and frogs. In Ocarina of Time also rocks, boulders, bushes,
+    icicles, red ice, small keys lying in the open, the Gerudo Fortress keys and the fish outside the fishing pond.
+  - Still never: silver rupees, the Treasure Chest Game's chests other than its prize, the fishing pond, enemy drops,
+    rewards that a character or a minigame hands over (Ocarina of Time's frogs and Dampé's digging tour included) and
+    dungeon rewards.
+  - With these shuffles on, more items cross between the games than before, and most of them are in pots, grass and the
+    like, because there are many more such places than chests. The same seed and settings give a different world than in
+    an older version, also with the default settings.
+  - The item lies in the world as its own model where your game has one, and as the stand-in the shops show where it
+    does not. Picking it up plays the full get-item scene and names the game it belongs to; Skip Get Item Animations
+    does not shorten it. Items picked up together are shown one after the other.
+  - With Containers Match Contents on (Enhancements), a container or plant that holds an item of the other game is
+    dressed by what that item is, in both games.
+  - In Majora's Mask the three-day reset does not bring the other game's item back. The pot, the grass or the cow gives
+    its usual thing again, the frog stays away and the owl statue stays active. A Gold Skulltula token, a boss Heart
+    Container and a stray fairy that floats free, sits in a box or waits in Clock Town do not appear again. A stray
+    fairy held by an enemy or a bubble still appears; catching it restores health and adds nothing to the count.
+  - Nobody has played with these places yet. The checks so far are automatic ones.
+- **Majora's Mask: a room full of objects no longer crashes the game when a shuffled item appears** (issue #1600). If
+  the room has no space left, the item does not appear that time. Deku Palace's ring of rupees drops its usual rupees
+  instead.
 - **Shared Sun's Song and Shared Saria's Song** (issue #1587). Two new checkboxes, "[Both Games] Shared Sun's Song" and
   "[Both Games] Shared Saria's Song", under Randomizer > Cross-Game > Shared Items, after "[Both Games] Shared Song of
   Time". Both are off by default.
@@ -1629,15 +1656,18 @@ requests of Ship of Harkinian (SoH) or 2Ship2Harkinian (2Ship) where those are n
 - **New option: Shuffle Wonder Items** (issue #1405), from Ship of Harkinian. It is off by default, with Dungeons,
   Overworld and All Items as choices. Wonder items are the invisible spots that drop something when you walk through,
   shoot or hit them. A shuffled one is marked with swirling particles and gives its item the first time it is collected.
-  It works in paired worlds, and these spots never hold a Majora's Mask item.
+  It works in paired worlds, and in that release these spots never held a Majora's Mask item (they can now: see World
+  pickups under Since v0.5.3-alpha).
 - **New options: Shuffle Icicles and Shuffle Red Ice** (issue #1408), from Ship of Harkinian, both off by default. With
   Shuffle Icicles on, the stalagmites and stalactites in the Ice Cavern and Ganon's Castle hold an item, shown by a
   halo, and give it when broken. With Shuffle Red Ice on, red ice holds an item, shown by a particle effect inside it,
-  and gives it when melted. Both work in paired worlds and never hold a Majora's Mask item.
+  and gives it when melted. Both work in paired worlds, and in that release never held a Majora's Mask item (they can
+  now: see World pickups under Since v0.5.3-alpha).
 - **New options: Shuffle Rocks and Shuffle Boulders** (issue #1409), from Ship of Harkinian, both off by default. A
   small rock gives an item the first time it is lifted or destroyed. A boulder gives one the first time it is destroyed,
   with Dungeons, Overworld and All Boulders as choices. A new trick, Precise Bomb Detonation, comes with them. Both work
-  in paired worlds and never hold a Majora's Mask item.
+  in paired worlds, and in that release never held a Majora's Mask item (they can now: see World pickups under Since
+  v0.5.3-alpha).
 - **Restocking shop shelves no longer say "ONE LEFT!", and potion and milk bottles restock as refills** (issue #1547),
   as in OoTMM. A shuffled Ocarina of Time shelf that will sell its item again drops the "Special deal! ONE LEFT!" line,
   and a shelf that sells out keeps it. A shelf that sold a bottle of red, green or blue potion or of milk sells the
