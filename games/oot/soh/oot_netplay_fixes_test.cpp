@@ -7,10 +7,16 @@
  *   (a) Anchor::HandlePacket_PlayerUpdate: a PLAYER_UPDATE payload missing keys
  *       (e.g. sceneNum, linkAge, jointTable) is handled without throwing and
  *       applies defaults, while a complete payload populates client fields.
+ *   (a2) A PLAYER_UPDATE whose linkAge, boots, shield, tunic or model group
+ *       lies outside the player tables (one past the end, or -1) is dropped
+ *       whole; the last valid value of each is applied (#1917). So is one
+ *       whose sceneNum lies outside 0..SCENE_ID_MAX, the scene names the
+ *       Anchor room window reads; SCENE_ID_MAX itself is applied.
  *   (b) DummyPlayer_Update: a client.unk_862 (draw id + 1) past this tree's
  *       draw table row count (GID_MAXIMUM, GID_MAXIMUM + 1) clamps to
  *       GID_STONE_OF_AGONY instead of indexing past OoT_sDrawItemTable; the
  *       last in-table value (GID_FISHING_POLE) and GID_OCARINA_TIME are kept;
+ *       a negative unk_862 is bounded by its magnitude, as the draw takes ABS;
  *       and client.buttonItem0 populates player->heldItemId.
  *   (c) GameInteractor::IsGameplayPaused (and IsPlayerInControl): a null
  *       OoT_gPlayState (and a PlayState with null GET_PLAYER) returns safely
@@ -231,7 +237,7 @@ extern "C" int OoT_NetplayFixes_RunHeadless(void) {
         { "upperLimbRot", { { "x", 11 }, { "y", 22 }, { "z", 33 } } },
         { "currentBoots", 1 },
         { "currentShield", 2 },
-        { "currentTunic", 3 },
+        { "currentTunic", PLAYER_TUNIC_ZORA },
         { "stateFlags1", 0x12345678u },
         { "stateFlags2", 0x00ABCDEFu },
         { "buttonItem0", 4 },
@@ -267,7 +273,7 @@ extern "C" int OoT_NetplayFixes_RunHeadless(void) {
                    "complete PLAYER_UPDATE did not update prevTransl");
     NETPLAY_ASSERT(client.upperLimbRot.x == 11 && client.upperLimbRot.y == 22 && client.upperLimbRot.z == 33,
                    "complete PLAYER_UPDATE did not update upperLimbRot");
-    NETPLAY_ASSERT(client.currentBoots == 1 && client.currentShield == 2 && client.currentTunic == 3,
+    NETPLAY_ASSERT(client.currentBoots == 1 && client.currentShield == 2 && client.currentTunic == PLAYER_TUNIC_ZORA,
                    "complete PLAYER_UPDATE did not update equips");
     NETPLAY_ASSERT(client.stateFlags1 == 0x12345678u && client.stateFlags2 == 0x00ABCDEFu,
                    "complete PLAYER_UPDATE did not update stateFlags");
@@ -276,6 +282,61 @@ extern "C" int OoT_NetplayFixes_RunHeadless(void) {
                    "complete PLAYER_UPDATE did not update action/model/timer fields");
     NETPLAY_ASSERT(client.unk_862 == (s16)GID_OCARINA_TIME && client.unk_85C == 2.5f && client.actionVar1 == -3,
                    "complete PLAYER_UPDATE did not update draw-id/actionVar1 fields");
+
+    // ---- (a2) PLAYER_UPDATE values that index the dummy player's tables ----
+    // One past the table and -1 drop the whole update (sceneNum stays put); the last valid value is applied.
+    struct PlayerTableKey {
+        const char* key;
+        int pastEnd;
+        int lastValid;
+    };
+    const PlayerTableKey tableKeys[] = {
+        { "linkAge", LINK_AGE_CHILD + 1, LINK_AGE_CHILD },
+        { "currentBoots", PLAYER_BOOTS_MAX, PLAYER_BOOTS_MAX - 1 },
+        { "currentShield", PLAYER_SHIELD_MAX, PLAYER_SHIELD_MAX - 1 },
+        { "currentTunic", PLAYER_TUNIC_MAX, PLAYER_TUNIC_MAX - 1 },
+        { "modelGroup", PLAYER_MODELGROUP_MAX, PLAYER_MODELGROUP_MAX - 1 },
+    };
+    for (const PlayerTableKey& tableKey : tableKeys) {
+        for (int badValue : { tableKey.pastEnd, -1 }) {
+            client.sceneNum = 0x55;
+            AnchorNetplayFixesTestAccess::HandlePlayerUpdate(
+                *anchor, nlohmann::json{ { "clientId", kClientId }, { "sceneNum", 0x66 }, { tableKey.key, badValue } });
+            if (client.sceneNum != 0x55) {
+                printf("[TEST] FAIL (oot-netplay-fixes): PLAYER_UPDATE with %s %d past the player tables was applied\n",
+                       tableKey.key, badValue);
+                return 1;
+            }
+        }
+        AnchorNetplayFixesTestAccess::HandlePlayerUpdate(
+            *anchor,
+            nlohmann::json{ { "clientId", kClientId }, { "sceneNum", 0x66 }, { tableKey.key, tableKey.lastValid } });
+        if (client.sceneNum != 0x66) {
+            printf("[TEST] FAIL (oot-netplay-fixes): PLAYER_UPDATE with the last valid %s (%d) was dropped\n",
+                   tableKey.key, tableKey.lastValid);
+            return 1;
+        }
+    }
+    // A sceneNum outside the scene names (SohUtils::GetSceneName, 0..SCENE_ID_MAX) drops the update too
+    // (entranceIndex stays put); SCENE_ID_MAX, the "no scene" value, is applied.
+    for (int badScene : { (int)SCENE_ID_MAX + 1, -1 }) {
+        client.sceneNum = 0x55;
+        client.entranceIndex = 0x11;
+        AnchorNetplayFixesTestAccess::HandlePlayerUpdate(
+            *anchor, nlohmann::json{ { "clientId", kClientId }, { "sceneNum", badScene }, { "entranceIndex", 0x22 } });
+        if (client.sceneNum != 0x55 || client.entranceIndex != 0x11) {
+            printf("[TEST] FAIL (oot-netplay-fixes): PLAYER_UPDATE with sceneNum %d outside the scene table was "
+                   "applied\n",
+                   badScene);
+            return 1;
+        }
+    }
+    AnchorNetplayFixesTestAccess::HandlePlayerUpdate(
+        *anchor,
+        nlohmann::json{ { "clientId", kClientId }, { "sceneNum", (int)SCENE_ID_MAX }, { "entranceIndex", 0x22 } });
+    NETPLAY_ASSERT(client.sceneNum == (s16)SCENE_ID_MAX && client.entranceIndex == 0x22,
+                   "PLAYER_UPDATE with sceneNum SCENE_ID_MAX was dropped");
+    client.sceneNum = 0x55;
 
     // ---- (b) DummyPlayer_Update unk_862 clamp ----
     play->sceneNum = 0x55;
@@ -307,6 +368,17 @@ extern "C" int OoT_NetplayFixes_RunHeadless(void) {
     DummyPlayer_Update(&player->actor, play.get());
     NETPLAY_ASSERT(player->unk_862 == (s16)GID_FISHING_POLE,
                    "DummyPlayer_Update clamped the last in-table unk_862 (GID_FISHING_POLE, draws row 0x7D)");
+
+    // A negative unk_862 is a get-item not drawn yet; the draw takes ABS(unk_862), so the magnitude is bounded too.
+    client.unk_862 = (s16)(-GID_MAXIMUM);
+    DummyPlayer_Update(&player->actor, play.get());
+    NETPLAY_ASSERT(player->unk_862 == (s16)GID_STONE_OF_AGONY,
+                   "DummyPlayer_Update kept unk_862 == -GID_MAXIMUM, whose ABS draws one row past OoT_sDrawItemTable");
+
+    client.unk_862 = (s16)(-GID_FISHING_POLE);
+    DummyPlayer_Update(&player->actor, play.get());
+    NETPLAY_ASSERT(player->unk_862 == (s16)(-GID_FISHING_POLE),
+                   "DummyPlayer_Update clamped unk_862 == -GID_FISHING_POLE, whose ABS is the last in-table row");
 
     client.unk_862 = (s16)GID_OCARINA_TIME;
     DummyPlayer_Update(&player->actor, play.get());
