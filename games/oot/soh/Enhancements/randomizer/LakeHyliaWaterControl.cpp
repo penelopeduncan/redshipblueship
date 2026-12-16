@@ -22,6 +22,22 @@ static Actor* sSwitchIsland = nullptr; // Alternate control switch on fishing is
 static Actor* sLock = nullptr;         // Water Temple hookshot lock
 static u8 sPrevFlagState = 0;
 
+#ifdef RSBS_SINGLE_EXECUTABLE
+// [RSBS #1747] OoT_Actor_Spawn runs the switch's Init, and the OnActorInit dispatch with it, before it returns, so the
+// OnActorInit hook below never finds the new switch in sSwitchMain or sSwitchIsland. SpawnSwitches calls this after the
+// spawns to strip the ice-block bit, after Init froze the switch in ice, as the inline code this replaces did a frame
+// later: with the bit kept, melting the ice presses the frozen switch. Extern so the OoTLakeHyliaWaterControl row can
+// drive it on seeded switches (its spawns return NULL).
+extern "C" void OoT_LakeHyliaWaterControl_StripSpawnedIceBits(void) {
+    if (sSwitchMain != nullptr) {
+        sSwitchMain->params &= ~0x80;
+    }
+    if (sSwitchIsland != nullptr) {
+        sSwitchIsland->params &= ~0x80;
+    }
+}
+#endif
+
 static void SpawnSwitches(PlayState* play) {
     s16 switchParams;
 
@@ -52,16 +68,7 @@ static void SpawnSwitches(PlayState* play) {
                     0x0000 | (TEXT_LAKE_HYLIA_WATER_SWITCH_SIGN & 0xFF));
 
 #ifdef RSBS_SINGLE_EXECUTABLE
-    // [RSBS #1747] OoT_Actor_Spawn runs the switch's Init, and the OnActorInit dispatch with it, before it returns, so
-    // the OnActorInit hook below never finds the new switch in sSwitchMain or sSwitchIsland. Strip the ice-block bit
-    // here, after Init froze the switch in ice, as the inline code this replaces did a frame later: with the bit kept,
-    // melting the ice presses the frozen switch.
-    if (sSwitchMain != nullptr) {
-        sSwitchMain->params &= ~0x80;
-    }
-    if (sSwitchIsland != nullptr) {
-        sSwitchIsland->params &= ~0x80;
-    }
+    OoT_LakeHyliaWaterControl_StripSpawnedIceBits(); // [RSBS #1747]
 #endif
 
     sPrevFlagState = (OoT_Flags_GetSwitch(play, 0x3E) != 0); // For checking if switch has been pressed

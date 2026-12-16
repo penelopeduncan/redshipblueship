@@ -2271,10 +2271,24 @@ static TestResult Test_OoTLakeHyliaWaterSpeed(void) {
 // SoH 8bc72638c, upstream PR 6568 (#1747): the randomizer's Lake Hylia water switches live in
 // LakeHyliaWaterControl.cpp. Body in games/oot/soh/oot_upstream_small_fixes_test.cpp; return 0 on pass. The
 // display-free shared bring-up, because the row runs game code that logs and the departure's retire.
+// SKIP (not FAIL) when soh.o2r is unresolvable, as oot-custom-equipment-refactor does: leg (b)'s switch hook loads the
+// minimap texture by name, and with no archive mounted libultraship pauses the resource thread pool, so that load never
+// returns.
 extern "C" int OoT_LakeHyliaWaterControl_RunHeadless(void);
 static TestResult Test_OoTLakeHyliaWaterControl(void) {
     auto ctx = CreateHarnessStyleContext();
-    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    const std::string sohArchive = Ship::Context::LocateFileAcrossAppDirs("soh.o2r");
+    if (!std::filesystem::exists(sohArchive)) {
+        printf("[TEST] SKIP: no soh.o2r resolvable (tried '%s'): the archive-less redship control run keeps this row "
+               "skipped by design (#562)\n",
+               sohArchive.c_str());
+        return TEST_SKIP;
+    }
+    if (OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
         printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
         return TEST_FAIL;
     }

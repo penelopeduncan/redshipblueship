@@ -5546,7 +5546,10 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # no switch works before the blue warp, a vanilla file is untouched, and a
     # departure (which skips Play_Destroy) forgets the switches. Display-free and
     # ROM-free; games/oot/soh/oot_upstream_small_fixes_test.cpp.
+    # SKIPs (77) when soh.o2r is not resolvable (netplay-relay's archive-less
+    # control run): the switch hook loads the minimap texture by name.
     redship_add_test(NAME OoTLakeHyliaWaterControl COMMAND redship --test oot-lake-hylia-water-control)
+    set_tests_properties(OoTLakeHyliaWaterControl PROPERTIES SKIP_RETURN_CODE 77)
 
     # ========================================================================
     # Integration tests (requires display - use Xvfb in CI)

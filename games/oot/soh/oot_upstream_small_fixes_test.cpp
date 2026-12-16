@@ -1176,7 +1176,10 @@ extern "C" int OoT_LakeHyliaWaterSpeed_RunHeadless(void) {
 //       nothing;
 //   (d) no switch works before the blue warp: the visit's spawn leaves switch flag 0x3E clear whatever the raised
 //       flag says, and the frozen rusty switch loses its ice-block bit; after the blue warp the spawn rebuilds the
-//       switch flag from the raised flag; child Link and other scenes spawn nothing;
+//       switch flag from the raised flag; child Link and other scenes spawn nothing; the strip that runs in play is
+//       the one SpawnSwitches calls after its spawns (OoT_LakeHyliaWaterControl_StripSpawnedIceBits), because the
+//       upstream OnActorInit strip runs inside OoT_Actor_Spawn, before the switch pointers are stored: the leg drives
+//       both on seeded switches;
 //   (e) a vanilla file: no hook, nothing moves;
 //   (f) a departure (OoT_RetireAbandonedSession, which a cross-game switch runs instead of Play_Destroy) forgets the
 //       switches and the lock as OnPlayDestroy does, so the next session never writes through them, and the lake the
@@ -1184,11 +1187,15 @@ extern "C" int OoT_LakeHyliaWaterSpeed_RunHeadless(void) {
 // The spawn legs run the REAL OoT_Actor_Spawn calls of SpawnSwitches, which return NULL before allocating anything:
 // sUsfPlay has no object bank and gMapLoading is set (with Randomized Enemies off), the path an actor whose object is
 // missing takes during a map load. The switch flag, the last switch state and the save are what the legs read.
+// Leg (f) runs the REAL OoT_RetireAbandonedSession, as oot-remote-bombchu's (d) does, so that the call to this file's
+// retire is locked: it also resets ActorDB entries with clients, drops ObjectExtension entries and retires Remote
+// Bombchu's control (none of which exist in a plain --test run), and those are not restored.
 
 // LakeHyliaWaterControl.cpp: seed and read the switches, the lock and the last switch state.
 extern "C" void OoT_LakeHyliaWaterControl_SetStateForTest(Actor* switchMain, Actor* switchIsland, Actor* lock,
                                                           u8 prevFlagState);
 extern "C" u8 OoT_LakeHyliaWaterControl_StateForTest(Actor** switchMain, Actor** switchIsland, Actor** lock);
+extern "C" void OoT_LakeHyliaWaterControl_StripSpawnedIceBits(void);
 // GameExports_SingleExe.cpp: what OoT_Game_Suspend runs for the Play a departure abandons.
 extern "C" void OoT_RetireAbandonedSession(void);
 // z_actor.c: set while the scene's own actors spawn; with it, an actor whose object is not loaded is not spawned.
@@ -1404,6 +1411,22 @@ int UsfLakeWaterControlLegs(void) {
     GameInteractor_ExecuteOnActorInit(&sUsfLakeSwitchIsland);
     USF_ASSERT(sUsfLakeSwitchMain.actor.params == 0x3E01, "(d): the frozen rusty switch keeps its ice-block bit");
     USF_ASSERT(sUsfLakeSwitchIsland.actor.params == 0x3E81, "(d): another Obj_Switch lost its ice-block bit");
+    // The strip SpawnSwitches runs after its spawns, the one that acts in play: both switches lose the bit, and a
+    // switch that did not spawn is skipped.
+    sUsfLakeSwitchMain.actor.params = 0x3E81;
+    sUsfLakeSwitchIsland.actor.params = 0x3E81;
+    OoT_LakeHyliaWaterControl_SetStateForTest(&sUsfLakeSwitchMain.actor, &sUsfLakeSwitchIsland.actor, nullptr, 0);
+    OoT_LakeHyliaWaterControl_StripSpawnedIceBits();
+    printf("[TEST] (d) after the spawn strip: main params 0x%04X, island params 0x%04X\n",
+           (unsigned)(u16)sUsfLakeSwitchMain.actor.params, (unsigned)(u16)sUsfLakeSwitchIsland.actor.params);
+    USF_ASSERT(sUsfLakeSwitchMain.actor.params == 0x3E01,
+               "(d): the spawn strip leaves the main frozen rusty switch its ice-block bit");
+    USF_ASSERT(sUsfLakeSwitchIsland.actor.params == 0x3E01,
+               "(d): the spawn strip leaves the fishing-island frozen rusty switch its ice-block bit");
+    sUsfLakeSwitchMain.actor.params = 0x3E81;
+    OoT_LakeHyliaWaterControl_SetStateForTest(&sUsfLakeSwitchMain.actor, nullptr, nullptr, 0);
+    OoT_LakeHyliaWaterControl_StripSpawnedIceBits();
+    USF_ASSERT(sUsfLakeSwitchMain.actor.params == 0x3E01, "(d): the spawn strip stops at a switch that did not spawn");
     // Before the blue warp the water is low and the raised flag clear, yet the spawn presses nothing.
     u8 spawned = UsfLakeSpawn(SCENE_LAKE_HYLIA, LINK_AGE_ADULT, false, false);
     const bool beforeWarpPressed = UsfLakeSwitchOn();
