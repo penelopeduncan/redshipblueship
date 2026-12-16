@@ -943,7 +943,7 @@ RSBS_CTX_STATIC_ASSERT(offsetof(ComboItemRulesRecord, crossItemFlags) == 0 &&
  * folds it. A creation record (ComboCreationRecords, foreign_items.h): rolled
  * back, retracted, KEPT and copied by the seed package's world record with them.
  */
-#define RSBS_COMBO_WOTH_OOT_BYTES 5u /* bits 1..35: COMBO_AREA_OOT_KOKIRI_FOREST .. GANONS_CASTLE; bit 0: present */
+#define RSBS_COMBO_WOTH_OOT_BYTES 5u /* bits 1..36: COMBO_AREA_OOT_KOKIRI_FOREST .. THIEVES_HIDEOUT; bit 0: present */
 #define RSBS_COMBO_WOTH_MM_BYTES 6u  /* bits 1..46: COMBO_AREA_MM_WOODFALL_TEMPLE .. GORON_RACETRACK */
 typedef struct {
     uint8_t oot[RSBS_COMBO_WOTH_OOT_BYTES];

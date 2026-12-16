@@ -3747,6 +3747,23 @@ typedef enum {
     // - `*EnTakaraMan`
     VB_TAKARA_MAN_SET_FINAL_ROOM_TEXT,
 
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // #### `args`
+    // - `*EnBomBowlMan`
+    // - `s16*` (prize to show, an `ExItemType`)
+    VB_SET_BOMBCHU_BOWLING_PRIZE,
+
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // #### `args`
+    // - `*EnBomBowlMan`
+    VB_SET_BOMBCHU_BOWLING_PRIZE_SELECT,
+
     // [RSBS #1922] Appended last so no existing id shifts. Upstream SoH e93ea5b91 (upstream PR 6518),
     // EnPeehat_HitWhenGrounded: guards the vanilla larva spawn loop of a grounded Peahat; upstream places it after
     // VB_SHOULD_LOAD_BG_IMAGE.

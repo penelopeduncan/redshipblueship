@@ -812,6 +812,7 @@ const char* const kOoTAreaPrepos[COMBO_AREA_OOT_END] = {
     "in",     // Ice Cavern
     "in",     // Gerudo Training Ground
     nullptr,  // Inside Ganon's Castle (reads in place)
+    "in",     // the Thieves' Hideout (#1749; OoTMM's "in the Thieve's Hideout")
 };
 
 /** The preposition an MM hint puts before `area`: the MM half's own, or the
@@ -1020,6 +1021,19 @@ extern "C" int MM_HintArea_TestItemLocationText(uint16_t randoItemId, const char
     }
     std::string msg = tmpl;
     Rando::HintArea::ReplaceItemLocation(&msg, key, (RandoItemId)randoItemId);
+    snprintf(out, (size_t)cap, "%s", msg.c_str());
+    return (int)msg.size();
+}
+
+/** #1749: `tmpl` with `key` filled for OoT area `ootArea` of the shared vocabulary by
+ *  ReplaceAreaText, the helper an MM stone naming an OoT host fills its area with (its
+ *  name and kOoTAreaPrepos's preposition at "{{prepos}}"). Returns the full length, or -1. */
+extern "C" int MM_HintArea_TestOoTAreaText(uint8_t ootArea, const char* tmpl, const char* key, char* out, int cap) {
+    if (tmpl == nullptr || key == nullptr || out == nullptr || cap <= 0) {
+        return -1;
+    }
+    std::string msg = tmpl;
+    ReplaceAreaText(&msg, key, ComboArea{ (uint8_t)GAME_OOT, ootArea });
     snprintf(out, (size_t)cap, "%s", msg.c_str());
     return (int)msg.size();
 }
