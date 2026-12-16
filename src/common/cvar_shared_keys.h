@@ -968,10 +968,10 @@ inline constexpr DistinctPair kMustStayDistinct[] = {
     { "Speed modifier value space (W6-CAM-GYRO)", RSBS_CVAR_MM_SPEED_MODIFIER_WALK_MAPPING1,
       "gCheats.SpeedModifier.Value",
       "Same idea (hold or toggle a button to scale Link's speed), different value spaces and gating: SoH's one "
-      "multiplier runs 1-5x for walking and swimming alike with no enable, while MM's walk runs 0-15x and its swim "
-      "0-8.75x, each behind its own walk or swim enable as well as the master one. A shared slider would clip MM's "
-      "range or hand SoH values it never offers. SoH keeps its rows on Enhancements > Cheats, MM its own under the "
-      "Bindings window's Modifier Buttons." },
+      "multiplier runs 0.01-5x (1%-500%) for walking and swimming alike with no enable, while MM's walk runs 0-15x "
+      "and its swim 0-8.75x, each behind its own walk or swim enable as well as the master one. A shared slider would "
+      "clip MM's range or hand SoH values it never offers. SoH keeps its rows on Enhancements > Cheats, MM its own "
+      "under the Bindings window's Modifier Buttons." },
     { "Autosave interval (inventory §5.3 group A caveat)", "gEnhancements.Saving.AutosaveInterval",
       "(none — OoT hardcodes THREE_MINUTES_IN_UNIX)",
       "The Autosave ENABLE flag is genuinely shared-intent, but OoT's interval is hardcoded with no CVar. "
