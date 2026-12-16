@@ -1869,6 +1869,10 @@ if(BUILD_TESTING)
     # BetterOwlWarp_NextCursorPoint, BetterOwlWarp_IsCutoffOnSide, and VB_OWL_WARP_MENU_USE_LINEAR_CURSOR over a
     # calloc'd stand-in PlayState. Pure (no display, no ROM); games/mm/2s2h/mm_better_owl_warp_menu_test.cpp.
     redship_add_test(NAME MMBetterOwlWarpMenu COMMAND redship --test mm-better-owl-warp-menu)
+    # #1919 (tracker #1917): MM No Random Drops stray fairy exception (2Ship 6d9dffcf1,
+    # upstream PR 2049). Calls GameInteractor_Should(VB_DROP_COLLECTIBLE, ...) over a calloc'd
+    # stand-in PlayState. Pure (no display, no ROM); games/mm/2s2h/mm_no_random_drops_stray_fairy_test.cpp.
+    redship_add_test(NAME MMNoRandomDropsStrayFairy COMMAND redship --test mm-no-random-drops-stray-fairy)
     # #1754: Song of Soaring (2Ship e3bfae008 + 74e519def) and Bank Reward (2Ship 2056ebc7a)
     # hint options: live checkbox descriptors, HintSources Listed/Resolve/Legacy parity, and
     # EnTimeTag/BankSignHint OnOpenText hooks over a calloc'd play state with a three-row
