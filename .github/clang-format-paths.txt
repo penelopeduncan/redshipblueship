@@ -43,6 +43,7 @@ games/mm/2s2h/Enhancements/Cycle/TingleAlwaysInClockTown.cpp
 games/mm/2s2h/Enhancements/Equipment/ActiveItemOnB.cpp
 games/mm/2s2h/Enhancements/FrameInterpolation/FrameInterpolation.h
 games/mm/2s2h/Enhancements/Items/AmmoBuybackPrice.h
+games/mm/2s2h/Enhancements/Timesavers/CuriosityShopRefills.cpp
 games/mm/2s2h/Enhancements/Items/HotWaterNeverCools.cpp
 games/mm/2s2h/Enhancements/Songs/BetterOwlWarpMenu.cpp
 games/mm/2s2h/Enhancements/Player/FasterHookshot.cpp
