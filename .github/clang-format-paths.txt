@@ -43,6 +43,8 @@ games/mm/2s2h/Enhancements/Cycle/TingleAlwaysInClockTown.cpp
 games/mm/2s2h/Enhancements/Equipment/ActiveItemOnB.cpp
 games/mm/2s2h/Enhancements/FrameInterpolation/FrameInterpolation.h
 games/mm/2s2h/Enhancements/Items/AmmoBuybackPrice.h
+games/mm/2s2h/Enhancements/Timesavers/CuriosityShopRefills.cpp
+games/mm/2s2h/Enhancements/Timesavers/CuriosityShopRefillsPurchase.h
 games/mm/2s2h/Enhancements/Items/HotWaterNeverCools.cpp
 games/mm/2s2h/Enhancements/Songs/BetterOwlWarpMenu.cpp
 games/mm/2s2h/Enhancements/Player/FasterHookshot.cpp
@@ -50,6 +52,7 @@ games/mm/2s2h/Enhancements/Items/PictoBoxOnCUp.cpp
 games/mm/2s2h/Enhancements/Timesavers/AlwaysShowShrineFeathers.cpp
 games/mm/2s2h/Enhancements/Player/DashAfterRoll.cpp
 games/mm/2s2h/Enhancements/DifficultyOptions/AlwaysFindRockSirloin.cpp
+games/mm/2s2h/Enhancements/DifficultyOptions/BossHealthMultiplier.cpp
 games/mm/2s2h/Enhancements/Minigames/FishermanJumpingGame.cpp
 games/mm/2s2h/Enhancements/Saving/SavingEnhancements.cpp
 games/mm/2s2h/Enhancements/Timesavers/AutoBankDepositMilestones.h
@@ -179,7 +182,9 @@ games/oot/soh/ShipInit.hpp
 games/oot/soh/mixer.c
 games/oot/soh/oot_exit_harvest_gate_test.cpp
 games/oot/soh/oot_netplay_fixes_test.cpp
+games/oot/soh/oot_custom_equipment_refactor_test.cpp
 games/oot/soh/oot_check_receive_effects_test.cpp
+games/oot/soh/oot_netplay_fixes_1917_test.cpp
 games/oot/soh/oot_file_select_refusal_test.cpp
 games/oot/soh/oot_log_noise_test.cpp
 games/oot/soh/oot_warnings_cleanup_1746_test.cpp
@@ -207,11 +212,13 @@ games/oot/soh/oot_enemy_rando_cleanup_test.cpp
 games/oot/soh/oot_camera_targeting_options_test.cpp
 games/oot/soh/oot_upstream_small_fixes_test.cpp
 games/oot/soh/oot_tracker_spoiler_json_test.cpp
+games/oot/soh/oot_tracker_name_entry_1917_test.cpp
 games/oot/soh/oot_two_handed_idle_test.cpp
 games/oot/soh/oot_ocarina_note_mapping_cleanup_test.cpp
 games/oot/soh/oot_room_bg_cam_guard_test.cpp
 games/oot/soh/oot_minigame_options_test.cpp
 games/oot/soh/oot_hazard_timer_min_test.cpp
+games/oot/soh/oot_enh_backports_1917_test.cpp
 games/oot/soh/oot_ivan_coop_test.cpp
 games/oot/soh/oot_xml_skeleton_empty_limb_test.cpp
 games/oot/soh/oot_custom_message_text_test.cpp
@@ -362,6 +369,7 @@ games/oot/soh/oot_blast_mask_test.cpp
 games/mm/2s2h/mm_runtime_parity_test.cpp
 games/mm/2s2h/mm_upstream_fixes_1754_test.cpp
 games/mm/2s2h/mm_better_owl_warp_menu_test.cpp
+games/mm/2s2h/mm_no_random_drops_stray_fairy_test.cpp
 games/mm/2s2h/mm_hint_options_1754_test.cpp
 games/mm/2s2h/mm_transformation_mask_hints_test.cpp
 games/mm/2s2h/Rando/ActorBehavior/EnTimeTag.cpp
@@ -412,7 +420,9 @@ games/oot/soh/oot_wonder_items_paired_test.cpp
 games/oot/soh/oot_shuffle_ice_test.cpp
 games/mm/2s2h/mm_text_mods_test.cpp
 games/mm/2s2h/mm_small_options_1755_test.cpp
+games/mm/2s2h/mm_curiosity_shop_refills_1755_test.cpp
 games/mm/2s2h/mm_treasure_chest_shop_maze_test.cpp
+games/mm/2s2h/mm_difficulty_options_1755_test.cpp
 games/oot/soh/oot_ice_paired_test.cpp
 games/oot/soh/oot_rocks_paired_test.cpp
 games/oot/soh/oot_chest_silver_confinement_test.cpp
@@ -421,9 +431,12 @@ games/oot/soh/oot_save_editor_name_input_test.cpp
 games/oot/soh/oot_dev_tools_1752_test.cpp
 games/oot/soh/oot_vanilla_magic_boundary_test.cpp
 games/oot/soh/oot_qol_options_1747_test.cpp
+games/oot/soh/oot_pause_warp_1917_test.cpp
+games/oot/soh/oot_remote_bombchu_test.cpp
 games/oot/soh/oot_kokiri_fade_test.cpp
 games/oot/soh/oot_items_text_hookify_test.cpp
 games/oot/soh/oot_enhancement_folders_test.cpp
 games/oot/soh/oot_cutscene_time_test.cpp
+games/oot/soh/oot_bombchu_bowling_first_prize_test.cpp
 games/oot/soh/oot_minigame_hookify_test.cpp
 games/oot/soh/oot_links_pocket_reward_test.cpp
