@@ -431,9 +431,18 @@ add_custom_target(
     DEPENDS ZAPD
 )
 
-# Target to generate only soh.o2r
-add_custom_target(
-    GenerateSohOtr
+# Target to generate only soh.o2r. The archive is rebuilt only when its inputs
+# change (#1732, after Ship of Harkinian 04d0ebd38): the custom assets, the LUS
+# shaders the command copies in, the packer script and ZAPD itself. Its OUTPUT
+# is the copy in ${CMAKE_BINARY_DIR}/soh, the one the install rules read. The
+# shaders/ folder under assets/custom is left out of the glob because the
+# command itself writes it (a fresh tree has none until the first run, so the
+# glob would change and re-run configure); the LUS originals are tracked instead.
+file(GLOB_RECURSE SOH_O2R_ASSETS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/games/oot/assets/custom/*)
+list(FILTER SOH_O2R_ASSETS EXCLUDE REGEX "/games/oot/assets/custom/shaders/")
+file(GLOB_RECURSE RSBS_LUS_SHADERS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/libultraship/src/fast/shaders/*)
+add_custom_command(
+    OUTPUT ${CMAKE_BINARY_DIR}/soh/soh.o2r
     COMMAND ${CMAKE_COMMAND} -E rm -f soh.o2r
 
     # copy LUS default shaders into assets/custom
@@ -444,8 +453,11 @@ add_custom_target(
     COMMAND ${CMAKE_COMMAND} -DSYSTEM_NAME=${CMAKE_SYSTEM_NAME} -DTARGET_DIR="$<TARGET_FILE_DIR:ZAPD>" -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR} -DBINARY_DIR=${CMAKE_BINARY_DIR} -DONLYSOHOTR=On -P ${CMAKE_CURRENT_SOURCE_DIR}/copy-existing-otrs.cmake
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/games/oot
     COMMENT "Generating soh.o2r..."
-    DEPENDS ZAPD
+    DEPENDS ZAPD ${SOH_O2R_ASSETS} ${RSBS_LUS_SHADERS}
+            ${CMAKE_CURRENT_SOURCE_DIR}/OTRExporter/extract_assets.py
+            ${CMAKE_CURRENT_SOURCE_DIR}/copy-existing-otrs.cmake
 )
+add_custom_target(GenerateSohOtr DEPENDS ${CMAKE_BINARY_DIR}/soh/soh.o2r)
 
 # MM extraction targets - use ZAPD_MM (linked with OTRExporter_MM)
 add_custom_target(
@@ -499,8 +511,13 @@ add_custom_target(
     DEPENDS ZAPD_MM
 )
 
-add_custom_target(
-    Generate2ShipOtr
+# Same input tracking as GenerateSohOtr above (#1732): 2ship.o2r is rebuilt only
+# when MM's custom assets, the LUS shaders, the packer script or ZAPD_MM change,
+# and its OUTPUT is the copy in ${CMAKE_BINARY_DIR}/mm the install rules read.
+file(GLOB_RECURSE MM_2SHIP_O2R_ASSETS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/games/mm/assets/custom/*)
+list(FILTER MM_2SHIP_O2R_ASSETS EXCLUDE REGEX "/games/mm/assets/custom/shaders/")
+add_custom_command(
+    OUTPUT ${CMAKE_BINARY_DIR}/mm/2ship.o2r
     COMMAND ${CMAKE_COMMAND} -E rm -f 2ship.o2r
 
     # Same LUS shader re-copy as ExtractMMAssets above (#595) -- see the comment
@@ -521,11 +538,13 @@ add_custom_target(
     COMMAND ${CMAKE_COMMAND} -E copy 2ship.o2r ${CMAKE_BINARY_DIR}/
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/games/mm
     COMMENT "Generating 2ship.o2r..."
-    DEPENDS ZAPD_MM
+    DEPENDS ZAPD_MM ${MM_2SHIP_O2R_ASSETS} ${RSBS_LUS_SHADERS}
+            ${CMAKE_CURRENT_SOURCE_DIR}/OTRExporter/extract_assets.py
     # No BYPRODUCTS: ExtractMMAssets already declares ${CMAKE_SOURCE_DIR}/2ship.o2r,
     # and Ninja rejects two rules generating the same file (GenerateSohOtr
     # follows the same convention for soh.o2r).
 )
+add_custom_target(Generate2ShipOtr DEPENDS ${CMAKE_BINARY_DIR}/mm/2ship.o2r)
 
 # Curated cross-game asset archives (#577 M1).
 #
