@@ -728,7 +728,7 @@ void OTRGlobals::RunExtract(int argc, char* argv[]) {
         } else {
             SohGui::RegisterPopup(
                 "Outdated ROM Archives",
-                "Your oot.o2r or oot-mq.o2r were created with incompatible\nversions of SoH, but they"
+                "Your oot.o2r or oot-mq.o2r were created with incompatible\nversions of SoH, but they "
                 "could not be removed\nautomatically. Please delete them now and re-launch.\nExiting...",
                 "OK", "", [&]() { exit(1); });
         }

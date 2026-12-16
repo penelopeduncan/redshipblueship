@@ -3831,6 +3831,15 @@ typedef enum {
     // - `*Actor`
     VB_AFTER_ACTOR_UPDATE_BGCHECKINFO,
 
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // #### `args`
+    // - `PlayerMask currentMask`
+    // - `*PlayState play`
+    VB_DRAW_PLAYER_MASK,
+
     // [RSBS #1749] Appended last so no existing id shifts. Upstream SoH 695c05d33 (upstream PR 6461),
     // BgSpot06Objects_GateWaitToOpen: the Water Temple gate's wait before it rises; upstream places it after
     // VB_BG_BREAKWALL_BREAK.

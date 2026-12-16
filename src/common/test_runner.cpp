@@ -2089,6 +2089,39 @@ static TestResult Test_OoTItemsTextHookify(void) {
     return OoT_ItemsTextHookify_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// Backport #1923 (SoH 228f9fece, upstream PR 6642): adult mask display lists for mods
+// (AgeDependentMasks.cpp, object_link_boy.h, GIVanillaBehavior.h, z_player.c). Body in
+// games/oot/soh/oot_adult_mask_dl_test.cpp; return 0 on pass.
+//
+// SKIP (not FAIL) when soh.o2r is unresolvable, the same policy as mm-text-mods: with no archive mounted at the
+// bring-up libultraship pauses the resource thread pool, so leg 3's ResourceGetIsCustomByName would never return and
+// the netplay-relay job's archive-less control run of this label would burn the row's timeout (and AllTests').
+extern "C" int OoT_AdultMaskDl_RunHeadless(const char* sourceDir);
+static TestResult Test_OoTAdultMaskDl(void) {
+#ifndef RSBS_SOURCE_DIR
+    printf("[TEST] FAIL (oot-adult-mask-dl): RSBS_SOURCE_DIR is undefined\n");
+    return TEST_FAIL;
+#else
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    const std::string sohArchive = Ship::Context::LocateFileAcrossAppDirs("soh.o2r");
+    if (!std::filesystem::exists(sohArchive)) {
+        printf("[TEST] SKIP: no soh.o2r resolvable (tried '%s'): the archive-less redship control run keeps this row "
+               "skipped by design (#562)\n",
+               sohArchive.c_str());
+        return TEST_SKIP;
+    }
+    if (OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_AdultMaskDl_RunHeadless(RSBS_SOURCE_DIR) == 0 ? TEST_PASS : TEST_FAIL;
+#endif
+}
+
 // Backport #1753 (SoH b424e4d57, upstream PR 6689; af8cac9e6, upstream PR 6973): 17 enhancement hook files sorted
 // into upstream's folders. Body in games/oot/soh/oot_enhancement_folders_test.cpp; return 0 on pass. No bring-up: the
 // row only reads ShipInit's registration sites and the source tree, and writes nothing.
@@ -13047,6 +13080,13 @@ const TestDescriptor gTests[] = {
       "hooks handle text crawl, quicktext, softlock fix, and owl choice (SoH e628cf057, d9ebce9f9, 412b60a02, "
       "b81d47d79)",
       Test_OoTItemsTextHookify },
+    // Backport #1923: display-free and ROM-free; restores gSettings.AltAssets
+    // (cleared, never stored, when unset), gSaveContext.linkAge, the hook and
+    // the current game.
+    { "oot-adult-mask-dl",
+      "Adult mask display lists for mods: VB_DRAW_PLAYER_MASK follows Alt Assets, keeps the vanilla mask without a "
+      "mod, and is dispatched from OoT_Player_DrawGameplay (SoH 228f9fece, upstream PR 6642)",
+      Test_OoTAdultMaskDl },
     // Backport #1753: display-free and ROM-free; only reads ShipInit's map and the source tree.
     { "oot-enhancement-folders",
       "OoT enhancement hook files sit in upstream's Graphics/Items/QoL/TimeSavers/Minigames folders and register "
