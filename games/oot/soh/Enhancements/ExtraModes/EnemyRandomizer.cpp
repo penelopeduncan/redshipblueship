@@ -530,6 +530,26 @@ static bool IsEnemyFoundToRandomize(s16 sceneNum, s8 roomNum, s16 actorId, s16 p
     return false;
 }
 
+#ifdef RSBS_SINGLE_EXECUTABLE
+// RSBS: test hooks for OoTEnemyRandoCleanup legs (j)-(p). IsEnemyAllowedToSpawn and IsEnemyFoundToRandomize became
+// file-static in SoH e93ea5b91 (upstream PR 6518).
+int OoT_EnemyRandomizer_TestAllowedToSpawn(int sceneNum, int roomNum, int enemyId, int enemyParams, int posY,
+                                           int fromBari) {
+    EnemyEntry enemy = { nullptr, nullptr, static_cast<s16>(enemyId), static_cast<s16>(enemyParams) };
+    return IsEnemyAllowedToSpawn(static_cast<s16>(sceneNum), static_cast<s8>(roomNum), enemy,
+                                 static_cast<s16>(posY), fromBari != 0)
+               ? 1
+               : 0;
+}
+
+int OoT_EnemyRandomizer_TestFoundToRandomize(int sceneNum, int roomNum, int actorId, int params, float posX) {
+    return IsEnemyFoundToRandomize(static_cast<s16>(sceneNum), static_cast<s8>(roomNum),
+                                   static_cast<s16>(actorId), static_cast<s16>(params), posX)
+               ? 1
+               : 0;
+}
+#endif
+
 static u8 GetRandomizedEnemy(PlayState* play, s16* actorId, s16* posX, s16* posY, s16* posZ, s16* rotX, s16* rotY,
                              s16* rotZ, s16* params, s16 offset = 0, bool fromBari = false) {
     u32 isMQ = ResourceMgr_IsSceneMasterQuest(play->sceneNum);
