@@ -197,6 +197,16 @@ void Rando::ActorBehavior::InitEnemyDropBehavior() {
         }
     });
 
+    // [RSBS] Captain Keeta removes himself at his Init once that flag is set (z_en_bsb.c), and
+    // nothing above fires again, so a drop left on the ground would be gone until the Song of
+    // Time. Drop it again there, while its check is open, each time his room loads.
+    COND_ID_HOOK(OnActorInit, ACTOR_EN_BSB, shouldRegister, [](Actor* actor) {
+        if (CHECK_WEEKEVENTREG(WEEKEVENTREG_23_04) && RANDO_SAVE_CHECKS[RC_ENEMY_DROP_CAPTAIN_KEETA].shuffled &&
+            !RANDO_SAVE_CHECKS[RC_ENEMY_DROP_CAPTAIN_KEETA].cycleObtained) {
+            SpawnDropItem({ -100.0f, 525.0f, -2330.0f }, RC_ENEMY_DROP_CAPTAIN_KEETA);
+        }
+    });
+
     // Igos dies in a cutscene, so spawn that drop once the scene clear flag is set
     COND_HOOK(OnSceneFlagSet, shouldRegister, [](s16 sceneId, FlagType flagType, u32 flag) {
         if (sceneId == SCENE_IKNINSIDE && flagType == FLAG_CYCL_SCENE_CLEARED_ROOM && flag == 1) {

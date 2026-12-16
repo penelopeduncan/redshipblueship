@@ -2465,6 +2465,25 @@ typedef enum {
     // #### `args`
     // - None
     VB_EN_FSN_HAS_ITEMS,
+
+    // [RSBS] appended (a rotY 5 snowball's switch flag, set when any of the four breaks)
+    // #### `result`
+    // ```c
+    // MM_Flags_GetSwitch(play, OBJSNOWBALL_GET_SWITCH_FLAG(&this->actor))
+    // ```
+    // Asked at ObjSnowball_Init, for a snowball whose home.rot.y is 5 only.
+    // #### `args`
+    // - `*ObjSnowball`
+    VB_SNOWBALL_ALREADY_BROKEN,
+
+    // [RSBS] appended (the switch flag a ring of rupees sets when one of its vanilla rupees is taken)
+    // #### `result`
+    // ```c
+    // MM_Flags_GetSwitch(play, OBJMURE3_GET_SWITCH_FLAG(&this->actor))
+    // ```
+    // #### `args`
+    // - `*ObjMure3`
+    VB_OBJ_MURE3_ALREADY_COLLECTED,
 } GIVanillaBehavior;
 
 #endif

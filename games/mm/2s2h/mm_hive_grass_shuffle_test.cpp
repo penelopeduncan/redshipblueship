@@ -78,6 +78,15 @@
  *    the draw of a grass-type En_Kusa as well as a bush, with two different
  *    draws, and leaves an obtained check's draw alone.
  *
+ *  - A host that removes itself at its Init once a vanilla flag is set keeps
+ *    its open checks: a rando save with Enemy Drop Shuffle gains exactly one
+ *    registrant for VB_OBJ_MURE3_ALREADY_COLLECTED, VB_SNOWBALL_ALREADY_BROKEN
+ *    and OnActorInit[ACTOR_EN_BSB]; Deku Palace's rupee ring, its switch flag
+ *    set, still stands after its REAL Init (MM_ObjMure3_Init) while one of its
+ *    shuffled rupees is open this cycle, and is removed when all are taken or
+ *    none is shuffled; the snowball's and Captain Keeta's closed branches keep
+ *    the vanilla answer and spawn nothing.
+ *
  * The legs that would spawn a custom item or draw a display list (a hive or
  * bush with a live check through VB_BEEHIVE_SPAWN_ACTOR, VB_BEEHIVE_ALREADY_
  * BROKEN, VB_KEATON_GRASS_DRAW or VB_GRASS_DROP_COLLECTIBLE) need a real play
@@ -147,7 +156,11 @@ extern "C" {
 #include "overlays/actors/ovl_En_Kusa/z_en_kusa.h"
 #include "overlays/actors/ovl_En_Kusa2/z_en_kusa2.h"
 #include "overlays/actors/ovl_Obj_Comb/z_obj_comb.h"
+#include "overlays/actors/ovl_Obj_Mure3/z_obj_mure3.h"
+#include "overlays/actors/ovl_Obj_Snowball/z_obj_snowball.h"
 void MM_Rando_Init(void);
+// z_obj_mure3.c: a ring's own Init (leg 5).
+void MM_ObjMure3_Init(Actor* thisx, PlayState* play);
 // The MM engine's pool seam and diagnostics (ComboLogicEngineSingleExe.cpp).
 void MM_ComboLogic_SetHostPool(const uint16_t* checks, int count);
 int MM_ComboLogic_HeldPlacementCount(void);
@@ -884,6 +897,15 @@ size_t KusaDrawCount() {
 size_t GrassDropCount() {
     return SettledCountForId<GameInteractor::ShouldVanillaBehavior>(VB_GRASS_DROP_COLLECTIBLE);
 }
+size_t SnowballBrokenCount() {
+    return SettledCountForId<GameInteractor::ShouldVanillaBehavior>(VB_SNOWBALL_ALREADY_BROKEN);
+}
+size_t RingCollectedCount() {
+    return SettledCountForId<GameInteractor::ShouldVanillaBehavior>(VB_OBJ_MURE3_ALREADY_COLLECTED);
+}
+size_t KeetaInitCount() {
+    return SettledCountForId<GameInteractor::OnActorInit>(ACTOR_EN_BSB);
+}
 
 /** The production arm path: a save of the given type, then the behaviour
  *  registrars a save load runs (Rando.cpp OnSaveLoadHandler). */
@@ -939,6 +961,123 @@ struct Fixtures {
         }
     }
 };
+
+void RingNoUpdate(Actor*, PlayState*) {
+}
+
+/** MM_ObjMure3_Init on a fresh Deku Palace ring (room 1, actor 17, switch 0x13) with its
+ *  switch flag set; true when the ring is still standing afterwards. */
+bool InitDekuRing(Fixtures& fx, PlayState* play) {
+    ObjMure3* ring = fx.Make<ObjMure3>(ACTOR_OBJ_MURE3, 0x4013);
+    if (ring == nullptr) {
+        return false;
+    }
+    play->sceneId = SCENE_22DEKUCITY;
+    play->roomCtx.curRoom.num = 1;
+    play->actorCtx.sceneFlags.switches[0x13 >> 5] |= 1u << (0x13 & 0x1F);
+    ring->actor.room = 1;
+    ring->actor.update = RingNoUpdate; // MM_Actor_Kill clears it
+    SetActorListIndex(&ring->actor, 17);
+    MM_ObjMure3_Init(&ring->actor, play);
+    return ring->actor.update != nullptr;
+}
+
+/**
+ * Leg 5: a host that removes itself at its Init once a vanilla flag is set keeps its open
+ * checks (the rupee rings, the Path to Mountain Village snowballs, Captain Keeta). The
+ * providers arm from ActorBehavior::OnFileLoad like the rest of this row; the ring is driven
+ * through its REAL Init. The snowball's and Keeta's open branches spawn a custom item and
+ * need a real play state (see the file header); their closed branches are driven.
+ */
+int RunKeptHostLegs(Fixtures& fx, PlayState* play) {
+    const RandoCheckId ringBase = Rando::StaticData::GetCheckIdFromName("RC_DEKU_PALACE_FREESTANDING_RUPEE_12");
+    const RandoCheckId ringLast = Rando::StaticData::GetCheckIdFromName("RC_DEKU_PALACE_FREESTANDING_RUPEE_18");
+    const RandoCheckId pathBall =
+        Rando::StaticData::GetCheckIdFromName("RC_PATH_TO_MOUNTAIN_VILLAGE_LARGE_SNOWBALL_05");
+    const RandoCheckId keetaDrop = Rando::StaticData::GetCheckIdFromName("RC_ENEMY_DROP_CAPTAIN_KEETA");
+    if (ringBase == RC_UNKNOWN || ringLast != ringBase + 6 || pathBall == RC_UNKNOWN || keetaDrop == RC_UNKNOWN) {
+        return Fail(70, "MM's check table lacks Deku Palace's seven contiguous ring rupees, the Path to Mountain "
+                        "Village snowball or Captain Keeta's drop");
+    }
+
+    // ---- 5a: registry, vanilla save -> rando save (Enemy Drop Shuffle on) -----
+    RANDO_SAVE_OPTIONS[RO_SHUFFLE_ENEMY_DROPS] = 1;
+    RegistryProbe probes[] = {
+        { "ShouldVanillaBehavior[VB_OBJ_MURE3_ALREADY_COLLECTED]", RingCollectedCount, 0 },
+        { "ShouldVanillaBehavior[VB_SNOWBALL_ALREADY_BROKEN]", SnowballBrokenCount, 0 },
+        { "OnActorInit[ACTOR_EN_BSB]", KeetaInitCount, 0 },
+    };
+    DriveArmState(false);
+    for (auto& probe : probes) {
+        probe.before = probe.count();
+    }
+    DriveArmState(true);
+    for (const auto& probe : probes) {
+        const size_t after = probe.count();
+        if (after != probe.before + 1) {
+            return Fail(71,
+                        "%s went %zu -> %zu when a rando save with Enemy Drop Shuffle loaded, expected exactly +1: "
+                        "the host that removes itself at its Init takes its open checks with it",
+                        probe.what, probe.before, after);
+        }
+    }
+
+    // ---- 5b: a ring whose flag is set (one of its vanilla rupees was taken) ---
+    for (int i = 0; i <= 6; i++) {
+        ArmCheck((RandoCheckId)(ringBase + i), true, i != 6, i != 6); // the center rupee's check is open
+    }
+    const bool keptOpen = InitDekuRing(fx, play);
+    ArmCheck(ringLast, true, true, true);
+    const bool keptAllTaken = InitDekuRing(fx, play);
+    for (int i = 0; i <= 6; i++) {
+        ArmCheck((RandoCheckId)(ringBase + i), false, false, false); // Freestanding Shuffle off
+    }
+    const bool keptUnshuffled = InitDekuRing(fx, play);
+    printf("[TEST] mm-hive-grass-shuffle-hooks: 5b: Deku Palace ring, flag set: one check open -> standing %d, all "
+           "taken -> %d, unshuffled -> %d\n",
+           keptOpen ? 1 : 0, keptAllTaken ? 1 : 0, keptUnshuffled ? 1 : 0);
+    if (!keptOpen) {
+        return Fail(72, "a rupee ring whose switch flag is set removed itself at its Init though one of its shuffled "
+                        "rupees was not taken this cycle: that rupee is gone until the Song of Time");
+    }
+    if (keptAllTaken || keptUnshuffled) {
+        return Fail(73,
+                    "a rupee ring whose flag is set stood with every check taken (%d) or unshuffled (%d): vanilla "
+                    "removes it",
+                    keptAllTaken ? 1 : 0, keptUnshuffled ? 1 : 0);
+    }
+
+    // ---- 5c: the snowball's and Keeta's closed branches ----------------------
+    ObjSnowball* ball = fx.Make<ObjSnowball>(ACTOR_OBJ_SNOWBALL, 0x12);
+    Actor* keeta = fx.Make<Actor>(ACTOR_EN_BSB, 0);
+    if (ball == nullptr || keeta == nullptr) {
+        return Fail(74, "could not allocate the snowball and Keeta fixtures");
+    }
+    play->sceneId = SCENE_13HUBUKINOMITI;
+    play->roomCtx.curRoom.num = 0;
+    SetActorListIndex(&ball->actor, 34); // RC_PATH_TO_MOUNTAIN_VILLAGE_LARGE_SNOWBALL_05
+    ArmCheck(pathBall, true, true, true);
+    const bool takenBall = GameInteractor_Should(VB_SNOWBALL_ALREADY_BROKEN, true, ball);
+    ArmCheck(pathBall, true, false, false);
+    const bool flagClear = GameInteractor_Should(VB_SNOWBALL_ALREADY_BROKEN, false, ball);
+    if (!takenBall || flagClear) {
+        return Fail(75,
+                    "VB_SNOWBALL_ALREADY_BROKEN changed the answer (taken %d, flag clear %d): the flag is "
+                    "vanilla's and the snowball stays removed",
+                    takenBall ? 1 : 0, flagClear ? 1 : 0);
+    }
+    // The bit is written directly: Flags_SetWeekEventReg would fire the beaten-Keeta drop itself.
+    const u8 keetaBit = WEEKEVENTREG_23_04 & 0xFF;
+    WEEKEVENTREG(WEEKEVENTREG_23_04 >> 8) &= (u8)~keetaBit;
+    ArmCheck(keetaDrop, true, false, false);
+    RunIdKeyedInit(keeta); // not beaten this cycle: nothing to drop, no spawn
+    WEEKEVENTREG(WEEKEVENTREG_23_04 >> 8) |= keetaBit;
+    ArmCheck(keetaDrop, true, true, true);
+    RunIdKeyedInit(keeta); // beaten and taken: no spawn
+    WEEKEVENTREG(WEEKEVENTREG_23_04 >> 8) &= (u8)~keetaBit;
+    RANDO_SAVE_OPTIONS[RO_SHUFFLE_ENEMY_DROPS] = 0;
+    return 0;
+}
 
 int RunHookLegs(Fixtures& fx, PlayState* play) {
     RegistryProbe probes[] = {
@@ -1113,7 +1252,7 @@ int RunHookLegs(Fixtures& fx, PlayState* play) {
     if (!pickedVanilla || picked->actor.draw != nullptr) {
         return Fail(65, "VB_KUSA_DRAW_BE_OVERRIDDEN replaced the draw of grass whose check was already obtained");
     }
-    return 0;
+    return RunKeptHostLegs(fx, play);
 }
 
 } // namespace

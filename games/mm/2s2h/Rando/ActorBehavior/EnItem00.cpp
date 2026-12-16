@@ -94,6 +94,30 @@ void Rando::ActorBehavior::InitEnItem00Behavior() {
         }
     });
 
+    // [RSBS] A ring sets its switch flag when one of its VANILLA rupees is taken (a slot whose
+    // check is already obtained this cycle spawns one), and removes itself at its Init while
+    // the flag is set, with its untaken shuffled rupees. Keep the ring while any of its slots
+    // holds a shuffled check not obtained this cycle; the flag stays as vanilla sets it.
+    COND_VB_SHOULD(VB_OBJ_MURE3_ALREADY_COLLECTED, IS_RANDO, {
+        if (!(*should)) {
+            return;
+        }
+
+        Actor* actor = va_arg(args, Actor*);
+        auto it = freestandingMap.find({ MM_gPlayState->sceneId, actor->room, GetActorListIndex(actor) });
+        if (it == freestandingMap.end()) {
+            return;
+        }
+
+        for (s32 i = 0; i <= 6; i++) { // the six of the ring and the center rupee, as above
+            auto& randoSaveCheck = RANDO_SAVE_CHECKS[static_cast<RandoCheckId>(it->second + i)];
+            if (randoSaveCheck.shuffled && !randoSaveCheck.cycleObtained) {
+                *should = false;
+                return;
+            }
+        }
+    });
+
     // For freestandings that are identifiable based on collectible flags, pre-empt their normal spawns and spawn a
     // custom item in their places.
     COND_ID_HOOK(ShouldActorInit, ACTOR_EN_ITEM00, IS_RANDO, [](Actor* actor, bool* should) {
