@@ -119,6 +119,7 @@
 #ifdef RSBS_SINGLE_EXECUTABLE
 
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -1237,12 +1238,236 @@ int OoT_SongCheckIndex(RandomizerCheck rc) {
 }
 
 /**
+ * WHY AN OCARINA OF TIME CHECK MAY NOT HOST A MAJORA'S MASK ITEM (#1600 step 6).
+ * One reason per row of the static location table, computed once from the row's
+ * type, actor and scene and the by-name exceptions below; the host predicate
+ * accepts a row unless its reason denies it. Every live condition (the song
+ * checks' frozen Shuffle Songs and Skip Child Zelda, the song-host test
+ * override) stays in the predicate, outside this table.
+ *
+ * Beside each deny reason: what must be true before it may be lifted, and the
+ * #1600 step that lifts it (issue-1600 plan; lifting one moves worlds, so it
+ * needs a re-pin and the generator-version rule). A type or a shape this switch
+ * does not name is OOT_HOST_DENY_UNCLASSIFIED, so a new upstream type, a new
+ * merchant or a shelf on another actor is refused until someone traces it.
+ * Row OoTHostReasons pins the count of every reason.
+ */
+enum OoTHostReason : uint8_t {
+    // Accepted: delivered by the RC-queue drain, traced class by class (#800 and
+    // the predicate's comment below): chests, plain shelves, Business Scrubs, the
+    // four traced merchants and the chest game's reward.
+    OOT_HOST_OK,
+    // Answered live by the predicate's song branch (#1542), never by this table.
+    OOT_HOST_SONG,
+    // Not a row of the table (a gap in the RandomizerCheck enum, RC_UNKNOWN_CHECK).
+    // Never lifted.
+    OOT_HOST_DENY_UNKNOWN_ROW,
+    // A world pickup (pots, grass, crates, trees, bushes, rocks, boulders, hives,
+    // icicles, red ice, wonder items, freestanding items, fairies, cows, skull
+    // tokens, Gerudo Fortress keys, collectible keys and heart pieces, boss
+    // hearts, the overworld fish). Lifted by step 7 (Flip W) once step 5's arming
+    // is proved and the visible cover is accepted; the overworld fish need the
+    // receive-only check fishsanity.cpp does for the pond traced first.
+    OOT_HOST_DENY_WORLD_PICKUP,
+    // A silver rupee. Stays denied at step 7 with its generation pin
+    // (OoTChestSilverPaired): its give path is untraced for a crossing.
+    OOT_HOST_DENY_SILVER_RUPEE,
+    // The chest game's room chests and shopkeeper (the reward is OK). Stays
+    // denied with its generation pin: the shopkeeper's give marks his check
+    // collected before his flag is set, so the drain never sees it
+    // (OoTHostContractSweep, exception 3).
+    OOT_HOST_DENY_CHEST_GAME,
+    // The fishing pond's fish and the Hyrule Loach. Several fish share one check,
+    // and the pond advances only on a native receive (Fishsanity::AdvancePond).
+    // Not lifted by any step of the plan.
+    OOT_HOST_DENY_POND_FISH,
+    // Given at file creation through StartingItemGive (savefile.cpp), which has
+    // no crossing branch. Denied by ruling; Impa's song is the song branch's
+    // (refused there while Skip Child Zelda is in effect). Never lifted.
+    OOT_HOST_DENY_CREATION_GIVE,
+    // An NPC or minigame give whose item is named or priced before the give (the
+    // message builders, StaticHints): adult trade, frogs, the Ocarina of Time,
+    // the great fairies and every other unchested STANDARD row. Lifted by step 8
+    // once a name and price helper sits at each site.
+    OOT_HOST_DENY_NAMED_BEFORE_GIVE,
+    // A dungeon reward from a boss's blue warp. Lifted by step 9, and then only
+    // when rewards are shuffled anywhere (needs step 6's rewards golden).
+    OOT_HOST_DENY_REWARD,
+    // No collection flag arms it (SPOILER_CHK_NONE): gossip stones, the static
+    // hints, Ganon and the triforce hunt's goal. Not item checks; never lifted.
+    OOT_HOST_DENY_NO_FLAG,
+    // A type or shape nobody traced (the default). Lifted row by row, by tracing it.
+    OOT_HOST_DENY_UNCLASSIFIED,
+    OOT_HOST_REASON_COUNT,
+};
+
+const char* const kOoTHostReasonNames[OOT_HOST_REASON_COUNT] = {
+    "OK",
+    "SONG",
+    "DENY_UNKNOWN_ROW",
+    "DENY_WORLD_PICKUP",
+    "DENY_SILVER_RUPEE",
+    "DENY_CHEST_GAME",
+    "DENY_POND_FISH",
+    "DENY_CREATION_GIVE",
+    "DENY_NAMED_BEFORE_GIVE",
+    "DENY_REWARD",
+    "DENY_NO_FLAG",
+    "DENY_UNCLASSIFIED",
+};
+
+/**
+ * The reason of the row `loc` describes for check `rc`. Pure: the row's type,
+ * actor and scene, and the by-name exceptions; no context, no option. A chest
+ * (ACTOR_EN_BOX) of a chest-holding type is accepted except in a shop scene
+ * (Location::IsShop) and in the chest-game room, whose reward alone is traced.
+ */
+OoTHostReason OoTHostReasonClassify(RandomizerCheck rc, const Rando::Location& loc) {
+    if (OoT_SongCheckIndex(rc) >= 0) {
+        return OOT_HOST_SONG;
+    }
+    switch (rc) {
+        case RC_LINKS_POCKET:
+        case RC_HC_ZELDAS_LETTER:
+        case RC_HC_MALON_EGG:
+        case RC_TOT_MASTER_SWORD:
+            return OOT_HOST_DENY_CREATION_GIVE; // Randomizer_InitSaveFile's StartingItemGive rows
+        case RC_GANON:
+        case RC_TRIFORCE_COMPLETED:
+            return OOT_HOST_DENY_NO_FLAG; // the end of the game, the triforce hunt's goal
+        case RC_LH_HYRULE_LOACH:
+            return OOT_HOST_DENY_POND_FISH; // a STANDARD row, but the pond's
+        default:
+            break;
+    }
+    const ActorID actor = loc.GetActorID();
+    switch (loc.GetRCType()) {
+        case RCTYPE_SHOP:
+            // A plain shop shelf (#800 pass 1).
+            return actor == ACTOR_EN_GIRLA ? OOT_HOST_OK : OOT_HOST_DENY_UNCLASSIFIED;
+        case RCTYPE_SCRUB:
+            // A Business Scrub (#800 pass 2).
+            return actor == ACTOR_EN_DNS ? OOT_HOST_OK : OOT_HOST_DENY_UNCLASSIFIED;
+        case RCTYPE_MERCHANT:
+            // Named one by one: a merchant whose sale was traced (#800 pass 2).
+            return rc == RC_ZR_MAGIC_BEAN_SALESMAN || rc == RC_GC_MEDIGORON || rc == RC_KAK_GRANNYS_SHOP ||
+                           rc == RC_WASTELAND_BOMBCHU_SALESMAN
+                       ? OOT_HOST_OK
+                       : OOT_HOST_DENY_UNCLASSIFIED;
+        case RCTYPE_CHEST_GAME:
+            return OOT_HOST_DENY_CHEST_GAME;
+        case RCTYPE_SILVER:
+            return OOT_HOST_DENY_SILVER_RUPEE;
+        case RCTYPE_GOSSIP_STONE:
+        case RCTYPE_STATIC_HINT:
+            return OOT_HOST_DENY_NO_FLAG;
+        case RCTYPE_DUNGEON_REWARD:
+            return OOT_HOST_DENY_REWARD;
+        case RCTYPE_FISH:
+            return loc.GetScene() == SCENE_FISHING_POND ? OOT_HOST_DENY_POND_FISH : OOT_HOST_DENY_WORLD_PICKUP;
+        case RCTYPE_LINKS_POCKET:
+            return OOT_HOST_DENY_CREATION_GIVE;
+        case RCTYPE_ADULT_TRADE:
+        case RCTYPE_FROG_SONG:
+        case RCTYPE_OCARINA:
+            return OOT_HOST_DENY_NAMED_BEFORE_GIVE;
+        case RCTYPE_SKULL_TOKEN:
+        case RCTYPE_COW:
+        case RCTYPE_GF_KEY:
+        case RCTYPE_POT:
+        case RCTYPE_CRATE:
+        case RCTYPE_NLCRATE:
+        case RCTYPE_SMALL_CRATE:
+        case RCTYPE_TREE:
+        case RCTYPE_NLTREE:
+        case RCTYPE_BUSH:
+        case RCTYPE_BEEHIVE:
+        case RCTYPE_FREESTANDING:
+        case RCTYPE_FOUNTAIN_FAIRY:
+        case RCTYPE_STONE_FAIRY:
+        case RCTYPE_BEAN_FAIRY:
+        case RCTYPE_SONG_FAIRY:
+        case RCTYPE_GRASS:
+        case RCTYPE_BUTTERFLY_FAIRY:
+        case RCTYPE_WONDER_ITEM:
+        case RCTYPE_ICICLE:
+        case RCTYPE_RED_ICE:
+        case RCTYPE_ROCK:
+        case RCTYPE_BOULDER:
+            return OOT_HOST_DENY_WORLD_PICKUP;
+        case RCTYPE_STANDARD:
+        case RCTYPE_MAP:
+        case RCTYPE_COMPASS:
+        case RCTYPE_SMALL_KEY:
+        case RCTYPE_BOSS_KEY:
+        case RCTYPE_GANON_BOSS_KEY:
+        case RCTYPE_BOSS_HEART_OR_OTHER_REWARD:
+            if (actor == ACTOR_EN_BOX) {
+                if (loc.IsShop()) {
+                    return OOT_HOST_DENY_UNCLASSIFIED; // a chest in a shop scene: none today
+                }
+                // THE CHEST-GAME ROOM ADMITS ITS REWARD ONLY (see the predicate's comment).
+                return loc.GetScene() == SCENE_TREASURE_BOX_SHOP && rc != RC_MARKET_TREASURE_CHEST_GAME_REWARD
+                           ? OOT_HOST_DENY_CHEST_GAME
+                           : OOT_HOST_OK;
+            }
+            if (actor == ACTOR_EN_ITEM00 || actor == ACTOR_ITEM_B_HEART) {
+                return OOT_HOST_DENY_WORLD_PICKUP; // a collectible key, heart piece or boss heart
+            }
+            if (loc.GetRCType() == RCTYPE_STANDARD &&
+                (actor == ACTOR_ID_MAX || actor == ACTOR_BG_DY_YOSEIZO || actor == ACTOR_EN_FR)) {
+                return OOT_HOST_DENY_NAMED_BEFORE_GIVE; // an NPC, a great fairy, the frogs
+            }
+            return OOT_HOST_DENY_UNCLASSIFIED;
+        default:
+            return OOT_HOST_DENY_UNCLASSIFIED;
+    }
+}
+
+/** The table, built once the location table is filled; nullptr before that. */
+const OoTHostReason* OoTHostReasonTable() {
+    static std::atomic<const OoTHostReason*> sTable{ nullptr };
+    const OoTHostReason* table = sTable.load(std::memory_order_acquire);
+    if (table != nullptr) {
+        return table;
+    }
+    // Not built yet. A ROM-free process may ask before the location table is
+    // filled; then nothing is cached and the caller classifies the row itself.
+    if (Rando::StaticData::GetLocation(RC_LINKS_POCKET)->GetRandomizerCheck() != RC_LINKS_POCKET) {
+        return nullptr;
+    }
+    OoTHostReason* built = new OoTHostReason[(size_t)RC_MAX];
+    for (int i = 0; i < (int)RC_MAX; ++i) {
+        const RandomizerCheck rc = (RandomizerCheck)i;
+        built[i] = OoTComboLogicIsRealCheck(rc) ? OoTHostReasonClassify(rc, *Rando::StaticData::GetLocation(rc))
+                                                : OOT_HOST_DENY_UNKNOWN_ROW;
+    }
+    const OoTHostReason* expected = nullptr;
+    if (!sTable.compare_exchange_strong(expected, built, std::memory_order_acq_rel)) {
+        delete[] built; // another thread published the same table first
+        return expected;
+    }
+    return built;
+}
+
+/** The reason of check `rc` (any id; DENY_UNKNOWN_ROW outside the table). */
+OoTHostReason OoTHostReasonOf(RandomizerCheck rc) {
+    if (!OoTComboLogicIsRealCheck(rc)) {
+        return OOT_HOST_DENY_UNKNOWN_ROW;
+    }
+    const OoTHostReason* table = OoTHostReasonTable();
+    return table != nullptr ? table[rc] : OoTHostReasonClassify(rc, *Rando::StaticData::GetLocation(rc));
+}
+
+/**
  * May an MM-origin item be placed on this OoT host (combo_logic.h ABI 5)?
  *
- * ONLY WHERE OoT'S GIVE PATH CAN DELIVER ONE. A foreign item in an OoT check is
- * delivered by the RC-queue drain (hook_handlers.cpp), which consults the
- * placement table (and, behind it, the crossing store) before OoT's own give.
- * Two host classes go through that drain:
+ * ACCEPTED UNLESS A REASON DENIES IT (#1600 step 6). Every row of the static
+ * location table carries one OoTHostReason (above), computed once; the song
+ * checks are answered live below. The classes the table accepts are where OoT's
+ * give path can deliver a foreign item: the RC-queue drain (hook_handlers.cpp),
+ * which consults the placement table (and, behind it, the crossing store) before
+ * OoT's own give. These host classes go through that drain:
  *
  *  - OoT's TREASURE CHESTS: an `ACTOR_EN_BOX` row that is not a scrub, merchant
  *    or chest-game slot (the static half of the retired reverse pass's
@@ -1292,8 +1517,8 @@ int OoT_SongCheckIndex(RandomizerCheck rc) {
  * But Beans" the other three, "All" all four.
  *
  *  - OoT's TWELVE SONG CHECKS (#1542; OoTMM's `songLocations`): every song row is
- *    RCTYPE_SONG_LOCATION with ACTOR_ID_MAX (ShuffleSongs.cpp), so the actor test
- *    below would refuse it; the song branch first answers through
+ *    RCTYPE_SONG_LOCATION with ACTOR_ID_MAX (ShuffleSongs.cpp), and its reason is
+ *    OOT_HOST_SONG: the song branch answers through
  *    Combo_SongCheckAcceptsForeign, armed since #1542 S3 exactly under the frozen
  *    Shuffle Songs: Song Locations. Traced to the same drain as a shelf: under rando each
  *    song's vanilla give and cutscene are suppressed (VB_GIVE_ITEM_SONG and the
@@ -1317,13 +1542,13 @@ int OoT_SongCheckIndex(RandomizerCheck rc) {
  * (RandomizerOnCheckReceived, hook_handlers.cpp, #1602): the Silver Gauntlets
  * chest marks Nabooru captured, or arms the Colossus transition, either way.
  * A side effect that only a native receive can run keeps its check refused.
- * The POND FISH (fishsanity) are refused by the actor test below, and stay so
+ * The POND FISH (fishsanity) are refused (OOT_HOST_DENY_POND_FISH), and stay so
  * for two reasons: several fish of the pond share one check, and the pond
  * advances (Fishsanity::AdvancePond, fishsanity.cpp's OnItemReceive hook) only
  * on a native receive, which a Majora's Mask item never is.
  *
- * A pure function of the static location table and of settings frozen at file
- * creation (the song branch reads OoT's frozen Shuffle Songs and Skip Child
+ * A pure function of the static location table (through the reason table) and
+ * of settings frozen at file creation (the song branch reads OoT's frozen Shuffle Songs and Skip Child
  * Zelda): legal outside a round, no RNG, never session history.
  */
 int OoT_ComboLogic_HostAcceptsForeign(void* self, uint16_t hostCheck) {
@@ -1348,25 +1573,8 @@ int OoT_ComboLogic_HostAcceptsForeign(void* self, uint16_t hostCheck) {
                    ? 1
                    : 0;
     }
-    Rando::Location* loc = Rando::StaticData::GetLocation(rc);
-    const RandomizerCheckType checkType = loc->GetRCType();
-    if (checkType == RCTYPE_SHOP && loc->GetActorID() == ACTOR_EN_GIRLA) {
-        return 1; // a plain shop shelf (#800 pass 1)
-    }
-    if (checkType == RCTYPE_SCRUB && loc->GetActorID() == ACTOR_EN_DNS) {
-        return 1; // a Business Scrub (#800 pass 2)
-    }
-    if (checkType == RCTYPE_MERCHANT && (rc == RC_ZR_MAGIC_BEAN_SALESMAN || rc == RC_GC_MEDIGORON ||
-                                         rc == RC_KAK_GRANNYS_SHOP || rc == RC_WASTELAND_BOMBCHU_SALESMAN)) {
-        return 1; // a merchant whose sale was traced (#800 pass 2)
-    }
-    if (loc->GetActorID() != ACTOR_EN_BOX) {
-        return 0;
-    }
-    if (checkType == RCTYPE_SHOP || checkType == RCTYPE_SCRUB || checkType == RCTYPE_MERCHANT ||
-        checkType == RCTYPE_CHEST_GAME || loc->IsShop()) {
-        return 0;
-    }
+    // Every other row: accepted unless its static reason denies it (OoTHostReason,
+    // built once from the row's type, actor and scene).
     // THE CHEST-GAME ROOM ADMITS ITS REWARD ONLY (#800 pass 2; the room was
     // refused whole since PR #743's review, found by the category sweep below).
     // The reward, RC_MARKET_TREASURE_CHEST_GAME_REWARD (RCTYPE_STANDARD on an
@@ -1388,18 +1596,16 @@ int OoT_ComboLogic_HostAcceptsForeign(void* self, uint16_t hostCheck) {
     //    once the chest is open, and under rando it draws the item the check
     //    holds, now the MM model (ItemEtcetera_DrawRandomizedItem).
     // The room's other rows, RCTYPE_CHEST_GAME (the ten room chests and, from SoH
-    // 6706b49d1, the shopkeeper's paid item), stay refused (above) (#1364, #1530;
-    // the old reason, a per-play reset of their flags, is gone: Shuffle Chest
-    // Minigame keeps them): under the shuffle their give paths are untraced for a
-    // crossing — a room chest sets a RandomizerInf flag instead of its treasure
-    // flag (VB_CHEST_SET_TREASURE_FLAG, ShuffleTreasureChestGame.cpp), and the
-    // shopkeeper row is an ACTOR_EN_TAKARA_MAN give (refused by the actor test
-    // above as well). Refused, they hold only Ocarina of Time items. A row the
-    // room gains upstream is refused until someone traces it.
-    if (loc->GetScene() == SCENE_TREASURE_BOX_SHOP && rc != RC_MARKET_TREASURE_CHEST_GAME_REWARD) {
-        return 0;
-    }
-    return 1;
+    // 6706b49d1, the shopkeeper's paid item), stay refused as
+    // OOT_HOST_DENY_CHEST_GAME (#1364, #1530; the old reason, a per-play reset of
+    // their flags, is gone: Shuffle Chest Minigame keeps them). A room chest sets
+    // a RandomizerInf flag instead of its treasure flag (VB_CHEST_SET_TREASURE_FLAG,
+    // ShuffleTreasureChestGame.cpp) and drains once (OoTHostContractSweep, leg B);
+    // the shopkeeper's ACTOR_EN_TAKARA_MAN give marks his check collected before
+    // his flag is set, so the drain never sees it (the same row, exception 3).
+    // Refused, they hold only Ocarina of Time items. A row the room gains upstream
+    // is refused until someone traces it.
+    return OoTHostReasonOf(rc) == OOT_HOST_OK ? 1 : 0;
 }
 
 // ============================================================================
