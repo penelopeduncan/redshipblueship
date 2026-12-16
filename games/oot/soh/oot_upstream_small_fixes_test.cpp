@@ -399,6 +399,11 @@ extern "C" int OoT_TitleCardCvars_RunHeadless(void) {
 // ---- OoTBowBodyCosmetic (SoH 11fd0e0e7, #1750) ----
 
 void OoT_CosmeticsEditor_ApplySideEffectsById(const char* id); // CosmeticsEditor.cpp
+extern "C" {
+extern MtxF* OoT_sCurrentMatrix; // sys_matrix.c; no header declares it
+s32 OoT_Player_OverrideLimbDrawGameplayCommon(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot,
+                                              void* data); // z_player_lib.c
+}
 
 namespace {
 
@@ -470,6 +475,55 @@ int UsfBowBodyLegs(void) {
     return 0;
 }
 
+// ---- Link Sword Scale (SoH d09cd4ffc, #1749) ----
+
+// A zeroed Player: the left-hand branch of the limb draw reads none of its fields.
+Player sUsfLimbPlayer;
+
+// The sword-scale matrix of one left-hand limb draw, from the identity, for an age and a slider value.
+bool UsfSwordScaleMatrix(s32 age, f32 scale, MtxF* out) {
+    MtxF storage[2] = {};
+    MtxF* const prevCurrent = OoT_sCurrentMatrix;
+    storage[0].xx = storage[0].yy = storage[0].zz = storage[0].ww = 1.0f;
+    OoT_sCurrentMatrix = &storage[0];
+    gSaveContext.linkAge = age;
+    CVarSetInteger(CVAR_COSMETIC("Link.SwordScale.Changed"), 1);
+    CVarSetFloat(CVAR_COSMETIC("Link.SwordScale.Value"), scale);
+    Gfx* dList = nullptr;
+    Vec3f pos = {};
+    Vec3s rot = {};
+    const s32 rc =
+        OoT_Player_OverrideLimbDrawGameplayCommon(nullptr, PLAYER_LIMB_L_HAND, &dList, &pos, &rot, &sUsfLimbPlayer);
+    *out = storage[0];
+    OoT_sCurrentMatrix = prevCurrent;
+    return rc == 0;
+}
+
+bool UsfIsIdentity(const MtxF& m) {
+    return m.xx == 1.0f && m.yy == 1.0f && m.zz == 1.0f && m.ww == 1.0f && m.xw == 0.0f && m.yw == 0.0f && m.zw == 0.0f;
+}
+
+int UsfSwordScaleLegs(void) {
+    CVarClear(CVAR_ENHANCEMENT("EquipmentAlwaysVisible"));
+    CVarClear(CVAR_ENHANCEMENT("ScaleAdultEquipmentAsChild"));
+    MtxF m;
+    // (d) a slider left at 1.0x, adult and child: the sword is not moved (the old code shifted it 320 / 200 units).
+    USF_ASSERT(UsfSwordScaleMatrix(LINK_AGE_ADULT, 1.0f, &m), "(d): the limb draw stopped the limb");
+    printf("[TEST] (d) adult sword at 1.0x: xw = %.1f\n", m.xw);
+    USF_ASSERT(UsfIsIdentity(m), "(d): an adult sword at 1.0x is moved or scaled");
+    USF_ASSERT(UsfSwordScaleMatrix(LINK_AGE_CHILD, 1.0f, &m), "(d): the limb draw stopped the limb");
+    printf("[TEST] (d) child sword at 1.0x: xw = %.1f\n", m.xw);
+    USF_ASSERT(UsfIsIdentity(m), "(d): a child sword at 1.0x is moved or scaled");
+    // (e) at 2.0x the sword is scaled and shifted by (scale - 1) units of 320 / 200, not by scale units.
+    USF_ASSERT(UsfSwordScaleMatrix(LINK_AGE_ADULT, 2.0f, &m), "(e): the limb draw stopped the limb");
+    printf("[TEST] (e) adult sword at 2.0x: xx = %.1f, xw = %.1f\n", m.xx, m.xw);
+    USF_ASSERT(m.xx == 2.0f && m.xw == -640.0f, "(e): an adult sword at 2.0x is not scaled 2 and shifted -320 * 2");
+    USF_ASSERT(UsfSwordScaleMatrix(LINK_AGE_CHILD, 2.0f, &m), "(e): the limb draw stopped the limb");
+    printf("[TEST] (e) child sword at 2.0x: xx = %.1f, xw = %.1f\n", m.xx, m.xw);
+    USF_ASSERT(m.xx == 2.0f && m.xw == -400.0f, "(e): a child sword at 2.0x is not scaled 2 and shifted -200 * 2");
+    return 0;
+}
+
 } // namespace
 
 extern "C" int OoT_BowBodyCosmetic_RunHeadless(void) {
@@ -485,11 +539,34 @@ extern "C" int OoT_BowBodyCosmetic_RunHeadless(void) {
     }
     saved[count++] = UsfSaveCvar(CVAR_COSMETIC("AdvancedMode"), false);
 
-    const int rc = UsfBowBodyLegs();
+    // The sword-scale legs (#1749) share the row: their keys and the link age go back too.
+    UsfSavedCvar extra[] = {
+        UsfSaveCvar(CVAR_COSMETIC("Link.SwordScale.Changed"), false),
+        UsfSaveCvar(CVAR_ENHANCEMENT("EquipmentAlwaysVisible"), false),
+        UsfSaveCvar(CVAR_ENHANCEMENT("ScaleAdultEquipmentAsChild"), false),
+    };
+    const char* const swordValue = CVAR_COSMETIC("Link.SwordScale.Value");
+    const bool hadSwordValue = CVarGet(swordValue) != nullptr;
+    const float swordValueWas = CVarGetFloat(swordValue, 1.0f);
+    const s32 savedAge = gSaveContext.linkAge;
+
+    int rc = UsfBowBodyLegs();
+    if (rc == 0) {
+        rc = UsfSwordScaleLegs();
+    }
 
     for (int i = 0; i < count; i++) {
         UsfRestoreCvar(saved[i]);
     }
+    for (const UsfSavedCvar& cvar : extra) {
+        UsfRestoreCvar(cvar);
+    }
+    if (hadSwordValue) {
+        CVarSetFloat(swordValue, swordValueWas);
+    } else {
+        CVarClear(swordValue);
+    }
+    gSaveContext.linkAge = savedAge;
     if (rc == 0) {
         printf("[TEST] oot-bow-body-cosmetic: PASS\n");
     }
