@@ -11834,6 +11834,21 @@ TestResult Test_MmHostActorArming(void) {
     return MmHostActorArming_Run();
 }
 
+// #1600 step 6: MM's host reasons. The OoT bring-up lets leg (a) hold an OoT
+// context for each Shuffle Songs value, as song-check-tables does.
+TestResult Test_MmHostReasons(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    if (OoT_InitSharedContextSubsystems() != 0) {
+        printf("[TEST] FAIL: shared bring-up reported failure\n");
+        return TEST_FAIL;
+    }
+    return MmHostReasons_Run();
+}
+
 // ============================================================================
 // Test registry
 // ============================================================================
@@ -14567,6 +14582,10 @@ const TestDescriptor gTests[] = {
       "snowball, grass, tree, hive, butterfly, freestanding item or the Treasure Chest Shop; native checks are "
       "unchanged (#1600)",
       Test_MmHostActorArming },
+    { "mm-host-reasons",
+      "Every Majora's Mask check carries one host reason; the host predicate answers as it did before the reasons for "
+      "every check in every state, and a check type nobody classified is refused (#1600)",
+      Test_MmHostReasons },
     { nullptr, nullptr, nullptr } // Sentinel
 };
 

@@ -68,6 +68,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <map>
 #include <memory>
 #include <string>
 #include <variant>
@@ -91,6 +92,9 @@ extern "C" int MM_HostContractSweep_ActorCheckCount(void) {
 extern "C" int MM_HostContractSweep_ActorCheck(int, const char**, const char**) {
     return 0;
 }
+extern "C" int MM_HostReasons_Run(void) {
+    return 1;
+}
 #else
 
 #include "2s2h/GameInteractor/GameInteractor.h"
@@ -101,6 +105,7 @@ extern "C" int MM_HostContractSweep_ActorCheck(int, const char**, const char**) 
 #include "2s2h/Rando/Rando.h"
 #include "2s2h/Rando/StaticData/StaticData.h"
 #include "mm_game_hooks.h"
+#include "combo_song_pool.h"
 #include "context.h"
 #include "crossing_store.h"
 #include "foreign_items.h"
@@ -713,6 +718,452 @@ extern "C" int MM_HostContractSweep_Run(uint8_t ootOrigin, uint16_t ootItemId) {
         return rc;
     }
     printf("[TEST] PASS: %s\n", kSweepRow);
+    return 0;
+}
+
+// ============================================================================
+// mm-host-reasons (CTest MmHostReasons, redship tier, ROM-free, generates
+// nothing; #1600 step 6). MM's host predicate is "accepted unless a reason
+// denies it": every check row carries one Rando::Foreign::HostReason. This row
+// proves the turn moved no verdict, and freezes the table.
+//   (a) OldIsForeignHostClass below is the predicate as it stood before step 6
+//       (Foreign.cpp at 7ce234ff4: IsForeignHostClass, IsAllowedHostClass and
+//       MM_SongCheckIndex), restated word for word and sharing no source with
+//       the table. For every id from 0 to RC_MAX, in every state it read (the
+//       pairing off and on; the song-host override cleared, off and on; no OoT
+//       context, and one holding each Shuffle Songs value), the real predicate
+//       answers the same.
+//   (b) The number of check rows per reason: literals, counted from
+//       StaticData/Checks.cpp with a script. Ids with no row are
+//       DENY_UNKNOWN_ROW.
+//   (c) The HOST_OK rows: their count, an order-independent digest of their
+//       names (the sum of each name's FNV-1a), and the accepted types with
+//       counts; the HOST_SONG_RULE rows by name.
+//   (d) ClassifyHostRow gives a made-up type DENY_UNCLASSIFIED, and so a new
+//       upstream type is never accepted; its control, the row's own type, is
+//       HOST_OK; the table equals ClassifyHostRow on every real row.
+//   (e) Every row the predicate can accept (HOST_OK, HOST_SONG_RULE) lies in a
+//       class the step 3 sweep covers: FLAG (delivery driven by the sweep's
+//       (c)), ACTOR of a type whose arming row names each check (the sweep's
+//       (b2)), or GIVE_DIRECT (EnGirlA's shelf purchase); counts are literals.
+// ============================================================================
+
+extern "C" {
+int MM_Rando_Foreign_TestIsForeignHostClass(uint16_t randoCheckId);
+int MM_Rando_Foreign_TestHostReason(uint16_t randoCheckId);
+int MM_Rando_Foreign_TestClassifyHostRow(uint16_t randoCheckId, int checkType, int flagType);
+// games/oot/soh/Enhancements/randomizer/ComboLogicEngineOoT.cpp.
+int OoT_ComboLogic_TestHoldSongContext(int songs, int skipChildZelda);
+void OoT_ComboLogic_TestReleaseSongContext(void);
+}
+
+namespace {
+
+const char* const kReasonsRow = "mm-host-reasons";
+int sReasonsFailures = 0;
+
+#define MHR_CHECK(cond, ...)                           \
+    do {                                               \
+        if (!(cond)) {                                 \
+            printf("[TEST] FAIL (%s): ", kReasonsRow); \
+            printf(__VA_ARGS__);                       \
+            printf("\n");                              \
+            sReasonsFailures++;                        \
+        }                                              \
+    } while (0)
+
+// ---- (a) the predicate before step 6, word for word -------------------------
+int OldSongCheckIndex(RandoCheckId randoCheckId) {
+    switch (randoCheckId) {
+        case RC_STARTING_ITEM_SONG_OF_HEALING:
+            return RSBS_SONG_CHECK_MM_HEALING;
+        case RC_CLOCK_TOWER_ROOF_SONG_OF_TIME:
+            return RSBS_SONG_CHECK_MM_ROOF_TIME;
+        case RC_ROMANI_RANCH_EPONAS_SONG:
+            return RSBS_SONG_CHECK_MM_ROMANI_EPONA;
+        case RC_SOUTHERN_SWAMP_SONG_OF_SOARING:
+            return RSBS_SONG_CHECK_MM_SWAMP_SOARING;
+        case RC_DEKU_KINGS_CHAMBER_MONKEY:
+            return RSBS_SONG_CHECK_MM_DEKU_PALACE_SONATA;
+        case RC_PATH_TO_GORON_VILLAGE_LULLABY_INTRO:
+            return RSBS_SONG_CHECK_MM_GORON_ELDER;
+        case RC_GORON_SHRINE_FULL_LULLABY:
+            return RSBS_SONG_CHECK_MM_GORON_BABY;
+        case RC_GREAT_BAY_COAST_NEW_WAVE_BOSSA_NOVA:
+            return RSBS_SONG_CHECK_MM_MARINE_LAB;
+        case RC_BENEATH_THE_GRAVEYARD_SONG_OF_STORMS:
+            return RSBS_SONG_CHECK_MM_GRAVEYARD_STORMS;
+        case RC_ANCIENT_CASTLE_OF_IKANA_BOSS:
+            return RSBS_SONG_CHECK_MM_IKANA_ELEGY;
+        case RC_GIANTS_CHAMBER_OATH_TO_ORDER:
+            return RSBS_SONG_CHECK_MM_OATH;
+        default:
+            return -1;
+    }
+}
+
+bool OldIsAllowedHostClass(const Rando::StaticData::RandoStaticCheck& randoStaticCheck) {
+    const int song = OldSongCheckIndex(randoStaticCheck.randoCheckId);
+    if (song >= 0) {
+        return Combo_ForeignPairingActive() &&
+               Combo_SongCheckAcceptsForeign(song, OoT_Combo_FrozenShuffleSongs(), false);
+    }
+
+    // Tier T.
+    if (randoStaticCheck.randoCheckType == RCTYPE_TINGLE_SHOP) {
+        return true;
+    }
+
+    // Tier A.
+    if (randoStaticCheck.randoCheckType == RCTYPE_CHEST && randoStaticCheck.flagType == FLAG_CYCL_SCENE_CHEST) {
+        return true;
+    }
+
+    // Tier S.
+    if (randoStaticCheck.randoCheckType == RCTYPE_SHOP) {
+        return true;
+    }
+
+#ifdef RSBS_FOREIGN_HOST_TIER_B
+    if (randoStaticCheck.flagType != FLAG_NONE && randoStaticCheck.flagType != FLAG_RANDO_INF) {
+        return true;
+    }
+#endif
+
+    return false;
+}
+
+bool OldIsForeignHostClass(RandoCheckId randoCheckId) {
+    if (randoCheckId <= RC_UNKNOWN || randoCheckId >= RC_MAX) {
+        return false;
+    }
+    const auto staticIt = Rando::StaticData::Checks.find(randoCheckId);
+    if (staticIt == Rando::StaticData::Checks.end() || staticIt->second.randoCheckId == RC_UNKNOWN) {
+        return false;
+    }
+    return OldIsAllowedHostClass(staticIt->second);
+}
+
+// ---- (b), (c), (e) literals -------------------------------------------------
+// The reasons' values as the bridge returns them, bound to Foreign.h's names.
+constexpr int kHostOk = 0;
+constexpr int kHostSongRule = 1;
+constexpr int kDenyUnknownRow = 2;
+constexpr int kDenyUnclassified = 3;
+constexpr int kReasonCount = 9;
+static_assert((int)Rando::Foreign::HostReason::HOST_OK == kHostOk, "HostReason values moved");
+static_assert((int)Rando::Foreign::HostReason::HOST_SONG_RULE == kHostSongRule, "HostReason values moved");
+static_assert((int)Rando::Foreign::HostReason::DENY_UNKNOWN_ROW == kDenyUnknownRow, "HostReason values moved");
+static_assert((int)Rando::Foreign::HostReason::DENY_UNCLASSIFIED == kDenyUnclassified, "HostReason values moved");
+static_assert((int)Rando::Foreign::HostReason::DENY_WORLD_PICKUP == 4, "HostReason values moved");
+static_assert((int)Rando::Foreign::HostReason::DENY_NAMED_BEFORE_GIVE == 5, "HostReason values moved");
+static_assert((int)Rando::Foreign::HostReason::DENY_PRICED_BEFORE_GIVE == 6, "HostReason values moved");
+static_assert((int)Rando::Foreign::HostReason::DENY_REWARD == 7, "HostReason values moved");
+static_assert((int)Rando::Foreign::HostReason::DENY_MULTI_INSTANCE == kReasonCount - 1, "HostReason values moved");
+
+// (b) Rows per reason over main's 2,642 rows (RC_UNKNOWN included), counted from
+// StaticData/Checks.cpp by a script that applies ClassifyHostRow's rules to
+// each RC(...) line.
+struct MhrReasonCount {
+    const char* name;
+    int rows;
+};
+const MhrReasonCount kReasonRows[kReasonCount] = {
+    { "HOST_OK", 165 },
+    { "HOST_SONG_RULE", 11 },
+    { "DENY_UNKNOWN_ROW", 1 },
+    { "DENY_UNCLASSIFIED", 3 }, // the postbox, the gossip stone grotto and Evan's heart pieces
+    { "DENY_WORLD_PICKUP", 2313 },
+    { "DENY_NAMED_BEFORE_GIVE", 65 },
+    { "DENY_PRICED_BEFORE_GIVE", 24 }, // 18 minigames and the six scrub sales
+    { "DENY_REWARD", 4 },
+    { "DENY_MULTI_INSTANCE", 56 },
+};
+constexpr int kReasonRowTotal = 2642;
+
+// (c) The HOST_OK rows.
+constexpr int kHostOkRows = 165;
+constexpr uint32_t kHostOkNameDigest = 0x04FFB488u; // sum over the rows of FNV-1a-32(name), mod 2^32
+struct MhrTypeCount {
+    RandoCheckType type;
+    int rows;
+};
+const MhrTypeCount kHostOkTypes[] = {
+    { RCTYPE_CHEST, 128 },
+    { RCTYPE_SHOP, 25 },
+    { RCTYPE_TINGLE_SHOP, 12 },
+};
+const char* const kSongRuleRows[] = {
+    "RC_ANCIENT_CASTLE_OF_IKANA_BOSS",
+    "RC_BENEATH_THE_GRAVEYARD_SONG_OF_STORMS",
+    "RC_CLOCK_TOWER_ROOF_SONG_OF_TIME",
+    "RC_DEKU_KINGS_CHAMBER_MONKEY",
+    "RC_GIANTS_CHAMBER_OATH_TO_ORDER",
+    "RC_GORON_SHRINE_FULL_LULLABY",
+    "RC_GREAT_BAY_COAST_NEW_WAVE_BOSSA_NOVA",
+    "RC_PATH_TO_GORON_VILLAGE_LULLABY_INTRO",
+    "RC_ROMANI_RANCH_EPONAS_SONG",
+    "RC_SOUTHERN_SWAMP_SONG_OF_SOARING",
+    "RC_STARTING_ITEM_SONG_OF_HEALING",
+};
+
+// (e) The acceptable rows (HOST_OK and HOST_SONG_RULE) by the sweep's class:
+// 128 chests and the two flagged songs; nine songs, twelve Tingle maps and four
+// shop rows armed for CheckQueue (the Hags' first slot, Gorman's milk, the two
+// Milk Bar rows); the 21 shelves.
+constexpr int kAcceptableFlag = 130;
+constexpr int kAcceptablePot = 0;
+constexpr int kAcceptableActor = 25;
+constexpr int kAcceptableGiveDirect = 21;
+
+uint32_t MhrFnv1a(const char* text) {
+    uint32_t hash = 0x811C9DC5u;
+    for (const char* c = text; *c != '\0'; c++) {
+        hash = (hash ^ (uint8_t)*c) * 0x01000193u;
+    }
+    return hash;
+}
+
+bool MhrIsRealRow(RandoCheckId id) {
+    const auto it = Rando::StaticData::Checks.find(id);
+    return it != Rando::StaticData::Checks.end() && it->second.randoCheckId != RC_UNKNOWN;
+}
+
+// ---- (a) ----------------------------------------------------------------------
+void ReasonsLegOldPredicate() {
+    const bool priorRando = gComboCtx.sourceIsRando;
+    const uint32_t priorHash = gComboCtx.sharedRandoSettingsHash;
+    const int priorOverride = Combo_SongHostsTestOverride();
+    int mismatches = 0;
+    int states = 0;
+    int minAccepted = (int)RC_MAX + 1;
+    int maxAccepted = -1;
+    for (int pairing = 0; pairing < 2; pairing++) {
+        for (int forced = -1; forced <= 1; forced++) {
+            for (int songs = -1; songs < 4; songs++) {
+                gComboCtx.sourceIsRando = pairing != 0;
+                gComboCtx.sharedRandoSettingsHash = pairing != 0 ? 0x16000006u : 0u;
+                Combo_SongHostsForceForTest(forced);
+                if (songs < 0) {
+                    OoT_ComboLogic_TestReleaseSongContext();
+                } else if (OoT_ComboLogic_TestHoldSongContext(songs, 0) != 0) {
+                    MHR_CHECK(false, "(a) no OoT context could be held for Shuffle Songs %d", songs);
+                    continue;
+                }
+                int accepted = 0;
+                for (int id = 0; id <= (int)RC_MAX; id++) {
+                    const int now = MM_Rando_Foreign_TestIsForeignHostClass((uint16_t)id) ? 1 : 0;
+                    const int old = OldIsForeignHostClass((RandoCheckId)id) ? 1 : 0;
+                    accepted += now;
+                    if (now != old) {
+                        if (mismatches < 25) {
+                            printf("[TEST] FAIL (%s): (a) check %d answers %d, the predicate before step 6 %d "
+                                   "(pairing %d, override %d, Shuffle Songs %d)\n",
+                                   kReasonsRow, id, now, old, pairing, forced, songs);
+                        }
+                        mismatches++;
+                    }
+                }
+                minAccepted = accepted < minAccepted ? accepted : minAccepted;
+                maxAccepted = accepted > maxAccepted ? accepted : maxAccepted;
+                states++;
+            }
+        }
+    }
+    OoT_ComboLogic_TestReleaseSongContext();
+    Combo_SongHostsForceForTest(priorOverride);
+    gComboCtx.sourceIsRando = priorRando;
+    gComboCtx.sharedRandoSettingsHash = priorHash;
+    printf("[TEST] %s: (a) %d states, ids 0..%d each: %d answer(s) differ from the predicate before step 6; %d to %d "
+           "accepted\n",
+           kReasonsRow, states, (int)RC_MAX, mismatches, minAccepted, maxAccepted);
+    sReasonsFailures += mismatches;
+    MHR_CHECK(states == 30, "(a) %d of the 30 states ran", states);
+    // Non-vacuous: the states reached both answers of the song rule.
+    MHR_CHECK(minAccepted == kHostOkRows && maxAccepted == kHostOkRows + RSBS_SONG_CHECK_MM_COUNT,
+              "(a) the states accepted %d to %d checks, not %d (songs refused) to %d (songs accepted)", minAccepted,
+              maxAccepted, kHostOkRows, kHostOkRows + RSBS_SONG_CHECK_MM_COUNT);
+}
+
+// ---- (b) and (c) ----------------------------------------------------------------
+void ReasonsLegCounts() {
+    int counts[kReasonCount] = {};
+    int outOfRange = 0;
+    int okRows = 0;
+    uint32_t okDigest = 0;
+    std::map<int, int> okTypes;
+    int songRows = 0;
+    for (const auto& [id, row] : Rando::StaticData::Checks) {
+        const int reason = MM_Rando_Foreign_TestHostReason((uint16_t)id);
+        if (reason < 0 || reason >= kReasonCount) {
+            outOfRange++;
+            continue;
+        }
+        counts[reason]++;
+        if (reason == kHostOk) {
+            okRows++;
+            okDigest += MhrFnv1a(row.name);
+            okTypes[(int)row.randoCheckType]++;
+        } else if (reason == kHostSongRule) {
+            songRows++;
+            bool listed = false;
+            for (const char* name : kSongRuleRows) {
+                listed = listed || strcmp(name, row.name) == 0;
+            }
+            MHR_CHECK(listed, "(c) %s is HOST_SONG_RULE but not one of the eleven song checks", row.name);
+        }
+    }
+    int total = 0;
+    for (int r = 0; r < kReasonCount; r++) {
+        printf("[TEST] %s: (b) %s: %d row(s), expected %d\n", kReasonsRow, kReasonRows[r].name, counts[r],
+               kReasonRows[r].rows);
+        MHR_CHECK(counts[r] == kReasonRows[r].rows,
+                  "(b) %s has %d rows, expected %d: classify the row, then update "
+                  "the literal",
+                  kReasonRows[r].name, counts[r], kReasonRows[r].rows);
+        total += counts[r];
+    }
+    MHR_CHECK(outOfRange == 0, "(b) %d row(s) answer a value that is no reason", outOfRange);
+    MHR_CHECK(total == kReasonRowTotal && (int)Rando::StaticData::Checks.size() == kReasonRowTotal,
+              "(b) %d rows classified of %zu, expected %d", total, Rando::StaticData::Checks.size(), kReasonRowTotal);
+
+    // Ids with no row, RC_UNKNOWN and RC_MAX itself.
+    int unknownIds = 0;
+    for (int id = 0; id <= (int)RC_MAX; id++) {
+        if (MhrIsRealRow((RandoCheckId)id)) {
+            continue;
+        }
+        unknownIds++;
+        MHR_CHECK(MM_Rando_Foreign_TestHostReason((uint16_t)id) == kDenyUnknownRow,
+                  "(b) id %d has no row but is not DENY_UNKNOWN_ROW", id);
+    }
+    MHR_CHECK(unknownIds >= 2, "(b) RC_UNKNOWN and RC_MAX were not both visited (%d)", unknownIds);
+
+    // (c) HOST_OK frozen.
+    printf("[TEST] %s: (c) %d HOST_OK rows, name digest 0x%08X; %d HOST_SONG_RULE rows\n", kReasonsRow, okRows,
+           (unsigned)okDigest, songRows);
+    MHR_CHECK(okRows == kHostOkRows, "(c) %d HOST_OK rows, expected %d", okRows, kHostOkRows);
+    MHR_CHECK(okDigest == kHostOkNameDigest, "(c) the HOST_OK rows' name digest is 0x%08X, expected 0x%08X",
+              (unsigned)okDigest, (unsigned)kHostOkNameDigest);
+    MHR_CHECK(okTypes.size() == sizeof(kHostOkTypes) / sizeof(kHostOkTypes[0]),
+              "(c) HOST_OK rows span %zu types, expected %zu", okTypes.size(),
+              sizeof(kHostOkTypes) / sizeof(kHostOkTypes[0]));
+    for (const MhrTypeCount& want : kHostOkTypes) {
+        const auto got = okTypes.find((int)want.type);
+        const int rows = got == okTypes.end() ? 0 : got->second;
+        MHR_CHECK(rows == want.rows, "(c) %s has %d HOST_OK rows, expected %d", TypeName(want.type), rows, want.rows);
+    }
+    MHR_CHECK(songRows == RSBS_SONG_CHECK_MM_COUNT, "(c) %d HOST_SONG_RULE rows, expected %d", songRows,
+              RSBS_SONG_CHECK_MM_COUNT);
+    for (const char* name : kSongRuleRows) {
+        const RandoCheckId id = Rando::StaticData::GetCheckIdFromName(name);
+        MHR_CHECK(id != RC_UNKNOWN && MM_Rando_Foreign_TestHostReason((uint16_t)id) == kHostSongRule,
+                  "(c) %s is not a HOST_SONG_RULE row", name);
+    }
+}
+
+// ---- (d) ------------------------------------------------------------------------
+void ReasonsLegUnclassified() {
+    const RandoCheckId chest = RC_ASTRAL_OBSERVATORY_PASSAGE_CHEST;
+    const int control =
+        MM_Rando_Foreign_TestClassifyHostRow((uint16_t)chest, (int)RCTYPE_CHEST, (int)FLAG_CYCL_SCENE_CHEST);
+    MHR_CHECK(control == kHostOk, "(d) the control (a chest row with the chest flag) is %d, not HOST_OK", control);
+    const int madeUpTypes[] = { (int)RCTYPE_MAX + 1, (int)RCTYPE_MAX, (int)RCTYPE_UNKNOWN };
+    const int flagTypes[] = { (int)FLAG_CYCL_SCENE_CHEST, (int)FLAG_NONE, (int)FLAG_WEEK_EVENT_REG };
+    for (const int type : madeUpTypes) {
+        for (const int flag : flagTypes) {
+            const int got = MM_Rando_Foreign_TestClassifyHostRow((uint16_t)chest, type, flag);
+            MHR_CHECK(got == kDenyUnclassified,
+                      "(d) a row of made-up type %d (flag type %d) is %d, not "
+                      "DENY_UNCLASSIFIED",
+                      type, flag, got);
+        }
+    }
+    MHR_CHECK(MM_Rando_Foreign_TestClassifyHostRow((uint16_t)chest, (int)RCTYPE_CHEST, (int)FLAG_NONE) ==
+                  kDenyUnclassified,
+              "(d) a chest row without the chest flag is not DENY_UNCLASSIFIED");
+    MHR_CHECK(MM_Rando_Foreign_TestClassifyHostRow((uint16_t)chest, (int)RCTYPE_SONG, (int)FLAG_NONE) ==
+                  kDenyUnclassified,
+              "(d) a song row that is not one of the eleven is not DENY_UNCLASSIFIED");
+    MHR_CHECK(MM_Rando_Foreign_TestClassifyHostRow((uint16_t)RC_UNKNOWN, (int)RCTYPE_CHEST,
+                                                   (int)FLAG_CYCL_SCENE_CHEST) == kDenyUnknownRow &&
+                  MM_Rando_Foreign_TestClassifyHostRow((uint16_t)RC_MAX, (int)RCTYPE_CHEST,
+                                                       (int)FLAG_CYCL_SCENE_CHEST) == kDenyUnknownRow,
+              "(d) RC_UNKNOWN or RC_MAX is classified as a row");
+    int differ = 0;
+    for (const auto& [id, row] : Rando::StaticData::Checks) {
+        if (row.randoCheckId == RC_UNKNOWN) {
+            continue;
+        }
+        const int table = MM_Rando_Foreign_TestHostReason((uint16_t)id);
+        const int classified =
+            MM_Rando_Foreign_TestClassifyHostRow((uint16_t)id, (int)row.randoCheckType, (int)row.flagType);
+        if (table != classified) {
+            if (differ < 10) {
+                printf("[TEST] FAIL (%s): (d) %s: the table says %d, ClassifyHostRow %d\n", kReasonsRow, row.name,
+                       table, classified);
+            }
+            differ++;
+        }
+    }
+    sReasonsFailures += differ;
+}
+
+// ---- (e) ------------------------------------------------------------------------
+void ReasonsLegSweepClasses() {
+    int byClass[6] = {};
+    for (const auto& [id, row] : Rando::StaticData::Checks) {
+        const int reason = MM_Rando_Foreign_TestHostReason((uint16_t)id);
+        if (reason != kHostOk && reason != kHostSongRule) {
+            continue;
+        }
+        const HostClass cls = Classify(row);
+        byClass[(int)cls]++;
+        MHR_CHECK(
+            cls == HostClass::Flag || cls == HostClass::Pot || cls == HostClass::Actor || cls == HostClass::GiveDirect,
+            "(e) %s (%s) can host but is in no class the step 3 sweep covers", row.name, TypeName(row.randoCheckType));
+        if (cls == HostClass::Actor) {
+            bool named = false;
+            for (const ArmingSite& site : kArmingSites) {
+                named = named || (site.type == row.randoCheckType && site.namesEachCheck);
+            }
+            MHR_CHECK(named, "(e) %s (%s) can host but no arming row of its type names each check", row.name,
+                      TypeName(row.randoCheckType));
+        }
+    }
+    printf("[TEST] %s: (e) rows that can host: FLAG %d, POT %d, ACTOR %d, GIVE_DIRECT %d\n", kReasonsRow,
+           byClass[(int)HostClass::Flag], byClass[(int)HostClass::Pot], byClass[(int)HostClass::Actor],
+           byClass[(int)HostClass::GiveDirect]);
+    MHR_CHECK(byClass[(int)HostClass::Flag] == kAcceptableFlag, "(e) %d FLAG rows can host, expected %d",
+              byClass[(int)HostClass::Flag], kAcceptableFlag);
+    MHR_CHECK(byClass[(int)HostClass::Pot] == kAcceptablePot, "(e) %d POT rows can host, expected %d",
+              byClass[(int)HostClass::Pot], kAcceptablePot);
+    MHR_CHECK(byClass[(int)HostClass::Actor] == kAcceptableActor, "(e) %d ACTOR rows can host, expected %d",
+              byClass[(int)HostClass::Actor], kAcceptableActor);
+    MHR_CHECK(byClass[(int)HostClass::GiveDirect] == kAcceptableGiveDirect,
+              "(e) %d GIVE_DIRECT rows can host, expected %d", byClass[(int)HostClass::GiveDirect],
+              kAcceptableGiveDirect);
+}
+
+#undef MHR_CHECK
+
+} // namespace
+
+/** @return 0 when every leg holds. */
+extern "C" int MM_HostReasons_Run(void) {
+    printf("[TEST] %s: every MM check carries one host reason; the predicate answers as it did before step 6 for "
+           "every id in every state; the table is frozen; a made-up type is DENY_UNCLASSIFIED (#1600 step 6)\n",
+           kReasonsRow);
+    sReasonsFailures = 0;
+    ReasonsLegOldPredicate();
+    ReasonsLegCounts();
+    ReasonsLegUnclassified();
+    ReasonsLegSweepClasses();
+    if (sReasonsFailures != 0) {
+        printf("[TEST] FAIL (%s): %d failure(s)\n", kReasonsRow, sReasonsFailures);
+        return 1;
+    }
+    printf("[TEST] PASS: %s\n", kReasonsRow);
     return 0;
 }
 

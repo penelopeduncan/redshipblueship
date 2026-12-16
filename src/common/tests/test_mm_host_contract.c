@@ -1,7 +1,8 @@
 /**
  * @file test_mm_host_contract.c
- * @brief MAJORA'S MASK'S HOST CONTRACT (#1600 steps 3 and 5): the C halves of
- *        the mm-host-contract-sweep and mm-host-actor-arming rows.
+ * @brief MAJORA'S MASK'S HOST CONTRACT (#1600 steps 3, 5 and 6): the C halves of
+ *        the mm-host-contract-sweep, mm-host-actor-arming and mm-host-reasons
+ *        rows.
  *
  * ============================================================================
  * mm-host-contract-sweep (CTest MmHostContractSweep, redship tier, ROM-free,
@@ -38,6 +39,18 @@
  *  (MM_HostActorArming_Run), told whether (r) passed: its spawn-gate legs run
  *  only then, as a reverted spawn gate would spawn into a stand-in play state.
  *
+ * ============================================================================
+ * mm-host-reasons (CTest MmHostReasons, redship tier, ROM-free, generates
+ * nothing)
+ * ============================================================================
+ *
+ *  Every leg lives in games/mm/2s2h/mm_host_contract_sweep_test.cpp
+ *  (MM_HostReasons_Run), beside the step 3 classes it is checked against: the
+ *  predicate before #1600 step 6, restated, answers as the reason table does
+ *  for every id in every state it read; the rows per reason, the HOST_OK rows
+ *  and the song rows are frozen; a made-up type is DENY_UNCLASSIFIED; and every
+ *  row that can host is in a class the step 3 sweep covers.
+ *
  * Linkage note: #included into test_runner.cpp at FILE SCOPE (compiled as C++),
  * like its neighbours; every symbol under test is C-linkage. Helpers carry the
  * Mhc prefix because every included test file shares one translation unit.
@@ -65,6 +78,8 @@ int MM_HostContractSweep_ActorCheckCount(void);
 int MM_HostContractSweep_ActorCheck(int i, const char** typeName, const char** checkName);
 // games/mm/2s2h/mm_host_actor_arming_test.cpp.
 int MM_HostActorArming_Run(uint8_t ootOrigin, uint16_t ootItemId, int gatesInSource);
+// games/mm/2s2h/mm_host_contract_sweep_test.cpp (#1600 step 6).
+int MM_HostReasons_Run(void);
 }
 
 namespace {
@@ -285,4 +300,8 @@ TestResult MmHostContractSweep_Run(void) {
     }
     printf("[TEST] PASS: mm-host-contract-sweep (source)\n");
     return TEST_PASS;
+}
+
+TestResult MmHostReasons_Run(void) {
+    return MM_HostReasons_Run() == 0 ? TEST_PASS : TEST_FAIL;
 }

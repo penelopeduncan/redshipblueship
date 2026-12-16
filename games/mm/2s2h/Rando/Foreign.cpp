@@ -3592,6 +3592,19 @@ extern "C" int MM_Rando_Foreign_TestIsForeignHostClass(uint16_t randoCheckId) {
     return Rando::Foreign::IsForeignHostClass((RandoCheckId)randoCheckId) ? 1 : 0;
 }
 
+/** TEST BRIDGES (MmHostReasons, #1600 step 6), read-only: a check's HostReason
+ *  from the table, and the reason ClassifyHostRow gives a row of this id, type
+ *  and flag type without the table (a made-up type must come out
+ *  DENY_UNCLASSIFIED). */
+extern "C" int MM_Rando_Foreign_TestHostReason(uint16_t randoCheckId) {
+    return (int)Rando::Foreign::HostReasonFor((RandoCheckId)randoCheckId);
+}
+
+extern "C" int MM_Rando_Foreign_TestClassifyHostRow(uint16_t randoCheckId, int checkType, int flagType) {
+    return (int)Rando::Foreign::ClassifyHostRow((RandoCheckId)randoCheckId, (RandoCheckType)checkType,
+                                                (FlagType)flagType);
+}
+
 /** TEST BRIDGE: set an MM check's `obtained` bit, as the CheckQueue lambda does
  *  right after a pickup, so a lock can drive the once-per-host gate. */
 extern "C" void MM_Rando_Foreign_TestSetObtained(uint16_t randoCheckId, int obtained) {
