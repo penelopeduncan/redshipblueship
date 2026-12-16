@@ -59,9 +59,9 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
 - **Shuffle Jabber Nuts: the Zora of the Diving Minigame waits for the Zora Jabber Nut** (issue #1800). The Zora who
   runs the diving game in Zora's Domain talked to Link without the nut, unlike the other Zoras. Logic already asked
   for the nut at his check.
-- **Epona has to be won again when Skip Epona Race is on Don't Skip** (issue #1917), from Ship of Harkinian. With Don't
-  Skip, the default, a check that gave Link Epona's Song in Ocarina of Time also marked Epona as won, so you could call
-  her without racing Ingo. Now she comes only after the race, as the option says.
+- **Epona has to be won again when Skip Epona Race is off** (issue #1917), from Ship of Harkinian. With the option off,
+  the default, a check that gave Link Epona's Song in Ocarina of Time also marked Epona as won, so you could call her
+  without racing Ingo. Now she comes only after the race, as the option says.
 - **Shuffle Grab: Talon's chickens wait for the Power Bracelet** (issue #1800). While Link lacks the ability to
   grab, Talon's game at Lon Lon Ranch no longer counts a super cucco as found. Logic already asked for the Power
   Bracelet at that check (Talons Chickens). This line and the one above are the two parts of Ship of Harkinian's
@@ -962,10 +962,10 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   those in Woodfall Temple and Great Bay Temple could not all be found. Now they do. Every other drop is blocked as
   before. Nobody has broken such a pot in a running game.
 - **Majora's Mask: Persistent Bunny Hood is kept per file** (issue #1755), from 2Ship. With Persistent Bunny Hood on
-  (Enhancements > Items), the hood you switched on was on in every file. It now belongs to the file: it stays on there
-  through saving, the Song of Time, a death and a visit to Hyrule, and it is off in a new file. After the update it is
-  off in every file until you switch it on there. Switching the option off takes the hood off in the file you are
-  playing. Nobody has tried this across files in a running game.
+  (Enhancements > Items > Masks, Majora's Mask block), the hood you switched on was on in every file that had the Bunny
+  Hood. It now belongs to the file: it stays on there through saving, the Song of Time, a death and a visit to Hyrule,
+  and it is off in a new file. After the update it is off in every file until you switch it on there. Switching the
+  option off takes the hood off in the file you are playing. Nobody has tried this across files in a running game.
 - **Majora's Mask: Extra Powder Kegs** (issue #1755), from 2Ship. A new checkbox in the Majora's Mask block of
   Enhancements > Difficulty, between Ammo Buyback Options and Curiosity Shop Refills; off by default. With it on, Link
   can carry three Powder Kegs instead of one. The Gorons say "three", and the number of kegs turns green at three. If
