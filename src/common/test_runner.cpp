@@ -2741,6 +2741,8 @@ extern "C" void InitOTRForMMFirstBoot(int argc, char* argv[]);
 extern "C" int RandoTest_ItemTrackerArrivalLock(void);
 extern "C" int RandoTest_CheckTrackerArrivalLock(void);
 extern "C" int RandoTest_HintTrackerArrivalLock(void);
+// 490e13616 (#1749, item_pool.cpp): the Ice Trap Percent rolls and junkToAdd of the last item pool.
+extern "C" void OoT_ItemPool_TestIceTrapRolls(uint32_t* outRolls, uint32_t* outJunkToAdd);
 
 TestResult Test_RandoGen(void) {
     printf("[TEST] rando-gen: seed generation succeeds with default settings (#337)\n");
@@ -2761,7 +2763,30 @@ TestResult Test_RandoGen(void) {
 
     int rc = Rando_HeadlessSeedTest("RSBSDIAG1");
     printf("[TEST] %s: seed generation rc=%d\n", rc == 0 ? "PASS" : "FAIL", rc);
-    return rc == 0 ? TEST_PASS : TEST_FAIL;
+    if (rc != 0) {
+        return TEST_FAIL;
+    }
+    // 490e13616 (#1749): Ice Trap Percent 0 draws no ice trap roll for the junk it adds (upstream `> 0`; the
+    // old `>= 0` drew one Random(0, 101) per junk item and could add nothing). The default world (RandoGen)
+    // asserts no roll, and so does RandoGenIceTrapPlentiful (Item Pool Plentiful); RandoGenIceTrapPercent (Ice
+    // Trap Percent 50) asserts one roll per junk item, so the counter is live.
+    uint32_t iceRolls = 0;
+    uint32_t iceJunk = 0;
+    OoT_ItemPool_TestIceTrapRolls(&iceRolls, &iceJunk);
+    const int icePercent = CVarGetInteger("gRandoSettings.IceTrapPercent", 0);
+    printf("[TEST] rando-gen: Ice Trap Percent %d: %u roll(s) for %u junk item(s)\n", icePercent, (unsigned)iceRolls,
+           (unsigned)iceJunk);
+    if (icePercent < 100 && iceJunk == 0) {
+        printf("[TEST] FAIL: the item pool added no junk, so the Ice Trap Percent leg cannot tell its rolls\n");
+        return TEST_FAIL;
+    }
+    const uint32_t iceWant = (icePercent > 0 && icePercent < 100) ? iceJunk : 0u;
+    if (iceRolls != iceWant) {
+        printf("[TEST] FAIL: Ice Trap Percent %d drew %u roll(s), want %u (490e13616)\n", icePercent,
+               (unsigned)iceRolls, (unsigned)iceWant);
+        return TEST_FAIL;
+    }
+    return TEST_PASS;
 }
 
 // #560 coverage hole. rando-gen above, and all 13 of its siblings, run under
@@ -3289,7 +3314,11 @@ extern "C" int OoT_HintArea_TestSetArea(uint16_t rc, int ra);
 // paired world freezes the two split rules, folds them into its identity and
 // keeps each game's Bomb Bags in its own pool; each pinned seed is a different
 // world (docs/determinism-goldens.md has the fields); the count stays 17.
-static const uint32_t kStaticHintTextDigest = 0x2E5688A6u;
+// Re-pinned again by the upstream generation fixes of #1749 and #1746 (PR #1954;
+// generator 8, was 0x2E5688A6): an Ice Trap Percent of 0 no longer draws a roll
+// per junk slot, so the same pinned seed is a different world with the same
+// identity (docs/determinism-goldens.md has the fields); the count stays 17.
+static const uint32_t kStaticHintTextDigest = 0xB456D406u;
 static const int kStaticHintCount = 17;
 static const char* const kStaticHintSeed = "RSBSUNIFIED1";
 

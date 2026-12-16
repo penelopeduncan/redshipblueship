@@ -144,7 +144,14 @@
 //      after sharedResourcesExt2 at offset 3008 (ADR 0009 claim 26);
 //      sizeof(ComboContext) 3008 -> 3392; a revision-6 record zero-extends to no
 //      row, the hints' old answer.
-#define RSBS_SAVE_LAYOUT_REVISION 7u
+//   8  #1749 (SoH 5a8c6d036) moves no byte: COMBO_AREA_OOT_THIEVES_HIDEOUT (36),
+//      appended to the OoT half of the area vocabulary, can now appear in
+//      ComboWothRecord (bit 36), ComboOoTWarpRecord.area[] and
+//      ComboSharedHostRow.area. The watermark stamps no area maximum, so the
+//      revision is what makes a build that does not know area 36 refuse such a
+//      file instead of reading its warp record as broken and its host rows as
+//      nameless.
+#define RSBS_SAVE_LAYOUT_REVISION 8u
 #define RSBS_SAVE_ENDIAN_LE 1
 #define RSBS_SAVE_MAX_SLOTS 3 // matches each game's MaxFiles
 

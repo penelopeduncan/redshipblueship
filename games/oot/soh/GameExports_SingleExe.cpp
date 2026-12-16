@@ -235,8 +235,11 @@ static_assert(RCTYPE_ROCK == RCTYPE_RED_ICE + 1 && RCTYPE_ROCK == 42 && RCTYPE_B
               "OoT's RCTYPE_ROCK and RCTYPE_BOULDER (#1409) are 42 and 43, after #1408's RCTYPE_RED_ICE");
 static_assert(RHT_KF_ROCK == 1578 && RHT_SPIRIT_TEMPLE_BOULDER == 1618,
               "OoT's rock and boulder hint texts (#1409) are 1578..1618, after #1408's");
-static_assert(RHT_WINCON_DEFEAT_GANON_HINT == 1619 && RHT_WINCON_TRIFORCE_PIECES_HINT == 1620 && RHT_MAX == 1621,
-              "OoT's altar win-condition hint texts (SoH #7341) are 1619 and 1620 (RHT_MAX == 1621), after #1409's");
+static_assert(RHT_WINCON_DEFEAT_GANON_HINT == 1619 && RHT_WINCON_TRIFORCE_PIECES_HINT == 1620,
+              "OoT's altar win-condition hint texts (SoH #7341) are 1619 and 1620, after #1409's");
+static_assert(RHT_THIEVES_HIDEOUT == 1621 && RHT_MAX == 1622,
+              "the Thieves' Hideout's area name is appended after the wincon texts (upstream PR 7025 inserts it after "
+              "RHT_GERUDO_FORTRESS; #1749), so every earlier key keeps its value (RHT_MAX == 1622)");
 static_assert(RSK_SHUFFLE_ROCKS == RSK_SHUFFLE_RED_ICE + 1 && RSK_SHUFFLE_ROCKS == 283 && RSK_SHUFFLE_BOULDERS == 284,
               "OoT's Shuffle Rocks and Boulders keys (#1409) are 283 and 284, after #1408's");
 // SoH eca767dcb's Bunny Hood Effect seed setting, appended after #1409's keys.

@@ -9,6 +9,7 @@
 #include "soh/Enhancements/randomizer/randomizer.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #ifdef RSBS_SINGLE_EXECUTABLE
+#include "foreign_items.h"   // src/common: Combo_ResidentWorldIsW8DefaultText, the world's text vintage (#1746)
 #include "game.h"            // src/common: GAME_OOT
 #include "warp_song_items.h" // src/common: Combo_SharedItemDisplayName, a shared item's plain name (#1698)
 #endif
@@ -127,6 +128,12 @@ void BuildAdultAltarMessage(uint16_t* textId, bool* loadFromMessageTable) {
 static CustomMessage SkulltulaRewardItemName(RandomizerCheck rc) {
     const RandomizerGet placed = RAND_GET_ITEM_LOC(rc)->GetPlacedRandomizerGet();
 #ifdef RSBS_SINGLE_EXECUTABLE
+    // #1746 (SoH ca38dba19, upstream PR 6477, and f35f134c9's "my" dropped): in a world this generator made the
+    // reward is named by its hint text, which brings its own article and follows Hint Clarity (an ice trap as the
+    // item it looks like, a shared item without its tag). A world a released generator made keeps the names below.
+    if (Combo_ResidentWorldIsW8DefaultText()) {
+        return Rando::PlacedItemHintText(rc, placed).GetHintMessage();
+    }
     if (const char* shared = Combo_SharedItemDisplayName((uint8_t)GAME_OOT, (uint16_t)placed)) {
         const std::string plain(shared);
         return CustomMessage(plain, plain, plain);
@@ -177,8 +184,16 @@ void BuildSkulltulaPeopleMessage(uint16_t* textId, bool* loadFromMessageTable) {
     } else {
         return;
     }
-    CustomMessage msg = CustomMessage("Yeaaarrgh! I'm cursed!!^Please save me by destroying %y[[d]] Spiders of the "
-                                      "Curse%w and I will give you my [[color]][[1]]%w!",
+    // #1746: the reward's hint text brings its article, so a world this generator made drops "my" (f35f134c9).
+    const char* english = "Yeaaarrgh! I'm cursed!!^Please save me by destroying %y[[d]] Spiders of the "
+                          "Curse%w and I will give you my [[color]][[1]]%w!";
+#ifdef RSBS_SINGLE_EXECUTABLE
+    if (Combo_ResidentWorldIsW8DefaultText()) {
+        english = "Yeaaarrgh! I'm cursed!!^Please save me by destroying %y[[d]] Spiders of the "
+                  "Curse%w and I will give you [[color]][[1]]%w!";
+    }
+#endif
+    CustomMessage msg = CustomMessage(english,
                                       /*german*/
                                       "Yeaaarrgh! Ich bin verflucht!^Bitte rette mich, indem Du %y[[d]] Skulltulas%w "
                                       "zerstörst und ich werde Dir dafür [[color]][[1]]%w geben!",
@@ -194,8 +209,16 @@ void BuildSkulltulaPeopleMessage(uint16_t* textId, bool* loadFromMessageTable) {
 }
 
 void Build100SkullsHintMessage(uint16_t* textId, bool* loadFromMessageTable) {
-    CustomMessage msg = CustomMessage("Yeaaarrgh! I'm cursed!!^Please save me by destroying %y100 Spiders of the "
-                                      "Curse%w and I will give you my [[color]][[1]]%w!",
+    // #1746: as BuildSkulltulaPeopleMessage, "my" dropped in a world this generator made (f35f134c9).
+    const char* english = "Yeaaarrgh! I'm cursed!!^Please save me by destroying %y100 Spiders of the "
+                          "Curse%w and I will give you my [[color]][[1]]%w!";
+#ifdef RSBS_SINGLE_EXECUTABLE
+    if (Combo_ResidentWorldIsW8DefaultText()) {
+        english = "Yeaaarrgh! I'm cursed!!^Please save me by destroying %y100 Spiders of the "
+                  "Curse%w and I will give you [[color]][[1]]%w!";
+    }
+#endif
+    CustomMessage msg = CustomMessage(english,
                                       /*german*/
                                       "Yeaaarrgh! Ich bin verflucht!^Bitte rette mich, indem Du %y100 Skulltulas%w "
                                       "zerstörst und ich werde Dir dafür [[color]][[1]]%w geben!",
