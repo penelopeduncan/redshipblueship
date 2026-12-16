@@ -1242,6 +1242,15 @@ void EnFsn_HandleCanPlayerBuyItem(EnFsn* this, PlayState* play) {
             this->actionFunc = EnFsn_GiveItem;
             break;
 
+        // [RSBS #1755] Only Curiosity Shop Refills sells a bottled item here. Without this case "I'll buy it" with no
+        // empty bottle did nothing. 0x06BC is this shopkeeper's own line at the Trading Post
+        // (EnOssan, ENOSSAN_CURIOSITY_SHOP_MAN), and like 0x29F0 it ends in a TEXT_STATE_EVENT box.
+        case CANBUY_RESULT_NEED_EMPTY_BOTTLE:
+            Audio_PlaySfx(NA_SE_SY_ERROR);
+            MM_Message_ContinueTextbox(play, 0x06BC);
+            this->actionFunc = EnFsn_PlayerCannotBuy;
+            break;
+
         case CANBUY_RESULT_NEED_RUPEES:
             Audio_PlaySfx(NA_SE_SY_ERROR);
             MM_Message_ContinueTextbox(play, 0x29F0);
