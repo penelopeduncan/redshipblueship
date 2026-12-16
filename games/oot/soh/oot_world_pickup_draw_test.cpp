@@ -24,7 +24,9 @@
  *       (ItemBHeart_DrawRandomizedItem) holding the Deku Mask, a Gold Skulltula
  *       token (EnSi_DrawRandomizedItem) holding a Woodfall Stray Fairy, a fairy
  *       (ShuffleFairies_DrawRandomizedItem) holding MM's Hookshot and an
- *       overworld fish (Fishsanity_DrawEnFish) holding the Deku Mask.
+ *       overworld fish (Fishsanity_DrawEnFish) holding the Deku Mask. The
+ *       fish is drawn only when leg (d4) holds: past the host test its draw
+ *       goes on to the real fish lookup, which a ROM-free row must not reach.
  *   (b) MYSTERIOUS SHUFFLE AND NATIVE PICKUPS. With Mysterious Shuffle on, the
  *       shared helper OoT_DrawForeignWorldItem answers false and emits nothing
  *       for the same host, so each caller goes on to draw the mystery item as
@@ -40,17 +42,19 @@
  *   (d) SOURCE. In each dressing site's function, every
  *       Randomizer_AdjustItemCategory( is followed by OoT_WorldPickup_CsmcCategory(
  *       before the next one, and no file holds one outside those functions (the
- *       tree's draw is left alone: it computes its class and draws nothing with
- *       it). Every dummy item00 a world pickup spawns with
+ *       tree and bush draw, EnWood02_RandomizerDraw, dresses its crate by that
+ *       class too). Every dummy item00 a world pickup spawns with
  *       EnItem00_DrawRandomizedItem is armed on the next line, and each file
  *       notes its hosts as many times as it has identity sites a draw reads.
+ *       (d4) Fishsanity_DrawEnFish begins with the host test's early return.
  *
  * RED BEFORE. On the base tree none of the helpers exist; each one-line
  * removal the report lists turns its leg red: without the draw call the real
  * draw function calls the recorder and emits no model list (a), without the
  * Mysterious test the helper draws the model (b), without the mask mapping the
  * mask answers the single-exe mask class (c), without an arming or wrapping
- * line the scan's count falls (d).
+ * line the scan's count falls (d), without the fish's early return (d4) fails
+ * and the fish is not drawn.
  *
  * Every global the row writes (the OoT placement table, the Mysterious Shuffle
  * key, the host records it made) is put back before it returns.
@@ -235,7 +239,7 @@ void WpdDrawLeg(const char* what, void (*draw)(Actor*, PlayState*), Actor* actor
     WPD_CHECK(sCoverDraws == 0, "(a) %s drew the entry it holds (the junk cover) %d time(s)", what, sCoverDraws);
 }
 
-void WpdDrawLegs(const SharedItem& hookshot, const SharedItem& mask, const SharedItem& fairy) {
+void WpdDrawLegs(const SharedItem& hookshot, const SharedItem& mask, const SharedItem& fairy, bool fishGuarded) {
     WPD_CHECK(Combo_SetForeignPlacementOoT(kHookshotCheck, hookshot) >= 0 &&
                   Combo_SetForeignPlacementOoT(kMaskCheck, mask) >= 0 &&
                   Combo_SetForeignPlacementOoT(kFairyCheck, fairy) >= 0,
@@ -265,7 +269,9 @@ void WpdDrawLegs(const SharedItem& hookshot, const SharedItem& mask, const Share
 
     std::memset(&sFish, 0, sizeof(sFish));
     OoT_WorldPickup_NoteHost(&sFish, kMaskCheck);
-    WpdDrawLeg("an overworld fish holding the Deku Mask", WpdDrawFish, &sFish, kMaskCheck);
+    if (fishGuarded) {
+        WpdDrawLeg("an overworld fish holding the Deku Mask", WpdDrawFish, &sFish, kMaskCheck);
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -424,6 +430,7 @@ void WpdSourceLegs(const std::string& sourceDir) {
         { "ShuffleIcicles.cpp", "extern \"C\" void DrawItemHalo(Actor* icicleActor) {" },
         { "ShuffleRedIce.cpp", "void BgIceShelter_RandomizerDrawSetup(void* actor) {" },
         { "ShuffleWonderItems.cpp", "void EnWonderItem_RandomizerDrawSetup(void* refActor) {" },
+        { "ShuffleTrees.cpp", "extern \"C\" void EnWood02_RandomizerDraw(Actor* thisx, PlayState* play) {" },
     };
     struct FileTotal {
         const char* file;
@@ -432,7 +439,7 @@ void WpdSourceLegs(const std::string& sourceDir) {
     FileTotal totals[] = {
         { "ShufflePots.cpp", 0 },        { "ShuffleCrates.cpp", 0 },  { "ShuffleGrass.cpp", 0 },
         { "ShuffleRocks.cpp", 0 },       { "ShuffleIcicles.cpp", 0 }, { "ShuffleRedIce.cpp", 0 },
-        { "ShuffleWonderItems.cpp", 0 },
+        { "ShuffleWonderItems.cpp", 0 }, { "ShuffleTrees.cpp", 0 },
     };
     for (const Site& site : sites) {
         const std::string body = WpdFunctionBody(WpdReadFile(dir + site.file), site.signature);
@@ -503,6 +510,7 @@ void WpdSourceLegs(const std::string& sourceDir) {
         { "ShuffleIcicles.cpp", 1 },
         { "ShuffleRedIce.cpp", 1 },
         { "ShuffleWonderItems.cpp", 1 },
+        { "ShuffleTrees.cpp", 1 },
         { "ShuffleFairies.cpp", 1 },
         { "fishsanity.cpp", 1 },
         // The boss heart and the token.
@@ -514,6 +522,22 @@ void WpdSourceLegs(const std::string& sourceDir) {
         const int got = WpdCountRegex(text, noteRe);
         WPD_CHECK(!text.empty() && got == n.notes, "(d) %s notes its hosts %d time(s), want %d", n.file, got, n.notes);
     }
+}
+
+// (d4) the fish's draw asks the host test before anything else. Run before
+// leg (a): without it the fish's draw reaches the real fish lookup.
+bool WpdFishDrawGuarded(const std::string& sourceDir) {
+    const std::string body =
+        WpdFunctionBody(WpdReadFile(sourceDir + "/games/oot/soh/Enhancements/randomizer/fishsanity.cpp"),
+                        "void Fishsanity_DrawEnFish(struct Actor* actor, struct PlayState* play) {");
+    const size_t first = body.find_first_not_of(" \t\r\n", 1);
+    const bool guarded = first != std::string::npos &&
+                         body.compare(first, 51, "if (OoT_DrawForeignWorldItem(actor, play, 30.0f)) {") == 0 &&
+                         body.find("return;", first) < body.find("IdentifyFish(");
+    WPD_CHECK(guarded,
+              "(d4) fishsanity.cpp: Fishsanity_DrawEnFish does not begin with the OoT_DrawForeignWorldItem early "
+              "return (the fish draw leg is skipped)");
+    return guarded;
 }
 
 } // namespace
@@ -540,7 +564,7 @@ extern "C" int OoT_WorldPickupDraw_RunHeadless(const char* sourceDir) {
     WPD_CHECK(nativeCheck != 0, "setup: no OoT check id without an MM item in 0x0F00-0x0FFE");
     if (WpdNamed("Hookshot", &hookshot) && WpdNamed("Deku Mask", &mask) && WpdNamed("Woodfall Stray Fairy", &fairy) &&
         nativeCheck != 0) {
-        WpdDrawLegs(hookshot, mask, fairy);
+        WpdDrawLegs(hookshot, mask, fairy, WpdFishDrawGuarded(sourceDir));
         WpdHelperLegs(nativeCheck);
         WpdDressingLegs(nativeCheck);
     }

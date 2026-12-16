@@ -40,8 +40,15 @@ extern void EnItem00_DrawRandomizedItem(EnItem00* enItem00, PlayState* play);
 // nothing hosts one outside the single executable.
 #ifdef RSBS_SINGLE_EXECUTABLE
 extern "C" void OoT_WorldPickup_ArmDrop(EnItem00* item00, uint16_t rc);
+extern "C" void OoT_WorldPickup_NoteHost(const void* actor, uint16_t rc);
+extern "C" int OoT_WorldPickup_CsmcCategory(const void* actor, int category);
 #else
 static inline void OoT_WorldPickup_ArmDrop(EnItem00*, uint16_t) {
+}
+static inline void OoT_WorldPickup_NoteHost(const void*, uint16_t) {
+}
+static inline int OoT_WorldPickup_CsmcCategory(const void*, int category) {
+    return category;
 }
 #endif
 
@@ -71,6 +78,7 @@ extern "C" void EnWood02_RandomizerDraw(Actor* thisx, PlayState* play) {
     } else {
         treeItem = Rando::Context::GetInstance()->GetFinalGIEntry(treeIdentity->randomizerCheck, true, GI_NONE);
         getItemCategory = Randomizer_AdjustItemCategory(treeItem);
+        getItemCategory = (GetItemCategory)OoT_WorldPickup_CsmcCategory(thisx, getItemCategory); // #1600 step 7
     }
 
     GraphicsContext* gfxCtx = play->state.gfxCtx;
@@ -144,6 +152,7 @@ void EnWood02_RandomizerInit(void* actorRef) {
         auto treeIdentity = OTRGlobals::Instance->gRandomizer->IdentifyTree(
             OoT_gPlayState->sceneNum, (s16)treeActor->actor.world.pos.x, (s16)treeActor->actor.world.pos.z);
         if (treeIdentity.randomizerInf != RAND_INF_MAX && treeIdentity.randomizerCheck != RC_UNKNOWN_CHECK) {
+            OoT_WorldPickup_NoteHost(actorRef, (uint16_t)treeIdentity.randomizerCheck); // #1600 step 7
             ObjectExtension::GetInstance().Set<CheckIdentity>(actorRef, std::move(treeIdentity));
         }
     }
