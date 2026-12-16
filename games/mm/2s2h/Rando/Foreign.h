@@ -264,7 +264,12 @@ bool ConsumeForcedLadderRungAfterFill();
  *  it. Lifting a reason moves worlds (a re-pin and the generator-version rule);
  *  taking one back does too, because the spoiler load (Spoiler/Apply.cpp)
  *  drops crossings already placed on a row the rule now refuses. The values are
- *  read by the MmHostReasons row; append, never renumber. */
+ *  read by the MmHostReasons row; append, never renumber.
+ *  The table classifies by type: a new TYPE upstream adds is DENY_UNCLASSIFIED,
+ *  but a new row of a known type takes that type's reason (a new chest with its
+ *  chest flag, shop or Tingle row is HOST_OK in a shipping build). What catches
+ *  such a row is MmHostReasons' freeze: its per-reason counts (b) and the
+ *  HOST_OK name digest (c) turn red until someone reviews it. */
 enum class HostReason : uint8_t {
     // Hosts: Tier A (a chest with its chest flag), Tier S (a shop slot) and
     // Tier T (a Tingle map slot).
@@ -291,8 +296,9 @@ enum class HostReason : uint8_t {
     // names the crossing instead. Lifted by step 8, Flip N.
     DENY_NAMED_BEFORE_GIVE = 5,
     // Minigames and the business scrubs' sales: played for or priced before
-    // the give. Before: a price and name helper at each site and the spent gate
-    // on every paid minigame. Lifted by step 8, Flip N.
+    // the give. Before: a price and name helper at each site, the spent gate
+    // on every paid minigame, and EnAkindonuts' junk-class branch checks for a
+    // foreign host first (the six scrub sales). Lifted by step 8, Flip N.
     DENY_PRICED_BEFORE_GIVE = 6,
     // Boss remains. Before: rewards shuffled anywhere and a golden world that
     // shuffles them (step 6's profile). Lifted by step 9, Flip R.

@@ -49,7 +49,10 @@
  *  predicate before #1600 step 6, restated, answers as the reason table does
  *  for every id in every state it read; the rows per reason, the HOST_OK rows
  *  and the song rows are frozen; a made-up type is DENY_UNCLASSIFIED; and every
- *  row that can host is in a class the step 3 sweep covers.
+ *  row that can host is in a class the step 3 sweep covers. The sweep proves
+ *  delivery for the FLAG rows only; for the songs it is SongCheckTables and
+ *  MMSongHostGuard, for Tingle's maps, the Hags' slot and the shelves
+ *  ForeignItemGiveShop (Gorman's milk and the Milk Bar: arming by name only).
  *
  * Linkage note: #included into test_runner.cpp at FILE SCOPE (compiled as C++),
  * like its neighbours; every symbol under test is C-linkage. Helpers carry the

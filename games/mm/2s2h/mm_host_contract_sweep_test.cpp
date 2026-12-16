@@ -746,6 +746,13 @@ extern "C" int MM_HostContractSweep_Run(uint8_t ootOrigin, uint16_t ootItemId) {
 //       class the step 3 sweep covers: FLAG (delivery driven by the sweep's
 //       (c)), ACTOR of a type whose arming row names each check (the sweep's
 //       (b2)), or GIVE_DIRECT (EnGirlA's shelf purchase); counts are literals.
+//       The sweep proves delivery only for FLAG (and POT). For the others it
+//       proves arming at most, and another row proves delivery: songs,
+//       SongCheckTables and MMSongHostGuard; Tingle's maps, the Hags' slot and
+//       the 21 shelves, ForeignItemGiveShop (test_foreign_shop_mm.c: T, S6/S7,
+//       S2). Gorman's milk and the two Milk Bar rows have only their arming by
+//       name (b2) and CheckQueue's class-blind handling of an armed host
+//       (MMSongHostGuard); no row drives those three sites.
 // ============================================================================
 
 extern "C" {
@@ -910,7 +917,9 @@ const char* const kSongRuleRows[] = {
 // (e) The acceptable rows (HOST_OK and HOST_SONG_RULE) by the sweep's class:
 // 128 chests and the two flagged songs; nine songs, twelve Tingle maps and four
 // shop rows armed for CheckQueue (the Hags' first slot, Gorman's milk, the two
-// Milk Bar rows); the 21 shelves.
+// Milk Bar rows); the 21 shelves. The sweep proves delivery for the FLAG rows
+// only: songs' delivery is SongCheckTables' and MMSongHostGuard's, the Tingle,
+// Hags and shelf rows' is ForeignItemGiveShop's (see the header above).
 constexpr int kAcceptableFlag = 130;
 constexpr int kAcceptablePot = 0;
 constexpr int kAcceptableActor = 25;
