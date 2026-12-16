@@ -39,6 +39,7 @@ size_t OoT_AudioLoad_SequenceMapCapacity(size_t authenticFileCount, size_t custo
 size_t MM_AudioLoad_SequenceMapCapacity(size_t authenticFileCount, size_t customCount);
 size_t OoT_AudioLoad_PermanentCacheCapacity(void);
 size_t MM_AudioLoad_PermanentCacheCapacity(void);
+size_t MM_AudioLoad_PermanentCacheCapacityFor(size_t fontMapSize, size_t seqMapSize);
 }
 
 #define SEQMAP_OOT_MAX_AUTHENTIC_SEQID 110
@@ -110,14 +111,20 @@ TestResult Test_SeqMapBounds(void) {
     // MM soundfonts (assets/xml/*/audio/Audio.xml) before any permanent
     // sequence or custom font. The old 32-entry tables filled during a long
     // session and AllocPermanent then refused every later font (silent BGM).
-    // Both tables now hold SoH's 512 entries.
+    // OoT's table holds SoH's fixed 512 entries. MM's is a heap array since
+    // 2Ship 818e7a6bb (#1467 item 1), sized in MM_AudioLoad_Init as fonts +
+    // sequences, so this pins the sizing rule against MM's own vanilla counts
+    // (41 fonts, the sequence map MM_AudioLoad_SequenceMapCapacity gives 127
+    // files) rather than the live table, which is empty before MM's audio init
+    // (MM_AudioLoad_PermanentCacheCapacity reports the live one).
     size_t ootPermCap = OoT_AudioLoad_PermanentCacheCapacity();
     SEQMAP_CHECK(ootPermCap >= 512,
                  "OoT permanentCache holds fewer than 512 entries (38 vanilla soundfonts + sequences + custom)");
 
-    size_t mmPermCap = MM_AudioLoad_PermanentCacheCapacity();
-    SEQMAP_CHECK(mmPermCap >= 512,
-                 "MM permanentEntries holds fewer than 512 entries (41 vanilla soundfonts + sequences + custom)");
+    size_t mmVanillaSeqMap = MM_AudioLoad_SequenceMapCapacity(SEQMAP_MM_MAX_AUTHENTIC_SEQID - 1, 0);
+    size_t mmPermCap = MM_AudioLoad_PermanentCacheCapacityFor(41, mmVanillaSeqMap);
+    SEQMAP_CHECK(mmPermCap == 41 + mmVanillaSeqMap,
+                 "MM permanentEntries is not sized one entry per soundfont and per sequence-map slot");
 
     printf("[TEST] PASS: sequence-map capacity bounds hold for both games\n");
     return TEST_PASS;
