@@ -154,6 +154,7 @@ games/oot/soh/Enhancements/cosmetics/CosmeticsEditorMm.cpp
 games/oot/soh/Enhancements/cosmetics/CosmeticsEditorMm.h
 games/oot/soh/Enhancements/cosmetics/OwedGfxPatches.cpp
 games/oot/soh/Enhancements/cosmetics/OwedGfxPatches.h
+games/oot/soh/Enhancements/custom-message/text.cpp
 games/oot/soh/Enhancements/randomizer/ForeignItemsSingleExe.cpp
 games/oot/soh/Enhancements/randomizer/ShopRestockSingleExe.cpp
 games/oot/soh/Enhancements/randomizer/HintAreaOoT.cpp
