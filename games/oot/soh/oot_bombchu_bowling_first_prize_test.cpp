@@ -48,13 +48,12 @@ void RandomizerOnVanillaBehaviorHandler(GIVanillaBehavior id, bool* should, va_l
 
 namespace {
 
-#define BFP_ASSERT(cond, msg)                                                                        \
-    do {                                                                                             \
-        if (!(cond)) {                                                                               \
-            printf("[TEST] oot-bombchu-bowling-first-prize: FAIL: %s (%s:%d)\n", msg, __FILE__,      \
-                   __LINE__);                                                                        \
-            return 1;                                                                                \
-        }                                                                                            \
+#define BFP_ASSERT(cond, msg)                                                                              \
+    do {                                                                                                   \
+        if (!(cond)) {                                                                                     \
+            printf("[TEST] oot-bombchu-bowling-first-prize: FAIL: %s (%s:%d)\n", msg, __FILE__, __LINE__); \
+            return 1;                                                                                      \
+        }                                                                                                  \
     } while (0)
 
 const char* const kBfpCustomize = CVAR_ENHANCEMENT("CustomizeBombchuBowling");
@@ -236,8 +235,11 @@ int BfpRunLegs() {
     BfpSetItemGetInf(ITEMGETINF_11, false);
     BfpSetItemGetInf(ITEMGETINF_12, false);
     const s16 expectedUnclaimed[5] = {
-        EXITEM_BOMB_BAG_BOWLING, EXITEM_HEART_PIECE_BOWLING, EXITEM_BOMBCHUS_BOWLING,
-        EXITEM_PURPLE_RUPEE_BOWLING, EXITEM_BOMBS_BOWLING,
+        EXITEM_BOMB_BAG_BOWLING,
+        EXITEM_HEART_PIECE_BOWLING,
+        EXITEM_BOMBCHUS_BOWLING,
+        EXITEM_PURPLE_RUPEE_BOWLING,
+        EXITEM_BOMBS_BOWLING,
     };
     for (s16 select = 0; select < 5; select++) {
         sBfpBowlMan.prizeSelect = select;
