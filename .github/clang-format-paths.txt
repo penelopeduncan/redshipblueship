@@ -421,6 +421,7 @@ games/oot/soh/oot_vanilla_magic_boundary_test.cpp
 games/oot/soh/oot_qol_options_1747_test.cpp
 games/oot/soh/oot_kokiri_fade_test.cpp
 games/oot/soh/oot_items_text_hookify_test.cpp
+games/oot/soh/oot_adult_mask_dl_test.cpp
 games/oot/soh/oot_enhancement_folders_test.cpp
 games/oot/soh/oot_cutscene_time_test.cpp
 games/oot/soh/oot_minigame_hookify_test.cpp

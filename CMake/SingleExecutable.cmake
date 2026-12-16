@@ -2251,6 +2251,11 @@ if(BUILD_TESTING)
     # ShipInit's map and drives GameInteractor_Should. Display-free and ROM-free.
     redship_add_test(NAME OoTItemsTextHookify COMMAND redship --test oot-items-text-hookify)
 
+    # Backport #1923 (SoH 228f9fece, upstream PR 6642): adult mask display lists
+    # for mods via VB_DRAW_PLAYER_MASK in AgeDependentMasks.cpp, dispatched from
+    # z_player.c OoT_Player_DrawGameplay. Display-free and ROM-free.
+    redship_add_test(NAME OoTAdultMaskDl COMMAND redship --test oot-adult-mask-dl)
+
     # Backport #1753 (SoH b424e4d57, upstream PR 6689; af8cac9e6, upstream PR
     # 6973): 17 enhancement hook files moved into upstream's Graphics/, Items/,
     # QoL/, TimeSavers/ and Minigames/ folders. The row reads the source

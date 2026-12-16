@@ -2056,6 +2056,24 @@ static TestResult Test_OoTItemsTextHookify(void) {
     return OoT_ItemsTextHookify_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// Backport #1923 (SoH 228f9fece, upstream PR 6642): adult mask display lists for mods
+// (AgeDependentMasks.cpp, object_link_boy.h, GIVanillaBehavior.h, z_player.c). Body in
+// games/oot/soh/oot_adult_mask_dl_test.cpp; return 0 on pass.
+extern "C" int OoT_AdultMaskDl_RunHeadless(const char* sourceDir);
+static TestResult Test_OoTAdultMaskDl(void) {
+#ifndef RSBS_SOURCE_DIR
+    printf("[TEST] FAIL (oot-adult-mask-dl): RSBS_SOURCE_DIR is undefined\n");
+    return TEST_FAIL;
+#else
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_AdultMaskDl_RunHeadless(RSBS_SOURCE_DIR) == 0 ? TEST_PASS : TEST_FAIL;
+#endif
+}
+
 // Backport #1753 (SoH b424e4d57, upstream PR 6689; af8cac9e6, upstream PR 6973): 17 enhancement hook files sorted
 // into upstream's folders. Body in games/oot/soh/oot_enhancement_folders_test.cpp; return 0 on pass. No bring-up: the
 // row only reads ShipInit's registration sites and the source tree, and writes nothing.
@@ -12746,6 +12764,13 @@ const TestDescriptor gTests[] = {
       "hooks handle text crawl, quicktext, softlock fix, and owl choice (SoH e628cf057, d9ebce9f9, 412b60a02, "
       "b81d47d79)",
       Test_OoTItemsTextHookify },
+    // Backport #1923: display-free and ROM-free; restores gSettings.AltAssets
+    // (cleared, never stored, when unset), gSaveContext.linkAge, the hook and
+    // the current game.
+    { "oot-adult-mask-dl",
+      "Adult mask display lists for mods: VB_DRAW_PLAYER_MASK follows Alt Assets, keeps the vanilla mask without a "
+      "mod, and is dispatched from OoT_Player_DrawGameplay (SoH 228f9fece, upstream PR 6642)",
+      Test_OoTAdultMaskDl },
     // Backport #1753: display-free and ROM-free; only reads ShipInit's map and the source tree.
     { "oot-enhancement-folders",
       "OoT enhancement hook files sit in upstream's Graphics/Items/QoL/TimeSavers/Minigames folders and register "
