@@ -325,6 +325,26 @@ void Tne1917LegMiscFallback(const std::shared_ptr<Rando::Context>& randoCtx) {
                   Tne1917Count(mainWindowItems, ITEM_RUPEE_GREEN), g0 + 1);
     TNE1917_CHECK(Tne1917Count(miscItems, ITEM_RUPEE_GREEN) == 0, "leg (i4): miscItems Greg count=%zu (want 0)",
                   Tne1917Count(miscItems, ITEM_RUPEE_GREEN));
+
+    // (i5) FishingPole = Misc Window (2), Misc = Separate (2) -> Fishing Pole lands in miscItems only.
+    CVarClear(kTne1917GregKey);
+    CVarSetInteger(kTne1917FishingPoleKey, 2);
+    CVarSetInteger(kTne1917MiscKey, 2);
+    Tne1917UpdateTracker();
+    TNE1917_CHECK(Tne1917Count(miscItems, ITEM_FISHING_POLE) == 1,
+                  "leg (i5): miscItems Fishing Pole count=%zu (want 1)", Tne1917Count(miscItems, ITEM_FISHING_POLE));
+    TNE1917_CHECK(Tne1917Count(mainWindowItems, ITEM_FISHING_POLE) == p0,
+                  "leg (i5): mainWindowItems Fishing Pole count=%zu (want %zu)",
+                  Tne1917Count(mainWindowItems, ITEM_FISHING_POLE), p0);
+
+    // (i6) Straight after (i5), switch Misc back to Main Window (cleared) -> no duplicate Fishing Pole.
+    CVarClear(kTne1917MiscKey);
+    Tne1917UpdateTracker();
+    TNE1917_CHECK(Tne1917Count(mainWindowItems, ITEM_FISHING_POLE) == p0 + 1,
+                  "leg (i6): mainWindowItems Fishing Pole count=%zu (want %zu)",
+                  Tne1917Count(mainWindowItems, ITEM_FISHING_POLE), p0 + 1);
+    TNE1917_CHECK(Tne1917Count(miscItems, ITEM_FISHING_POLE) == 0,
+                  "leg (i6): miscItems Fishing Pole count=%zu (want 0)", Tne1917Count(miscItems, ITEM_FISHING_POLE));
 }
 
 } // namespace
