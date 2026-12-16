@@ -57,14 +57,14 @@ namespace {
 
 int sPw1917Failures = 0;
 
-#define PW1917_CHECK(cond, ...)                             \
-    do {                                                    \
-        if (!(cond)) {                                      \
+#define PW1917_CHECK(cond, ...)                            \
+    do {                                                   \
+        if (!(cond)) {                                     \
             printf("[TEST] FAIL (oot-pause-warp-1917): "); \
-            printf(__VA_ARGS__);                            \
-            printf(" (%s:%d)\n", __FILE__, __LINE__);       \
-            sPw1917Failures++;                              \
-        }                                                   \
+            printf(__VA_ARGS__);                           \
+            printf(" (%s:%d)\n", __FILE__, __LINE__);      \
+            sPw1917Failures++;                             \
+        }                                                  \
     } while (0)
 
 const char* const kPw1917Key = CVAR_ENHANCEMENT("PauseWarp");
@@ -201,25 +201,25 @@ void Pw1917RunLegs(void) {
         GameInteractor::RegisteredGameHooks<GameInteractor::OnOpenText>::functionsForID, TEXT_CANNOT_PLAY_OCARINA_MSG);
     const std::set<HOOK_ID> openTextSoaringBefore = Pw1917SnapshotBucketKeys(
         GameInteractor::RegisteredGameHooks<GameInteractor::OnOpenText>::functionsForID, RSBS_OOT_TEXT_SOARING_CONFIRM);
-    const std::set<HOOK_ID> vbBefore = Pw1917SnapshotBucketKeys(
-        GameInteractor::RegisteredGameHooks<GameInteractor::OnVanillaBehavior>::functionsForID,
-        VB_OVERRIDE_BUTTON_ITEM_USED);
+    const std::set<HOOK_ID> vbBefore =
+        Pw1917SnapshotBucketKeys(GameInteractor::RegisteredGameHooks<GameInteractor::OnVanillaBehavior>::functionsForID,
+                                 VB_OVERRIDE_BUTTON_ITEM_USED);
 
     Pw1917SetKey(true);
     Pw1917RunRegistrar(kPw1917Key, kPw1917File);
 
-    const size_t kaleidoNew = Pw1917FindNewHooks(
-        GameInteractor::RegisteredGameHooks<GameInteractor::OnKaleidoUpdate>::functions, kaleidoBefore,
-        &sPw1917KaleidoHook);
-    const size_t frameNew = Pw1917FindNewHooks(
-        GameInteractor::RegisteredGameHooks<GameInteractor::OnGameFrameUpdate>::functions, frameBefore,
-        &sPw1917FrameHook);
-    const size_t sceneNew = Pw1917FindNewHooks(
-        GameInteractor::RegisteredGameHooks<GameInteractor::OnSceneInit>::functions, sceneBefore,
-        &sPw1917SceneInitHook);
-    const size_t openTextCannotPlayNew = Pw1917FindNewBucketHooks(
-        GameInteractor::RegisteredGameHooks<GameInteractor::OnOpenText>::functionsForID, TEXT_CANNOT_PLAY_OCARINA_MSG,
-        openTextCannotPlayBefore, &sPw1917OpenTextHook);
+    const size_t kaleidoNew =
+        Pw1917FindNewHooks(GameInteractor::RegisteredGameHooks<GameInteractor::OnKaleidoUpdate>::functions,
+                           kaleidoBefore, &sPw1917KaleidoHook);
+    const size_t frameNew =
+        Pw1917FindNewHooks(GameInteractor::RegisteredGameHooks<GameInteractor::OnGameFrameUpdate>::functions,
+                           frameBefore, &sPw1917FrameHook);
+    const size_t sceneNew =
+        Pw1917FindNewHooks(GameInteractor::RegisteredGameHooks<GameInteractor::OnSceneInit>::functions, sceneBefore,
+                           &sPw1917SceneInitHook);
+    const size_t openTextCannotPlayNew =
+        Pw1917FindNewBucketHooks(GameInteractor::RegisteredGameHooks<GameInteractor::OnOpenText>::functionsForID,
+                                 TEXT_CANNOT_PLAY_OCARINA_MSG, openTextCannotPlayBefore, &sPw1917OpenTextHook);
     const size_t vbNew = Pw1917FindNewBucketHooks(
         GameInteractor::RegisteredGameHooks<GameInteractor::OnVanillaBehavior>::functionsForID,
         VB_OVERRIDE_BUTTON_ITEM_USED, vbBefore, static_cast<GameInteractor::OnVanillaBehavior::fn*>(nullptr));
@@ -247,8 +247,8 @@ void Pw1917RunLegs(void) {
                  "PW1: TEXT_CANNOT_PLAY_OCARINA_MSG collides with RSBS_OOT_TEXT_SOARING_CHOOSER");
     PW1917_CHECK(cannotPlayId != static_cast<uint16_t>(RSBS_OOT_TEXT_SOARING_CONFIRM),
                  "PW1: TEXT_CANNOT_PLAY_OCARINA_MSG collides with RSBS_OOT_TEXT_SOARING_CONFIRM");
-    PW1917_CHECK(openTextSoaringNew == 0,
-                 "PW1: PauseWarp registered %zu hook(s) on RSBS_OOT_TEXT_SOARING_CONFIRM", openTextSoaringNew);
+    PW1917_CHECK(openTextSoaringNew == 0, "PW1: PauseWarp registered %zu hook(s) on RSBS_OOT_TEXT_SOARING_CONFIRM",
+                 openTextSoaringNew);
 
     // PW2: OnOpenText builds the "Can't play" text instead of reading the table.
     Pw1917ResetState();
@@ -256,13 +256,11 @@ void Pw1917RunLegs(void) {
     bool loadFromMessageTable = true;
     sPw1917OpenTextHook(&textId, &loadFromMessageTable);
     PW1917_CHECK(!loadFromMessageTable, "PW2: loadFromMessageTable remained true");
-    PW1917_CHECK(sPw1917Play.msgCtx.msgLength > 0, "PW2: msgLength was %d, expected > 0",
-                 sPw1917Play.msgCtx.msgLength);
-    const size_t msgLen =
-        (sPw1917Play.msgCtx.msgLength > 0 &&
-         static_cast<size_t>(sPw1917Play.msgCtx.msgLength) <= sizeof(sPw1917Play.msgCtx.font.msgBuf))
-            ? static_cast<size_t>(sPw1917Play.msgCtx.msgLength)
-            : 0;
+    PW1917_CHECK(sPw1917Play.msgCtx.msgLength > 0, "PW2: msgLength was %d, expected > 0", sPw1917Play.msgCtx.msgLength);
+    const size_t msgLen = (sPw1917Play.msgCtx.msgLength > 0 &&
+                           static_cast<size_t>(sPw1917Play.msgCtx.msgLength) <= sizeof(sPw1917Play.msgCtx.font.msgBuf))
+                              ? static_cast<size_t>(sPw1917Play.msgCtx.msgLength)
+                              : 0;
     const std::string builtMsg(sPw1917Play.msgCtx.font.msgBuf, msgLen);
     PW1917_CHECK(builtMsg.find("Ocarina here!") != std::string::npos,
                  "PW2: built message did not contain \"Ocarina here!\"");
