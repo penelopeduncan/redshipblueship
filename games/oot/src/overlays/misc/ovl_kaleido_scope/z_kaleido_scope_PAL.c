@@ -25,6 +25,9 @@
 #include <soh_assets.h>
 #ifdef RSBS_SINGLE_EXECUTABLE
 #include "soh/Enhancements/randomizer/SoaringMapOoT.h" // #1169 XW8: the Termina owl map (K3, K4)
+// hook_handlers.cpp: the game over's save is refused while a check's item still waits to be
+// given (as Play_PerformSave's, the pause menu's).
+extern int OoT_Rando_RefuseSaveForGive(void);
 #endif
 
 static void* sEquipmentFRATexs[] = {
@@ -4713,7 +4716,13 @@ void OoT_KaleidoScope_Update(PlayState* play) {
                     pauseCtx->promptChoice = 0;
                     Play_SaveSceneFlags(play);
                     gSaveContext.savedSceneNum = play->sceneNum;
+#ifdef RSBS_SINGLE_EXECUTABLE
+                    if (!OoT_Rando_RefuseSaveForGive()) {
+                        Save_SaveFile();
+                    }
+#else
                     Save_SaveFile();
+#endif
                     pauseCtx->state = 0xF;
                     D_8082B25C =
                         CVarGetInteger(CVAR_ENHANCEMENT("SkipSaveConfirmation"), 0) ? 3 /* 0.1 sec */ : 90 /* 3 secs */;

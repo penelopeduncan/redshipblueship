@@ -441,6 +441,8 @@ extern "C" void OoT_SaveManager_SetSavDirectoryForTest(const char* dir) {
 // GameExports_SingleExe.cpp: Play_SaveSceneFlags for the live PlayState, if any
 // (#638's departure flush).
 extern "C" void OoT_Combo_FlushSceneFlagsForFreeze(void);
+// hook_handlers.cpp: a check whose flag is set still waits for its item.
+extern "C" int OoT_Rando_SaveWouldStrandGive(void);
 
 /**
  * THE QUIT SNAPSHOT'S STAGE (OnExitGame, below): bring the shared pool and OoT's
@@ -725,6 +727,13 @@ SaveManager::SaveManager() {
         // returns at once.
         ThreadPoolWait(); // #1642: drain the save worker pool before the stage below
         if (fileNum < 0 || fileNum >= RSBS_SAVE_MAX_SLOTS) {
+            return;
+        }
+        // A check whose flag is set still waits for its item (hook_handlers.cpp):
+        // committed now, the flag would stay and the item be lost for good. The
+        // last commit stands instead, and the reload offers the check again.
+        if (OoT_Rando_SaveWouldStrandGive()) {
+            SPDLOG_INFO("[RsbsSave] slot {}: no quit snapshot while a check's item waits to be given", fileNum);
             return;
         }
         // The current scene's flags first (#1635), then the pool, then the

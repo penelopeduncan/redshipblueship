@@ -2526,7 +2526,18 @@ s32 func_800C0DB4(PlayState* play, Vec3f* pos) {
     }
 }
 
+#ifdef RSBS_SINGLE_EXECUTABLE
+// hook_handlers.cpp: refuses (with a toast) while a check whose flag is set still waits for
+// its item, which a save made now would lose for good.
+extern int OoT_Rando_RefuseSaveForGive(void);
+#endif
+
 void Play_PerformSave(PlayState* play) {
+#ifdef RSBS_SINGLE_EXECUTABLE
+    if (OoT_Rando_RefuseSaveForGive()) {
+        return;
+    }
+#endif
     if (play != NULL && gSaveContext.fileNum != 0xFF) {
         Play_SaveSceneFlags(play);
         gSaveContext.savedSceneNum = play->sceneNum;
