@@ -445,3 +445,4 @@ games/oot/soh/oot_minigame_hookify_test.cpp
 games/oot/soh/oot_links_pocket_reward_test.cpp
 games/mm/2s2h/mm_host_contract_sweep_test.cpp
 games/mm/2s2h/mm_host_actor_arming_test.cpp
+games/oot/soh/oot_host_contract_sweep_test.cpp

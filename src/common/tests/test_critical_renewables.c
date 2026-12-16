@@ -17,7 +17,9 @@
  *       never a host that does not renew), note; the Shared Shields coupling.
  *   R4. THE REMAINDERS' PLAN: the first pending copy of each kind takes the first
  *       renewing host in the pass's order, later copies are left alone, a kind
- *       with no renewing host is reported, and nothing pending plans nothing.
+ *       with no renewing host is reported, and nothing pending plans nothing;
+ *       a list that does not fit (hosts past RSBS_COMBO_LOGIC_HOST_CAP, pairs
+ *       past the caller's capacity) is refused, never cut short (#1600 step 6).
  *   R5. THE COORDINATOR: under All Locations with the rule asked for, a pending
  *       critical row lands on its own game's renewing host on every seed; under
  *       Beatable Only, or with the rule not asked for, the same row spreads over
@@ -236,6 +238,42 @@ TestResult CrBody() {
         pairs = Combo_CriticalRenewablesPlanFirstCopies((uint8_t)GAME_MM, items, 5, hostsOne, 4, renewed, itemIdx,
                                                         hostIdx, 8, &unhosted);
         CL_ASSERT(pairs == 0 && unhosted == 0u, "a pass whose kinds are all renewed plans nothing and reports nothing");
+
+        // #1600 step 6: a list that does not fit is REFUSED, never cut short.
+        // More hosts than RSBS_COMBO_LOGIC_HOST_CAP, the only renewing one past
+        // it: before, the plan never looked there and reported the mask unhosted.
+        static uint16_t hostsPastCap[RSBS_COMBO_LOGIC_HOST_CAP + 1];
+        memset(hostsPastCap, 0, sizeof(hostsPastCap));
+        hostsPastCap[RSBS_COMBO_LOGIC_HOST_CAP] = 22;
+        memset(renewed, 0, sizeof(renewed));
+        unhosted = 0xFFu;
+        pairs = Combo_CriticalRenewablesPlanFirstCopies((uint8_t)GAME_MM, items, 5, hostsPastCap,
+                                                        RSBS_COMBO_LOGIC_HOST_CAP + 1, renewed, itemIdx, hostIdx, 8,
+                                                        &unhosted);
+        CL_ASSERT(pairs == -1 && unhosted == 0u && renewed[GAME_MM] == 0u,
+                  "a pass with more hosts than RSBS_COMBO_LOGIC_HOST_CAP is refused whole, not planned over a prefix");
+        // At the cap exactly, the same pass is planned.
+        unhosted = 0u;
+        pairs =
+            Combo_CriticalRenewablesPlanFirstCopies((uint8_t)GAME_MM, items, 5, hostsPastCap + 1,
+                                                    RSBS_COMBO_LOGIC_HOST_CAP, renewed, itemIdx, hostIdx, 8, &unhosted);
+        CL_ASSERT(pairs == 1 && hostIdx[0] == RSBS_COMBO_LOGIC_HOST_CAP - 1 && unhosted == (1u << 0),
+                  "a pass of exactly RSBS_COMBO_LOGIC_HOST_CAP hosts reaches its last host");
+        // Two pending kinds, two renewing hosts, room for one pair: before, the
+        // plan stopped at the cap and left the ocarina neither planned nor
+        // reported; now it refuses, with `renewed` as it came.
+        const uint16_t hostsBoth[] = { 22, 22 };
+        memset(renewed, 0, sizeof(renewed));
+        unhosted = 0u;
+        pairs = Combo_CriticalRenewablesPlanFirstCopies((uint8_t)GAME_MM, items, 5, hostsBoth, 2, renewed, itemIdx,
+                                                        hostIdx, 1, &unhosted);
+        CL_ASSERT(pairs == -1 && unhosted == 0u && renewed[GAME_MM] == 0u,
+                  "a plan with more pairs than the caller's capacity is refused, its renewed kinds put back");
+        // With room for both, both are planned (the control).
+        memset(renewed, 0, sizeof(renewed));
+        pairs = Combo_CriticalRenewablesPlanFirstCopies((uint8_t)GAME_MM, items, 5, hostsBoth, 2, renewed, itemIdx,
+                                                        hostIdx, 2, &unhosted);
+        CL_ASSERT(pairs == 2 && unhosted == 0u, "with room for both, both pending kinds are planned");
     }
 
     // --- R5: the coordinator --------------------------------------------------
