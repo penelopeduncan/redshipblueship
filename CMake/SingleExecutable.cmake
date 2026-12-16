@@ -2331,17 +2331,17 @@ if(BUILD_TESTING)
     # a x2 copy saturates at 255. Display-free and ROM-free.
     redship_add_test(NAME OoTBowBodyCosmetic COMMAND redship --test oot-bow-body-cosmetic)
 
-    # SoH 6e4c010ff (#1846): custom equipment fallback, sword lookup from
-    # CUR_EQUIP_VALUE, child-aware leftHandClosed for BGS/Giant's Knife,
-    # IsDummyPlayer guard, and removal of HasDummyPlayers and the
-    # EquipmentAlwaysVisible hand-swap block. Display-free and ROM-free.
-    redship_add_test(NAME OoTCustomEquipmentFallback COMMAND redship --test oot-custom-equipment-fallback)
-
-    # SoH 8c4d4738c, upstream PR 6396; 30dcd7946, upstream PR 6543 (#1881):
-    # custom equipment cleanup (extern "C" include block, folded guards,
-    # end-of-file registrar) and first-person bow/slingshot/hookshot/longshot
-    # custom DL resolvers with third-person fallback. Display-free and ROM-free.
-    redship_add_test(NAME OoTCustomEquipmentFps COMMAND redship --test oot-custom-equipment-fps)
+    # #1924 (SoH bf37645d7, 0e5083931, e9bdda9c8, 6a5172019, cb215ede8): custom
+    # equipment rewrite with tunic hands and bottle contents. Drives
+    # customequipment.cpp ShipInit registration, milk held-bottle handler,
+    # pause/gameplay limb-draw VB dispatches, Cosmetics Editor OnAssetAltChange
+    # hook, the order of the new VB ids, and, over a staged loose folder with
+    # alt/-only display lists, that custom-equipment paths and the tunic redirect
+    # count them only while Alternate Assets are on in the resource manager
+    # (toggled, archive removed, Majora's Mask). Display-free and ROM-free.
+    # SKIPs (77) when soh.o2r is not resolvable (netplay-relay's archive-less control run).
+    redship_add_test(NAME OoTCustomEquipmentRefactor COMMAND redship --test oot-custom-equipment-refactor)
+    set_tests_properties(OoTCustomEquipmentRefactor PROPERTIES SKIP_RETURN_CODE 77)
 
     # SoH 847e3cd32 (#1747, the z_map_exp.c hunk only): in a randomizer file
     # Lake Hylia's minimap keyed the lowered-water map on the Water Temple blue

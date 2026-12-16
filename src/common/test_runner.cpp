@@ -1238,18 +1238,6 @@ extern "C" int MM_VolumeLiveApply_RunHeadless(void);
 // exports, and registers through the production ResourceMgr_LoadSkeletonByName.
 #include "tests/test_skeleton_patcher_layout.c"
 
-// #1846 (SoH 6e4c010ff) OoT custom equipment fallback source lock. FILE SCOPE
-// (compiled as C++): reads games/oot/soh/Enhancements/customequipment.cpp
-// through RSBS_SOURCE_DIR and verifies the ported fallback, sword lookup,
-// child hand DL, and dummy-player checks.
-#include "tests/test_oot_custom_equipment_fallback.c"
-
-// #1881 (SoH 8c4d4738c, 30dcd7946) OoT custom equipment cleanup and FPS model
-// source lock. FILE SCOPE (compiled as C++): reuses Cef* helpers from
-// test_oot_custom_equipment_fallback.c to verify customequipment.cpp and
-// object_custom_equip.h via RSBS_SOURCE_DIR.
-#include "tests/test_oot_custom_equipment_fps.c"
-
 // SoH d097e0f60 (#1917) text-to-speech scene names of Ganon's Castle. FILE
 // SCOPE (compiled as C++): reads the three scenes_*.json banks through
 // RSBS_SOURCE_DIR.
@@ -2181,16 +2169,30 @@ static TestResult Test_OoTBowBodyCosmetic(void) {
     return OoT_BowBodyCosmetic_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
-// SoH 6e4c010ff (#1846): OoT custom equipment fallback source lock. Body in
-// src/common/tests/test_oot_custom_equipment_fallback.c; display-free and ROM-free, no Context needed.
-static TestResult Test_OoTCustomEquipmentFallback(void) {
-    return OoTCustomEquipmentFallback_Run();
-}
-
-// SoH 8c4d4738c, 30dcd7946 (#1881): OoT custom equipment cleanup and FPS model source lock.
-// Body in src/common/tests/test_oot_custom_equipment_fps.c; display-free and ROM-free, no Context needed.
-static TestResult Test_OoTCustomEquipmentFps(void) {
-    return OoTCustomEquipmentFps_Run();
+// #1924 (SoH bf37645d7, 0e5083931, e9bdda9c8, 6a5172019, cb215ede8): OoT custom equipment rewrite,
+// milk held-bottle handler, limb-draw/pause dispatches, and Cosmetics Editor OnAssetAltChange hook.
+// Body in games/oot/soh/oot_custom_equipment_refactor_test.cpp; display-free and ROM-free.
+extern "C" int OoT_CustomEquipmentRefactor_RunHeadless(void);
+// SKIP (not FAIL) when soh.o2r is unresolvable, the same policy as mm-text-mods: with no archive mounted at the
+// bring-up libultraship pauses the resource thread pool, so ResourceGetIsCustomByName on an absent path never returns.
+static TestResult Test_OoTCustomEquipmentRefactor(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    const std::string sohArchive = Ship::Context::LocateFileAcrossAppDirs("soh.o2r");
+    if (!std::filesystem::exists(sohArchive)) {
+        printf("[TEST] SKIP: no soh.o2r resolvable (tried '%s'): the archive-less redship control run keeps this row "
+               "skipped by design (#562)\n",
+               sohArchive.c_str());
+        return TEST_SKIP;
+    }
+    if (OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_CustomEquipmentRefactor_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
 // SoH 847e3cd32 (#1747): Lake Hylia's minimap follows the raised-water flag. Body in
@@ -13003,16 +13005,12 @@ const TestDescriptor gTests[] = {
       "Editing Bow Body keeps the picked colour and derives Bow Tips and Bow Handle from it, not from a cached "
       "default (SoH 11fd0e0e7)",
       Test_OoTBowBodyCosmetic },
-    // #1846: display-free and ROM-free source lock; reads customequipment.cpp via RSBS_SOURCE_DIR.
-    { "oot-custom-equipment-fallback",
-      "OoT custom equipment resolves custom-only DLs, follows the equipped sword, uses child fist for BGS, and checks "
-      "IsDummyPlayer (SoH 6e4c010ff)",
-      Test_OoTCustomEquipmentFallback },
-    // #1881: display-free and ROM-free source lock; reads customequipment.cpp and object_custom_equip.h.
-    { "oot-custom-equipment-fps",
-      "OoT custom equipment folds guards, moves registrar to EOF, and resolves FPS bow/slingshot/hookshot/longshot "
-      "DLs (SoH 8c4d4738c, 30dcd7946)",
-      Test_OoTCustomEquipmentFps },
+    // #1924: display-free and ROM-free; restores AltAssets, EquipmentAlwaysVisible, ScaleAdultEquipmentAsChild,
+    // OoT_gPlayState, linkAge, InvisibleLinkActive, and re-runs registrars under "*".
+    { "oot-custom-equipment-refactor",
+      "OoT custom equipment registrar, milk held-bottle handler, pause/gameplay limb-draw dispatches, "
+      "Cosmetics Editor OnAssetAltChange hook, and alt/-only paths counted only while Alternate Assets are on (#1924)",
+      Test_OoTCustomEquipmentRefactor },
     // SoH 847e3cd32: display-free, ROM-free; restores the gSaveContext fields it writes.
     { "oot-lake-hylia-minimap",
       "In a randomizer file Lake Hylia's minimap shows the lowered-water map exactly when the raised-water flag is "
