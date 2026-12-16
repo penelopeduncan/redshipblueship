@@ -199,6 +199,11 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
 - **Lake Hylia's water switch works faster** (issue #1749), from Ship of Harkinian. In a randomizer file, the water now
   rises and falls about seven times as fast when adult Link uses the switch: in about 5 seconds instead of about 35. The
   water's rise after the Water Temple keeps its usual speed.
+- **Lake Hylia has a second water switch, and the lake keeps its level** (issue #1747), from Ship of Harkinian. In a
+  randomizer file, adult Link now finds a second switch on the fishing island. Once you have used the Water Temple's
+  blue warp, either switch lowers or raises the lake. The lake stays as you set it when you leave, save and reload, or
+  cross to Majora's Mask; until now leaving always raised it again. The floating lock of the Water Temple follows the
+  water, and the minimap changes as soon as you press a switch.
 - **Triforce Hunt: the credits wait for the items still to come** (issue #1749), from Ship of Harkinian. With Triforce
   Hunt on Win (Randomizer > Logic/Access, under Win Condition; Off by default), the piece that completes the hunt no
   longer starts the credits at once. When several checks are collected at the same moment, their items are given one
