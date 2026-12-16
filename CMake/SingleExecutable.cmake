@@ -3587,6 +3587,15 @@ if(BUILD_TESTING)
         TIMEOUT 300
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1"
         OUTPUTS "crossos=rsbs_shop_crossings_digest.txt")
+    # ab678038a (upstream PR 7441, #1917): shops, scrubs and every other check
+    # test a one-off item's own slot for "already have", so a foreign value there
+    # (a bottle) no longer refuses it; and #1949: the pickup toast names every item
+    # in every language. `rando`: it reads the generated context (one headless
+    # generation, no placement asserted). games/oot/soh/oot_one_off_obtainability_test.cpp.
+    redship_add_test(NAME RandoOneOffObtainability COMMAND redship --test rando-one-off-obtainability
+        LABEL rando
+        TIMEOUT 300
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     # #951: the static hints' text against one pinned digest, so Windows/MSVC and
     # Linux/GCC must build them in the same order. A real paired creation at the
     # default hint clarity, with every on/off static hint set on by the dispatch and

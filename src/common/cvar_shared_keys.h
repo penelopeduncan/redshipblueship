@@ -724,8 +724,10 @@ struct DistinctPair {
 #define RSBS_CVAR_MM_PLAYER_UNDERWATER_OCARINA "gEnhancements.Player.UnderwaterOcarina"
 // W6-CAM-GYRO
 // #1235, #1236, #1240: MM's gyro aiming, free-look pitch limits, debug camera, Remote Bombchu Control and speed
-// modifiers. None has an SoH twin except the speed modifiers, which are held apart from SoH's gCheats.SpeedModifier.*
-// (kMustStayDistinct below: different ranges, and MM enables walking and swimming separately). The camera and speed
+// modifiers. None has an SoH twin except two. The speed modifiers are held apart from SoH's gCheats.SpeedModifier.*
+// (kMustStayDistinct below: different ranges, and MM enables walking and swimming separately). Remote Bombchu Control
+// is a twin by feature of SoH's own Remote Bombchu (gEnhancements.RemoteBombchu, #1965) but deliberately not linked:
+// each game keeps its own key, and SoH's tooltip names this row. The camera and speed
 // rows sit in SoH's Bindings window (SohInputEditorWindow.cpp, DrawMmCameraRows), Remote Bombchu Control on
 // Enhancements > Items > Explosives (HostedMm/SohMenuHostedMmCamGyro.cpp).
 #define RSBS_CVAR_MM_CAMERA_FP_GYRO_ENABLED "gEnhancements.Camera.FirstPerson.GyroEnabled"

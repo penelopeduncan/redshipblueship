@@ -11,7 +11,8 @@
  * WHAT IT DRIVES. ShipInit registrars for OneHitGoldSkulltulas.cpp,
  * Disable2DBackgrounds.cpp, and DisableFixedCamera.cpp; StreamedMusic set/query;
  * Scene_CommandLightSettingsList numLightSettings; AfterSceneCommands and
- * OnPlayDrawBegin hooks; OnCameraState shop camera save/restore/clear and the
+ * OnPlayDrawBegin hooks; OnCameraState shop camera save/restore/clear, the market balcony camera (C1/C2,
+ * 978a21921) and the
  * [RSBS #1930] OnSceneInit clear; and OnActorInit One-Hit Gold Skulltulas +
  * CVarClear unregistration. Every hook type a leg registers or dispatches is set
  * aside (maps, pending unregisters and hook data) and the registrars are re-run
@@ -395,6 +396,42 @@ int Eb1917RunLegs() {
     GameInteractor_ExecuteOnCameraState(&sEb1917PlayState);
     EB1917_ASSERT(sEb1917PlayState.mainCamera.fov == 45.0f,
                   "F3: sShopCamera was not cleared after leaving fixedCameraSceneList");
+
+    // C1 (978a21921, upstream PR 6464): the day market's balcony camera (CAM_SET_MARKET_BALCONY) is a fixed camera
+    // too. SetNormalCamera never writes the scene's own CamData: it points the header at a copy and rewrites the
+    // copy, so the header's live list is read, and the original is checked untouched.
+    static CamData sEb1917BalconyCams[2];
+    static CollisionHeader sEb1917BalconyHeader;
+    std::memset(sEb1917BalconyCams, 0, sizeof(sEb1917BalconyCams));
+    std::memset(&sEb1917BalconyHeader, 0, sizeof(sEb1917BalconyHeader));
+    sEb1917BalconyCams[0].cameraSType = static_cast<u16>(CAM_SET_MARKET_BALCONY);
+    sEb1917BalconyCams[1].cameraSType = static_cast<u16>(CAM_SET_NORMAL0);
+    sEb1917BalconyHeader.cameraDataList = sEb1917BalconyCams;
+    sEb1917BalconyHeader.cameraDataListLen = 2;
+    Eb1917InitShopCamScratch(SCENE_KOKIRI_FOREST);
+    GameInteractor_ExecuteOnCameraState(&sEb1917PlayState);
+    sEb1917PlayState.colCtx.colHeader = &sEb1917BalconyHeader;
+    Eb1917InitShopCamScratch(SCENE_MARKET_DAY);
+    sEb1917PlayState.mainCamera.prevSetting = static_cast<s16>(CAM_SET_NORMAL0);
+    GameInteractor_ExecuteOnCameraState(&sEb1917PlayState);
+    printf("[TEST] (oot-enh-backports-1917) C1: market header list %s, entry 0 type %d (balcony %d, normal %d)\n",
+           sEb1917BalconyHeader.cameraDataList == sEb1917BalconyCams ? "original" : "copy",
+           static_cast<int>(sEb1917BalconyHeader.cameraDataList[0].cameraSType),
+           static_cast<int>(CAM_SET_MARKET_BALCONY), static_cast<int>(CAM_SET_NORMAL0));
+    EB1917_ASSERT(sEb1917BalconyHeader.cameraDataList != sEb1917BalconyCams,
+                  "C1: the day market's camera list was not swapped for the free-camera copy");
+    EB1917_ASSERT(sEb1917BalconyHeader.cameraDataList[0].cameraSType == static_cast<u16>(CAM_SET_NORMAL0),
+                  "C1: CAM_SET_MARKET_BALCONY stayed a fixed camera under Disable Fixed Camera (978a21921)");
+    EB1917_ASSERT(sEb1917BalconyCams[0].cameraSType == static_cast<u16>(CAM_SET_MARKET_BALCONY),
+                  "C1: the scene's own camera data was written");
+
+    // C2: leaving the list puts the scene's own list back.
+    Eb1917InitShopCamScratch(SCENE_KOKIRI_FOREST);
+    GameInteractor_ExecuteOnCameraState(&sEb1917PlayState);
+    EB1917_ASSERT(sEb1917BalconyHeader.cameraDataList == sEb1917BalconyCams &&
+                      sEb1917BalconyHeader.cameraDataList[0].cameraSType == static_cast<u16>(CAM_SET_MARKET_BALCONY),
+                  "C2: leaving the fixed-camera scenes did not restore the market's own camera list");
+    sEb1917PlayState.colCtx.colHeader = nullptr;
 
     // G: One-Hit Gold Skulltulas (c8b06956a).
     CVarSetInteger(kEb1917OneHitGsKey, 1);
