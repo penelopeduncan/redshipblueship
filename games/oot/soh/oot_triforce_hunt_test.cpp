@@ -29,6 +29,22 @@
  *        - W3/W4 TRIFORCE-HUNT (3): the own requirement grants nothing (it is
  *          an input); the COMBO requirement takes the Win branch, in either
  *          mode, because under the combo goal reaching it IS the win.
+ *      Since 39dcc0a73 (upstream PR 6519) the Win branch only ARMS the credits
+ *      warp; the save, gameComplete and the warp wait for the item queue to
+ *      drain (hook_handlers.cpp, RandomizerTriforceHuntCreditsWarp). So "the game
+ *      ended" above reads "armed, gameComplete still 0" (T1), and the T legs
+ *      drive the warp block and the load reset / re-arm:
+ *        - T2/T2b: armed with a check queued, or only the give slot taken: no
+ *          warp, gameComplete stays 0.
+ *        - T3/T3b: the queue empty: one tick stamps, completes, toasts "Game
+ *          autosaved" and warps to the credits once; a second tick does nothing.
+ *        - T4: a load drops an armed warp left by the previous file.
+ *        - T6/T6b: a load re-arms a file saved while the queue drained (the
+ *          Boss Key grant set, gameComplete 0, the Win ending), and nothing
+ *          else: never once the credits played, never for a non-Win hunt or a
+ *          paired boss goal.
+ *      The crossing refusal while the warp waits is locked in the redship row
+ *      crossing-refusal (src/common/tests/test_crossing_refusal.c).
  *
  *
  * And, run by its own rando row `rando-combo-hunt-own-mode` (#997),
@@ -55,6 +71,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -82,11 +99,23 @@ extern "C" {
 #include "variables.h"
 #include "functions.h" // Flags_GetRandomizerInf / Flags_UnsetRandomizerInf
 u16 Randomizer_Item_Give(PlayState* play, GetItemEntry giEntry);
+extern PlayState* OoT_gPlayState; // the T legs' scratch play (39dcc0a73)
 }
 
 // games/oot/soh/Enhancements/randomizer/3drando/menu.cpp — the headless
 // generation bridge the RandoGen rows use.
 extern "C" int Rando_HeadlessSeedTest(const char* seedStr);
+// hook_handlers.cpp (39dcc0a73): one tick of the credits warp block, and the
+// load reset / re-arm; the item queue's test and playtest bridges.
+extern "C" int OoT_Rando_TestTriforceHuntCreditsWarp(PlayState* play);
+extern "C" void OoT_Rando_TestTriforceHuntCreditsOnLoad(void);
+extern "C" int OoT_Rando_Foreign_PlaytestQueueCheck(uint16_t rc);
+extern "C" void OoT_Rando_TestQueueGive(uint16_t rc, const GetItemEntry* entry);
+extern "C" int OoT_Rando_TestTakeQueuedChecks(uint16_t* out, int cap);
+// Notification.cpp: the toast recorder.
+extern "C" void OoT_Notification_RecordForTest(int on);
+extern "C" int OoT_Notification_EmittedCountForTest(void);
+extern "C" int OoT_Notification_EmittedAtForTest(int index, char* out, size_t cap);
 // 3drando/playthrough.cpp (#1389): the Required Pieces list back to 1..100.
 extern "C" void OoT_Rando_WidenTriforceRequiredOptions(void);
 
@@ -164,8 +193,167 @@ bool BossKeyGranted() {
     return Flags_GetRandomizerInf(RAND_INF_GRANT_GANONS_BOSSKEY) != 0;
 }
 
+// 39dcc0a73: the give that ends the hunt only arms the credits warp; the warp
+// block completes the game once the item queue has drained (T legs).
 bool GameEnded() {
-    return gSaveContext.ship.stats.gameComplete != 0 && GameInteractor::State::TriforceHuntCreditsWarpActive != 0;
+    return GameInteractor::State::TriforceHuntCreditsWarpActive != 0 && gSaveContext.ship.stats.gameComplete == 0;
+}
+
+// The T legs' scratch play and everything they touch, put back however the row
+// returns. The save is copied whole, so no completion write is spelled here.
+PlayState sOthCreditsPlay;
+
+struct OthCreditsGuard {
+    std::unique_ptr<SaveContext> savedSave;
+    PlayState* prevPlay;
+    uint8_t prevWarp;
+
+    OthCreditsGuard()
+        : savedSave(new SaveContext(gSaveContext)), prevPlay(OoT_gPlayState),
+          prevWarp(GameInteractor::State::TriforceHuntCreditsWarpActive) {
+    }
+    ~OthCreditsGuard() {
+        (void)OoT_Rando_TestTakeQueuedChecks(nullptr, 0);
+        OoT_Rando_TestQueueGive(0, nullptr);
+        OoT_Notification_RecordForTest(0);
+        gSaveContext = *savedSave;
+        OoT_gPlayState = prevPlay;
+        GameInteractor::State::TriforceHuntCreditsWarpActive = prevWarp;
+    }
+};
+
+/** A fresh scratch play as the running one: no transition, no entrance. */
+void OthResetCreditsPlay() {
+    std::memset(&sOthCreditsPlay, 0, sizeof(sOthCreditsPlay));
+    OoT_gPlayState = &sOthCreditsPlay;
+}
+
+bool OthWarped() {
+    return sOthCreditsPlay.nextEntranceIndex == ENTR_CHAMBER_OF_THE_SAGES_0 &&
+           gSaveContext.nextCutsceneIndex == 0xFFF2 && sOthCreditsPlay.transitionTrigger == TRANS_TRIGGER_START;
+}
+
+int OthRunCreditsLegs(const std::shared_ptr<Rando::Context>& ctx) {
+    OthCreditsGuard guard;
+    ComboContext_Init(); // unpaired: OoT's own "Win" decides
+    ctx->GetOption(RSK_TRIFORCE_HUNT).Set((uint8_t)RO_TRIFORCE_HUNT_WIN);
+    gSaveContext.fileNum = 0xFF; // Play_PerformSave writes no file
+    gSaveContext.ship.stats.rtaTiming = 0;
+    gSaveContext.ship.stats.playTimer = 2000; // GAMEPLAYSTAT_TOTAL_TIME 1000
+    gSaveContext.ship.stats.pauseTimer = 0;
+    gSaveContext.ship.stats.itemTimestamp[TIMESTAMP_TRIFORCE_COMPLETED] = 0;
+    gSaveContext.nextCutsceneIndex = 0;
+    (void)OoT_Rando_TestTakeQueuedChecks(nullptr, 0);
+    OoT_Rando_TestQueueGive(0, nullptr);
+    OoT_Notification_RecordForTest(1);
+    const GetItemEntry piece = Rando::StaticData::RetrieveItem(RG_TRIFORCE_PIECE).GetGIEntry_Copy();
+
+    // ---- T1: the give that ends the hunt arms the warp and completes nothing -
+    ResetHuntState((uint8_t)(kOotRequired - 1));
+    Randomizer_Item_Give(NULL, piece);
+    printf("[TEST] T1: after the last piece: credits warp %d, gameComplete %d\n",
+           (int)GameInteractor::State::TriforceHuntCreditsWarpActive, (int)gSaveContext.ship.stats.gameComplete);
+    OTH_ASSERT(BossKeyGranted() && GameEnded(),
+               "T1: the last piece did not leave the warp armed with gameComplete 0 - the give still completes and "
+               "saves before the item queue drains (39dcc0a73)");
+
+    // ---- T2: a queued check holds the warp ----------------------------------
+    OthResetCreditsPlay();
+    (void)OoT_Rando_Foreign_PlaytestQueueCheck((uint16_t)RC_KF_MIDOS_TOP_LEFT_CHEST);
+    const int t2 = OoT_Rando_TestTriforceHuntCreditsWarp(&sOthCreditsPlay);
+    OTH_ASSERT(t2 == 0 && !OthWarped() && gSaveContext.ship.stats.gameComplete == 0 &&
+                   GameInteractor::State::TriforceHuntCreditsWarpActive != 0,
+               "T2: the credits warp fired with a check still queued - its item would never be given (39dcc0a73)");
+    (void)OoT_Rando_TestTakeQueuedChecks(nullptr, 0);
+
+    // ---- T2b: only the give slot taken holds it too -------------------------
+    OoT_Rando_TestQueueGive((uint16_t)RC_KF_MIDOS_TOP_LEFT_CHEST, &piece);
+    const int t2b = OoT_Rando_TestTriforceHuntCreditsWarp(&sOthCreditsPlay);
+    OTH_ASSERT(t2b == 0 && !OthWarped() && gSaveContext.ship.stats.gameComplete == 0,
+               "T2b: the credits warp fired with the give slot taken (39dcc0a73)");
+    OoT_Rando_TestQueueGive(0, nullptr);
+
+    // ---- T3: the queue empty: stamp, complete, toast, warp, once --------------
+    const int toastsBefore = OoT_Notification_EmittedCountForTest();
+    const int t3 = OoT_Rando_TestTriforceHuntCreditsWarp(&sOthCreditsPlay);
+    char lastToast[128] = { 0 };
+    (void)OoT_Notification_EmittedAtForTest(OoT_Notification_EmittedCountForTest() - 1, lastToast, sizeof(lastToast));
+    printf("[TEST] T3: warp %d, entrance 0x%04X, cutscene 0x%04X, gameComplete %d, timestamp %u, toasts +%d "
+           "(\"%s\"), armed %d\n",
+           t3, (unsigned)sOthCreditsPlay.nextEntranceIndex, (unsigned)gSaveContext.nextCutsceneIndex,
+           (int)gSaveContext.ship.stats.gameComplete,
+           (unsigned)gSaveContext.ship.stats.itemTimestamp[TIMESTAMP_TRIFORCE_COMPLETED],
+           OoT_Notification_EmittedCountForTest() - toastsBefore, lastToast,
+           (int)GameInteractor::State::TriforceHuntCreditsWarpActive);
+    OTH_ASSERT(t3 == 1 && OthWarped(), "T3: the drained queue did not start the credits");
+    OTH_ASSERT(sOthCreditsPlay.transitionType == TRANS_TYPE_FADE_WHITE, "T3: the credits warp is not a white fade");
+    OTH_ASSERT(gSaveContext.ship.stats.gameComplete != 0 &&
+                   gSaveContext.ship.stats.itemTimestamp[TIMESTAMP_TRIFORCE_COMPLETED] == 1000,
+               "T3: the warp did not complete the game with the hunt's timestamp before the save");
+    OTH_ASSERT(OoT_Notification_EmittedCountForTest() - toastsBefore == 1 && strcmp(lastToast, "Game autosaved") == 0,
+               "T3: the warp did not toast \"Game autosaved\" exactly once");
+    OTH_ASSERT(GameInteractor::State::TriforceHuntCreditsWarpActive == 0, "T3: the warp left itself armed");
+
+    // ---- T3b: a second tick does nothing -------------------------------------
+    OthResetCreditsPlay();
+    const int toastsAfter = OoT_Notification_EmittedCountForTest();
+    const int t3b = OoT_Rando_TestTriforceHuntCreditsWarp(&sOthCreditsPlay);
+    OTH_ASSERT(t3b == 0 && !OthWarped() && OoT_Notification_EmittedCountForTest() == toastsAfter,
+               "T3b: the credits started twice");
+
+    // ---- T6: a file saved during the drain is armed again on load -----------
+    // The state T1 left behind, with gameComplete back at 0 (from the copy).
+    gSaveContext.ship.stats.gameComplete = guard.savedSave->ship.stats.gameComplete;
+    const bool savedIncomplete = gSaveContext.ship.stats.gameComplete == 0;
+    OTH_ASSERT(savedIncomplete, "T6 fixture: the row started with the game already complete");
+    GameInteractor::State::TriforceHuntCreditsWarpActive = 0;
+    OoT_Rando_TestTriforceHuntCreditsOnLoad();
+    OTH_ASSERT(GameInteractor::State::TriforceHuntCreditsWarpActive != 0,
+               "T6: a file saved after the last piece and before the credits was not armed again on load - its "
+               "credits are lost");
+    OthResetCreditsPlay();
+    OTH_ASSERT(OoT_Rando_TestTriforceHuntCreditsWarp(&sOthCreditsPlay) == 1 && OthWarped() &&
+                   gSaveContext.ship.stats.gameComplete != 0,
+               "T6: the re-armed warp did not start the credits");
+    OoT_Rando_TestTriforceHuntCreditsOnLoad();
+    OTH_ASSERT(GameInteractor::State::TriforceHuntCreditsWarpActive == 0,
+               "T6: a load after the credits played armed them again");
+
+    // ---- T4: a load drops the previous file's armed warp --------------------
+    gSaveContext.ship.stats.gameComplete = guard.savedSave->ship.stats.gameComplete;
+    Flags_UnsetRandomizerInf(RAND_INF_GRANT_GANONS_BOSSKEY);
+    GameInteractor::State::TriforceHuntCreditsWarpActive = 1;
+    OoT_Rando_TestTriforceHuntCreditsOnLoad();
+    OTH_ASSERT(GameInteractor::State::TriforceHuntCreditsWarpActive == 0,
+               "T4: an armed credits warp survived a load into a file that never reached the hunt");
+
+    // ---- T6b: nothing else is armed on load ----------------------------------
+    // The Boss Key grant set, gameComplete 0, but OoT's own hunt not "Win"
+    // (unpaired) or a paired boss goal.
+    Flags_SetRandomizerInf(RAND_INF_GRANT_GANONS_BOSSKEY);
+    ctx->GetOption(RSK_TRIFORCE_HUNT).Set((uint8_t)RO_TRIFORCE_HUNT_GBK);
+    OoT_Rando_TestTriforceHuntCreditsOnLoad();
+    OTH_ASSERT(GameInteractor::State::TriforceHuntCreditsWarpActive == 0,
+               "T6b: a \"Ganon's Boss Key\" hunt was armed for the credits on load");
+    ctx->GetOption(RSK_TRIFORCE_HUNT).Set((uint8_t)RO_TRIFORCE_HUNT_WIN);
+    OTH_ASSERT(FreezeWorld((uint8_t)RSBS_COMBO_GOAL_BEAT_BOTH) == RSBS_TRIFORCE_OK, "T6b: the boss-goal freeze failed");
+    OoT_Rando_TestTriforceHuntCreditsOnLoad();
+    OTH_ASSERT(GameInteractor::State::TriforceHuntCreditsWarpActive == 0,
+               "T6b: OoT's own hunt was armed for the credits on load under a paired boss goal (#768)");
+    ComboContext_Init();
+    // Control for both: the same unpaired "Win" file is armed.
+    OoT_Rando_TestTriforceHuntCreditsOnLoad();
+    OTH_ASSERT(GameInteractor::State::TriforceHuntCreditsWarpActive != 0, "T6b control: the unpaired Win file was not "
+                                                                          "armed");
+    GameInteractor::State::TriforceHuntCreditsWarpActive = 0;
+    // The grant clear: never armed (the flag is what a give past the requirement writes).
+    Flags_UnsetRandomizerInf(RAND_INF_GRANT_GANONS_BOSSKEY);
+    OoT_Rando_TestTriforceHuntCreditsOnLoad();
+    OTH_ASSERT(GameInteractor::State::TriforceHuntCreditsWarpActive == 0,
+               "T6b: a file that never reached the hunt was armed for the credits on load");
+    printf("[TEST] T1-T6: the credits wait for the item queue, start once, and a load drops or re-arms them exactly "
+           "(39dcc0a73)\n");
+    return 0;
 }
 
 } // namespace
@@ -314,6 +502,16 @@ extern "C" int OoT_TriforceHuntWin_RunGenerated(void) {
         printf("[TEST] OoT mode %s: unpaired as upstream; under goals 1, 2, 4, 5 the own hunt grants the Boss Key and "
                "ends nothing; under goal 3 only the combo requirement ends the game\n",
                modeName);
+    }
+
+    // ---- T legs: the credits warp waits for the item queue (39dcc0a73) -------
+    const uint8_t modeBeforeCredits = ctx->GetOption(RSK_TRIFORCE_HUNT).Get();
+    const int creditsRc = OthRunCreditsLegs(ctx);
+    ctx->GetOption(RSK_TRIFORCE_HUNT).Set(modeBeforeCredits);
+    if (creditsRc != 0) {
+        ComboContext_Init();
+        ResetHuntState(0);
+        return 1;
     }
 
     ComboContext_Init();

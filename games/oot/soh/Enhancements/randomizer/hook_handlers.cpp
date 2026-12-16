@@ -2631,6 +2631,14 @@ static void RandomizerTestVanillaBehavior(GIVanillaBehavior id, bool* should, ..
     va_end(args);
 }
 
+// TEST BRIDGE (rando-one-off-obtainability, #1949): the real VB_GIVE_ITEM_FROM_ITEM_00
+// case for `item00` (its give and its pickup toast). Returns the hook's answer.
+extern "C" int OoT_Rando_TestItem00Give(EnItem00* item00) {
+    bool should = true;
+    RandomizerTestVanillaBehavior(VB_GIVE_ITEM_FROM_ITEM_00, &should, item00);
+    return should ? 1 : 0;
+}
+
 // The bean salesman's case of OoT_Rando_Foreign_TestMerchantSells (#800 pass 2).
 // He has no sale gate of his own: OoT_EnMs_Talk asks the two hooks above,
 // VB_BE_ELIGIBLE_FOR_MAGIC_BEANS_PURCHASE and then

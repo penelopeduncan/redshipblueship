@@ -3308,6 +3308,23 @@ TestResult Test_RandoShopCrossingsMM(void) {
     return TEST_PASS;
 }
 
+// ab678038a (upstream PR 7441, #1917) and #1949: one-off items are not "already
+// had" for a foreign slot value, and the pickup toast names every item in every
+// language. Same bring-up as rando-triforce-hunt-win (one headless generation).
+// Assertions in games/oot/soh/oot_one_off_obtainability_test.cpp.
+extern "C" int OoT_OneOffObtainability_RunGenerated(void);
+TestResult Test_RandoOneOffObtainability(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    static char oooArg0[] = "redship";
+    static char* oooArgv[] = { oooArg0, nullptr };
+    InitOTRForMMFirstBoot(1, oooArgv);
+    return OoT_OneOffObtainability_RunGenerated() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // #951: THE STATIC HINTS' TEXT IS A FUNCTION OF THE SEED, NOT OF THE STL. A real paired
 // creation with every on/off static hint on, then every static hint's English text
 // against a pinned digest. CreateStaticHints used to walk staticHintInfoMap, an
@@ -13157,6 +13174,12 @@ const TestDescriptor gTests[] = {
     { "rando-shop-crossings-mm",
       "A paired creation with both shop shuffles on crosses an OoT item into an MM shop slot (#800)",
       Test_RandoShopCrossingsMM },
+    // ab678038a (upstream PR 7441, #1917) and #1949. Needs a generation; skipped
+    // by `--test all` below like its siblings.
+    { "rando-one-off-obtainability",
+      "One-off items are not \"already had\" while their slot holds another item, and the pickup toast names every "
+      "item in every language (ab678038a, #1949)",
+      Test_RandoOneOffObtainability },
     { "rando-static-hint-order", "Static hints read the pinned text for the pinned seed on every STL (#951)",
       Test_RandoStaticHintOrder },
     { "hash-bytes-unsigned", "SohUtils::Hash and Ship_Hash fold bytes >= 0x80 unsigned (#951)",
@@ -14609,6 +14632,7 @@ int TestRunner_Run(const char* testName) {
                 strcmp(gTests[i].name, "rando-entrance-pin") == 0 ||
                 strcmp(gTests[i].name, "oot-playthrough-paring") == 0 ||
                 strcmp(gTests[i].name, "rando-shop-crossings-mm") == 0 ||
+                strcmp(gTests[i].name, "rando-one-off-obtainability") == 0 ||
                 strcmp(gTests[i].name, "rando-static-hint-order") == 0 ||
                 strcmp(gTests[i].name, "oot-logic-export") == 0 ||
                 strcmp(gTests[i].name, "rando-settings-fold-excludes") == 0 ||

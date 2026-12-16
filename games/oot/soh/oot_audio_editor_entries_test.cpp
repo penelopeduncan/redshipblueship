@@ -19,9 +19,14 @@
  *  2. The Ending group's authentic count covers its five rows, and the all-groups list holds it.
  *  3. A row whose replacement key holds NA_BGM_DISABLED answers NA_BGM_DISABLED, and an unknown id still falls back
  *     to the original.
+ *  4. (8513fd880, the AudioEditor half; #1749) A manual Randomize after a seeded pass does not repeat: two runs of
+ *     "seeded pass, then manual" give different World Music maps (today's file-static state carried on from the
+ *     same seeded point, so they were equal). Control: two seeded passes from one seed give equal maps.
  *
- * Leg 3 writes one replacement key and puts it back as it found it. The collection is a local one, built by the
- * production constructor, so AudioCollection::Instance is not touched.
+ * Leg 3 writes one replacement key and puts it back as it found it. Legs 1-3 use a local collection built by the
+ * production constructor. Leg 4 drives the production RandomizeGroup, which reads AudioCollection::Instance: it
+ * points Instance at its own local collection and puts the old pointer back, and puts back every replacement key
+ * of the group, the mode CVar and the save fields it sets.
  */
 
 #include <climits>
@@ -35,10 +40,17 @@
 #include <libultraship/bridge/consolevariablebridge.h>
 
 #include "soh/Enhancements/audio/AudioCollection.h"
+#include "soh/cvar_prefixes.h"
+#include "soh/Enhancements/enhancementTypes.h"
+
+extern "C" {
+#include "variables.h" // gSaveContext (leg 4)
+}
 
 // soh/Enhancements/audio/AudioEditor.cpp.
 size_t AuthenticCountBySequenceType(SeqType type);
 extern std::vector<SeqType> allTypes;
+void RandomizeGroup(SeqType type, bool manual);
 
 namespace {
 
@@ -127,6 +139,81 @@ extern "C" int OoT_AudioEditorEntries_RunHeadless(void) {
         failures++;
     }
     printf("[TEST] leg 3: None -> 0x%X, unknown -> 0x%X\n", none, unknown);
+
+    // Leg 4: the manual shuffle after a seeded pass is not the seeded stream's continuation (8513fd880).
+    {
+        AudioCollection* const prevInstance = AudioCollection::Instance;
+        AudioCollection seqCollection;
+        AudioCollection::Instance = &seqCollection;
+        const char* const modeKey = CVAR_AUDIO("RandomizeAudioGenModes");
+        const int savedMode = CVarGetInteger(modeKey, INT_MIN);
+        const uint64_t savedCreatedAt = gSaveContext.ship.stats.fileCreatedAt;
+        const auto savedQuest = gSaveContext.ship.quest.id;
+        gSaveContext.ship.quest.id = QUEST_NORMAL; // the seed is type + fileCreatedAt, not a rando seed
+        gSaveContext.ship.stats.fileCreatedAt = 0x1749AE51ULL;
+
+        std::vector<std::string> keys;
+        std::vector<int> savedValues;
+        for (const auto& [id, info] : seqCollection.GetAllSequences()) {
+            if (info.category & SEQ_BGM_WORLD) {
+                keys.push_back(seqCollection.GetCvarKey(info.sfxKey));
+                savedValues.push_back(CVarGetInteger(keys.back().c_str(), INT_MIN));
+            }
+        }
+        auto readGroup = [&keys]() {
+            std::vector<int> values;
+            for (const std::string& k : keys) {
+                values.push_back(CVarGetInteger(k.c_str(), -1));
+            }
+            return values;
+        };
+        auto seededPass = [&]() {
+            CVarSetInteger(modeKey, RANDOMIZE_ON_FILE_LOAD_SEEDED);
+            RandomizeGroup(SEQ_BGM_WORLD, false);
+            CVarClear(modeKey);
+        };
+        seededPass();
+        const std::vector<int> seeded1 = readGroup();
+        RandomizeGroup(SEQ_BGM_WORLD, true);
+        const std::vector<int> manual1 = readGroup();
+        seededPass();
+        const std::vector<int> seeded2 = readGroup();
+        RandomizeGroup(SEQ_BGM_WORLD, true);
+        const std::vector<int> manual2 = readGroup();
+
+        for (size_t i = 0; i < keys.size(); i++) {
+            if (savedValues[i] == INT_MIN) {
+                CVarClear(keys[i].c_str());
+            } else {
+                CVarSetInteger(keys[i].c_str(), savedValues[i]);
+            }
+        }
+        if (savedMode == INT_MIN) {
+            CVarClear(modeKey);
+        } else {
+            CVarSetInteger(modeKey, savedMode);
+        }
+        gSaveContext.ship.stats.fileCreatedAt = savedCreatedAt;
+        gSaveContext.ship.quest.id = savedQuest;
+        AudioCollection::Instance = prevInstance;
+
+        printf("[TEST] leg 4: %zu World Music rows; seeded passes %s, manual shuffles after them %s\n", keys.size(),
+               seeded1 == seeded2 ? "equal" : "differ", manual1 == manual2 ? "EQUAL" : "differ");
+        if (keys.size() < 10) {
+            printf("[TEST] FAIL: leg 4: only %zu World Music rows, too few for the inequality to mean anything\n",
+                   keys.size());
+            failures++;
+        }
+        if (seeded1 != seeded2) {
+            printf("[TEST] FAIL: leg 4: two seeded passes from one seed gave different maps\n");
+            failures++;
+        }
+        if (manual1 == manual2) {
+            printf("[TEST] FAIL: leg 4: the manual Randomize after a seeded pass repeated itself: it carries on the "
+                   "seeded stream (8513fd880)\n");
+            failures++;
+        }
+    }
 
     if (failures != 0) {
         printf("[TEST] oot-audio-editor-entries: FAIL (%d)\n", failures);
