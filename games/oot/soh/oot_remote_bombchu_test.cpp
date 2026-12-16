@@ -223,10 +223,18 @@ void RbcLegKeyGating(void) {
               RbcIdHookCount<GameInteractor::OnActorDestroy>(ACTOR_EN_BOM_CHU));
 }
 
+void RbcDrainPendingActorUnregistrations(void) {
+    sRbcChu.actionFunc = nullptr;
+    GameInteractor_ExecuteOnActorInit(&sRbcChu);
+    GameInteractor_ExecuteOnActorUpdate(&sRbcChu);
+    GameInteractor_ExecuteOnActorDestroy(&sRbcChu);
+}
+
 void RbcLegOnPlayDestroy(void) {
     RbcResetState();
     RbcSetKey(false);
     GameInteractor_ExecuteOnPlayDestroy();
+    RbcDrainPendingActorUnregistrations();
     const size_t offCount = GameInteractor::RegisteredGameHooks<GameInteractor::OnPlayDestroy>::functions.size();
     RBC_CHECK(offCount == (size_t)1, "(p) off: OnPlayDestroy count=%zu, want 1", offCount);
 
@@ -237,6 +245,7 @@ void RbcLegOnPlayDestroy(void) {
 
     RbcSetKey(false);
     GameInteractor_ExecuteOnPlayDestroy();
+    RbcDrainPendingActorUnregistrations();
 }
 
 void RbcLegNoFreeSubCamera(void) {
@@ -272,6 +281,7 @@ void RbcLegNoFreeSubCamera(void) {
 
     GameInteractor_ExecuteOnActorDestroy(&sRbcChu);
     RbcSetKey(false);
+    RbcDrainPendingActorUnregistrations();
 }
 
 void RbcRunLegs(void) {
