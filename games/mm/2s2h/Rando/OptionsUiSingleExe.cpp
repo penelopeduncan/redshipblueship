@@ -924,6 +924,18 @@ const OptionUi kOptionUi[] = {
       0, 0, nullptr, 0,
       // EnTalk.cpp, OnOpenText[0x1C18], armed from ActorBehavior::OnFileLoad.
       COMBO_MM_LIVENESS_LIVE, "" },
+    { RO_HINTS_MOON_GOSSIP_STONES, COMBO_MM_GROUP_HINTS, COMBO_MM_WIDGET_CHECKBOX,
+      "Moon Gossip Stone Hints",
+      "The gossip stones in the Moon's trials each hint where the mask they speak of is.",
+      0, 0, nullptr, 0,
+      // The label and tooltip follow this page's "<X> Hints" pattern, not
+      // upstream's ("Moon Gossip Stones", 2Ship's Rando/Menu.cpp, kept as
+      // upstream). EnGs.cpp: VB_GS_CONSIDER_MASK_OF_TRUTH_EQUIPPED and
+      // VB_GS_CONTINUE_TEXTBOX for the 20 stones of the trials, and
+      // OnOpenText[0x20D4], armed from ActorBehavior::OnFileLoad. Read by no
+      // generation code: it changes no world, and its fold (Foreign.cpp) leaves
+      // every older seed's strings alone while it is off.
+      COMBO_MM_LIVENESS_LIVE, "" },
 };
 // clang-format on
 

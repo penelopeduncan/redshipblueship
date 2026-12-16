@@ -3462,6 +3462,10 @@ typedef enum {
     // (Foreign.cpp, ResolveProfileValues). The identity strings fold it only when
     // it is on (off, 0, is the default).
     RO_STARTING_CHILD_WALLET,
+    // Appended for the same reason (#1754): 2Ship's Moon Gossip Stones hint
+    // option (966bff624, upstream PR 1903). The identity strings fold it only
+    // when it is on (off, 0, is the default).
+    RO_HINTS_MOON_GOSSIP_STONES,
     RO_MAX,
 } RandoOptionId;
 

@@ -12,16 +12,16 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
 ### Read this first
 
 - **Seeds come from generator 8.** A seed package exported by `v0.5.3-alpha` is refused ("Seed package from another
-  generator"), so generate the seed again. Twelve changes move worlds only with a setting that is not the default: the
+  generator"), so generate the seed again. Thirteen changes move worlds only with a setting that is not the default: the
   carpet salesman's rule below (Shuffle Jabber Nuts on); Majora's Mask's Song of Soaring Hint or Bank Reward Hint in a
   paired file; an excluded Master Quest check with MQ Dungeon Setting on Selection Only; Plentiful item pools together
   with one of the Shared rules listed under Cross-game randomizer below; Ocarina of Time starting with an item that
   one of its Shared rules shares; Majora's Mask's own Sun's Song or Saria's Song row ticked in a paired file while
   that song's Shared rule is off; Majora's Mask's new Shuffle Child's Wallet, or Ocarina of Time's Shuffle Child's
-  Wallet in a paired file; Majora's Mask's new Transformation Mask Hints in a paired file; Majora's Mask's new Include
+  Wallet in a paired file; Majora's Mask's new Transformation Mask Hints or Moon Gossip Stone Hints in a paired file; Majora's Mask's new Include
   Tycoon Wallet; the new Shared Child's Wallet row; Shared Bombchu on together with Ocarina of Time's Bombchu Bag;
   and, in a paired file, some combinations of Ocarina of Time's Include Tycoon Wallet or Infinite Upgrades with a
-  bigger starting wallet or with its Plentiful item pool. A thirteenth change moves every new paired world made with
+  bigger starting wallet or with its Plentiful item pool. A fourteenth change moves every new paired world made with
   the default settings: the new Shared Bomb Bags and Shared Bombchu rows are off by default (next point). With both
   rows ticked, the default pinned test seed gives the world it gave before those rows existed. The save format is
   still 6, but see the point after next before you save an older file in this version.
@@ -369,6 +369,19 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
     issues).
   - While the option is on, the Hint Tracker has three rows for the sign: "Clock Town Sign (Deku Mask)", "Clock Town
     Sign (Goron Mask)" and "Clock Town Sign (Zora Mask)". Reading a page counts as reading its row.
+  - In a paired file, turning it on makes the same seed give a different world. With it off, this option changes no
+    world.
+- **Majora's Mask: Moon Gossip Stone Hints** (issue #1754), from 2Ship. A new checkbox on Randomizer > MM Randomizer,
+  under Hints, after Transformation Mask Hints. It is off by default and acts only in a randomizer file. Like the
+  other Majora's Mask randomizer options it is fixed when the file is created.
+  - With it on, each of the 20 gossip stones in the Moon's four trials tells you where the mask it describes in the
+    unmodified game is: the area of the check that holds it, in Majora's Mask or in Ocarina of Time, or Link's Pocket
+    for a shared mask the file starts with. A mask no check holds is said to be nowhere in this world.
+  - You do not need the Mask of Truth on to hear these stones, as with the other gossip stone hints. Ocarina of
+    Time's Gossip Stone Hints setting (which can ask for the Mask of Truth) is Ocarina of Time's own and does not
+    change them.
+  - The Hint Tracker lists the 20 stones under their own rows, as it does with Gossip Stone Static Hint on; with both
+    on, a Moon stone gives its mask hint instead of its random hint.
   - In a paired file, turning it on makes the same seed give a different world. With it off, this option changes no
     world.
 
