@@ -219,9 +219,8 @@ static void RegisterCuriosityShopRefills() {
             }
 
             const Vec3f& pos = sShopItemPositions[slotIndex];
-            Actor* spawnedActor =
-                MM_Actor_Spawn(&MM_gPlayState->actorCtx, MM_gPlayState, ACTOR_EN_GIRLA, pos.x, pos.y, pos.z, 0, 0, 0,
-                               SI_BOTTLE);
+            Actor* spawnedActor = MM_Actor_Spawn(&MM_gPlayState->actorCtx, MM_gPlayState, ACTOR_EN_GIRLA, pos.x, pos.y,
+                                                 pos.z, 0, 0, 0, SI_BOTTLE);
             if (spawnedActor != nullptr) {
                 EnGirlA* enGirlA = (EnGirlA*)spawnedActor;
                 enGirlA->actor.world.rot.z = (s16)i;

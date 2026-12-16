@@ -368,8 +368,8 @@ int Csr1755RunLegs(Csr1755ScopedStateRestore& guard) {
     const std::string choiceText(reinterpret_cast<const char*>(play->msgCtx.font.msgBuf.schar + MESSAGE_HEADER_SIZE),
                                  play->msgCtx.msgLength - MESSAGE_HEADER_SIZE);
     CSR1755_ASSERT(choiceText.find("Chateau Romani: 200 Rupees") != std::string::npos &&
-                       choiceText.find("I'll buy it") != std::string::npos, 95,
-                   "CS9: OnOpenText[0x0842] missing Chateau Romani or buy prompt");
+                       choiceText.find("I'll buy it") != std::string::npos,
+                   95, "CS9: OnOpenText[0x0842] missing Chateau Romani or buy prompt");
 
     play->msgCtx.messageTableNES = nullptr;
     play->msgCtx.talkActor = nullptr;
