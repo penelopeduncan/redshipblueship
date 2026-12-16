@@ -205,6 +205,7 @@ games/oot/soh/oot_enemy_rando_cleanup_test.cpp
 games/oot/soh/oot_camera_targeting_options_test.cpp
 games/oot/soh/oot_upstream_small_fixes_test.cpp
 games/oot/soh/oot_tracker_spoiler_json_test.cpp
+games/oot/soh/oot_tracker_name_entry_1917_test.cpp
 games/oot/soh/oot_two_handed_idle_test.cpp
 games/oot/soh/oot_ocarina_note_mapping_cleanup_test.cpp
 games/oot/soh/oot_room_bg_cam_guard_test.cpp

@@ -10942,6 +10942,7 @@ TestResult Test_TrackerOoTPanelList(void) {
 extern "C" int OoT_LogicGates_RunHeadless(void);
 extern "C" int OoT_SpoilerJsonSections_RunHeadless(void);
 extern "C" int OoT_ItemTrackerGatedSections_RunHeadless(void);
+extern "C" int OoT_TrackerNameEntry1917_RunHeadless(void);
 extern "C" int MM_LogicGates_RunHeadless(void);
 TestResult Test_OoTLogicGates(void) {
     if (!TrackerReachabilityBringUp()) {
@@ -10963,6 +10964,16 @@ TestResult Test_OoTItemTrackerGatedSections(void) {
         return TEST_FAIL;
     }
     return OoT_ItemTrackerGatedSections_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+// #1931: SoH 9757ed672 LinkDefaultNameCursor registration/hook/dispatch and
+// SoH e43d7e3c0 Item Tracker Misc-window fallback for Greg and Fishing Pole.
+// Same bring-up as Test_OoTItemTrackerGatedSections; body in
+// games/oot/soh/oot_tracker_name_entry_1917_test.cpp.
+TestResult Test_OoTTrackerNameEntry1917(void) {
+    if (!TrackerReachabilityBringUp()) {
+        return TEST_FAIL;
+    }
+    return OoT_TrackerNameEntry1917_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 TestResult Test_MMLogicGates(void) {
     if (!TrackerReachabilityBringUp()) {
@@ -13182,6 +13193,10 @@ const TestDescriptor gTests[] = {
       "OoT's retired Item Tracker UpdateVectors gates Greg on IS_RANDO, Jabber Nuts on RSK_SHUFFLE_SPEAK, and Fishing "
       "Pole on RSK_SHUFFLE_FISHING_POLE, and hides them when keys are cleared (SoH 18f8770ea, #1748)",
       Test_OoTItemTrackerGatedSections },
+    { "oot-tracker-name-entry-1917",
+      "LinkDefaultNameCursor starts on END when prefilled (upstream PR 7512) and Greg/Fishing Pole fall back to "
+      "mainWindowItems when Misc is in the main window (upstream PR 7574) (#1931)",
+      Test_OoTTrackerNameEntry1917 },
     { "mm-logic-gates",
       "Romani Ranch's cows, Epona's Song and the alien drop need the Milk Road boulder broken on Day 1, and the "
       "Circus Leader's Mask needs Romani's Mask (#1168)",
@@ -14319,6 +14334,7 @@ int TestRunner_Run(const char* testName) {
                 strcmp(gTests[i].name, "oot-logic-gates") == 0 ||
                 strcmp(gTests[i].name, "oot-spoiler-json-sections") == 0 ||
                 strcmp(gTests[i].name, "oot-item-tracker-gated-sections") == 0 ||
+                strcmp(gTests[i].name, "oot-tracker-name-entry-1917") == 0 ||
                 strcmp(gTests[i].name, "mm-logic-gates") == 0 || strcmp(gTests[i].name, "mm-time-edges") == 0 ||
                 strcmp(gTests[i].name, "oot-masks-mm-logic") == 0 ||
                 strcmp(gTests[i].name, "mm-fortress-evade-gerudo") == 0 ||
