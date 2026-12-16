@@ -84,8 +84,10 @@
  *    and OnActorInit[ACTOR_EN_BSB]; Deku Palace's rupee ring, its switch flag
  *    set, still stands after its REAL Init (MM_ObjMure3_Init) while one of its
  *    shuffled rupees is open this cycle, and is removed when all are taken or
- *    none is shuffled; the snowball's and Captain Keeta's closed branches keep
- *    the vanilla answer and spawn nothing.
+ *    none is shuffled, and while kept with its flag set gives no vanilla rupee
+ *    for a slot already taken; the snowball's and Captain Keeta's closed
+ *    branches keep the vanilla answer and spawn nothing, and neither does one
+ *    of the 17 body parts Keeta's death cutscene spawns as EnBsb.
  *
  * The legs that would spawn a custom item or draw a display list (a hive or
  * bush with a live check through VB_BEEHIVE_SPAWN_ACTOR, VB_BEEHIVE_ALREADY_
@@ -1046,6 +1048,33 @@ int RunKeptHostLegs(Fixtures& fx, PlayState* play) {
                     "removes it",
                     keptAllTaken ? 1 : 0, keptUnshuffled ? 1 : 0);
     }
+    // A ring kept with its flag set gives no vanilla rupee for a slot whose shuffled check is
+    // taken (vanilla never gives those back); with the flag clear it does, as upstream, and an
+    // unshuffled slot keeps its vanilla rupee.
+    ObjMure3* kept = fx.Make<ObjMure3>(ACTOR_OBJ_MURE3, 0x4013);
+    if (kept == nullptr) {
+        return Fail(76, "could not allocate the kept ring fixture");
+    }
+    kept->actor.room = 1;
+    SetActorListIndex(&kept->actor, 17);
+    ArmCheck(ringBase, true, true, true);
+    const bool takenFlagSet = GameInteractor_Should(VB_OBJ_MURE3_DROP_COLLECTIBLE, true, &kept->actor, 0);
+    ArmCheck(ringBase, false, false, false);
+    const bool unshuffledFlagSet = GameInteractor_Should(VB_OBJ_MURE3_DROP_COLLECTIBLE, true, &kept->actor, 0);
+    play->actorCtx.sceneFlags.switches[0x13 >> 5] &= ~(1u << (0x13 & 0x1F));
+    ArmCheck(ringBase, true, true, true);
+    const bool takenFlagClear = GameInteractor_Should(VB_OBJ_MURE3_DROP_COLLECTIBLE, true, &kept->actor, 0);
+    ArmCheck(ringBase, false, false, false);
+    printf("[TEST] mm-hive-grass-shuffle-hooks: 5b: kept ring's vanilla rupee for a taken slot: flag set %d, "
+           "unshuffled %d, flag clear %d\n",
+           takenFlagSet ? 1 : 0, unshuffledFlagSet ? 1 : 0, takenFlagClear ? 1 : 0);
+    if (takenFlagSet || !unshuffledFlagSet || !takenFlagClear) {
+        return Fail(77,
+                    "VB_OBJ_MURE3_DROP_COLLECTIBLE: a kept ring whose flag is set spawned a vanilla rupee for a "
+                    "taken slot (%d, farmable on every visit), or an unshuffled slot (%d) or a ring whose flag is "
+                    "clear (%d) lost its vanilla rupee",
+                    takenFlagSet ? 1 : 0, unshuffledFlagSet ? 1 : 0, takenFlagClear ? 1 : 0);
+    }
 
     // ---- 5c: the snowball's and Keeta's closed branches ----------------------
     ObjSnowball* ball = fx.Make<ObjSnowball>(ACTOR_OBJ_SNOWBALL, 0x12);
@@ -1074,6 +1103,17 @@ int RunKeptHostLegs(Fixtures& fx, PlayState* play) {
     WEEKEVENTREG(WEEKEVENTREG_23_04 >> 8) |= keetaBit;
     ArmCheck(keetaDrop, true, true, true);
     RunIdKeyedInit(keeta); // beaten and taken: no spawn
+    // One of the 17 body parts his death cutscene spawns as EnBsb (ENBSB_PARAMS2(limb)), with the
+    // flag set and the check open: its Init keeps it, it is not the captain, and it drops
+    // nothing. A drop would reach CustomItem::Spawn on this zeroed play state and fault there.
+    Actor* part = fx.Make<Actor>(ACTOR_EN_BSB, (s16)(0x8000 | 3));
+    if (part == nullptr) {
+        return Fail(74, "could not allocate the Keeta body part fixture");
+    }
+    part->update = RingNoUpdate; // a live actor: the body part's Init does not remove it
+    ArmCheck(keetaDrop, true, false, false);
+    RunIdKeyedInit(part);
+    ArmCheck(keetaDrop, false, false, false);
     WEEKEVENTREG(WEEKEVENTREG_23_04 >> 8) &= (u8)~keetaBit;
     RANDO_SAVE_OPTIONS[RO_SHUFFLE_ENEMY_DROPS] = 0;
     return 0;

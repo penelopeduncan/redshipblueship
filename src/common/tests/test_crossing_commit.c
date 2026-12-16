@@ -36,20 +36,24 @@
  *   3. Writes nothing (file bytes and commitGeneration unchanged) and stamps
  *      nothing (sourceGame unchanged) when the slot is latched (never armed
  *      this session, and refused for identity), when there is no active slot,
- *      when the departing game has no freeze for this trip, and when the
+ *      when the departing game has no freeze for this trip, when the
  *      departing half is not a live file (the flush's note,
- *      Context_NoteDepartureLiveFile). The file and the generation alone
+ *      Context_NoteDepartureLiveFile), and when OoT departs while a check
+ *      whose flag its freeze holds still waits for its own item in OoT's RAM
+ *      queue (OoT_Rando_SaveWouldStrandGive, its answer forced through the
+ *      test bridge; the predicate itself is locked in
+ *      foreign-hold-survives-quit-oot). The file and the generation alone
  *      cannot lock the first three guards: RsbsSave_Save refuses an
  *      out-of-range or unarmed slot itself, so with Switch_CommitCrossing's
  *      `slot < 0` or `!RsbsSave_IsSlotWritable` guard deleted nothing is
  *      written either. What does move is sourceGame, which the commit stamps
  *      before calling Save; that is what turns those three legs red (observed
- *      with both guards deleted). The no-freeze and not-live legs go red on the
- *      file itself. All five legs run before the row reports, so one run shows
- *      every failing guard. A control shows the not-live note is spent by its
- *      own freeze: the next departure commits. The production wiring of the
- *      note (the flush calling OoT_/MM_Combo_DepartureIsLiveFile) is locked in
- *      mm-scene-flag-freeze and oot-scene-flag-freeze.
+ *      with both guards deleted). The no-freeze, not-live and give-pending legs
+ *      go red on the file itself. All six legs run before the row reports, so
+ *      one run shows every failing guard. A control shows the not-live note
+ *      is spent by its own freeze: the next departure commits. The production
+ *      wiring of the note (the flush calling OoT_/MM_Combo_DepartureIsLiveFile)
+ *      is locked in mm-scene-flag-freeze and oot-scene-flag-freeze.
  *   4. (test_game_lifecycle.c) the lifecycle rows run with no active slot and
  *      no frozen state, so in an AllTests process their mock switches never
  *      write an earlier row's armed slot.
@@ -77,6 +81,8 @@
 
 extern "C" int Combo_ConsumeFrozenState(const char* gameId, void* saveContext, size_t size);
 extern "C" int Switch_PrepareHotSwap(GameId departing, const void* saveContext, size_t size);
+// hook_handlers.cpp: forces OoT_Rando_SaveWouldStrandGive's answer (negative = real).
+extern "C" void OoT_Rando_SetSaveWouldStrandGiveForTest(int answer);
 
 #define XC_ASSERT(cond, msg)                                                   \
     do {                                                                       \
@@ -289,6 +295,15 @@ void XcArrangeNotLiveMM() {
     Context_NoteDepartureLiveFile(GAME_MM, 0);
     Switch_PrepareHotSwap(GAME_MM, bootstrap.data(), bootstrap.size());
 }
+// OoT departs while a check whose flag its freeze holds still waits for its own item in
+// OoT's RAM queue: committed, the flag would stay and a quit in the other game lose the item.
+void XcArrangeGivePendingOoT() {
+    rsbs::SaveManager& mgr = rsbs::SaveManager::Instance();
+    mgr.ResetSlotSessionState();
+    mgr.ArmSlotOnCreate(0);
+    mgr.SetActiveSlot(0);
+    OoT_Rando_SetSaveWouldStrandGiveForTest(1);
+}
 
 } // namespace
 
@@ -409,6 +424,9 @@ TestResult Test_CrossingCommit(void) {
     skipFailures += XcExpectNoWrite("no freeze for this trip", GAME_OOT, XcArrangeNoFreezeOoT) != TEST_PASS;
     skipFailures +=
         XcExpectNoWrite("a departing half that is not a live file", GAME_MM, XcArrangeNotLiveMM) != TEST_PASS;
+    skipFailures += XcExpectNoWrite("OoT departs while a check's item waits to be given", GAME_OOT,
+                                    XcArrangeGivePendingOoT) != TEST_PASS;
+    OoT_Rando_SetSaveWouldStrandGiveForTest(-1);
     XC_ASSERT(skipFailures == 0, "every crossing that must write nothing writes nothing and stamps nothing");
 
     // Control: the not-live note belongs to ONE freeze. A later freeze of the

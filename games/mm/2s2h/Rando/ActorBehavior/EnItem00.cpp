@@ -90,6 +90,10 @@ void Rando::ActorBehavior::InitEnItem00Behavior() {
                     objMure3->unk160->room = actor->room;
                 }
                 *should = false;
+            } else if (randoSaveCheck.shuffled && MM_Flags_GetSwitch(MM_gPlayState, OBJMURE3_GET_SWITCH_FLAG(actor))) {
+                // [RSBS] A ring kept with its flag set (VB_OBJ_MURE3_ALREADY_COLLECTED, below) gives
+                // no vanilla rupee for a slot already taken: vanilla never gives those back.
+                *should = false;
             }
         }
     });

@@ -4448,6 +4448,13 @@ void OoT_KaleidoScope_Update(PlayState* play) {
 
                 case 1:
                     if (CHECK_BTN_ALL(input->press.button, BTN_A)) {
+#ifdef RSBS_SINGLE_EXECUTABLE
+                        // A refused save (a toast says why) closes the prompt as "No" does: no
+                        // save chime and no saved confirmation.
+                        if (pauseCtx->promptChoice == 0 && OoT_Rando_RefuseSaveForGive()) {
+                            pauseCtx->promptChoice = 4;
+                        }
+#endif
                         if (pauseCtx->promptChoice != 0) {
                             Interface_SetDoAction(play, DO_ACTION_NONE);
                             gSaveContext.buttonStatus[0] = gSaveContext.buttonStatus[1] = gSaveContext.buttonStatus[2] =
@@ -4710,19 +4717,21 @@ void OoT_KaleidoScope_Update(PlayState* play) {
                                            &OoT_gSfxDefaultFreqAndVolScale, &OoT_gSfxDefaultReverb);
                     pauseCtx->state = 0x10;
                     gameOverCtx->state++;
+#ifdef RSBS_SINGLE_EXECUTABLE
+                } else if (OoT_Rando_RefuseSaveForGive()) {
+                    // Refused (a toast says why): on to the continue prompt as "No" goes, with no
+                    // save chime and no saved confirmation.
+                    pauseCtx->promptChoice = 0;
+                    pauseCtx->state = 0x10;
+                    gameOverCtx->state++;
+#endif
                 } else {
                     Audio_PlaySoundGeneral(NA_SE_SY_PIECE_OF_HEART, &OoT_gSfxDefaultPos, 4, &OoT_gSfxDefaultFreqAndVolScale,
                                            &OoT_gSfxDefaultFreqAndVolScale, &OoT_gSfxDefaultReverb);
                     pauseCtx->promptChoice = 0;
                     Play_SaveSceneFlags(play);
                     gSaveContext.savedSceneNum = play->sceneNum;
-#ifdef RSBS_SINGLE_EXECUTABLE
-                    if (!OoT_Rando_RefuseSaveForGive()) {
-                        Save_SaveFile();
-                    }
-#else
                     Save_SaveFile();
-#endif
                     pauseCtx->state = 0xF;
                     D_8082B25C =
                         CVarGetInteger(CVAR_ENHANCEMENT("SkipSaveConfirmation"), 0) ? 3 /* 0.1 sec */ : 90 /* 3 secs */;

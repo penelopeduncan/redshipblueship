@@ -293,7 +293,16 @@ static bool RandomizerNativeCheckPending(RandomizerCheck rc) {
     return loc != nullptr && !loc->HasObtained() && Combo_GetForeignPlacementForOoTCheck((uint16_t)rc) == nullptr;
 }
 
+// TEST BRIDGE (crossing-commit): a forced answer for the predicate below; negative = real.
+static int sSaveWouldStrandGiveForTest = -1;
+extern "C" void OoT_Rando_SetSaveWouldStrandGiveForTest(int answer) {
+    sSaveWouldStrandGiveForTest = answer;
+}
+
 extern "C" int OoT_Rando_SaveWouldStrandGive(void) {
+    if (sSaveWouldStrandGiveForTest >= 0) {
+        return sSaveWouldStrandGiveForTest;
+    }
     if (randomizerQueuedCheck != RC_UNKNOWN_CHECK && RandomizerNativeCheckPending(randomizerQueuedCheck)) {
         return 1;
     }
