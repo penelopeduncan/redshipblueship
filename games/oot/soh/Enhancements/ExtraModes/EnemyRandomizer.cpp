@@ -738,6 +738,32 @@ static void OnGerudoFighterDefeat(void* refActor) {
     }
 }
 
+// RSBS (#1974): a released enemy keeps a pointer to the actor that released it, which may be deleted first (killed,
+// or a scene end that empties the lower actor lists first). Write into it only while the pointer is still linked in
+// one of the play state's actor lists with the expected id; the stored pointer is never read before that.
+static bool EnemyRando_IsLiveActor(PlayState* play, const void* actor, s16 id) {
+    for (s32 i = 0; i < ARRAY_COUNT(play->actorCtx.actorLists); i++) {
+        for (Actor* listed = play->actorCtx.actorLists[i].head; listed != NULL; listed = listed->next) {
+            if (listed == actor) {
+                return listed->id == id;
+            }
+        }
+    }
+    return false;
+}
+
+void OoT_EnemyRandomizer_StalfosPairCountdown(PlayState* play, BgMoriBigst* moriBigst) {
+    if (EnemyRando_IsLiveActor(play, moriBigst, ACTOR_BG_MORI_BIGST)) {
+        moriBigst->dyna.actor.home.rot.z -= 1;
+    }
+}
+
+void OoT_EnemyRandomizer_PeahatReleaseCountdown(PlayState* play, EnPeehat* peehat) {
+    if (EnemyRando_IsLiveActor(play, peehat, ACTOR_EN_PEEHAT)) {
+        peehat->unk_2FA -= 1;
+    }
+}
+
 struct CustomStalfosPairFightData {
     BgMoriBigst* moriBigst = nullptr;
     ActorFunc originalDestroy = nullptr;
@@ -751,7 +777,7 @@ void CustomStalfosPairFightDestroy(Actor* thisx, PlayState* play) {
     CustomStalfosPairFightData* customStalfosPairFightData =
         ObjectExtension::GetInstance().Get<CustomStalfosPairFightData>(thisx);
 
-    customStalfosPairFightData->moriBigst->dyna.actor.home.rot.z -= 1;
+    OoT_EnemyRandomizer_StalfosPairCountdown(play, customStalfosPairFightData->moriBigst);
 
     customStalfosPairFightData->originalDestroy(thisx, play);
 
@@ -770,7 +796,7 @@ void CustomPeehatLarvaDestroy(Actor* thisx, PlayState* play) {
 
     CustomPeehatLarvaData* customPeehatLarvaData = ObjectExtension::GetInstance().Get<CustomPeehatLarvaData>(thisx);
 
-    customPeehatLarvaData->peehat->unk_2FA -= 1;
+    OoT_EnemyRandomizer_PeahatReleaseCountdown(play, customPeehatLarvaData->peehat);
 
     customPeehatLarvaData->originalDestroy(thisx, play);
 

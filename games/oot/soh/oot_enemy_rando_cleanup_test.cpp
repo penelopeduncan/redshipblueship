@@ -27,6 +27,8 @@
  *   (GTG room 1 both modes, non-MQ Jabu-Jabu room 12), leg (s) the narrowed Gohma-room refusals.
  * - Leg (q) drives the real OoT_Actor_UpdateBgCheckInfo -> VB_AFTER_ACTOR_UPDATE_BGCHECKINFO out-of-bounds enemy kill.
  *   It also checks the 1500-unit kill height of non-MQ Fire Temple room 24 against room 3's 1000.
+ * - Leg (t) locks #1974: an enemy released by a Peahat (or a Forest Temple Stalfos of the pair) counts down on its
+ *   releaser only while the releaser is still linked in an actor list with the expected id.
  */
 
 #ifdef RSBS_SINGLE_EXECUTABLE
@@ -58,6 +60,7 @@ extern "C" {
 #include "src/overlays/actors/ovl_Bg_Mori_Bigst/z_bg_mori_bigst.h"
 #include "src/overlays/actors/ovl_En_Blkobj/z_en_blkobj.h"
 #include "src/overlays/actors/ovl_En_Encount1/z_en_encount1.h"
+#include "src/overlays/actors/ovl_En_Peehat/z_en_peehat.h"
 #include "src/overlays/actors/ovl_En_Vali/z_en_vali.h"
 extern PlayState* OoT_gPlayState;
 extern int gMapLoading;
@@ -71,6 +74,9 @@ int OoT_EnemyRandomizer_TestSelectedCount();
 int OoT_EnemyRandomizer_TestAllowedToSpawn(int sceneNum, int roomNum, int enemyId, int enemyParams, int posY,
                                            int fromBari);
 int OoT_EnemyRandomizer_TestFoundToRandomize(int sceneNum, int roomNum, int actorId, int params, float posX);
+// #1974: the countdowns a released enemy's destroy function runs on its releaser.
+void OoT_EnemyRandomizer_PeahatReleaseCountdown(PlayState* play, EnPeehat* peehat);
+void OoT_EnemyRandomizer_StalfosPairCountdown(PlayState* play, BgMoriBigst* moriBigst);
 
 #define ERC_ASSERT(cond, msg)                                             \
     do {                                                                  \
@@ -578,6 +584,58 @@ int ErcRunTests() {
 
         play.roomCtx.curRoom.num = 0;
         play.actorCtx.actorLists[ACTORCAT_PLAYER].head = nullptr;
+    }
+
+    // (t) #1974: a released enemy counts down on its Peahat (or Stalfos-pair platform) only while that actor is still
+    // linked in an actor list with the expected id; a freed or reused address keeps its value.
+    {
+        static EnPeehat peahat;
+        std::memset(&peahat, 0, sizeof(peahat));
+        peahat.actor.id = ACTOR_EN_PEEHAT;
+        peahat.actor.category = ACTORCAT_ENEMY;
+
+        static Actor otherEnemy;
+        std::memset(&otherEnemy, 0, sizeof(otherEnemy));
+        otherEnemy.id = ACTOR_EN_TITE;
+        otherEnemy.category = ACTORCAT_ENEMY;
+
+        // Peahat in the enemy list behind another enemy: the count goes down by one.
+        otherEnemy.next = &peahat.actor;
+        peahat.actor.prev = &otherEnemy;
+        play.actorCtx.actorLists[ACTORCAT_ENEMY].head = &otherEnemy;
+        peahat.unk_2FA = 2;
+        OoT_EnemyRandomizer_PeahatReleaseCountdown(&play, &peahat);
+        ERC_ASSERT(peahat.unk_2FA == 1, "(t): a listed Peahat's count must go down by one");
+
+        // Peahat in no list (deleted): its old memory keeps its value.
+        otherEnemy.next = nullptr;
+        peahat.actor.prev = nullptr;
+        peahat.unk_2FA = 2;
+        OoT_EnemyRandomizer_PeahatReleaseCountdown(&play, &peahat);
+        ERC_ASSERT(peahat.unk_2FA == 2, "(t): a Peahat in no actor list must keep its count");
+
+        // An actor of another id now stands at the Peahat's address: it keeps its value.
+        peahat.actor.id = ACTOR_EN_TITE;
+        play.actorCtx.actorLists[ACTORCAT_ENEMY].head = &peahat.actor;
+        OoT_EnemyRandomizer_PeahatReleaseCountdown(&play, &peahat);
+        ERC_ASSERT(peahat.unk_2FA == 2, "(t): an actor of another id at the Peahat's address must keep its value");
+        peahat.actor.id = ACTOR_EN_PEEHAT;
+
+        // The Stalfos pair's platform: counted down while in the BG list, untouched once it is gone.
+        static BgMoriBigst moriBigst;
+        std::memset(&moriBigst, 0, sizeof(moriBigst));
+        moriBigst.dyna.actor.id = ACTOR_BG_MORI_BIGST;
+        moriBigst.dyna.actor.category = ACTORCAT_BG;
+        moriBigst.dyna.actor.home.rot.z = 2;
+        play.actorCtx.actorLists[ACTORCAT_BG].head = &moriBigst.dyna.actor;
+        OoT_EnemyRandomizer_StalfosPairCountdown(&play, &moriBigst);
+        ERC_ASSERT(moriBigst.dyna.actor.home.rot.z == 1, "(t): a listed Stalfos platform's count must go down by one");
+        play.actorCtx.actorLists[ACTORCAT_BG].head = nullptr;
+        OoT_EnemyRandomizer_StalfosPairCountdown(&play, &moriBigst);
+        ERC_ASSERT(moriBigst.dyna.actor.home.rot.z == 1,
+                   "(t): a Stalfos platform in no actor list must keep its count");
+
+        play.actorCtx.actorLists[ACTORCAT_ENEMY].head = nullptr;
     }
 
     return 0;
