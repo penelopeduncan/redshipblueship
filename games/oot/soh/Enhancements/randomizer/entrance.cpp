@@ -92,10 +92,6 @@ bool Entrance::ConditionsMet(bool allAgeTimes) const {
     return conditionsMet && (!allAgeTimes || conditionsMet == 4);
 }
 
-uint32_t Entrance::Getuint32_t() const {
-    return connectedRegion;
-}
-
 // set the logic to be a specific age and time of day and see if the condition still holds
 bool Entrance::CheckConditionAtAgeTime(bool& age, bool& time, bool passAnyway) const {
 
@@ -737,8 +733,7 @@ std::vector<Entrance*> EntranceShuffler::AssumeEntrancePool(std::vector<Entrance
                    ctx->GetOption(RSK_SHUFFLE_INTERIOR_ENTRANCES).Is(RO_INTERIOR_ENTRANCE_SHUFFLE_ALL)))) {
                 auto type = entrance->GetType();
                 if (((type == EntranceType::Dungeon || type == EntranceType::GrottoGrave) &&
-                     entrance->GetReverse()->GetName() !=
-                         "Spirit Temple Entryway -> Desert Colossus From Spirit Entryway") ||
+                     entrance->GetReverse()->GetOriginalConnectedRegionKey() != RR_DESERT_COLOSSUS_OUTSIDE_TEMPLE) ||
                     (type == EntranceType::Interior &&
                      ctx->GetOption(RSK_SHUFFLE_INTERIOR_ENTRANCES).Is(RO_INTERIOR_ENTRANCE_SHUFFLE_ALL))) {
                     // In most cases, Dungeon, Grotto/Grave and Simple Interior exits shouldn't be assumed able to give
@@ -1880,6 +1875,76 @@ extern "C" int Rando_InitRegionGraphForTest(void) {
     RegionTable_Init();
     Rando::SetAllEntrancesData();
     return Rando::Context::GetInstance() ? 0 : 1;
+}
+
+// #1749 (upstream 92ff8407f, upstream PR 7375): runs the real, private
+// EntranceShuffler::AssumeEntrancePool over the one two-way entrance
+// parent -> connected and reports whether the assumed RETURN is left open
+// (*outOpen = 1) or closed with SetCondition(false) (*outOpen = 0). The
+// exemption it reads keeps Desert Colossus's Spirit Temple return open; the
+// probe can rename that reverse entrance first (renameReverse non-NULL) to show
+// the exemption follows the region key and not the display name.
+// *outIsDungeon says whether the forward entrance is typed Dungeon, the branch
+// the exemption sits in. Pins decoupled, mixed pools, overworld and interior
+// shuffle off and glitchless logic (GetConditionsMet reads the condition only
+// then), rebuilds the graph under them, and afterwards restores every option it
+// changed and rebuilds the graph again, since AssumeReachable adds Root exits and
+// disconnects entrances. Returns 0 on success, non-zero when the probe could not
+// run.
+extern "C" int Rando_AssumeReturnOpenForTest(int parent, int connected, const char* renameReverse, int* outOpen,
+                                             int* outIsDungeon) {
+    if (outOpen == nullptr || outIsDungeon == nullptr) {
+        return -1;
+    }
+    // First bring-up creates the Context when none exists, so the options below can be read.
+    if (Rando_InitRegionGraphForTest() != 0) {
+        return 1;
+    }
+    auto ctx = Rando::Context::GetInstance();
+    const uint8_t savedDecoupled = ctx->GetOption(RSK_DECOUPLED_ENTRANCES).Get();
+    const uint8_t savedMixed = ctx->GetOption(RSK_MIXED_ENTRANCE_POOLS).Get();
+    const uint8_t savedOverworld = ctx->GetOption(RSK_SHUFFLE_OVERWORLD_ENTRANCES).Get();
+    const uint8_t savedInterior = ctx->GetOption(RSK_SHUFFLE_INTERIOR_ENTRANCES).Get();
+    const uint8_t savedLogic = ctx->GetOption(RSK_LOGIC_RULES).Get();
+    ctx->GetOption(RSK_DECOUPLED_ENTRANCES).Set(RO_GENERIC_OFF);
+    ctx->GetOption(RSK_MIXED_ENTRANCE_POOLS).Set(RO_GENERIC_OFF);
+    ctx->GetOption(RSK_SHUFFLE_OVERWORLD_ENTRANCES).Set(RO_GENERIC_OFF);
+    ctx->GetOption(RSK_SHUFFLE_INTERIOR_ENTRANCES).Set(RO_INTERIOR_ENTRANCE_SHUFFLE_OFF);
+    ctx->GetOption(RSK_LOGIC_RULES).Set(RO_LOGIC_GLITCHLESS);
+
+    int result = 0;
+    if (Rando_InitRegionGraphForTest() != 0) {
+        result = 1;
+    } else {
+        Rando::Entrance* forward = RegionTable((RandomizerRegion)parent)->GetExit((RandomizerRegion)connected);
+        if (forward == nullptr || forward->GetReverse() == nullptr) {
+            result = 2;
+        } else {
+            *outIsDungeon = forward->GetType() == Rando::EntranceType::Dungeon ? 1 : 0;
+            if (renameReverse != nullptr) {
+                forward->GetReverse()->SetName(renameReverse);
+            }
+            std::vector<Rando::Entrance*> pool = { forward };
+            Rando::EntranceShuffler shuffler;
+            const std::vector<Rando::Entrance*> assumed = shuffler.AssumeEntrancePool(pool);
+            if (assumed.size() != 1 || assumed[0]->GetReverse() == nullptr) {
+                result = 3;
+            } else {
+                *outOpen = assumed[0]->GetReverse()->GetConditionsMet() ? 1 : 0;
+            }
+        }
+    }
+
+    // Restore, never store: put back exactly what was there, then a fresh graph for later rows.
+    ctx->GetOption(RSK_DECOUPLED_ENTRANCES).Set(savedDecoupled);
+    ctx->GetOption(RSK_MIXED_ENTRANCE_POOLS).Set(savedMixed);
+    ctx->GetOption(RSK_SHUFFLE_OVERWORLD_ENTRANCES).Set(savedOverworld);
+    ctx->GetOption(RSK_SHUFFLE_INTERIOR_ENTRANCES).Set(savedInterior);
+    ctx->GetOption(RSK_LOGIC_RULES).Set(savedLogic);
+    if (Rando_InitRegionGraphForTest() != 0 && result == 0) {
+        result = 4;
+    }
+    return result;
 }
 
 // `filtered` picks the builder: 0 = upstream GetShuffleableEntrances(), 1 = the

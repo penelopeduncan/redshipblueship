@@ -1150,7 +1150,7 @@ static int PfcExplicitWorldSettings(char* msg, size_t cap) {
         checkInt(option.GetCVarName());
     }
     for (int i = 0; i < RT_MAX; i++) {
-        checkInt(settings->GetTrickOption(static_cast<RandomizerTrick>(i)).GetCVarName());
+        checkInt(settings->GetTrickSetting(static_cast<RandomizerTrick>(i)).GetCVarName());
     }
     for (int i = 0; i < RC_MAX; i++) {
         Rando::Location* loc = Rando::StaticData::GetLocation(static_cast<RandomizerCheck>(i));

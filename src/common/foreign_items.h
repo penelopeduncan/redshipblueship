@@ -1378,6 +1378,20 @@ bool Combo_SharedChildWalletForcesRows(void);
  */
 bool Combo_OoTStartingWalletLocked(bool ootShufflesChildWallet, const char** reason);
 
+/**
+ * #1900: is Majora's Mask's Start With Child's Wallet row locked, and why? The twin
+ * of Combo_OoTStartingWalletLocked, from the other side: the row is live only over
+ * a wallet MM must find. Locked while the Shared Child's Wallet rule turns MM's
+ * shuffle on (Combo_SharedChildWalletForcesRows; the rule decides, so its reason,
+ * COMBO_SHARED_CHILD_WALLET_SET_BY_RULE_REASON, wins), else while MM's own Shuffle
+ * Child's Wallet (@p mmShufflesChildWallet, its key) is off, with
+ * COMBO_MM_START_CHILD_WALLET_NEEDS_SHUFFLE_REASON. @p reason (may be NULL) gets the
+ * reason, "" when unlocked. Reads no key of MM's itself and writes none. Majora's
+ * Mask's paired resolution applies the same lock (Foreign.cpp, ResolveProfileValues
+ * step 4), so a greyed row is never granted.
+ */
+bool Combo_MMStartingWalletLocked(bool mmShufflesChildWallet, const char** reason);
+
 /** Which item-rule FIELDS differ between a frozen second word and a live one:
  *  RSBS_COMBO_DIVERGE_CROSS_ITEM_FLAGS when they differ (the one bitset bit both
  *  words share), else 0. */

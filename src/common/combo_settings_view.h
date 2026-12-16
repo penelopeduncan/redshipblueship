@@ -426,6 +426,11 @@ uint8_t Combo_ComboSettingsLogicRungShown(void);
  *  the Shared Child's Wallet rule (not OoT's own option) turns the shuffle on. */
 #define RSBS_SHARED_CHILD_WALLET_LOCKS_START_REASON \
     "Disabled because Shared Child's Wallet on Randomizer > Cross-Game turns on Shuffle Child's Wallet."
+/** #1900: why Majora's Mask's Start With Child's Wallet row is greyed while MM's own
+ *  Shuffle Child's Wallet is off (MM is then born with the wallet), a Title Case
+ *  fragment in the shape of the page's other reasons. Under the Shared Child's
+ *  Wallet rule the row shows COMBO_SHARED_CHILD_WALLET_SET_BY_RULE_REASON instead. */
+#define COMBO_MM_START_CHILD_WALLET_NEEDS_SHUFFLE_REASON "Needs Shuffle Child's Wallet"
 
 /** Is the goal the next world freezes, or the resident world's frozen goal,
  *  the triforce hunt? What the per-game Triforce Hunt rows' read-only state

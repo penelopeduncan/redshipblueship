@@ -71,6 +71,15 @@ bool ShuffleOcarinaForWorld(const uint32_t* options);
  *  marker (MM_Rando_ResolveOwnChildWalletShuffle), so the three cannot drift. */
 bool ShuffleChildWalletForWorld(const uint32_t* options);
 
+/** START WITH CHILD'S WALLET (#1900): does this MM world start holding its own
+ *  Child's Wallet instead of finding it? Its own frozen RO_STARTING_CHILD_WALLET in
+ *  @p options, only while ShuffleChildWalletForWorld holds (never under Vanilla
+ *  logic). The resolution zeroes the slot under the Shared Child's Wallet rule
+ *  (ResolveProfileValues step 4); the computed start (StartingItems.cpp) also tests
+ *  the frozen rule. Read by the computed start and the creation's marker
+ *  (MM_Rando_ResolveOwnChildWalletShuffle), so the two cannot drift. */
+bool StartingChildWalletForWorld(const uint32_t* options);
+
 /** TYCOON'S WALLET (#1702 C4): does this MM world put one more Progressive Wallet in
  *  its pool, whose third step is the Tycoon's Wallet (999 Rupees, the shared tier)?
  *  Its own frozen RO_SHUFFLE_TYCOON_WALLET in @p options, except under Vanilla logic,

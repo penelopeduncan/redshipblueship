@@ -546,7 +546,7 @@ static std::string FoldSettingsString(const std::shared_ptr<Rando::Context>& ctx
                         auto locationOption = static_cast<Rando::LocationOption*>(option);
                         settingsStr += option->GetOptionText(ctx->GetLocationOption(locationOption->GetKey()).Get());
                     } else if (i == RSG_TRICKS) {
-                        auto trickOption = static_cast<Rando::TrickOption*>(option);
+                        auto trickOption = static_cast<Rando::TrickSetting*>(option);
                         if ((trickOption->GetKey() == RT_HOOKSHOT_LADDERS &&
                              ctx->GetTrickOption(RT_HOOKSHOT_LADDERS).Get() == 0) ||
                             (trickOption->GetKey() == RT_BOMB_DETONATION &&
