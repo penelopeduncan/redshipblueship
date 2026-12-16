@@ -21,6 +21,12 @@
  *   5. FishermanJumpingGame (2Ship #1947): TorchTimeLimit Normal / Double (<= 200 vs > 200) / Infinity; TargetScore
  *      shifts VB_FAIL_FISHERMAN_JUMPING_GAME and rewrites 0x109A text ("20" -> TARGET_CVAR) via S2H::CustomMessage;
  *      EarlyWin sets VB_JUMPING_GAME_END and zeroes TIMER_ID_MINIGAME_2 once minigameScore reaches target.
+ *   6. Persistent Bunny Hood (2Ship upstream PR 1933): the hood's state belongs to the file. File A wears it (the
+ *      registrar takes an equipped hood into the persistent state) and is committed through MM's real .redsave capture
+ *      (MM_Combo_CaptureSaveToUnifiedSlot); file B, which owns the hood but never wore it, reads it off at the
+ *      option's next update (2Ship runs it at every scene init); switching the option off and on in B leaves B off; A
+ *      loaded back from the .redsave (RsbsSave_Load, MM's half of it) reads it on. Red while the state was one
+ *      process-wide CVar: B read A's hood, and the off/on in B cleared A's.
  */
 
 #include "global.h"
@@ -50,6 +56,14 @@ extern "C" int MM_SmallOptions1755_RunHeadless(void) {
 #include "2s2h/CustomMessage/CustomMessage.h"
 #include "mm_game_hooks.h"
 
+// src/common: the .redsave path (leg 6).
+#include "context.h"
+#include "save.h"
+#include "shared_resources.h"
+#include "test_scratch.h"
+
+#include <filesystem>
+
 extern "C" {
 #include "variables.h"
 #include "functions.h"
@@ -66,6 +80,8 @@ extern void Player_Action_13(Player* player, PlayState* play);
 extern void Player_Action_26(Player* player, PlayState* play);
 extern void GameInteractor_ExecuteOnPassPlayerInputs(Input* input);
 extern void MM_GameHooks_ExecuteOnActorUpdate(Actor* actor);
+// MM's real save commit (GameExports_SingleExe.cpp).
+extern int MM_Combo_CaptureSaveToUnifiedSlot(void);
 }
 
 namespace {
@@ -139,6 +155,9 @@ struct ScopedStateRestore {
     Camera* testCamera = nullptr;
     Input* testInput = nullptr;
     std::vector<SavedKey> keys;
+    // Leg 6 opens a .redsave session in a scratch directory; the destructor closes it and puts the directory back.
+    bool saveSessionOpened = false;
+    std::string savedSaveDirectory;
 
     ScopedStateRestore()
         : savedPlay(MM_gPlayState), savedPlayerInput(sPlayerControlInput),
@@ -176,9 +195,20 @@ struct ScopedStateRestore {
         sPlayerControlInput = savedPlayerInput;
         memcpy(&gSaveContext, savedSave.get(), sizeof(gSaveContext));
 
+        if (saveSessionOpened) {
+            Context_ClearAllFrozenStates();
+            ComboContext_Init();
+            Combo_ResetSharedResourceWatermarks();
+            RsbsSave_SetActiveSlot(-1);
+            RsbsSave_ResetSlotSessionState();
+            rsbs::SaveManager::Instance().SetSaveDirectory(savedSaveDirectory);
+        }
+
         for (const auto& k : keys) {
             k.Restore();
         }
+        // A restored key's registrar may write the open file (Persistent Bunny Hood off turns its hood off).
+        memcpy(&gSaveContext, savedSave.get(), sizeof(gSaveContext));
         S2H::GameHooks::FlushPendingUnregistrations<GameInteractor::ShouldVanillaBehavior>();
         S2H::GameHooks::FlushPendingUnregistrations<GameInteractor::OnActorInit>();
         S2H::GameHooks::FlushPendingUnregistrations<GameInteractor::OnActorUpdate>();
@@ -464,6 +494,76 @@ int RunLegs(ScopedStateRestore& guard) {
     DriveKey(kEarlyWinKey, 0);
     ClearKey(kTargetScoreKey);
     printf("[TEST] mm-small-options-1755: leg 5 (FishermanJumpingGame) passed\n");
+
+    // ---- Leg 6: Persistent Bunny Hood's state is the file's (2Ship upstream PR 1933) ------------------------------
+    {
+        // The hood counts as worn only for a human Link with a play state (PersistentMasks.cpp). The option's update
+        // (UpdatePersistentMasksState, which 2Ship runs at every scene init to pick up a newly loaded file) is driven
+        // here through the registrar with no play state, as a file load reaches it before Play_Init builds one.
+        player->actor.id = ACTOR_PLAYER;
+        auto hoodOn = [&]() {
+            MM_gPlayState = play;
+            const bool on = GameInteractor_Should(VB_CONSIDER_BUNNY_HOOD_EQUIPPED, false, player);
+            MM_gPlayState = NULL;
+            return on;
+        };
+        // A file that owns the Bunny Hood, as a new file's zeroed save plus the mask.
+        auto freshFileWithHood = []() {
+            memset(&gSaveContext, 0, sizeof(SaveContext));
+            gSaveContext.save.playerForm = PLAYER_FORM_HUMAN;
+            INV_CONTENT(ITEM_MASK_BUNNY) = ITEM_MASK_BUNNY;
+        };
+
+        guard.savedSaveDirectory =
+            std::filesystem::path(rsbs::SaveManager::Instance().SlotPath(0)).parent_path().string();
+        const std::filesystem::path dir = rsbs::test::ScratchDir("rsbs_mm_small_options_1755_hood");
+        rsbs::SaveManager::Instance().SetSaveDirectory(dir.string());
+        guard.saveSessionOpened = true;
+        RsbsSave_ResetSlotSessionState();
+        Context_InitFrozenStates();
+        ComboContext_Init();
+        constexpr int kSlot = 1;
+
+        // File A: Link wears the hood when the option is switched on, which makes it the persistent state.
+        MM_gPlayState = NULL;
+        DriveKey(kPersistentHoodKey, 0);
+        freshFileWithHood();
+        gSaveContext.save.equippedMask = PLAYER_MASK_BUNNY;
+        DriveKey(kPersistentHoodKey, 1);
+        SO1755_ASSERT(gSaveContext.save.equippedMask == PLAYER_MASK_NONE && hoodOn(), 64,
+                      "Persistent Bunny Hood did not take file A's worn hood into its persistent state");
+        RsbsSave_SetActiveSlot(kSlot);
+        SO1755_ASSERT(RsbsSave_LoadSlot(kSlot) == RSBS_LOAD_ABSENT, 65, "the scratch slot did not open empty");
+        SO1755_ASSERT(MM_Combo_CaptureSaveToUnifiedSlot() == 1, 65, "MM's capture did not commit file A");
+
+        // File B owns the hood and never wore it: its first update must find it off.
+        freshFileWithHood();
+        DriveKey(kPersistentHoodKey, 1);
+        SO1755_ASSERT(!hoodOn(), 66,
+                      "file B wears file A's Persistent Bunny Hood: the state is not kept in the file (upstream PR "
+                      "1933)");
+
+        // The option off and on again in file B turns B's hood off, and only B's.
+        DriveKey(kPersistentHoodKey, 0);
+        DriveKey(kPersistentHoodKey, 1);
+        SO1755_ASSERT(!hoodOn(), 67, "switching the option off and on in file B put a hood on in B");
+
+        // File A back from the .redsave (the MM half it loads is the SaveContext MM resumes with): the hood is on
+        // again.
+        Context_ClearAllFrozenStates();
+        SO1755_ASSERT(RsbsSave_Load(kSlot) == 1, 68, "file A's .redsave did not load back");
+        const void* loadedHalf = Context_GetMMSaveContext();
+        SO1755_ASSERT(loadedHalf != nullptr, 68, "file A's .redsave carried no MM half");
+        memcpy(&gSaveContext, loadedHalf, sizeof(SaveContext));
+        DriveKey(kPersistentHoodKey, 1);
+        SO1755_ASSERT(hoodOn(), 69,
+                      "file A loaded back from its .redsave does not wear its Persistent Bunny Hood: switching it off "
+                      "in file B reached file A");
+
+        DriveKey(kPersistentHoodKey, 0);
+        SO1755_ASSERT(!hoodOn(), 69, "the option off left the hood worn");
+        printf("[TEST] mm-small-options-1755: leg 6 (Persistent Bunny Hood per file) passed\n");
+    }
 
     return 0;
 }

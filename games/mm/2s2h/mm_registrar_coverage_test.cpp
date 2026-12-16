@@ -1087,7 +1087,7 @@ const std::vector<SkipKeyProbe>& W6MasksSongsProbes() {
             { "ShouldActorInit[ACTOR_EN_CLEAR_TAG] (Masks/FierceDeityAnywhere.cpp)",
               []() { return SettledCountForId<GameInteractor::ShouldActorInit>(ACTOR_EN_CLEAR_TAG); }, 1 } } },
         // UpdatePersistentMasksState unregisters its two id-keyed hooks before it registers them again, so driving the
-        // key twice settles at +1 on each; with the key off it unregisters them and clears the internal .State key.
+        // key twice settles at +1 on each; with the key off it unregisters them and turns the open file's hood off.
         { "gEnhancements.Masks.PersistentBunnyHood.Enabled",
           "Persistent Bunny Hood",
           { { "OnPlayerPostLimbDraw[PLAYER_LIMB_HEAD] (Masks/PersistentMasks.cpp)",

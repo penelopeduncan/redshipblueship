@@ -14,11 +14,15 @@ extern const char* D_801C0B20[28];
 }
 
 #define CVAR_NAME "gEnhancements.Masks.PersistentBunnyHood.Enabled"
-#define STATE_CVAR_NAME "gEnhancements.Masks.PersistentBunnyHood.State"
 #define CVAR CVarGetInteger(CVAR_NAME, 0)
-#define STATE_CVAR CVarGetInteger(STATE_CVAR_NAME, 0)
 
-void UpdatePersistentMasksState() {
+// 2Ship upstream PR 1933 keeps the hood's on/off state in the file. 2Ship appends it to ShipSaveInfo; here it is carved
+// from MM's spare block (RandoSaveInfo::persistentBunnyHood, save layout revision 9), so the .redsave carries it with
+// the rest of the MM half. The process-wide key that held it before is retired (SoH's ConfigVersion14Updater clears
+// it).
+#define PERSISTENT_BUNNY_HOOD gSaveContext.save.shipSaveInfo.rando.persistentBunnyHood
+
+static void UpdatePersistentMasksState() {
     static Vtx* persistentMasksVtx;
     static HOOK_ID beforePageDrawHook = 0;
     static HOOK_ID onPlayerPostLimbDrawHook = 0;
@@ -32,14 +36,14 @@ void UpdatePersistentMasksState() {
     S2H::GameHooks::UnregisterForID<GameInteractor::OnPlayerPostLimbDraw>(onPlayerPostLimbDrawHook);
 
     if (!CVAR) {
-        CVarClear(STATE_CVAR_NAME);
+        PERSISTENT_BUNNY_HOOD = false;
         return;
     }
 
     // If the mask is equipped, unequip it
     if (gSaveContext.save.equippedMask == PLAYER_MASK_BUNNY) {
         gSaveContext.save.equippedMask = PLAYER_MASK_NONE;
-        CVarSetInteger(STATE_CVAR_NAME, 1);
+        PERSISTENT_BUNNY_HOOD = true;
 
         if (MM_gPlayState != NULL) {
             Player* player = GET_PLAYER(MM_gPlayState);
@@ -50,21 +54,21 @@ void UpdatePersistentMasksState() {
 
     // If they don't have the mask, clear the state
     if (INV_CONTENT(ITEM_MASK_BUNNY) != ITEM_MASK_BUNNY) {
-        CVarClear(STATE_CVAR_NAME);
+        PERSISTENT_BUNNY_HOOD = false;
     }
 
     // This hook draws the mask on the players head when it's active and they aren't in first person
     onPlayerPostLimbDrawHook = S2H::GameHooks::RegisterForID<GameInteractor::OnPlayerPostLimbDraw>(
         PLAYER_LIMB_HEAD, [](Player* player, s32 limbIndex) {
-            if (!STATE_CVAR) {
+            if (!PERSISTENT_BUNNY_HOOD) {
                 return;
             }
 #ifdef RSBS_SINGLE_EXECUTABLE
             // #438: guard landed with the OnPlayerPostLimbDraw dispatch. The
             // body below reads MM_gPlayState->viewProjectionMtxF and opens
-            // display lists on ->state.gfxCtx; STATE_CVAR is a CVar that
-            // survives play teardown, so the early return above does not imply
-            // a play state exists. The #516 SIGSEGV class.
+            // display lists on ->state.gfxCtx; the hood's state is a save field
+            // that survives play teardown, so the early return above does not
+            // imply a play state exists. The #516 SIGSEGV class.
             // RSBS_SINGLE_EXECUTABLE-guarded because this is a vendored 2S2H TU.
             if (MM_gPlayState == NULL || player == NULL) {
                 return;
@@ -162,7 +166,7 @@ void UpdatePersistentMasksState() {
                 persistentMasksVtx[i + 0].v.cn[3] = persistentMasksVtx[i + 1].v.cn[3] =
                     persistentMasksVtx[i + 2].v.cn[3] = persistentMasksVtx[i + 3].v.cn[3] = pauseCtx->alpha;
 
-                if (STATE_CVAR) {
+                if (PERSISTENT_BUNNY_HOOD) {
                     gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 100, 200, 255, 255);
                     MM_gSPVertex(POLY_OPA_DISP++, (uintptr_t)persistentMasksVtx, 4, 0);
                     POLY_OPA_DISP = Gfx_DrawTexQuadIA8(POLY_OPA_DISP, (TexturePtr)gEquippedItemOutlineTex, 32, 32, 0);
@@ -173,6 +177,7 @@ void UpdatePersistentMasksState() {
         });
 }
 
+// Not file-static, unlike upstream: .github/scripts/check-registrar-elision.sh probes this exported name.
 void RegisterPersistentMasks() {
     UpdatePersistentMasksState();
 
@@ -188,7 +193,7 @@ void RegisterPersistentMasks() {
 
         // But don't speed up if the player is non-human and controller input is being overriden for cutscenes/minigames
         // or if player is Kafei
-        if (player && STATE_CVAR && player->actor.id == ACTOR_PLAYER &&
+        if (player && PERSISTENT_BUNNY_HOOD && player->actor.id == ACTOR_PLAYER &&
             (GET_PLAYER_FORM == PLAYER_FORM_HUMAN || MM_gPlayState->actorCtx.isOverrideInputOn == 0)) {
             *should = true;
         }
@@ -213,8 +218,8 @@ void RegisterPersistentMasks() {
         if (*maskId == PLAYER_MASK_BUNNY) {
             *should = false;
 
-            CVarSetInteger(STATE_CVAR_NAME, !STATE_CVAR);
-            if (STATE_CVAR) {
+            PERSISTENT_BUNNY_HOOD = !PERSISTENT_BUNNY_HOOD;
+            if (PERSISTENT_BUNNY_HOOD) {
                 func_8082E1F0(player, NA_SE_PL_CHANGE_ARMS);
             } else {
                 func_8082E1F0(player, NA_SE_PL_TAKE_OUT_SHIELD);
@@ -226,7 +231,7 @@ void RegisterPersistentMasks() {
     // underneath)
     COND_VB_SHOULD(VB_DRAW_ITEM_EQUIPPED_OUTLINE, CVAR, {
         ItemId* itemId = va_arg(args, ItemId*);
-        if (*itemId == ITEM_MASK_BUNNY && STATE_CVAR) {
+        if (*itemId == ITEM_MASK_BUNNY && PERSISTENT_BUNNY_HOOD) {
             *should = false;
         }
     });
@@ -244,8 +249,8 @@ void RegisterPersistentMasks() {
         ItemId itemId = (ItemId)*va_arg(args, u16*);
         if (itemId == ITEM_MASK_BUNNY) {
             *should = false;
-            CVarSetInteger(STATE_CVAR_NAME, !STATE_CVAR);
-            if (STATE_CVAR) {
+            PERSISTENT_BUNNY_HOOD = !PERSISTENT_BUNNY_HOOD;
+            if (PERSISTENT_BUNNY_HOOD) {
                 Audio_PlaySfx(NA_SE_SY_CAMERA_ZOOM_DOWN);
             } else {
                 Audio_PlaySfx(NA_SE_SY_CAMERA_ZOOM_UP);
@@ -262,7 +267,7 @@ void RegisterPersistentMasks() {
         Player* player = GET_PLAYER(MM_gPlayState);
         PlayerItemAction playerItemAction = (PlayerItemAction)va_arg(args, int);
 
-        if (player && STATE_CVAR && playerItemAction == PLAYER_IA_MASK_BUNNY) {
+        if (player && PERSISTENT_BUNNY_HOOD && playerItemAction == PLAYER_IA_MASK_BUNNY) {
             *should = true;
         }
     });

@@ -701,8 +701,9 @@ struct DistinctPair {
 // W6-MASKS-SONGS (#1236, #1240): MM's Masks and Ocarina rows, hosted in two "Majora's Mask" blocks on SoH's
 // Enhancements > Items (SohGui/HostedMm/SohMenuHostedMmMasksSongs.cpp). Each stays MM's own key (SoH's Fast Ocarina
 // Playback is only the nearest relative of Faster Song Playback, whose row sits directly after it since #1272 item 6);
-// Underwater Ocarina is a Player key whose row belongs with the Ocarina. PersistentBunnyHood.State is the TU's internal
-// toggle and has no row.
+// Underwater Ocarina is a Player key whose row belongs with the Ocarina. PersistentBunnyHood.State, the TU's internal
+// toggle, is retired: the hood's state is kept in the file since 2Ship upstream PR 1933 (#1755), and SoH's
+// ConfigVersion14Updater clears the old key.
 #define RSBS_CVAR_MM_MASKS_EQUIP_WHILE_SWIMMING "gEnhancements.Masks.EquipWhileSwimming"
 #define RSBS_CVAR_MM_MASKS_BLAST_MASK_KEG "gEnhancements.Masks.BlastMaskKeg"
 #define RSBS_CVAR_MM_MASKS_FAST_TRANSFORMATION "gEnhancements.Masks.FastTransformation"
@@ -1461,7 +1462,8 @@ inline constexpr TwoShipDoNotImport kTwoShipDoNotImport[] = {
     { "gEnhancements.Fixes.ConsoleCrashes", false,
       "INTENTIONAL (W6-FIXES): the single exe always keeps the crash fixes on" },
     { "gEnhancements.Masks.PersistentBunnyHood.State", false,
-      "INTERNAL (W6-MASKS-SONGS): PersistentMasks.cpp writes it from the mask menu; it is not a setting" },
+      "RETIRED (2Ship upstream PR 1933, #1755): the hood's state is kept in each file now, and SoH's "
+      "ConfigVersion14Updater clears this process-wide key; an imported value would bring it back" },
     { "gWindows.Timesplits.Settings", false,
       "INTENTIONAL (W6-TIMERS): SoH's Time Splits window is the one Time Splits surface" },
     // ---- This project's own MM keys: 2Ship has no such setting, so there is no 2Ship value to carry. ----
