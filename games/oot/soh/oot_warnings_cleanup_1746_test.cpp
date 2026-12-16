@@ -8,6 +8,8 @@
  *   W3 (ResolutionEditor): UpdateResolutionVars assigns the file-scope
  *       max_integerScaleFactor and integerScale_maximumBounds rather than
  *       declaring shadowing locals.
+ *   W4 (OTRGlobals): StringToU16 skips 0xF8-0xFF lead bytes (490e13616,
+ *       upstream PR 7051) and still decodes ASCII and multi-byte UTF-8.
  * CTest label "redship", row OoTWarningsCleanup1746 in CMake/SingleExecutable.cmake,
  * dispatch "oot-warnings-cleanup-1746" in src/common/test_runner.cpp.
  */
@@ -25,6 +27,7 @@
 #include <string>
 
 extern "C" void gDPSetTileSizeInterp(Gfx* pkt, int t, float uls, float ult, float lrs, float lrt);
+std::wstring StringToU16(const std::string& s);
 
 namespace {
 
@@ -123,6 +126,33 @@ extern "C" int OoT_WarningsCleanup1746_RunHeadless(const char* sourceDir) {
                 }
             }
         }
+    }
+
+    // W4: OTRGlobals::StringToU16 skips 0xF8-0xFF lead bytes and decodes valid UTF-8
+    {
+        for (unsigned char badLead : { static_cast<unsigned char>(0xF8), static_cast<unsigned char>(0xFF) }) {
+            const std::string input{ 'A', static_cast<char>(badLead), 'B' };
+            const std::wstring got = StringToU16(input);
+            if (got != L"AB") {
+                std::string detail;
+                for (size_t k = 0; k < got.size(); k++) {
+                    char buf[32];
+                    snprintf(buf, sizeof(buf), " 0x%lx", static_cast<unsigned long>(got[k]));
+                    detail += buf;
+                }
+                WC1746_ASSERT(false, "W4a: StringToU16(0x%02X) size=%zu (want 2):%s", static_cast<unsigned>(badLead),
+                              got.size(), detail.c_str());
+            }
+        }
+
+        const std::wstring ascii = StringToU16("AB");
+        WC1746_ASSERT(ascii == L"AB", "W4b: StringToU16(\"AB\") size=%zu (want 2)", ascii.size());
+
+        const std::string utf8Eacute{ static_cast<char>(0xC3), static_cast<char>(0xA9) };
+        const std::wstring decoded = StringToU16(utf8Eacute);
+        WC1746_ASSERT(decoded.size() == 1 && decoded[0] == static_cast<wchar_t>(0xE9),
+                      "W4b: StringToU16(0xC3 0xA9) size=%zu u0=0x%lx (want size=1 u0=0xE9)", decoded.size(),
+                      decoded.empty() ? 0UL : static_cast<unsigned long>(decoded[0]));
     }
 
     printf("[TEST] oot-warnings-cleanup-1746: %s (%d failure(s))\n", failures == 0 ? "PASS" : "FAIL", failures);
