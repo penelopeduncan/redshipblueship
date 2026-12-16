@@ -140,8 +140,8 @@ extern "C" int OoT_WarningsCleanup1746_RunHeadless(const char* sourceDir) {
                     snprintf(buf, sizeof(buf), " 0x%lx", static_cast<unsigned long>(got[k]));
                     detail += buf;
                 }
-                WC1746_ASSERT(false, "W4a: StringToU16(0x%02X) size=%zu (want 2):%s",
-                              static_cast<unsigned>(badLead), got.size(), detail.c_str());
+                WC1746_ASSERT(false, "W4a: StringToU16(0x%02X) size=%zu (want 2):%s", static_cast<unsigned>(badLead),
+                              got.size(), detail.c_str());
             }
         }
 
