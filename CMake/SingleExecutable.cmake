@@ -5541,7 +5541,9 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # every check back from its own flag, and its findings are literals. ROM-free;
     # rando tier for the bring-up the flag handlers need (OTRGlobals' randomizer
     # context answers which dungeons are Master Quest).
-    # games/oot/soh/oot_host_contract_sweep_test.cpp.
+    # games/oot/soh/oot_host_contract_sweep_test.cpp. Budget: well under 60 s;
+    # TIMEOUT 300 is a ceiling, not the budget, and the row's run time is
+    # unmeasured until its first gate run (the row prints it).
     redship_add_test(NAME OoTHostContractSweep COMMAND redship --test oot-host-contract-sweep
         LABEL rando
         TIMEOUT 300
