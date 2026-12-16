@@ -713,6 +713,14 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   flight from Lake Hylia or Death Mountain Trail, the Fire Arrows at Lake Hylia, and an area's first-visit cutscene
   where time runs. Before, learning the Sun's Song and the owl flights left the clock where it was, Impa's escort set
   noon and Zelda's flight set about 7:00. Majora's Mask's clock is not affected.
+- **Ocarina of Time: switches, the Water Temple gate and magic beans without the wait** (issue #1749), from Ship of
+  Harkinian. Both options are on Enhancements > Skips & Speed-ups, on by default in a randomizer file and off otherwise.
+  Nobody has tried this in a running game.
+  - With Skip One Point Cutscenes on, light switches, the sun on the floor in the Spirit Temple and the Water Temple
+    gate in Lake Hylia react at once, and floor, crystal and eye switches no longer wait before they settle.
+  - The light switches and the sun in the Spirit Temple and the gate followed Skip Misc Interactions before. With that
+    option on and Skip One Point Cutscenes off, their waits play again.
+  - With Skip Misc Interactions on, Link and the soil no longer wait while he plants a magic bean.
 - **Settings > Presets: custom presets can be edited** (issue #1733), from Ship of Harkinian. Each custom preset now has
   an Edit button between Apply and Delete. It opens the New Preset window with the preset's name and the sections
   ticked on its row; Save stores your current settings for the ticked sections under that name, and a new name renames
@@ -824,6 +832,13 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
     setting it back to 1.0x by hand left the sword shifted along Link's hand. Now 1.0x draws the sword as normal. At
     other sizes the sword sits in a different place than before: above 1.0x it is shifted less, and below 1.0x it is
     shifted the other way. Its Reset button already put the sword right.
+  - With Skip Misc Interactions on (Enhancements > Skips & Speed-ups), the Great Fairy outside Ganon's Castle now really
+    gives Double Defense in a file without the randomizer. Before, her skipped scene gave nothing there.
+  - The Speed Modifier's Multiplier (Enhancements > Cheats) goes down to 1% again; its lowest value had become 100%. Its
+    label no longer reads "Nultiplier".
+  - With Customize Fishing on (Enhancements > Minigames) and no fish caught yet, the pond's owner names the record to
+    beat by your minimum weight, not always 6 or 7 pounds.
+  - Dropping a settings file on the window now updates the Locations and Tricks pages at once.
   - In the Audio Editor (Enhancements > Audio Editor), Ocarina of Time's Randomize All and Randomize All Groups buttons,
     and Automatically Randomize All Music and Sound Effects on On New Scene or On File Load, now shuffle differently
     each time. Before, they started from the same point every time RedShipBlueShip started, so each session went through
@@ -872,6 +887,15 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   - Where warp songs are blocked, the song plays and the game's own refusal follows, as when you play the song on the
     ocarina. Before, Pause Warp took Link away from such places too.
   - Pressing A while the cursor is on one of the menu's page arrows no longer starts a warp.
+- **Ocarina of Time: moving in first person needs Right Stick Aiming** (issue #1753), from Ship of Harkinian. "Allow
+  moving while in first-person mode" (in the Bindings window, under Camera Controls, right below Right Stick Aiming; off
+  by default) now works only while Right Stick Aiming is on. Nobody has moved in first person with it in a running game
+  yet.
+  - Before, with the option ticked and Right Stick Aiming off, the left stick moved Link and could not aim, and the menu
+    did not show the row. Now the left stick aims again, and the row is greyed out and says why.
+  - Link now gathers speed and slows down as he does outside first person, instead of being pushed at a fixed speed. In
+    water he moves at swimming speed, not at walking speed, and the Bunny Hood's speed counts on land.
+  - Majora's Mask has its own "MM Allow moving while in first-person mode", which does not change.
 - **Ocarina of Time: One-Hit Gold Skulltulas** (issue #1917), from Ship of Harkinian. A new checkbox on Enhancements >
   Skips & Speed-ups, under Misc; off by default. With it on, any attack kills a Gold Skulltula in one hit. One that is
   already there when you tick it needs its usual hits until the area loads again. Nobody has played with it yet.
