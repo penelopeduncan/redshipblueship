@@ -2371,10 +2371,11 @@ if(BUILD_TESTING)
 
     # SoH 7b7b799fa, upstream PR 6492 (#1749): in a randomizer file the adult
     # water switch moves Lake Hylia's water up to 10 units a frame, not 1. The
-    # row runs the REAL BgSpot06Objects_WaterPlaneCutsceneLower and _Rise on a
+    # row runs the REAL BgSpot06Objects_WaterControl_Lower and _Raise (the
+    # switch's pair since SoH 847e3cd32, #1747) and WaterPlaneCutsceneRise on a
     # fake water plane and collision header until each hands the plane over:
-    # randomizer lower and rise about 100 frames (about 690 before); the vanilla
-    # rise keeps its pace. Display-free and ROM-free.
+    # randomizer lower and rise about 100 frames (about 690 before); the
+    # cutscene rise keeps the vanilla pace. Display-free and ROM-free.
     redship_add_test(NAME OoTLakeHyliaWaterSpeed COMMAND redship --test oot-lake-hylia-water-speed)
 
     # SoH a089fa60b (#1747): Hover Fishing skipped every cast check; it now

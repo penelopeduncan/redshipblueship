@@ -5452,7 +5452,9 @@ extern "C" bool sunSwitchActivatedByLightArrow;
  *  - Bg_Spot06_Objects (z_bg_spot06_objects.c, BgSpot06Objects_Destroy): every
  *    Lake Hylia object writes the lower river water box's zMin back on the
  *    resource-cached scene collision header unconditionally, because Init
- *    subtracts 50 from it whenever the lake loads lowered. It writes no save
+ *    subtracts 50 from it whenever the lake loads lowered, and since SoH
+ *    847e3cd32 (upstream PR 6884) the raised surfaces of that box and of the
+ *    two main boxes too, which the water switch moves. It writes no save
  *    field any more: since SoH 8bc72638c (upstream PR 6568, #1747) a lake the
  *    randomizer's water switch lowered stays lowered across exits, so the seam
  *    must not raise it either (it did until then, for the Destroy of the time).
@@ -5509,11 +5511,16 @@ extern "C" void OoT_Combo_ApplySceneExitWritesForFreeze(void) {
     }
     // Values private to the overlays' .c files: WindmillSetpiecesMode's
     // WINDMILL_ROTATING_GEAR, LakeHyliaWaterBoxIndices'
-    // LHWB_GERUDO_VALLEY_RIVER_LOWER, WATER_LEVEL_RIVER_LOWER_Z, and
-    // ObjLightswitch_Type's OBJLIGHTSWITCH_TYPE_BURN.
+    // LHWB_GERUDO_VALLEY_RIVER_LOWER and LHWB_MAIN_1/2, WATER_LEVEL_RIVER_LOWER_Z,
+    // WATER_LEVEL_RIVER_RAISED, WATER_LEVEL_RAISED, and ObjLightswitch_Type's
+    // OBJLIGHTSWITCH_TYPE_BURN.
     const s16 kWindmillRotatingGear = 0;
     const s32 kRiverLowerWaterBox = 1;
+    const s32 kLakeMainWaterBox1 = 2;
+    const s32 kLakeMainWaterBox2 = 3;
     const s16 kRiverLowerZMin = 2203;
+    const s16 kRiverRaisedSurface = -1113;
+    const s16 kLakeRaisedSurface = -1313;
     const s16 kSunSwitchTypeBurn = 3;
     const s8 kSunSwitchChainPlatformRoom = 25;
 
@@ -5562,6 +5569,11 @@ extern "C" void OoT_Combo_ApplySceneExitWritesForFreeze(void) {
         CollisionHeader* colHeader = play->colCtx.colHeader;
         if (colHeader != NULL && colHeader->waterBoxes != NULL && colHeader->numWaterBoxes > kRiverLowerWaterBox) {
             colHeader->waterBoxes[kRiverLowerWaterBox].zMin = kRiverLowerZMin;
+        }
+        if (colHeader != NULL && colHeader->waterBoxes != NULL && colHeader->numWaterBoxes > kLakeMainWaterBox2) {
+            colHeader->waterBoxes[kRiverLowerWaterBox].ySurface = kRiverRaisedSurface;
+            colHeader->waterBoxes[kLakeMainWaterBox1].ySurface = kLakeRaisedSurface;
+            colHeader->waterBoxes[kLakeMainWaterBox2].ySurface = kLakeRaisedSurface;
         }
     }
 }

@@ -26,7 +26,9 @@
  * water switch into LakeHyliaWaterControl.cpp and made the lowered lake stay
  * lowered across exits: the Destroy no longer raises it, so neither may the
  * seam. The row now proves a departure from a lowered lake freezes it LOWERED,
- * as a door exit leaves it, while the river water box's zMin is still put back.
+ * as a door exit leaves it, while the river water box's zMin is still put back,
+ * and, since SoH 847e3cd32 (upstream PR 6884), the raised surfaces of the river
+ * box and the two main boxes too.
  *
  * THE FIX UNDER TEST. Combo_FlushLiveStateForFreeze (src/common/switch.cpp),
  * called by both freeze drivers right before the blob is captured, runs
@@ -102,6 +104,12 @@ const int kRiverLowerBox = 1;
 const s16 kRiverLowerZMin = 2203;
 // What BgSpot06Objects_Init leaves after one lowered-lake load (zMin -= 50).
 const s16 kRiverLowerZMinLowered = kRiverLowerZMin - 50;
+// The surfaces a lowered lake leaves (WATER_LEVEL_RIVER_LOWERED, WATER_LEVEL_LOWERED) and the raised ones the
+// Destroy writes back (WATER_LEVEL_RIVER_RAISED, WATER_LEVEL_RAISED).
+const s16 kRiverLoweredSurface = -1193;
+const s16 kLakeLoweredSurface = -1993;
+const s16 kRiverRaisedSurface = -1113;
+const s16 kLakeRaisedSurface = -1313;
 
 constexpr size_t kEventWords = sizeof(gSaveContext.eventChkInf) / sizeof(gSaveContext.eventChkInf[0]);
 constexpr int kMaxActors = 4;
@@ -316,9 +324,24 @@ void ArmLake(Scene* scene, WaterBox* boxes, bool rando, bool blueWarp) {
     }
     for (int i = 0; i < 4; i++) {
         boxes[i].zMin = (s16)(1000 + i);
+        boxes[i].ySurface = kLakeLoweredSurface;
     }
     boxes[kRiverLowerBox].zMin = kRiverLowerZMinLowered;
+    boxes[kRiverLowerBox].ySurface = kRiverLoweredSurface;
     Snapshot();
+}
+
+// The Destroy's water box writes (847e3cd32): the river box and the two main boxes back at their raised surfaces, the
+// upper river box (0) untouched.
+bool LakeSurfacesRaised(const WaterBox* boxes) {
+    return boxes[kRiverLowerBox].ySurface == kRiverRaisedSurface && boxes[2].ySurface == kLakeRaisedSurface &&
+           boxes[3].ySurface == kLakeRaisedSurface && boxes[0].ySurface == kLakeLoweredSurface;
+}
+
+// No water box write at all.
+bool LakeSurfacesUntouched(const WaterBox* boxes) {
+    return boxes[kRiverLowerBox].ySurface == kRiverLoweredSurface && boxes[2].ySurface == kLakeLoweredSurface &&
+           boxes[3].ySurface == kLakeLoweredSurface && boxes[0].ySurface == kLakeLoweredSurface;
 }
 
 int RunLake(Scene* scene) {
@@ -350,10 +373,12 @@ int RunLake(Scene* scene) {
             break;
         }
         if (boxes[kRiverLowerBox].zMin != kRiverLowerZMin || boxes[0].zMin != 1000 || boxes[2].zMin != 1002 ||
-            boxes[3].zMin != 1003) {
-            printf("[TEST] FAIL: the Destroy's river water box write (zMin back to %d, others untouched) must be "
-                   "applied on the cached collision header: box1=%d box0=%d box2=%d box3=%d (#770)\n",
-                   kRiverLowerZMin, boxes[1].zMin, boxes[0].zMin, boxes[2].zMin, boxes[3].zMin);
+            boxes[3].zMin != 1003 || !LakeSurfacesRaised(boxes)) {
+            printf("[TEST] FAIL: the Destroy's water box writes (river zMin back to %d, others untouched; river and "
+                   "main surfaces back to raised) must be applied on the cached collision header: box1=%d box0=%d "
+                   "box2=%d box3=%d, surfaces %d %d %d %d (#770, #1747)\n",
+                   kRiverLowerZMin, boxes[1].zMin, boxes[0].zMin, boxes[2].zMin, boxes[3].zMin, boxes[0].ySurface,
+                   boxes[1].ySurface, boxes[2].ySurface, boxes[3].ySurface);
             break;
         }
 
@@ -384,7 +409,7 @@ int RunLake(Scene* scene) {
         // (c) Lake Hylia with no lake object live: nothing to destroy.
         ArmLake(scene, boxes, true, true);
         if (!DepartF10() || !OnlyFlagMoved(&sScratch, -1, true) ||
-            boxes[kRiverLowerBox].zMin != kRiverLowerZMinLowered) {
+            boxes[kRiverLowerBox].zMin != kRiverLowerZMinLowered || !LakeSurfacesUntouched(boxes)) {
             printf("[TEST] FAIL: control (c): with no Bg_Spot06_Objects live nothing may be written\n");
             break;
         }
@@ -394,7 +419,8 @@ int RunLake(Scene* scene) {
         OoT_gPlayState = NULL;
         const bool departed = DepartF10();
         OoT_gPlayState = scene->play;
-        if (!departed || !OnlyFlagMoved(&sScratch, -1, true) || boxes[kRiverLowerBox].zMin != kRiverLowerZMinLowered) {
+        if (!departed || !OnlyFlagMoved(&sScratch, -1, true) || boxes[kRiverLowerBox].zMin != kRiverLowerZMinLowered ||
+            !LakeSurfacesUntouched(boxes)) {
             printf("[TEST] FAIL: control (d): with no PlayState nothing may be written\n");
             break;
         }

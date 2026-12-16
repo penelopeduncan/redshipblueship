@@ -1,3 +1,5 @@
+#include <libultraship/bridge/resourcebridge.h>
+
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/ShipInit.hpp"
 #include "soh/Enhancements/custom-message/CustomMessageTypes.h"
@@ -6,66 +8,48 @@ extern "C" {
 #include "macros.h"
 #include "functions.h"
 #include "src/overlays/actors/ovl_Bg_Spot06_Objects/z_bg_spot06_objects.h"
+#include "textures/map_grand_static/map_grand_static.h"
 extern PlayState* OoT_gPlayState;
-extern s32 Object_Spawn(ObjectContext* objectCtx, s16 objectId);
-extern void BgSpot06Objects_WaterPlaneCutsceneRise(BgSpot06Objects*, PlayState*);
-extern void BgSpot06Objects_WaterPlaneCutsceneLower(BgSpot06Objects*, PlayState*);
 extern void BgSpot06Objects_LockFloat(BgSpot06Objects*, PlayState*);
+extern void BgSpot06Objects_WaterControl_Lower(BgSpot06Objects*, PlayState*);
+extern void BgSpot06Objects_WaterControl_Raise(BgSpot06Objects*, PlayState*);
 }
 
 #define WATER_LEVEL_RAISED (-1313)
 
-// Main water control switch
-static Actor* sSwitchMain = nullptr;
-// Alternate control switch on fishing island
-static Actor* sSwitchIsland = nullptr;
-static Actor* sLock = nullptr;
+static Actor* sSwitchMain = nullptr;   // Main water control switch
+static Actor* sSwitchIsland = nullptr; // Alternate control switch on fishing island
+static Actor* sLock = nullptr;         // Water Temple hookshot lock
 static u8 sPrevFlagState = 0;
 
 static void SpawnSwitches(PlayState* play) {
-    // Object containing floor switch data (and ice block data)
-    Object_Spawn(&play->objectCtx, OBJECT_GAMEPLAY_DANGEON_KEEP);
-
-    bool waterTempleCleared = OoT_Flags_GetEventChkInf(EVENTCHKINF_USED_WATER_TEMPLE_BLUE_WARP);
-    bool waterLowered = !OoT_Flags_GetEventChkInf(EVENTCHKINF_RAISED_LAKE_HYLIA_WATER);
-    // Persist the water level across scene reloads.
-    if (waterTempleCleared && waterLowered) {
-        OoT_Flags_SetSwitch(play, 0x3E);
-    }
-
     s16 switchParams;
-    if (waterTempleCleared) {
-        // Toggle-able floor switch
-        switchParams = 0x3E10;
+
+    // If Water Temple cleared, spawn normal switches and sync current water level with switch status.
+    // Else, spawn frozen rusty switch that is glitched and can't be pressed + spawn Navi check spots
+    if (OoT_Flags_GetEventChkInf(EVENTCHKINF_USED_WATER_TEMPLE_BLUE_WARP)) {
+        // This eventchkinf flag is set and unset on switch press - the permanent flag of water level
+        if (!OoT_Flags_GetEventChkInf(EVENTCHKINF_RAISED_LAKE_HYLIA_WATER)) {
+            OoT_Flags_SetSwitch(play, 0x3E); // Temp switch flag set = lowered water level
+        }
+        switchParams = 0x3E10; // Toggle-able floor switch
     } else {
-        // Frozen rusty switch, same flag as above.  It's glitched and can't be pressed
         switchParams = 0x3E81;
+        OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_ELF_MSG2, -896.0f, -1243.0f, 6953.0f, 0, 0, 0,
+                        0x3D00 | (TEXT_LAKE_HYLIA_WATER_SWITCH_NAVI & 0xFF)); // Navi check main
+        OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_ELF_MSG2, 1320.0f, -1218.7f, 4025.0f, 0, 0, 0,
+                        0x3D00 | (TEXT_LAKE_HYLIA_WATER_SWITCH_NAVI & 0xFF)); // Navi check fishing
     }
 
+    // Spawn floor switch and sign on main island and fishing pond island
     sSwitchMain =
-        // Spawn a floor switch
         OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_OBJ_SWITCH, -896.0f, -1243.0f, 6953.0f, 0, 0, 0, switchParams);
-    // Spawn a sign
     OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_EN_KANBAN, -970.0f, -1242.0f, 6954.0f, 0, 0, 0,
                     0x0000 | (TEXT_LAKE_HYLIA_WATER_SWITCH_SIGN & 0xFF));
-    if (!waterTempleCleared) {
-        // Spawn a Navi check spot when Water Temple isn't cleared
-        OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_ELF_MSG2, -896.0f, -1243.0f, 6953.0f, 0, 0, 0,
-                        0x3D00 | (TEXT_LAKE_HYLIA_WATER_SWITCH_NAVI & 0xFF));
-    }
-
-    // Second switch on the fishing pond island.  Up against the wall
     sSwitchIsland =
-        // Spawn a floor switch
         OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_OBJ_SWITCH, 1320.0f, -1218.7f, 4025.0f, 0, 0, 0, switchParams);
-    // Spawn a sign
     OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_EN_KANBAN, 1320.0f, -1217.7f, 3951.0f, 0, -0x4000, 0,
                     0x0000 | (TEXT_LAKE_HYLIA_WATER_SWITCH_SIGN & 0xFF));
-    if (!waterTempleCleared) {
-        // Spawn a Navi check spot when Water Temple isn't cleared
-        OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_ELF_MSG2, 1320.0f, -1218.7f, 4025.0f, 0, 0, 0,
-                        0x3D00 | (TEXT_LAKE_HYLIA_WATER_SWITCH_NAVI & 0xFF));
-    }
 
 #ifdef RSBS_SINGLE_EXECUTABLE
     // [RSBS #1747] OoT_Actor_Spawn runs the switch's Init, and the OnActorInit dispatch with it, before it returns, so
@@ -80,7 +64,7 @@ static void SpawnSwitches(PlayState* play) {
     }
 #endif
 
-    sPrevFlagState = OoT_Flags_GetSwitch(play, 0x3E) != 0;
+    sPrevFlagState = (OoT_Flags_GetSwitch(play, 0x3E) != 0); // For checking if switch has been pressed
 }
 
 void RegisterLakeHyliaWaterControl() {
@@ -122,13 +106,22 @@ void RegisterLakeHyliaWaterControl() {
             }
         }
 
-        u8 flagState = OoT_Flags_GetSwitch(OoT_gPlayState, 0x3E) != 0;
-        if (sPrevFlagState == flagState) {
-            return;
+        // Check if switch has been pressed
+        u8 flagState = (OoT_Flags_GetSwitch(OoT_gPlayState, 0x3E) != 0);
+        if (sPrevFlagState != flagState) {
+            sPrevFlagState = flagState;
+            if (flagState) {
+                waterPlane->actionFunc = BgSpot06Objects_WaterControl_Lower;
+                Flags_UnsetEventChkInf(EVENTCHKINF_RAISED_LAKE_HYLIA_WATER);
+                OoT_gPlayState->interfaceCtx.mapSegment[0] = (char*)ResourceGetDataByName(gDrainedLakeHyliaMinimapTex);
+                OoT_gPlayState->interfaceCtx.mapSegmentName[0] = (char*)gDrainedLakeHyliaMinimapTex;
+            } else {
+                waterPlane->actionFunc = BgSpot06Objects_WaterControl_Raise;
+                OoT_Flags_SetEventChkInf(EVENTCHKINF_RAISED_LAKE_HYLIA_WATER);
+                OoT_gPlayState->interfaceCtx.mapSegment[0] = (char*)ResourceGetDataByName(gLakeHyliaMinimapTex);
+                OoT_gPlayState->interfaceCtx.mapSegmentName[0] = (char*)gLakeHyliaMinimapTex;
+            }
         }
-        sPrevFlagState = flagState;
-        waterPlane->actionFunc =
-            flagState ? BgSpot06Objects_WaterPlaneCutsceneLower : BgSpot06Objects_WaterPlaneCutsceneRise;
     });
 
     // Synchronize pressed states of both main and island switches
