@@ -85,6 +85,11 @@
  *
  * Red before: the row did not exist. Every leg reads the real tables and the
  * real resolvers, so a table edit that breaks the contract turns it red.
+ *
+ * ROW OoTHostReasons (#1600 step 6, dispatch "oot-host-reasons", same bring-up)
+ * lives at the end of this file: the host predicate's reason table, checked
+ * against the predicate as it was before step 6 and against this row's
+ * exception lists.
  */
 
 #ifdef RSBS_SINGLE_EXECUTABLE
@@ -92,6 +97,7 @@
 // At file scope, not inside an extern "C" block (see oot_shared_kokiri_sword_test.cpp).
 #include <z64.h>
 
+#include "combo_song_pool.h"
 #include "context.h"
 #include "crossing_store.h"
 #include "foreign_items.h"
@@ -1347,6 +1353,500 @@ extern "C" int OoT_HostContractSweep_Run(const char* sourceDir) {
         return 1;
     }
     std::printf("[TEST] PASS: oot-host-contract-sweep\n");
+    return 0;
+}
+
+// ============================================================================
+// ROW OoTHostReasons (#1600 step 6): the host predicate's reason table
+// ============================================================================
+//
+// The predicate became "accepted unless a reason denies it" (ComboLogicEngineOoT.cpp,
+// OoTHostReason). This row proves no verdict moved and pins the table:
+//   (a) the predicate BEFORE step 6, restated here from its code at 1d2d6e9c1
+//       (HrOldAnswer: no engine function, no reason, the song rule from the
+//       context's options and the override), answers as the real predicate for
+//       every id, with every dungeon vanilla and every dungeon Master Quest, in
+//       every state of the five things it read (Shuffle Songs, the song-host
+//       override, Skip Child Zelda, Start with Zelda's Letter, Shuffle Zelda's
+//       Letter); and no reason moves with them (the table holds no live state);
+//   (b) the number of ids per reason, as literals;
+//   (c) the accepted ids by type, with counts and an order-independent digest;
+//   (d) a type, an actor, a scene or a merchant nobody named is
+//       DENY_UNCLASSIFIED, and so denied;
+//   (e) no accepted row is one of step 4's contract exceptions (the creation
+//       gives, the chest game, the pond fish); the two exceptions the predicate
+//       accepts today are named with why.
+// What it cannot see: the predicate's "no Rando context" answer for a song check
+// (0, unchanged), because the row runs on OTRGlobals' context.
+//
+// Red before step 6: OoT_ComboLogic_TestHostReason and this row did not exist.
+
+extern "C" {
+int OoT_ComboLogic_TestHostReason(uint16_t rc);
+const char* OoT_ComboLogic_TestHostReasonName(int reason);
+int OoT_ComboLogic_TestHostReasonForShape(uint16_t rc, int type, int actor, int scene);
+int OoT_ComboLogic_TestEnsureLocationTable(void);
+}
+
+namespace {
+
+int sHrFailures = 0;
+
+#define HR_CHECK(cond, ...)                                             \
+    do {                                                                \
+        if (!(cond)) {                                                  \
+            std::printf("[TEST] FAIL (oot-host-reasons): ");            \
+            std::printf(__VA_ARGS__);                                   \
+            std::printf("  [%s] (%s:%d)\n", #cond, __FILE__, __LINE__); \
+            sHrFailures++;                                              \
+        }                                                               \
+    } while (0)
+
+// The twelve song checks (ShuffleSongs.cpp), restated: the old predicate asked
+// OoT_SongCheckIndex, which the new one still asks, so (a) does not.
+const RandomizerCheck kHrSongChecks[] = {
+    RC_SONG_FROM_SARIA,           RC_SHEIK_IN_FOREST,   RC_SONG_FROM_MALON,
+    RC_SONG_FROM_OCARINA_OF_TIME, RC_SONG_FROM_IMPA,    RC_SONG_FROM_ROYAL_FAMILYS_TOMB,
+    RC_SONG_FROM_WINDMILL,        RC_SHEIK_IN_KAKARIKO, RC_SHEIK_IN_CRATER,
+    RC_SHEIK_IN_ICE_CAVERN,       RC_SHEIK_AT_COLOSSUS, RC_SHEIK_AT_TEMPLE,
+};
+
+/**
+ * OoT_ComboLogic_HostAcceptsForeign as it was at 1d2d6e9c1, restated. The song
+ * branch's Combo_SongCheckAcceptsForeign is restated too: armed by the override
+ * when one is set, else by Shuffle Songs: Song Locations; every song check
+ * accepted when armed, Impa only while Child Zelda is not skipped.
+ */
+int HrOldAnswer(Rando::Context& ctx, int id) {
+    const Rando::Location* loc = RealLocation(id);
+    if (loc == nullptr) {
+        return 0;
+    }
+    const RandomizerCheck rc = (RandomizerCheck)id;
+    for (RandomizerCheck song : kHrSongChecks) {
+        if (rc != song) {
+            continue;
+        }
+        const int forced = Combo_SongHostsTestOverride();
+        const bool armed =
+            forced >= 0 ? forced != 0 : ctx.GetOption(RSK_SHUFFLE_SONGS).Get() == RO_SONG_SHUFFLE_SONG_LOCATIONS;
+        const bool skipChildZelda =
+            ctx.GetOption(RSK_SKIP_CHILD_ZELDA).Get() != 0 || (ctx.GetOption(RSK_STARTING_ZELDAS_LETTER).Get() != 0 &&
+                                                               ctx.GetOption(RSK_SHUFFLE_ZELDAS_LETTER).Get() == 0);
+        return armed && !(rc == RC_SONG_FROM_IMPA && skipChildZelda) ? 1 : 0;
+    }
+    const RandomizerCheckType checkType = loc->GetRCType();
+    if (checkType == RCTYPE_SHOP && loc->GetActorID() == ACTOR_EN_GIRLA) {
+        return 1;
+    }
+    if (checkType == RCTYPE_SCRUB && loc->GetActorID() == ACTOR_EN_DNS) {
+        return 1;
+    }
+    if (checkType == RCTYPE_MERCHANT && (rc == RC_ZR_MAGIC_BEAN_SALESMAN || rc == RC_GC_MEDIGORON ||
+                                         rc == RC_KAK_GRANNYS_SHOP || rc == RC_WASTELAND_BOMBCHU_SALESMAN)) {
+        return 1;
+    }
+    if (loc->GetActorID() != ACTOR_EN_BOX) {
+        return 0;
+    }
+    if (checkType == RCTYPE_SHOP || checkType == RCTYPE_SCRUB || checkType == RCTYPE_MERCHANT ||
+        checkType == RCTYPE_CHEST_GAME || loc->IsShop()) {
+        return 0;
+    }
+    if (loc->GetScene() == SCENE_TREASURE_BOX_SHOP && rc != RC_MARKET_TREASURE_CHEST_GAME_REWARD) {
+        return 0;
+    }
+    return 1;
+}
+
+// The options the old predicate read, set aside and put back.
+const RandomizerSettingKey kHrOptions[] = {
+    RSK_SHUFFLE_SONGS,
+    RSK_SKIP_CHILD_ZELDA,
+    RSK_STARTING_ZELDAS_LETTER,
+    RSK_SHUFFLE_ZELDAS_LETTER,
+};
+constexpr int kHrOptionCount = (int)(sizeof(kHrOptions) / sizeof(kHrOptions[0]));
+
+/** Every id the predicate can be asked about past the table, too: a few past RC_MAX. */
+constexpr int kHrIdEnd = (int)RC_MAX + 16;
+
+void HrSetOptions(Rando::Context& ctx, int songs, int skip, int letter, int shuffleLetter) {
+    ctx.GetOption(RSK_SHUFFLE_SONGS).Set((uint8_t)songs);
+    ctx.GetOption(RSK_SKIP_CHILD_ZELDA).Set((uint8_t)skip);
+    ctx.GetOption(RSK_STARTING_ZELDAS_LETTER).Set((uint8_t)letter);
+    ctx.GetOption(RSK_SHUFFLE_ZELDAS_LETTER).Set((uint8_t)shuffleLetter);
+}
+
+int HrAccepted(void) {
+    int accepted = 0;
+    for (int id = 0; id < kHrIdEnd; id++) {
+        accepted += OoT_ComboLogic_TestHostAcceptsForeign((uint16_t)id) != 0 ? 1 : 0;
+    }
+    return accepted;
+}
+
+// ---- (a) ----------------------------------------------------------------------
+void HrLegOldPredicate(Rando::Context& ctx, const std::vector<int>& reasons) {
+    int states = 0;
+    int mismatches = 0;
+    int reasonMoved = 0;
+    for (int mq = 0; mq < 2; mq++) {
+        SetAllDungeons(ctx, mq == 1);
+        for (int songs = RO_SONG_SHUFFLE_OFF; songs <= RO_SONG_SHUFFLE_ANYWHERE; songs++) {
+            for (int forced = -1; forced <= 1; forced++) {
+                for (int bits = 0; bits < 8; bits++) {
+                    Combo_SongHostsForceForTest(forced);
+                    HrSetOptions(ctx, songs, bits & 1, (bits >> 1) & 1, (bits >> 2) & 1);
+                    states++;
+                    for (int id = 0; id < kHrIdEnd; id++) {
+                        const int got = OoT_ComboLogic_TestHostAcceptsForeign((uint16_t)id) != 0 ? 1 : 0;
+                        const int want = HrOldAnswer(ctx, id);
+                        if (got != want) {
+                            mismatches++;
+                            if (mismatches <= 20) {
+                                const Rando::Location* loc = RealLocation(id);
+                                std::printf("[TEST]   a: %s dungeons, songs %d, override %d, skip %d, letter %d, "
+                                            "shuffled letter %d: %d (%s) answers %d, the old predicate %d\n",
+                                            mq ? "MQ" : "vanilla", songs, forced, bits & 1, (bits >> 1) & 1,
+                                            (bits >> 2) & 1, id, loc != nullptr ? loc->GetName().c_str() : "no row",
+                                            got, want);
+                            }
+                        }
+                        if (id < (int)RC_MAX && OoT_ComboLogic_TestHostReason((uint16_t)id) != reasons[(size_t)id]) {
+                            reasonMoved++;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Combo_SongHostsForceForTest(-1);
+    std::printf("[TEST] a: %d states x %d ids: %d answers differ from the old predicate, %d reasons moved\n", states,
+                kHrIdEnd, mismatches, reasonMoved);
+    HR_CHECK(states == 2 * 4 * 3 * 8, "a: %d states, expected 192\n", states);
+    HR_CHECK(mismatches == 0, "a: the predicate answers as before step 6 for every id in every state (%d differ)\n",
+             mismatches);
+    HR_CHECK(reasonMoved == 0, "a: no reason depends on an option, the override or the dungeons (%d moved)\n",
+             reasonMoved);
+
+    // Not vacuous: the states reach both answers of the song branch.
+    SetAllDungeons(ctx, false);
+    HrSetOptions(ctx, RO_SONG_SHUFFLE_OFF, 0, 0, 0);
+    const int off = HrAccepted();
+    HrSetOptions(ctx, RO_SONG_SHUFFLE_SONG_LOCATIONS, 0, 0, 0);
+    const int songLocations = HrAccepted();
+    HrSetOptions(ctx, RO_SONG_SHUFFLE_SONG_LOCATIONS, 1, 0, 0);
+    const int skipped = HrAccepted();
+    HrSetOptions(ctx, RO_SONG_SHUFFLE_SONG_LOCATIONS, 0, 1, 0);
+    const int letterStarted = HrAccepted();
+    std::printf("[TEST] a: accepted: %d under Shuffle Songs Off, %d under Song Locations, %d with Child Zelda "
+                "skipped, %d with the letter started and unshuffled\n",
+                off, songLocations, skipped, letterStarted);
+    HR_CHECK(off == 409 && songLocations == 421 && skipped == 420 && letterStarted == 420,
+             "a: accepted %d / %d / %d / %d, expected 409 / 421 / 420 / 420\n", off, songLocations, skipped,
+             letterStarted);
+}
+
+// ---- (b) ----------------------------------------------------------------------
+
+struct HrReasonCount {
+    const char* name;
+    int count;
+};
+
+// Every id of the table, 0 to RC_MAX - 1 (3379 ids: 3371 rows and 8 that are none).
+const HrReasonCount kHrReasonCounts[] = {
+    { "OK", 409 },                    // chests 295, shelves 64, scrubs 46, merchants 4
+    { "SONG", 12 },                   // the twelve song checks
+    { "DENY_UNKNOWN_ROW", 8 },        // RC_UNKNOWN_CHECK, the five jail rows, RC_PIERRE, RC_DELIVER_RUTOS_LETTER
+    { "DENY_WORLD_PICKUP", 2617 },    // step 7
+    { "DENY_SILVER_RUPEE", 154 },     // stays denied
+    { "DENY_CHEST_GAME", 11 },        // stays denied
+    { "DENY_POND_FISH", 34 },         // 33 pond fish and the Hyrule Loach
+    { "DENY_CREATION_GIVE", 4 },      // Link's Pocket, the letter, the egg, the Master Sword
+    { "DENY_NAMED_BEFORE_GIVE", 60 }, // step 8
+    { "DENY_REWARD", 9 },             // step 9
+    { "DENY_NO_FLAG", 61 },           // 40 gossip stones, 19 static hints, Ganon, the triforce goal
+    { "DENY_UNCLASSIFIED", 0 },       // nothing today
+};
+constexpr int kHrReasons = (int)(sizeof(kHrReasonCounts) / sizeof(kHrReasonCounts[0]));
+
+void HrLegCounts(const std::vector<int>& reasons) {
+    int names = 0;
+    while (OoT_ComboLogic_TestHostReasonName(names) != nullptr) {
+        names++;
+    }
+    HR_CHECK(names == kHrReasons, "b: the engine names %d reasons, this row %d\n", names, kHrReasons);
+    std::vector<int> seen((size_t)names, 0);
+    int outside = 0;
+    for (int id = 0; id < (int)RC_MAX; id++) {
+        const int r = reasons[(size_t)id];
+        if (r < 0 || r >= names) {
+            outside++;
+            continue;
+        }
+        seen[(size_t)r]++;
+    }
+    HR_CHECK(outside == 0, "b: %d ids carry no named reason\n", outside);
+    for (int r = 0; r < names; r++) {
+        const char* name = OoT_ComboLogic_TestHostReasonName(r);
+        int want = -1;
+        for (const HrReasonCount& row : kHrReasonCounts) {
+            if (std::strcmp(row.name, name) == 0) {
+                want = row.count;
+            }
+        }
+        std::printf("[TEST] b: %-24s %4d\n", name, seen[(size_t)r]);
+        HR_CHECK(seen[(size_t)r] == want, "b: %s: %d ids, expected %d\n", name, seen[(size_t)r], want);
+    }
+    HR_CHECK((int)RC_MAX == 3379, "b: RC_MAX is %d, expected 3379\n", (int)RC_MAX);
+}
+
+// ---- (c) ----------------------------------------------------------------------
+
+// The accepted rows (reason OK) by type: 409.
+const TypeCount kHrAcceptedByType[] = {
+    { RCTYPE_STANDARD, 172 },                 // chests, and the chest game's reward
+    { RCTYPE_MAP, 20 },                       // chests
+    { RCTYPE_COMPASS, 20 },                   // chests
+    { RCTYPE_SMALL_KEY, 68 },                 // chests
+    { RCTYPE_BOSS_KEY, 10 },                  // chests
+    { RCTYPE_GANON_BOSS_KEY, 1 },             // a chest
+    { RCTYPE_BOSS_HEART_OR_OTHER_REWARD, 4 }, // chests
+    { RCTYPE_SHOP, 64 },                      // plain shelves (ACTOR_EN_GIRLA)
+    { RCTYPE_SCRUB, 46 },                     // Business Scrubs (ACTOR_EN_DNS)
+    { RCTYPE_MERCHANT, 4 },                   // the four traced merchants
+};
+constexpr int kHrAccepted = 409;
+// Over the accepted ids: the sum and the xor of HrMix(id), mod 2^32.
+constexpr uint32_t kHrDigestSum = 0x90C5BDA8u;
+constexpr uint32_t kHrDigestXor = 0x52EBE5A4u;
+
+uint32_t HrMix(uint32_t x) {
+    x ^= x >> 16;
+    x *= 0x7FEB352Du;
+    x ^= x >> 15;
+    x *= 0x846CA68Bu;
+    x ^= x >> 16;
+    return x;
+}
+
+void HrLegAccepted(const std::vector<int>& reasons) {
+    int byType[sizeof(kHrAcceptedByType) / sizeof(kHrAcceptedByType[0])] = {};
+    int other = 0;
+    int accepted = 0;
+    int notChest = 0;
+    uint32_t sum = 0u;
+    uint32_t xr = 0u;
+    for (int id = 0; id < (int)RC_MAX; id++) {
+        if (reasons[(size_t)id] != 0) { // 0: OK
+            continue;
+        }
+        const Rando::Location* loc = RealLocation(id);
+        if (loc == nullptr) {
+            other++;
+            continue;
+        }
+        accepted++;
+        sum += HrMix((uint32_t)id);
+        xr ^= HrMix((uint32_t)id);
+        bool listed = false;
+        for (size_t t = 0; t < sizeof(byType) / sizeof(byType[0]); t++) {
+            if (kHrAcceptedByType[t].type == loc->GetRCType()) {
+                byType[t]++;
+                listed = true;
+            }
+        }
+        other += listed ? 0 : 1;
+        const RandomizerCheckType type = loc->GetRCType();
+        if (type != RCTYPE_SHOP && type != RCTYPE_SCRUB && type != RCTYPE_MERCHANT &&
+            loc->GetActorID() != ACTOR_EN_BOX) {
+            notChest++;
+        }
+    }
+    std::printf("[TEST] c: %d accepted rows, digest sum 0x%08X xor 0x%08X\n", accepted, (unsigned)sum, (unsigned)xr);
+    HR_CHECK(std::strcmp(OoT_ComboLogic_TestHostReasonName(0), "OK") == 0, "c: reason 0 is not OK\n");
+    HR_CHECK(accepted == kHrAccepted, "c: %d accepted rows, expected %d\n", accepted, kHrAccepted);
+    for (size_t t = 0; t < sizeof(byType) / sizeof(byType[0]); t++) {
+        HR_CHECK(byType[t] == kHrAcceptedByType[t].count, "c: type %d: %d accepted, expected %d\n",
+                 (int)kHrAcceptedByType[t].type, byType[t], kHrAcceptedByType[t].count);
+    }
+    HR_CHECK(other == 0, "c: %d accepted rows of another type, or no row at all\n", other);
+    HR_CHECK(notChest == 0, "c: %d accepted rows are neither a chest, a shelf, a scrub nor a merchant\n", notChest);
+    HR_CHECK(sum == kHrDigestSum && xr == kHrDigestXor,
+             "c: the accepted ids' digest is 0x%08X / 0x%08X, expected 0x%08X / 0x%08X\n", (unsigned)sum, (unsigned)xr,
+             (unsigned)kHrDigestSum, (unsigned)kHrDigestXor);
+}
+
+// ---- (d) ----------------------------------------------------------------------
+void HrLegUnclassified() {
+    int unclassified = -1;
+    int ok = -1;
+    for (int r = 0; OoT_ComboLogic_TestHostReasonName(r) != nullptr; r++) {
+        unclassified = std::strcmp(OoT_ComboLogic_TestHostReasonName(r), "DENY_UNCLASSIFIED") == 0 ? r : unclassified;
+        ok = std::strcmp(OoT_ComboLogic_TestHostReasonName(r), "OK") == 0 ? r : ok;
+    }
+    HR_CHECK(unclassified >= 0 && ok >= 0, "d: the engine names no DENY_UNCLASSIFIED or no OK\n");
+    // The probe row: the Kokiri Sword chest's id (not named by any by-name case).
+    const uint16_t probe = (uint16_t)RC_KF_KOKIRI_SWORD_CHEST;
+    struct Shape {
+        const char* what;
+        int type;
+        int actor;
+        int scene;
+        bool accepted;
+    };
+    const Shape shapes[] = {
+        // The control: the probe as it is, a chest in Kokiri Forest.
+        { "a chest (control)", RCTYPE_STANDARD, ACTOR_EN_BOX, SCENE_KOKIRI_FOREST, true },
+        { "a type past RCTYPE_BOULDER", (int)RCTYPE_BOULDER + 1, ACTOR_EN_BOX, SCENE_KOKIRI_FOREST, false },
+        { "a type far past the enum", 200, ACTOR_EN_BOX, SCENE_KOKIRI_FOREST, false },
+        { "a shelf on another actor", RCTYPE_SHOP, ACTOR_EN_BOX, SCENE_KOKIRI_SHOP, false },
+        { "a scrub on another actor", RCTYPE_SCRUB, ACTOR_EN_BOX, SCENE_KOKIRI_FOREST, false },
+        { "a merchant nobody named", RCTYPE_MERCHANT, ACTOR_ID_MAX, SCENE_KOKIRI_FOREST, false },
+        { "a chest in a shop scene", RCTYPE_STANDARD, ACTOR_EN_BOX, SCENE_KOKIRI_SHOP, false },
+        { "a STANDARD row on an actor nobody named", RCTYPE_STANDARD, ACTOR_EN_COW, SCENE_KOKIRI_FOREST, false },
+        { "a map on an actor nobody named", RCTYPE_MAP, ACTOR_ID_MAX, SCENE_KOKIRI_FOREST, false },
+    };
+    for (const Shape& s : shapes) {
+        const int r = OoT_ComboLogic_TestHostReasonForShape(probe, s.type, s.actor, s.scene);
+        const int want = s.accepted ? ok : unclassified;
+        std::printf("[TEST] d: %s: %s\n", s.what,
+                    OoT_ComboLogic_TestHostReasonName(r) != nullptr ? OoT_ComboLogic_TestHostReasonName(r) : "?");
+        HR_CHECK(r == want, "d: %s is reason %d, expected %d (%s)\n", s.what, r, want,
+                 s.accepted ? "OK" : "DENY_UNCLASSIFIED, so denied");
+    }
+}
+
+// ---- (e) ----------------------------------------------------------------------
+void HrLegExceptions(Rando::Context& ctx) {
+    std::vector<RandomizerCheck> fish;
+    for (int rc = 0; rc < (int)RC_MAX; rc++) {
+        const Rando::Location* loc = RealLocation(rc);
+        if (loc != nullptr && loc->GetScene() == SCENE_FISHING_POND &&
+            (loc->GetRCType() == RCTYPE_FISH || rc == (int)RC_LH_HYRULE_LOACH)) {
+            fish.push_back((RandomizerCheck)rc);
+        }
+    }
+    HR_CHECK((int)fish.size() == kPondFishChecks, "e: %zu pond fish, expected %d\n", fish.size(), kPondFishChecks);
+    SetAllDungeons(ctx, false);
+    int acceptedExceptions = 0;
+    // Every song host armed and Child Zelda skipped: Impa's song is then a creation give.
+    for (int forced = -1; forced <= 1; forced++) {
+        for (int songs = RO_SONG_SHUFFLE_OFF; songs <= RO_SONG_SHUFFLE_ANYWHERE; songs++) {
+            Combo_SongHostsForceForTest(forced);
+            HrSetOptions(ctx, songs, 1, 0, 0);
+            std::vector<RandomizerCheck> listed(std::begin(kCreationGives), std::end(kCreationGives));
+            listed.insert(listed.end(), std::begin(kChestGameChecks), std::end(kChestGameChecks));
+            listed.insert(listed.end(), fish.begin(), fish.end());
+            for (RandomizerCheck rc : listed) {
+                if (OoT_ComboLogic_TestHostAcceptsForeign((uint16_t)rc) != 0) {
+                    acceptedExceptions++;
+                    std::printf("[TEST]   e: override %d, songs %d: step 4's exception %d (%s) is accepted\n", forced,
+                                songs, (int)rc,
+                                RealLocation(rc) != nullptr ? RealLocation(rc)->GetName().c_str() : "?");
+                }
+            }
+        }
+    }
+    HR_CHECK(acceptedExceptions == 0, "e: %d accepted rows are step 4's creation gives, chest game or pond fish\n",
+             acceptedExceptions);
+
+    // Impa's song is a creation give only while Child Zelda is skipped: armed
+    // and not skipped, the song branch accepts it, as before step 6.
+    Combo_SongHostsForceForTest(1);
+    HrSetOptions(ctx, RO_SONG_SHUFFLE_SONG_LOCATIONS, 0, 0, 0);
+    HR_CHECK(OoT_ComboLogic_TestHostAcceptsForeign((uint16_t)RC_SONG_FROM_IMPA) == 1,
+             "e: Impa's song, not given at creation, is refused\n");
+    Combo_SongHostsForceForTest(-1);
+
+    // The step 4 exceptions the predicate accepts today, each with why:
+    //  - the Silver Gauntlets chest (exception 1, a textbox check): a chest, and
+    //    its check-keyed receive runs for a foreign host since #1602;
+    //  - the bean salesman (exception 4): unshuffled, his vanilla item is placed
+    //    before the fill, so the coordinator never offers him; shuffled, his
+    //    sale sets his flag (#800 pass 2).
+    // The other three textbox checks are NPC and minigame rows, denied.
+    HR_CHECK(OoT_ComboLogic_TestHostAcceptsForeign((uint16_t)RC_SPIRIT_TEMPLE_SILVER_GAUNTLETS_CHEST) == 1 &&
+                 OoT_ComboLogic_TestHostAcceptsForeign((uint16_t)kBeanSalesman) == 1,
+             "e: the Silver Gauntlets chest and the bean salesman are accepted today\n");
+    int deniedTextbox = 0;
+    for (RandomizerCheck rc : kTextboxChecks) {
+        deniedTextbox +=
+            rc != RC_SPIRIT_TEMPLE_SILVER_GAUNTLETS_CHEST && OoT_ComboLogic_TestHostAcceptsForeign((uint16_t)rc) == 0
+                ? 1
+                : 0;
+    }
+    HR_CHECK(deniedTextbox == 3, "e: %d of the three NPC and minigame textbox checks are denied\n", deniedTextbox);
+}
+
+} // namespace
+
+/** @return 0 when every leg holds, 1 otherwise. */
+extern "C" int OoT_HostReasons_Run(void) {
+    std::printf("[TEST] oot-host-reasons: the Ocarina of Time host predicate is \"accepted unless a reason denies "
+                "it\" and answers as before (#1600 step 6)\n");
+    sHrFailures = 0;
+    if (OTRGlobals::Instance == nullptr || OTRGlobals::Instance->gRandoContext == nullptr) {
+        std::printf("[TEST] FAIL (oot-host-reasons): needs OTRGlobals' randomizer context\n");
+        return 1;
+    }
+    Rando::Context& ctx = *OTRGlobals::Instance->gRandoContext;
+    if (Rando::Context::GetInstance().get() != &ctx) {
+        std::printf("[TEST] FAIL (oot-host-reasons): Rando::Context::GetInstance() is not OTRGlobals' context, so "
+                    "the predicate and this row would read different options\n");
+        return 1;
+    }
+    if (OoT_ComboLogic_TestEnsureLocationTable() != 0) {
+        std::printf("[TEST] FAIL (oot-host-reasons): the location table could not be filled\n");
+        return 1;
+    }
+
+    // Set aside: the options, the override and the dungeons.
+    uint8_t options[kHrOptionCount] = {};
+    for (int i = 0; i < kHrOptionCount; i++) {
+        options[i] = ctx.GetOption(kHrOptions[i]).Get();
+    }
+    const int overrideBefore = Combo_SongHostsTestOverride();
+    std::vector<bool> mq;
+    for (Rando::DungeonInfo* dungeon : ctx.GetDungeons()->GetDungeonList()) {
+        mq.push_back(dungeon != nullptr && dungeon->IsMQ());
+    }
+
+    std::vector<int> reasons((size_t)RC_MAX, -1);
+    for (int id = 0; id < (int)RC_MAX; id++) {
+        reasons[(size_t)id] = OoT_ComboLogic_TestHostReason((uint16_t)id);
+    }
+
+    HrLegOldPredicate(ctx, reasons);
+    HrLegCounts(reasons);
+    HrLegAccepted(reasons);
+    HrLegUnclassified();
+    HrLegExceptions(ctx);
+
+    // Everything back.
+    for (int i = 0; i < kHrOptionCount; i++) {
+        ctx.GetOption(kHrOptions[i]).Set(options[i]);
+    }
+    Combo_SongHostsForceForTest(overrideBefore);
+    size_t i = 0;
+    for (Rando::DungeonInfo* dungeon : ctx.GetDungeons()->GetDungeonList()) {
+        if (dungeon != nullptr) {
+            if (mq[i]) {
+                dungeon->SetMQ();
+            } else {
+                dungeon->ClearMQ();
+            }
+        }
+        i++;
+    }
+
+    if (sHrFailures != 0) {
+        std::printf("[TEST] FAIL (oot-host-reasons): %d failure(s)\n", sHrFailures);
+        return 1;
+    }
+    std::printf("[TEST] PASS: oot-host-reasons\n");
     return 0;
 }
 

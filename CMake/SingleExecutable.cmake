@@ -5549,6 +5549,16 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
         TIMEOUT 300
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
 
+    # #1600 step 6 (Ocarina of Time): the host predicate is "accepted unless a
+    # reason denies it"; its reason table answers as the predicate did before,
+    # for every id in every option state it read, and its counts are literals.
+    # ROM-free; rando tier for OoTHostContractSweep's bring-up (OTRGlobals'
+    # randomizer context holds the options). Body at the end of
+    # games/oot/soh/oot_host_contract_sweep_test.cpp.
+    redship_add_test(NAME OoTHostReasons COMMAND redship --test oot-host-reasons
+        LABEL rando
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+
     # ========================================================================
     # Integration tests (requires display - use Xvfb in CI)
     # These tests actually boot the games and verify boot completion

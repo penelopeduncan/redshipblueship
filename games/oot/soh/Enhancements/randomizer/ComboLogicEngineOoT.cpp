@@ -1420,7 +1420,7 @@ OoTHostReason OoTHostReasonClassify(RandomizerCheck rc, const Rando::Location& l
             }
             return OOT_HOST_DENY_UNCLASSIFIED;
         default:
-            return OOT_HOST_DENY_UNCLASSIFIED;
+            return OOT_HOST_DENY_UNCLASSIFIED; // a type nobody named, a new upstream type
     }
 }
 
@@ -4200,6 +4200,29 @@ extern "C" int OoT_ComboLogic_TestSongCheckIndex(uint16_t rc) {
 /** The REAL ABI-5 predicate, as the coordinator asks it. */
 extern "C" int OoT_ComboLogic_TestHostAcceptsForeign(uint16_t rc) {
     return OoT_ComboLogic_HostAcceptsForeign(nullptr, rc);
+}
+
+// #1600 step 6: the reason table, read-only (row OoTHostReasons).
+
+/** The reason of `rc` (an OoTHostReason as an int), as the predicate reads it:
+ *  DENY_UNKNOWN_ROW for any id that is not a real row. */
+extern "C" int OoT_ComboLogic_TestHostReason(uint16_t rc) {
+    return (int)OoTHostReasonOf((RandomizerCheck)rc);
+}
+
+/** The name of reason `reason` ("OK", "DENY_WORLD_PICKUP", ...), NULL past the last. */
+extern "C" const char* OoT_ComboLogic_TestHostReasonName(int reason) {
+    return reason >= 0 && reason < (int)OOT_HOST_REASON_COUNT ? kOoTHostReasonNames[reason] : nullptr;
+}
+
+/** The classifier on a made-up row: check `rc` with the type, actor and scene
+ *  given (the scene must be one GetAreaFromScene knows). Builds nothing into the
+ *  table. */
+extern "C" int OoT_ComboLogic_TestHostReasonForShape(uint16_t rc, int type, int actor, int scene) {
+    const Rando::Location probe =
+        Rando::Location::Base((RandomizerCheck)rc, RCQUEST_BOTH, (RandomizerCheckType)type, (ActorID)actor,
+                              (SceneID)scene, 0, "Host reason probe", RHT_NONE, RG_NONE);
+    return (int)OoTHostReasonClassify((RandomizerCheck)rc, probe);
 }
 
 /**
