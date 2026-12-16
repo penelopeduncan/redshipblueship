@@ -1580,7 +1580,9 @@ void OoT_AudioLoad_Init(void* heap, size_t heapSize) {
                     snprintf(NULL, 0, "Could not find sound font for sequence %s. It will not be in the audio editor.",
                              customSeqList[j]);
                 char* error = malloc(len + 1);
-                snprintf(error, len, "Could not find sound font for sequence %s. It will not be in the audio editor.",
+                // RSBS: len + 1, not upstream's len, so the message keeps its last character.
+                snprintf(error, len + 1,
+                         "Could not find sound font for sequence %s. It will not be in the audio editor.",
                          customSeqList[j]);
                 LUSLOG_ERROR("%s", error);
                 Messagebox_ShowErrorBox("Invalid Sequence", error);

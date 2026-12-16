@@ -25,7 +25,7 @@ Assuming you have done everything correctly, boot up SoH and select the SFX Edit
 
 #### Custom sound fonts (RedShipBlueShip)
 
-A music pack can bring its own sound fonts (`custom/fonts/...`), and a streamed track names its font by checksum. Each game numbers custom fonts after its own: Ocarina of Time has 38 and Majora's Mask 41, and Majora's Mask reads only the packs in `mods/mm`. Both games carry a sound font id in 16 bits (issues #1743 and #1467), so a very large pack no longer runs out at about 215 custom fonts, where tracks used to play silent or with the wrong instruments.
+A music pack can bring its own sound fonts (`custom/fonts/...`), and a streamed track names its font by checksum. Each game numbers custom fonts after its own: Ocarina of Time has 38 and Majora's Mask 41. Majora's Mask also sees the packs Ocarina of Time has mounted from `mods/`, in addition to its own `mods/mm`, so its custom font count is the sum of both. Both games carry a sound font id in 16 bits (issues #1743 and #1467), so a very large pack no longer runs out at about 215 custom fonts, where tracks used to play silent or with the wrong instruments.
 
 Limits that remain, as in Ship of Harkinian and 2Ship2Harkinian:
 - A streamed track whose font would get id 65535 or more is left out, and the log says `Font limit (0xFFFF) exceeded`.
