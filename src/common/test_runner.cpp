@@ -12786,8 +12786,8 @@ const TestDescriptor gTests[] = {
     // #1924: display-free and ROM-free; restores AltAssets, EquipmentAlwaysVisible, ScaleAdultEquipmentAsChild,
     // OoT_gPlayState, linkAge, InvisibleLinkActive, and re-runs registrars under "*".
     { "oot-custom-equipment-refactor",
-      "OoT custom equipment registrar, milk held-bottle handler, pause/gameplay limb-draw dispatches, and "
-      "Cosmetics Editor OnAssetAltChange hook (#1924)",
+      "OoT custom equipment registrar, milk held-bottle handler, pause/gameplay limb-draw dispatches, "
+      "Cosmetics Editor OnAssetAltChange hook, and alt/-only paths counted only while Alternate Assets are on (#1924)",
       Test_OoTCustomEquipmentRefactor },
     // SoH 847e3cd32: display-free, ROM-free; restores the gSaveContext fields it writes.
     { "oot-lake-hylia-minimap",

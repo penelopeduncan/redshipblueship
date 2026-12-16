@@ -14,13 +14,21 @@ extern "C" {
 extern SaveContext gSaveContext;
 }
 
+// A path that exists only under alt/ counts only while the resource manager has
+// Alternate Assets on: with them off it loads as null, and ResourceMgr_LoadGfxByName
+// faults on a missing display list (#1190). The TAB hotkey flips the CVar without
+// re-running ShipInit, so the handlers below stay registered with alt off.
+static bool CustomGfxExists(const char* path) {
+    return (ResourceMgr_IsAltAssetsEnabled() && ResourceMgr_FileAltExists(path)) || ResourceGetIsCustomByName(path);
+}
+
 static const char* ResolveCustomChain(std::initializer_list<const char*> paths) {
     const char* fallback = nullptr;
     for (auto path : paths) {
         if (path == nullptr)
             continue;
         fallback = path;
-        if (ResourceGetIsCustomByName(path) || ResourceMgr_FileAltExists(path))
+        if (CustomGfxExists(path))
             return path;
     }
     return fallback;
@@ -54,7 +62,7 @@ static Gfx* LoadCustomGfx(const char* path) {
     if (!path)
         return nullptr;
     path = ResolveCustomFPSHand(path);
-    if (!ResourceGetIsCustomByName(path) && !ResourceMgr_FileAltExists(path))
+    if (!CustomGfxExists(path))
         return nullptr;
     return ResourceMgr_LoadGfxByName(path);
 }
@@ -657,3 +665,15 @@ static void RegisterCustomEquipment() {
 }
 
 static RegisterShipInitFunc initFunc(RegisterCustomEquipment, { CVAR_SETTING("AltAssets") });
+
+#ifdef RSBS_SINGLE_EXECUTABLE
+// Test seams (OoTCustomEquipmentRefactor): the existence test LoadCustomGfx and
+// ResolveCustomChain use, and a two-path chain.
+extern "C" int OoT_CustomEquipment_CustomGfxExists(const char* path) {
+    return CustomGfxExists(path) ? 1 : 0;
+}
+
+extern "C" const char* OoT_CustomEquipment_ResolveChain(const char* first, const char* fallback) {
+    return ResolveCustomChain({ first, fallback, nullptr });
+}
+#endif

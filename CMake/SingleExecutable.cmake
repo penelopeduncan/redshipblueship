@@ -2321,7 +2321,10 @@ if(BUILD_TESTING)
     # equipment rewrite with tunic hands and bottle contents. Drives
     # customequipment.cpp ShipInit registration, milk held-bottle handler,
     # pause/gameplay limb-draw VB dispatches, Cosmetics Editor OnAssetAltChange
-    # hook, and compile-time VB enum ordering. Display-free and ROM-free.
+    # hook, the order of the new VB ids, and, over a staged loose folder with
+    # alt/-only display lists, that custom-equipment paths and the tunic redirect
+    # count them only while Alternate Assets are on in the resource manager
+    # (toggled, archive removed, Majora's Mask). Display-free and ROM-free.
     redship_add_test(NAME OoTCustomEquipmentRefactor COMMAND redship --test oot-custom-equipment-refactor)
 
     # SoH 847e3cd32 (#1747, the z_map_exp.c hunk only): in a randomizer file

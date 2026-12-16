@@ -20,7 +20,24 @@
  *       VB_PLAYER_OVERRIDE_LIMB_DRAW with PLAYER_LIMB_TORSO, &player, and &play.
  *   (5) Cosmetics Editor hook (bf37645d7): OnAssetAltChange executes
  *       ApplyOrResetCustomGfxPatches(true).
- *   (6) Compile-time: all six new VB ids sit after VB_HAKA_HUTA_SPAWN_REDEAD.
+ *   (6) Compile-time: the six new VB ids are contiguous, in upstream's order, and
+ *       come after VB_TAKARA_MAN_SET_FINAL_ROOM_TEXT, main's last id when the block
+ *       was appended. Adjacency to that id is not asserted: other branches also
+ *       append at the tail, and a merge may put their ids first.
+ *   (7) Alternate Assets off (P0 of the #1924 review): a loose-folder archive mounted
+ *       on the shared ArchiveManager holds three display-list paths under alt/
+ *       only. CustomGfxExists, the test LoadCustomGfx and ResolveCustomChain use,
+ *       counts such a path while the resource manager has alt on and not while it
+ *       is off, and ResolveCustomChain picks it only while alt is on; a path no
+ *       archive holds never counts; after the archive is removed it does not count.
+ *   (8) Tunic redirect (ResourceMgr_ResolveLinkTunicDListPath) with Goron tunic:
+ *       (a) alt on: redirected to object_link_boy_goron; (b) alt off: the original
+ *       pointer comes back, although (a) was a hit; (c) alt on again: the same
+ *       redirected pointer as (a); (d) a path first looked up with alt off is
+ *       redirected once alt is on; (e) GAME_MM: never redirected; (f) archive
+ *       removed (ExtensionCache still holds the key): not redirected.
+ *   The files' bytes are never read: every check answers from ExtensionCache and
+ *   ArchiveManager::HasFile before anything is loaded.
  */
 
 #ifdef RSBS_SINGLE_EXECUTABLE
@@ -38,16 +55,37 @@
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 
+#include "soh/OTRGlobals.h"
+
+#include <ship/Context.h>
+#include <ship/resource/ResourceManager.h>
+#include <ship/resource/archive/Archive.h>
+#include <ship/resource/archive/ArchiveManager.h>
+
 #include <climits>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <string>
+#include <system_error>
+#include <vector>
+
+#ifdef _WIN32
+#include <process.h>
+#define CEQR_GETPID _getpid
+#else
+#include <unistd.h>
+#define CEQR_GETPID getpid
+#endif
 
 extern "C" {
 extern PlayState* OoT_gPlayState;
 s32 Player_OverrideLimbDrawPause(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot, void* arg);
 int CosmeticsEditor_CustomGfxPatchPasses(void);
 void CosmeticsEditor_SetCustomGfxPatchBodySkipped(int skip);
+int OoT_CustomEquipment_CustomGfxExists(const char* path);
+const char* OoT_CustomEquipment_ResolveChain(const char* first, const char* fallback);
+const char* OoT_ResolveLinkTunicDListPath(const char* path);
 }
 
 namespace {
@@ -264,16 +302,134 @@ void CeqrLegCosmeticsAltAssetHook(void) {
     CosmeticsEditor_SetCustomGfxPatchBodySkipped(0);
 }
 
-// (6) Compile-time tail-insertion locks for the six new VB ids.
-static_assert(VB_DRAW_HOOKSHOT_CHAIN > VB_HAKA_HUTA_SPAWN_REDEAD, "VB_DRAW_HOOKSHOT_CHAIN must follow tail");
-static_assert(VB_DRAW_HOOKSHOT_TIP > VB_HAKA_HUTA_SPAWN_REDEAD, "VB_DRAW_HOOKSHOT_TIP must follow tail");
-static_assert(VB_PLAYER_OVERRIDE_LIMB_DRAW > VB_HAKA_HUTA_SPAWN_REDEAD,
-              "VB_PLAYER_OVERRIDE_LIMB_DRAW must follow tail");
-static_assert(VB_PLAYER_OVERRIDE_LIMB_DRAW_PAUSE > VB_HAKA_HUTA_SPAWN_REDEAD,
-              "VB_PLAYER_OVERRIDE_LIMB_DRAW_PAUSE must follow tail");
-static_assert(VB_PLAYER_DRAW_BOTTLE > VB_HAKA_HUTA_SPAWN_REDEAD, "VB_PLAYER_DRAW_BOTTLE must follow tail");
-static_assert(VB_PLAYER_UPDATE_BOTTLE_HELD > VB_HAKA_HUTA_SPAWN_REDEAD,
-              "VB_PLAYER_UPDATE_BOTTLE_HELD must follow tail");
+// (6) The new block: after main's last id, contiguous, in upstream's order.
+static_assert(VB_DRAW_HOOKSHOT_CHAIN > VB_TAKARA_MAN_SET_FINAL_ROOM_TEXT,
+              "the #1924 VB ids must come after main's last id");
+static_assert(VB_DRAW_HOOKSHOT_TIP == VB_DRAW_HOOKSHOT_CHAIN + 1, "VB_DRAW_HOOKSHOT_TIP must follow the chain id");
+static_assert(VB_PLAYER_OVERRIDE_LIMB_DRAW == VB_DRAW_HOOKSHOT_TIP + 1,
+              "VB_PLAYER_OVERRIDE_LIMB_DRAW must follow VB_DRAW_HOOKSHOT_TIP");
+static_assert(VB_PLAYER_OVERRIDE_LIMB_DRAW_PAUSE == VB_PLAYER_OVERRIDE_LIMB_DRAW + 1,
+              "VB_PLAYER_OVERRIDE_LIMB_DRAW_PAUSE must follow VB_PLAYER_OVERRIDE_LIMB_DRAW");
+static_assert(VB_PLAYER_DRAW_BOTTLE == VB_PLAYER_OVERRIDE_LIMB_DRAW_PAUSE + 1,
+              "VB_PLAYER_DRAW_BOTTLE must follow VB_PLAYER_OVERRIDE_LIMB_DRAW_PAUSE");
+static_assert(VB_PLAYER_UPDATE_BOTTLE_HELD == VB_PLAYER_DRAW_BOTTLE + 1,
+              "VB_PLAYER_UPDATE_BOTTLE_HELD must follow VB_PLAYER_DRAW_BOTTLE");
+
+// (7) and (8): display-list paths that exist only under alt/ in a staged loose folder.
+const char* const kCeqrAltCustomRel = "objects/object_custom_equip/gRsbsCeqrAltOnlyDL";
+const char* const kCeqrAltCustomPath = "__OTR__objects/object_custom_equip/gRsbsCeqrAltOnlyDL";
+const char* const kCeqrMissingCustomPath = "__OTR__objects/object_custom_equip/gRsbsCeqrMissingDL";
+const char* const kCeqrTunicRel = "objects/object_link_boy_goron/gRsbsCeqrTunicDL";
+const char* const kCeqrTunicLateRel = "objects/object_link_boy_goron/gRsbsCeqrTunicLateDL";
+const char* const kCeqrTunicSrc = "__OTR__objects/object_link_boy/gRsbsCeqrTunicDL";
+const char* const kCeqrTunicLateSrc = "__OTR__objects/object_link_boy/gRsbsCeqrTunicLateDL";
+const char* const kCeqrTunicWant = "__OTR__objects/object_link_boy_goron/gRsbsCeqrTunicDL";
+const char* const kCeqrTunicLateWant = "__OTR__objects/object_link_boy_goron/gRsbsCeqrTunicLateDL";
+
+bool CeqrSameText(const char* got, const char* want) {
+    return got != nullptr && strcmp(got, want) == 0;
+}
+
+void CeqrLegAltOff(void) {
+    auto ctx = Ship::Context::GetInstance();
+    auto rm = ctx != nullptr ? ctx->GetResourceManager() : nullptr;
+    auto archiveMgr = rm != nullptr ? rm->GetArchiveManager() : nullptr;
+    if (archiveMgr == nullptr) {
+        CEQR_CHECK(false, "(7) no shared ResourceManager/ArchiveManager");
+        return;
+    }
+
+    const std::vector<std::string> rels = { kCeqrAltCustomRel, kCeqrTunicRel, kCeqrTunicLateRel };
+    std::error_code ec;
+    const std::filesystem::path root =
+        (std::filesystem::temp_directory_path(ec) / ("rsbs1924_ceqr_" + std::to_string(CEQR_GETPID())))
+            .lexically_normal();
+    std::filesystem::remove_all(root, ec);
+    bool staged = true;
+    for (const auto& rel : rels) {
+        const std::filesystem::path file = root / "alt" / rel;
+        std::filesystem::create_directories(file.parent_path(), ec);
+        FILE* f = fopen(file.string().c_str(), "wb");
+        staged = staged && f != nullptr && fputs("rsbs1924", f) >= 0;
+        staged = (f != nullptr && fclose(f) == 0) && staged;
+    }
+    auto archive = staged ? archiveMgr->AddArchive(root.generic_string()) : nullptr;
+    if (archive == nullptr) {
+        CEQR_CHECK(false, "(7) could not stage and mount %s", root.generic_string().c_str());
+        std::filesystem::remove_all(root, ec);
+        return;
+    }
+    // OTRExtScanner's key for an extension-less file is its whole path; insert only ours.
+    std::vector<std::string> insertedKeys;
+    for (const auto& rel : rels) {
+        const std::string key = "alt/" + rel;
+        if (!ExtensionCache.contains(key)) {
+            ExtensionCache[key] = { key, key };
+            insertedKeys.push_back(key);
+        }
+    }
+
+    const bool prevAlt = rm->IsAltAssetsEnabled();
+    const u16 prevEquipment = gSaveContext.equips.equipment;
+    gSaveContext.equips.equipment = (u16)((prevEquipment & ~OoT_gEquipMasks[EQUIP_TYPE_TUNIC]) |
+                                          (EQUIP_VALUE_TUNIC_GORON << OoT_gEquipShifts[EQUIP_TYPE_TUNIC]));
+    Context_SetCurrentGame(GAME_OOT);
+
+    // (7)
+    rm->SetAltAssetsEnabled(true);
+    CEQR_CHECK(OoT_CustomEquipment_CustomGfxExists(kCeqrAltCustomPath) == 1, "(7) alt on: alt/-only %s does not count",
+               kCeqrAltCustomPath);
+    CEQR_CHECK(OoT_CustomEquipment_CustomGfxExists(kCeqrMissingCustomPath) == 0, "(7) alt on: absent %s counts",
+               kCeqrMissingCustomPath);
+    const char* chainOn = OoT_CustomEquipment_ResolveChain(kCeqrAltCustomPath, kCeqrMissingCustomPath);
+    CEQR_CHECK(chainOn == kCeqrAltCustomPath, "(7) alt on: the chain did not pick the alt/-only path");
+    rm->SetAltAssetsEnabled(false);
+    CEQR_CHECK(OoT_CustomEquipment_CustomGfxExists(kCeqrAltCustomPath) == 0,
+               "(7) alt off: alt/-only %s still counts, so LoadCustomGfx would load a null display list",
+               kCeqrAltCustomPath);
+    const char* chainOff = OoT_CustomEquipment_ResolveChain(kCeqrAltCustomPath, kCeqrMissingCustomPath);
+    CEQR_CHECK(chainOff == kCeqrMissingCustomPath, "(7) alt off: the chain still picked the alt/-only path");
+
+    // (8)
+    rm->SetAltAssetsEnabled(true);
+    const char* hit = OoT_ResolveLinkTunicDListPath(kCeqrTunicSrc);
+    CEQR_CHECK(CeqrSameText(hit, kCeqrTunicWant), "(8a) alt on: %s resolved to %s (expected %s)", kCeqrTunicSrc,
+               hit != nullptr ? hit : "(null)", kCeqrTunicWant);
+    rm->SetAltAssetsEnabled(false);
+    const char* off = OoT_ResolveLinkTunicDListPath(kCeqrTunicSrc);
+    CEQR_CHECK(off == kCeqrTunicSrc, "(8b) alt off: a cached alt/-only hit came back as %s (expected the original)",
+               off != nullptr ? off : "(null)");
+    const char* lateOff = OoT_ResolveLinkTunicDListPath(kCeqrTunicLateSrc);
+    CEQR_CHECK(lateOff == kCeqrTunicLateSrc, "(8d) alt off: %s resolved to %s (expected the original)",
+               kCeqrTunicLateSrc, lateOff != nullptr ? lateOff : "(null)");
+    rm->SetAltAssetsEnabled(true);
+    const char* again = OoT_ResolveLinkTunicDListPath(kCeqrTunicSrc);
+    CEQR_CHECK(again == hit && CeqrSameText(again, kCeqrTunicWant),
+               "(8c) alt on again: did not return the pointer from (8a) to %s", kCeqrTunicWant);
+    const char* lateOn = OoT_ResolveLinkTunicDListPath(kCeqrTunicLateSrc);
+    CEQR_CHECK(CeqrSameText(lateOn, kCeqrTunicLateWant),
+               "(8d) alt on: %s first looked up with alt off resolved to %s (expected %s)", kCeqrTunicLateSrc,
+               lateOn != nullptr ? lateOn : "(null)", kCeqrTunicLateWant);
+    Context_SetCurrentGame(GAME_MM);
+    const char* mm = OoT_ResolveLinkTunicDListPath(kCeqrTunicSrc);
+    Context_SetCurrentGame(GAME_OOT);
+    CEQR_CHECK(mm == kCeqrTunicSrc, "(8e) GAME_MM: %s was redirected", kCeqrTunicSrc);
+
+    archiveMgr->RemoveArchive(archive);
+    archive.reset();
+    const char* gone = OoT_ResolveLinkTunicDListPath(kCeqrTunicSrc);
+    CEQR_CHECK(gone == kCeqrTunicSrc, "(8f) archive removed: %s still resolved to %s", kCeqrTunicSrc,
+               gone != nullptr ? gone : "(null)");
+    CEQR_CHECK(OoT_CustomEquipment_CustomGfxExists(kCeqrAltCustomPath) == 0, "(7) archive removed: %s still counts",
+               kCeqrAltCustomPath);
+
+    rm->SetAltAssetsEnabled(prevAlt);
+    gSaveContext.equips.equipment = prevEquipment;
+    for (const auto& key : insertedKeys) {
+        ExtensionCache.erase(key);
+    }
+    std::filesystem::remove_all(root, ec);
+}
 
 void CeqrRunLegs(void) {
     CeqrLegRegistration();
@@ -285,6 +441,7 @@ void CeqrRunLegs(void) {
     CeqrLegPauseDispatch();
     CeqrLegGameplayDispatch();
     CeqrLegCosmeticsAltAssetHook();
+    CeqrLegAltOff();
 }
 
 } // namespace

@@ -72,24 +72,36 @@ static const char* ResourceMgr_ResolveLinkTunicDListPath(const char* path) {
             return path;
     }
 
+    // Caches the candidate path only, never whether it exists. Entries are never
+    // erased or reassigned, so a returned pointer stays valid.
     static std::unordered_map<std::pair<std::string, const char*>, std::string, LinkTunicDListCacheKey>
-        sResolvedLinkTunicDListPaths;
+        sLinkTunicDListCandidates;
     std::pair<std::string, const char*> cacheKey{ originalPath, tunicSuffix };
-    if (auto it = sResolvedLinkTunicDListPaths.find(cacheKey); it != sResolvedLinkTunicDListPaths.end()) {
-        return it->second.c_str();
+    auto it = sLinkTunicDListCandidates.find(cacheKey);
+    if (it == sLinkTunicDListCandidates.end()) {
+        it = sLinkTunicDListCandidates
+                 .emplace(std::move(cacheKey), fmt::format("__OTR__objects/{}_{}/{}", objectFolder, tunicSuffix,
+                                                           originalPath + objectPrefix.size()))
+                 .first;
     }
+    const char* candidate = it->second.c_str();
 
-    const std::string candidate =
-        fmt::format("__OTR__objects/{}_{}/{}", objectFolder, tunicSuffix, originalPath + objectPrefix.size());
-
-    if (!ResourceGetIsCustomByName(candidate.c_str()) && !ResourceMgr_FileExists(candidate.c_str()) &&
-        !(ResourceMgr_IsAltAssetsEnabled() && ResourceMgr_FileAltExists(candidate.c_str()))) {
-        return path;
+    // Tested on every call: the answer changes when Alternate Assets are toggled and
+    // when a game switch evicts mod archives (#1308). An alt/-only candidate counts
+    // only while the resource manager has alt on, or it would load as null.
+    const bool altHit = ResourceMgr_IsAltAssetsEnabled() && ResourceMgr_FileAltExists(candidate);
+    if (altHit || ResourceMgr_FileExists(candidate) || ResourceGetIsCustomByName(candidate)) {
+        return candidate;
     }
-
-    auto it = sResolvedLinkTunicDListPaths.emplace(std::move(cacheKey), candidate).first;
-    return it->second.c_str();
+    return path;
 }
+
+#ifdef RSBS_SINGLE_EXECUTABLE
+// Test seam (OoTCustomEquipmentRefactor): the tunic redirect ResourceMgr_LoadGfxByName applies.
+extern "C" const char* OoT_ResolveLinkTunicDListPath(const char* path) {
+    return ResourceMgr_ResolveLinkTunicDListPath(path);
+}
+#endif
 
 extern "C" uint32_t ResourceMgr_GetNumGameVersions() {
     return Ship::Context::GetInstance()->GetResourceManager()->GetArchiveManager()->GetGameVersions().size();
