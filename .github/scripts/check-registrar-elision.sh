@@ -776,6 +776,9 @@ main() {
         # in MMRegistrarCoverage and MMSmallOptions1755.
         "RegisterPictoBoxOnCUp()"
         "RegisterAlwaysFindRockSirloin()"
+        # #1926 (tracker #1755, 2Ship upstream PR 1735): BossHealthMultiplier (DifficultyOptions/BossHealthMultiplier.cpp),
+        # in lib2ship_enh_registrars.a. Exported, not file-scope static, with no OoT twin of the name (grep games/oot).
+        "RegisterBossHealthMultiplier()"
     )
     local sym
     for sym in "${required_mm_registrars[@]}"; do

@@ -2484,6 +2484,10 @@ if(BUILD_TESTING)
     # Display-free and ROM-free; restores CVar, timer state, and wall arrays.
     redship_add_test(NAME MMTreasureChestShopMaze1755 COMMAND redship --test mm-treasure-chest-shop-maze-1755)
 
+    # #1926 (tracker #1755): Boss Health Multiplier (2Ship upstream PR 1735) and Goron Rolling Spikes Require Shield
+    # (2Ship upstream PR 1818). Display-free and ROM-free; restores gSaveContext, CVars, play state, input, and hooks.
+    redship_add_test(NAME MMDifficultyOptions1755 COMMAND redship --test mm-difficulty-options-1755)
+
     # #682: the curated MM enhancement toggles, in two halves that fail
     # differently on purpose.
     #

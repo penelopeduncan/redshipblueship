@@ -158,6 +158,8 @@ void MM_Graph_ResetRunFrameContext(void);
 s32 MM_ActorOverlayTable_RetireAbandonedClients(void);
 // Defined below MM_Game_Suspend, which calls it.
 void MM_RetireAbandonedSession(void);
+// [RSBS #1926] Drops Boss Health Multiplier's per-actor entries (BossHealthMultiplier.cpp).
+size_t MM_BossHealthMultiplier_RetireAbandonedSession(void);
 // Audio reset for cross-game switch (issue #157) and suspend (issue #270)
 extern s32 gAudioCtxInitalized;
 void AudioThread_InitMesgQueues(void);
@@ -4064,6 +4066,11 @@ void MM_Game_Suspend(void) {
 extern "C" void MM_RetireAbandonedSession(void) {
     const s32 overlays = MM_ActorOverlayTable_RetireAbandonedClients();
     const size_t extensions = ObjectExtension::GetInstance().ClearAll();
+    // [RSBS #1926] Boss Health Multiplier keys its last-seen health by actor address, as ObjectExtension does.
+    const size_t bossHealthEntries = MM_BossHealthMultiplier_RetireAbandonedSession();
+    if (bossHealthEntries != 0) {
+        fprintf(stderr, "[MM] Boss Health Multiplier: %zu entries dropped at departure\n", bossHealthEntries);
+    }
 
     fprintf(stderr, "[MM] Abandoned session retired: %d overlay(s) reset, %zu object extension entries dropped\n",
             (int)overlays, extensions);

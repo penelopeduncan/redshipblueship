@@ -713,6 +713,9 @@ int MM_SmallOptions1755_RunHeadless(void);
 // #1884 (tracker #1755): Treasure Chest Shop maze enhancement (Off, Full Height, Tiered; 2Ship upstream PR 1830).
 // Display-free and ROM-free; body in games/mm/2s2h/mm_treasure_chest_shop_maze_test.cpp.
 int MM_TreasureChestShopMaze1755_RunHeadless(void);
+// #1926 (tracker #1755): Boss Health Multiplier (2Ship upstream PR 1735) and Goron Rolling Spikes Require Shield
+// (2Ship upstream PR 1818). Display-free and ROM-free; body in games/mm/2s2h/mm_difficulty_options_1755_test.cpp.
+int MM_DifficultyOptions1755_RunHeadless(void);
 // #702: the per-area exclude-location groups reach OoT's settings fingerprint at
 // their shipped sizes, whichever archives are mounted. Body in
 // games/oot/soh/oot_settings_fold_test.cpp. Runs a real generation, so it needs
@@ -2428,6 +2431,16 @@ static TestResult Test_MMTreasureChestShopMaze1755(void) {
         return TEST_FAIL;
     }
     return MM_TreasureChestShopMaze1755_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// #1926 (tracker #1755): Boss Health Multiplier and Goron Rolling Spikes Require Shield (display-free bring-up).
+static TestResult Test_MMDifficultyOptions1755(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return MM_DifficultyOptions1755_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
 // MM new-save session guard (#564 V21; see the extern decl above). The display-free shared bring-up, because leg 7
@@ -13110,6 +13123,10 @@ const TestDescriptor gTests[] = {
     { "mm-treasure-chest-shop-maze-1755",
       "MM Treasure Chest Shop maze: Off, Full Height and Tiered (2Ship upstream PR 1830)",
       Test_MMTreasureChestShopMaze1755 },
+    // #1926 (tracker #1755): Boss Health Multiplier and Goron Spikes Require Shield (display-free, ROM-free).
+    { "mm-difficulty-options-1755",
+      "MM Boss Health Multiplier and Goron Spikes Require Shield (2Ship upstream PR 1735, upstream PR 1818)",
+      Test_MMDifficultyOptions1755 },
     // #682's two halves. Both display-free and ROM-free, and both order-free:
     // menu-mm-enhancement-rows builds its own SohMenu probes and touches only
     // their private registries, and mm-enhancement-toggles leaves every key at 0,
