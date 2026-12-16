@@ -3386,6 +3386,63 @@ u8 Randomizer_SwimVoidRespawnRoom(s16 sceneNum, s32 entranceIndex, const Entranc
 
 f32 triforcePieceScale;
 
+// 39dcc0a73 (upstream PR 6519): the triforce hunt's save and credits warp wait
+// for the item queue to drain, so the items queued behind the last piece are
+// given before the autosave. Upstream's block, factored out so the row
+// rando-triforce-hunt-win can drive it (RSBS); returns true when it warped.
+static bool RandomizerTriforceHuntCreditsWarp(PlayState* play) {
+    if (GameInteractor::State::TriforceHuntCreditsWarpActive && randomizerQueuedChecks.empty() &&
+        randomizerQueuedCheck == RC_UNKNOWN_CHECK) {
+        gSaveContext.ship.stats.itemTimestamp[TIMESTAMP_TRIFORCE_COMPLETED] = static_cast<u32>(GAMEPLAYSTAT_TOTAL_TIME);
+        gSaveContext.ship.stats.gameComplete = 1;
+        Play_PerformSave(play);
+        Notification::Emit({ .message = "Game autosaved" });
+        play->nextEntranceIndex = ENTR_CHAMBER_OF_THE_SAGES_0;
+        gSaveContext.nextCutsceneIndex = 0xFFF2;
+        play->transitionTrigger = TRANS_TRIGGER_START;
+        play->transitionType = TRANS_TYPE_FADE_WHITE;
+        GameInteractor::State::TriforceHuntCreditsWarpActive = 0;
+        return true;
+    }
+    return false;
+}
+
+#ifdef RSBS_SINGLE_EXECUTABLE
+extern "C" int OoT_ComboGoal_TriforceHuntEnds(int ownModeIsWin); // ComboGoalEndingOoT.cpp
+
+// RSBS (39dcc0a73's inverse at load): the warp now waits for the queue, so a
+// file can be saved between the last piece and the credits (the pause-menu
+// save and the item autosaves stay open while the queue drains). A load drops
+// the previous file's armed warp, and a randomizer file whose OoT give reached
+// the hunt's requirement (RAND_INF_GRANT_GANONS_BOSSKEY, written only by that
+// arm in randomizer.cpp) with the Win ending (the frozen goal's answer, as the
+// arm asks it) and whose credits never played (gameComplete 0) is armed again,
+// so the credits play once after the queue drains.
+static void RandomizerTriforceHuntCreditsResetForLoad() {
+    GameInteractor::State::TriforceHuntCreditsWarpActive = 0;
+}
+
+static void RandomizerTriforceHuntCreditsRearmForLoad() {
+    if (RAND_GET_OPTION(RSK_TRIFORCE_HUNT) != RO_TRIFORCE_HUNT_OFF &&
+        Flags_GetRandomizerInf(RAND_INF_GRANT_GANONS_BOSSKEY) && gSaveContext.ship.stats.gameComplete == 0 &&
+        OoT_ComboGoal_TriforceHuntEnds(RAND_GET_OPTION(RSK_TRIFORCE_HUNT) == RO_TRIFORCE_HUNT_WIN)) {
+        GameInteractor::State::TriforceHuntCreditsWarpActive = 1;
+    }
+}
+
+// TEST BRIDGE (rando-triforce-hunt-win, 39dcc0a73): one tick of the warp block.
+extern "C" int OoT_Rando_TestTriforceHuntCreditsWarp(PlayState* play) {
+    return RandomizerTriforceHuntCreditsWarp(play) ? 1 : 0;
+}
+
+// TEST BRIDGE (rando-triforce-hunt-win, 39dcc0a73): what OnLoadGame does to the
+// credits warp for a randomizer file.
+extern "C" void OoT_Rando_TestTriforceHuntCreditsOnLoad(void) {
+    RandomizerTriforceHuntCreditsResetForLoad();
+    RandomizerTriforceHuntCreditsRearmForLoad();
+}
+#endif
+
 void RandomizerOnPlayerUpdateHandler() {
     if ((GET_PLAYER(OoT_gPlayState)->stateFlags1 & PLAYER_STATE1_IN_WATER) && !Flags_GetRandomizerInf(RAND_INF_CAN_SWIM) &&
         CUR_EQUIP_VALUE(EQUIP_TYPE_BOOTS) != EQUIP_VALUE_BOOTS_IRON &&
@@ -3428,14 +3485,8 @@ void RandomizerOnPlayerUpdateHandler() {
     }
 
     if (!GameInteractor::IsGameplayPaused() && RAND_GET_OPTION(RSK_TRIFORCE_HUNT) != RO_TRIFORCE_HUNT_OFF) {
-        // Warp to credits
-        if (GameInteractor::State::TriforceHuntCreditsWarpActive) {
-            OoT_gPlayState->nextEntranceIndex = ENTR_CHAMBER_OF_THE_SAGES_0;
-            gSaveContext.nextCutsceneIndex = 0xFFF2;
-            OoT_gPlayState->transitionTrigger = TRANS_TRIGGER_START;
-            OoT_gPlayState->transitionType = TRANS_TYPE_FADE_WHITE;
-            GameInteractor::State::TriforceHuntCreditsWarpActive = 0;
-        }
+        // Warp to credits once item queue has drained to avoid losing queued items
+        (void)RandomizerTriforceHuntCreditsWarp(OoT_gPlayState);
 
         // Reset Triforce Piece scale for GI animation. Triforce Hunt allows for multiple triforce models,
         // and cycles through them based on the amount of triforce pieces collected. It takes a little while
@@ -3535,6 +3586,7 @@ static void RandomizerRegisterHooks() {
         // #1204, #1222, #1635: the previous file's queues go, the loaded file's
         // pending crossing hosts come back.
         (void)RandomizerResetQueuesForLoad();
+        RandomizerTriforceHuntCreditsResetForLoad(); // 39dcc0a73: never into the next file
 #else
         randomizerQueuedChecks = std::queue<RandomizerCheck>();
         randomizerQueuedCheck = RC_UNKNOWN_CHECK;
@@ -3581,6 +3633,10 @@ static void RandomizerRegisterHooks() {
 
         if (!IS_RANDO)
             return;
+
+#ifdef RSBS_SINGLE_EXECUTABLE
+        RandomizerTriforceHuntCreditsRearmForLoad(); // 39dcc0a73: a save made while the queue drained
+#endif
 
         // ENTRTODO: Move all entrance rando handling to a dedicated file
         // Setup the modified entrance table and entrance shuffle table for rando
