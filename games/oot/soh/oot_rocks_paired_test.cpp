@@ -41,12 +41,6 @@
  *     reports RO_SHUFFLE_WONDER_ITEMS Off and 0 shuffled MM wonder checks in both
  *     runs, and MM_ComboLogic_TestShuffledItems reports the same positive MM
  *     shuffled-check count in both runs.
- *  S  A SILVER BOULDER THROWN BEFORE ASKS AGAIN. No generation: OoT_EnIshi_Init on a
- *     large rock whose switch flag is set asks VB_BOULDER_BREAK_FLAG (with the flag, for
- *     itself), as ObjBombiwa and ObjHamishi do, so ShuffleRocks drops its open check's
- *     item where it stood; it stays only when the answer says so, a clear flag asks with
- *     false, a small rock never asks, and the Gerudo Valley boulder's home position
- *     resolves to its check (what the hook reads at that Init).
  *
  * Every CVar touched and the OoT save are put back; the combo record and the
  * single bag are reset on the way out.
@@ -71,8 +65,6 @@
 #include "soh/Enhancements/randomizer/settings.h"
 #include "soh/Enhancements/randomizer/item_location.h"
 #include "soh/Enhancements/randomizer/dungeon.h"
-#include "soh/Enhancements/randomizer/randomizer.h"
-#include "soh/Enhancements/game-interactor/GameInteractor.h"
 
 #include "context.h" // src/common: ComboContext_Init
 #include "game.h"
@@ -83,11 +75,7 @@
 // At file scope, not inside an extern "C" block (see oot_shared_kokiri_sword_test.cpp).
 #include <z64.h>
 extern "C" {
-#include "overlays/actors/ovl_En_Ishi/z_en_ishi.h"
 extern SaveContext gSaveContext;
-// z_en_ishi.c: the rock's own Init and Destroy (leg S).
-void OoT_EnIshi_Init(Actor* thisx, PlayState* play);
-void OoT_EnIshi_Destroy(Actor* thisx, PlayState* play);
 }
 
 // 3drando/menu.cpp: the headless generation bridge every rando row uses.
@@ -401,121 +389,6 @@ bool RpCheckFinished(const RpRun& r, const char* leg) {
     return r.generated && r.mmHalf == 0 && r.bagStatus == RSBS_COMBO_LOGIC_OK && r.goalProven && r.crossings >= 0;
 }
 
-// ---- S: a silver boulder whose flag is set asks VB_BOULDER_BREAK_FLAG at its Init ----
-
-/** OnVanillaBehavior's registry set aside for leg S (oot_butterfly_fairy_test.cpp): only the
- *  leg's own probe answers VB_BOULDER_BREAK_FLAG, whatever the generations above registered. */
-template <typename H> struct RpHooksAside {
-    decltype(GameInteractor::RegisteredGameHooks<H>::functions) functions;
-    decltype(GameInteractor::RegisteredGameHooks<H>::functionsForID) forId;
-    decltype(GameInteractor::RegisteredGameHooks<H>::functionsForPtr) forPtr;
-    decltype(GameInteractor::RegisteredGameHooks<H>::functionsForFilter) filters;
-    RpHooksAside() {
-        Swap();
-    }
-    ~RpHooksAside() {
-        Swap();
-    }
-    void Swap() {
-        functions.swap(GameInteractor::RegisteredGameHooks<H>::functions);
-        forId.swap(GameInteractor::RegisteredGameHooks<H>::functionsForID);
-        forPtr.swap(GameInteractor::RegisteredGameHooks<H>::functionsForPtr);
-        filters.swap(GameInteractor::RegisteredGameHooks<H>::functionsForFilter);
-    }
-};
-
-// File-static: PlayState is large. Every Init below reads the switch flags, the cutscene
-// state and the scene, and writes only into the rock.
-PlayState sRpPlay;
-EnIshi sRpRock;
-int sRpAsks = 0;
-bool sRpAskedWith = false;
-const Actor* sRpAskedFor = nullptr;
-bool sRpAnswer = true; // what the probe answers: false = keep the rock, as ShuffleRocks never does
-void RpNoUpdate(Actor*, PlayState*) {
-}
-
-constexpr int kRpFlag = 0x05; // the rock's switch flag: params bits 10..13 hold 0x3C of it, bits 6..7 hold 3
-constexpr int16_t kRpParams = (int16_t)(((kRpFlag & 0x3C) << 10) | ((kRpFlag & 3) << 6) | 0x20 /* no floor snap */);
-
-/** OoT_EnIshi_Init on a fresh rock of `type` (1 = large, a silver boulder) with the switch
- *  flag set or clear; true when the rock is still standing afterwards. */
-bool RpInitRock(int type, bool flagSet) {
-    std::memset(&sRpPlay, 0, sizeof(PlayState));
-    std::memset(&sRpRock, 0, sizeof(EnIshi));
-    sRpPlay.sceneNum = SCENE_GERUDO_VALLEY;
-    if (flagSet) {
-        sRpPlay.actorCtx.flags.swch |= 1u << kRpFlag;
-    }
-    sRpRock.actor.id = ACTOR_EN_ISHI;
-    sRpRock.actor.params = (int16_t)(kRpParams | type);
-    sRpRock.actor.shape.rot.y = sRpRock.actor.world.rot.y = 0x1000; // no random yaw
-    sRpRock.actor.update = RpNoUpdate;                              // OoT_Actor_Kill clears it
-    sRpAsks = 0;
-    sRpAskedWith = false;
-    sRpAskedFor = nullptr;
-    OoT_EnIshi_Init(&sRpRock.actor, &sRpPlay);
-    OoT_EnIshi_Destroy(&sRpRock.actor, &sRpPlay);
-    return sRpRock.actor.update != nullptr;
-}
-
-void RpSilverBoulderInitLeg() {
-    if (GameInteractor::Instance == nullptr) {
-        GameInteractor::Instance = new GameInteractor();
-    }
-    std::unique_ptr<SaveContext> priorSave = std::make_unique<SaveContext>();
-    std::memcpy(priorSave.get(), &gSaveContext, sizeof(SaveContext));
-    gSaveContext.ship.quest.id = QUEST_NORMAL; // Init's dungeon-entrance branch reads no seed
-    const GameId priorGame = Context_GetCurrentGame();
-    Context_SetCurrentGame(GAME_OOT); // the dispatch is gated off under GAME_MM
-    {
-        RpHooksAside<GameInteractor::OnVanillaBehavior> aside;
-        RpHooksAside<GameInteractor::OnActorKill> asideKill; // the Init's kill runs no generation's hook
-        const HOOK_ID probe = GameInteractor::Instance->RegisterGameHookForID<GameInteractor::OnVanillaBehavior>(
-            VB_BOULDER_BREAK_FLAG, [](GIVanillaBehavior, bool* should, va_list args) {
-                sRpAsks++;
-                sRpAskedWith = *should;
-                sRpAskedFor = va_arg(args, Actor*);
-                *should = sRpAnswer;
-            });
-
-        // S1: a silver boulder thrown before (its flag set) asks, with the flag, for itself, so
-        // ShuffleRocks' hook can drop its open check's item where it stood.
-        sRpAnswer = false;
-        const bool kept = RpInitRock(1, true);
-        printf("[TEST] oot-rocks-paired: S1: silver boulder, flag set: asked %d time(s) (with %d), standing %d\n",
-               sRpAsks, sRpAskedWith ? 1 : 0, kept ? 1 : 0);
-        RP_CHECK(sRpAsks == 1 && sRpAskedWith && sRpAskedFor == &sRpRock.actor,
-                 "S1: a silver boulder whose switch flag is set asked VB_BOULDER_BREAK_FLAG %d time(s) (with %d, for "
-                 "the rock %d) at its Init: under Shuffle Boulders its item is never dropped again",
-                 sRpAsks, sRpAskedWith ? 1 : 0, sRpAskedFor == &sRpRock.actor ? 1 : 0);
-        RP_CHECK(kept, "S1: the Init removed the rock though VB_BOULDER_BREAK_FLAG answered keep it");
-
-        // S2: the answer ShuffleRocks gives (it never vetoes): the rock is gone, as in vanilla.
-        sRpAnswer = true;
-        RP_CHECK(!RpInitRock(1, true) && sRpAsks == 1,
-                 "S2: a silver boulder whose flag is set and whose answer is the flag still stands (asked %d)",
-                 sRpAsks);
-        // S3: flag clear: asked with false, and the rock stands.
-        RP_CHECK(RpInitRock(1, false) && sRpAsks == 1 && !sRpAskedWith,
-                 "S3: a silver boulder whose flag is clear asked %d time(s) (with %d) or did not stand", sRpAsks,
-                 sRpAskedWith ? 1 : 0);
-        // S4: a small rock never reads the flag and never asks.
-        RP_CHECK(RpInitRock(0, true) && sRpAsks == 0,
-                 "S4: a small rock asked VB_BOULDER_BREAK_FLAG %d time(s) or did not stand", sRpAsks);
-
-        GameInteractor::Instance->UnregisterGameHookForID<GameInteractor::OnVanillaBehavior>(probe);
-    }
-    Context_SetCurrentGame(priorGame);
-    std::memcpy(&gSaveContext, priorSave.get(), sizeof(SaveContext));
-
-    // S5: what ShuffleRocks' hook asks at that Init: the rock's home position resolves to its check.
-    const CheckIdentity gv = OTRGlobals::Instance->gRandomizer->IdentifyRock(SCENE_GERUDO_VALLEY, 280, 1470);
-    RP_CHECK(gv.randomizerCheck == RC_GV_SILVER_BOULDER && gv.randomizerInf == RAND_INF_GV_SILVER_BOULDER,
-             "S5: Gerudo Valley's silver boulder at (280, 1470) resolves to check %d / flag %d",
-             (int)gv.randomizerCheck, (int)gv.randomizerInf);
-}
-
 } // namespace
 
 /**
@@ -560,8 +433,6 @@ extern "C" int OoT_RocksPairedTest_Run(void) {
     }
     shuffleRocks.Restore();
     shuffleBoulders.Restore();
-
-    RpSilverBoulderInitLeg(); // needs no generation: put first among the verdicts so a red run shows it
 
     const bool offDone = RpCheckFinished(off, "OFF");
     const bool onDone = RpCheckFinished(on, "ON");

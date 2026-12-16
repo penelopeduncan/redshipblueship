@@ -3450,10 +3450,6 @@ typedef enum {
     // ```c
     // Flags_GetSwitch(play, this->actor.params & 0x3F)
     // ```
-    // [RSBS] and a large ACTOR_EN_ISHI (a silver boulder), at its Init:
-    // ```c
-    // Flags_GetSwitch(play, ((this->actor.params >> 0xA) & 0x3C) | ((this->actor.params >> 6) & 3))
-    // ```
     // #### `args`
     // - `*Actor` (interactRangeActor)
     VB_BOULDER_BREAK_FLAG,
