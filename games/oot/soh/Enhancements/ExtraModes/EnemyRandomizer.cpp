@@ -758,7 +758,31 @@ void OoT_EnemyRandomizer_StalfosPairCountdown(PlayState* play, BgMoriBigst* mori
     }
 }
 
-void OoT_EnemyRandomizer_PeahatReleaseCountdown(PlayState* play, EnPeehat* peehat) {
+// RSBS (#1974): a releasing Peahat carries a generation tag. OoT_Actor_Delete frees it (ObjectExtension_Free), so a
+// new Peahat later allocated at the same address has no tag, or a newer one, and enemies the old one released no
+// longer count down on it.
+struct PeehatReleaserTag {
+    u32 generation = 0;
+};
+
+static ObjectExtension::Register<PeehatReleaserTag> PeehatReleaserTagRegister;
+
+u32 OoT_EnemyRandomizer_PeahatReleaseTag(EnPeehat* peehat) {
+    static u32 sNextGeneration = 0;
+    PeehatReleaserTag* tag = ObjectExtension::GetInstance().Get<PeehatReleaserTag>(peehat);
+    if (tag == nullptr) {
+        ObjectExtension::GetInstance().Set<PeehatReleaserTag>(peehat,
+                                                              PeehatReleaserTag{ .generation = ++sNextGeneration });
+        tag = ObjectExtension::GetInstance().Get<PeehatReleaserTag>(peehat);
+    }
+    return tag->generation;
+}
+
+void OoT_EnemyRandomizer_PeahatReleaseCountdown(PlayState* play, EnPeehat* peehat, u32 generation) {
+    const PeehatReleaserTag* tag = ObjectExtension::GetInstance().Get<PeehatReleaserTag>(peehat);
+    if (tag == nullptr || tag->generation != generation) {
+        return;
+    }
     if (EnemyRando_IsLiveActor(play, peehat, ACTOR_EN_PEEHAT)) {
         peehat->unk_2FA -= 1;
     }
@@ -786,6 +810,7 @@ void CustomStalfosPairFightDestroy(Actor* thisx, PlayState* play) {
 
 struct CustomPeehatLarvaData {
     EnPeehat* peehat = nullptr;
+    u32 peehatGeneration = 0;
     ActorFunc originalDestroy = nullptr;
 };
 
@@ -796,7 +821,8 @@ void CustomPeehatLarvaDestroy(Actor* thisx, PlayState* play) {
 
     CustomPeehatLarvaData* customPeehatLarvaData = ObjectExtension::GetInstance().Get<CustomPeehatLarvaData>(thisx);
 
-    OoT_EnemyRandomizer_PeahatReleaseCountdown(play, customPeehatLarvaData->peehat);
+    OoT_EnemyRandomizer_PeahatReleaseCountdown(play, customPeehatLarvaData->peehat,
+                                               customPeehatLarvaData->peehatGeneration);
 
     customPeehatLarvaData->originalDestroy(thisx, play);
 
@@ -1218,7 +1244,9 @@ void RegisterEnemyRandomizer() {
             } else {
                 peehat->unk_2FA++;
                 ObjectExtension::GetInstance().Set<CustomPeehatLarvaData>(
-                    enemy, CustomPeehatLarvaData{ .peehat = peehat, .originalDestroy = enemy->destroy });
+                    enemy, CustomPeehatLarvaData{ .peehat = peehat,
+                                                  .peehatGeneration = OoT_EnemyRandomizer_PeahatReleaseTag(peehat),
+                                                  .originalDestroy = enemy->destroy });
                 enemy->destroy = CustomPeehatLarvaDestroy;
             }
         }

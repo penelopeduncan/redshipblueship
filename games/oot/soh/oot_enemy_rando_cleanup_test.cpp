@@ -28,7 +28,8 @@
  * - Leg (q) drives the real OoT_Actor_UpdateBgCheckInfo -> VB_AFTER_ACTOR_UPDATE_BGCHECKINFO out-of-bounds enemy kill.
  *   It also checks the 1500-unit kill height of non-MQ Fire Temple room 24 against room 3's 1000.
  * - Leg (t) locks #1974: an enemy released by a Peahat (or a Forest Temple Stalfos of the pair) counts down on its
- *   releaser only while the releaser is still linked in an actor list with the expected id.
+ *   releaser only while the releaser is still linked in an actor list with the expected id, and (Peahat) only while
+ *   it is the same Peahat that released it, not a new one allocated at the deleted one's address.
  */
 
 #ifdef RSBS_SINGLE_EXECUTABLE
@@ -51,6 +52,7 @@
 #include "soh/Enhancements/enhancementTypes.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
+#include "soh/ObjectExtension/ObjectExtension.h"
 
 extern "C" {
 #include "functions.h"
@@ -75,7 +77,8 @@ int OoT_EnemyRandomizer_TestAllowedToSpawn(int sceneNum, int roomNum, int enemyI
                                            int fromBari);
 int OoT_EnemyRandomizer_TestFoundToRandomize(int sceneNum, int roomNum, int actorId, int params, float posX);
 // #1974: the countdowns a released enemy's destroy function runs on its releaser.
-void OoT_EnemyRandomizer_PeahatReleaseCountdown(PlayState* play, EnPeehat* peehat);
+u32 OoT_EnemyRandomizer_PeahatReleaseTag(EnPeehat* peehat);
+void OoT_EnemyRandomizer_PeahatReleaseCountdown(PlayState* play, EnPeehat* peehat, u32 generation);
 void OoT_EnemyRandomizer_StalfosPairCountdown(PlayState* play, BgMoriBigst* moriBigst);
 
 #define ERC_ASSERT(cond, msg)                                             \
@@ -593,6 +596,10 @@ int ErcRunTests() {
         std::memset(&peahat, 0, sizeof(peahat));
         peahat.actor.id = ACTOR_EN_PEEHAT;
         peahat.actor.category = ACTORCAT_ENEMY;
+        ObjectExtension::GetInstance().Free(&peahat);
+        const u32 generationA = OoT_EnemyRandomizer_PeahatReleaseTag(&peahat);
+        ERC_ASSERT(OoT_EnemyRandomizer_PeahatReleaseTag(&peahat) == generationA,
+                   "(t): a Peahat releasing again must keep its generation");
 
         static Actor otherEnemy;
         std::memset(&otherEnemy, 0, sizeof(otherEnemy));
@@ -604,22 +611,36 @@ int ErcRunTests() {
         peahat.actor.prev = &otherEnemy;
         play.actorCtx.actorLists[ACTORCAT_ENEMY].head = &otherEnemy;
         peahat.unk_2FA = 2;
-        OoT_EnemyRandomizer_PeahatReleaseCountdown(&play, &peahat);
+        OoT_EnemyRandomizer_PeahatReleaseCountdown(&play, &peahat, generationA);
         ERC_ASSERT(peahat.unk_2FA == 1, "(t): a listed Peahat's count must go down by one");
 
         // Peahat in no list (deleted): its old memory keeps its value.
         otherEnemy.next = nullptr;
         peahat.actor.prev = nullptr;
         peahat.unk_2FA = 2;
-        OoT_EnemyRandomizer_PeahatReleaseCountdown(&play, &peahat);
+        OoT_EnemyRandomizer_PeahatReleaseCountdown(&play, &peahat, generationA);
         ERC_ASSERT(peahat.unk_2FA == 2, "(t): a Peahat in no actor list must keep its count");
 
         // An actor of another id now stands at the Peahat's address: it keeps its value.
         peahat.actor.id = ACTOR_EN_TITE;
         play.actorCtx.actorLists[ACTORCAT_ENEMY].head = &peahat.actor;
-        OoT_EnemyRandomizer_PeahatReleaseCountdown(&play, &peahat);
+        OoT_EnemyRandomizer_PeahatReleaseCountdown(&play, &peahat, generationA);
         ERC_ASSERT(peahat.unk_2FA == 2, "(t): an actor of another id at the Peahat's address must keep its value");
         peahat.actor.id = ACTOR_EN_PEEHAT;
+
+        // Peahat A is deleted (OoT_Actor_Delete frees its extensions) and a listed Peahat B now stands at its address:
+        // A's released enemies must not count down on B, whether B has released nothing yet or has its own tag.
+        ObjectExtension::GetInstance().Free(&peahat);
+        OoT_EnemyRandomizer_PeahatReleaseCountdown(&play, &peahat, generationA);
+        ERC_ASSERT(peahat.unk_2FA == 2, "(t): an untagged Peahat at a deleted Peahat's address must keep its count");
+        const u32 generationB = OoT_EnemyRandomizer_PeahatReleaseTag(&peahat);
+        ERC_ASSERT(generationB != generationA,
+                   "(t): a new Peahat at a deleted Peahat's address needs a new generation");
+        OoT_EnemyRandomizer_PeahatReleaseCountdown(&play, &peahat, generationA);
+        ERC_ASSERT(peahat.unk_2FA == 2, "(t): a new Peahat must not count down for its predecessor's enemies");
+        OoT_EnemyRandomizer_PeahatReleaseCountdown(&play, &peahat, generationB);
+        ERC_ASSERT(peahat.unk_2FA == 1, "(t): a new Peahat must count down for its own enemies");
+        ObjectExtension::GetInstance().Free(&peahat);
 
         // The Stalfos pair's platform: counted down while in the BG list, untouched once it is gone.
         static BgMoriBigst moriBigst;
