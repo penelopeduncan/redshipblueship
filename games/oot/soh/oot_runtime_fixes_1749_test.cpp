@@ -1,6 +1,6 @@
 /**
  * @file oot_runtime_fixes_1749_test.cpp
- * ROM-free, display-free lock for five small Ocarina of Time runtime fixes taken
+ * ROM-free, display-free lock for eight small Ocarina of Time runtime fixes taken
  * from Ship of Harkinian for #1749. CTest label "redship", row
  * OoTRuntimeFixes1749 in CMake/SingleExecutable.cmake, dispatch
  * "oot-runtime-fixes-1749" in src/common/test_runner.cpp. Generates nothing.
@@ -71,6 +71,17 @@
  *       shows the get-item cutscene for a MOD_RANDOMIZER entry and skips a
  *       drop's only for a MOD_NONE one (Link's handler needs a ROM). The
  *       TimeSaverQueueItem calls of the flag handler are a pure refactor.
+ *   (j) Speed modifier (b6f227961, upstream PR 6465): the real Enhancements >
+ *       Cheats page, built through AddMenuEnhancements, has the "Multiplier:"
+ *       slider on gCheats.SpeedModifier.Value starting above 0 and below 100%
+ *       (1%), up to 500%, default 100%.
+ *   (k) Fishing record (256ab0163, upstream PR 6523): from source, Fishing_Init's
+ *       no-record branch, child and adult, takes Customize Fishing's minimum
+ *       (Fishing_GetMinimumRequiredScore) before the vanilla 6 or 7 lbs length.
+ *   (l) Dropped config (ccfa31a24, upstream PR 6559): from source,
+ *       SoH_HandleConfigDrop calls SohGui::MarkRandomizerMenusDirty after
+ *       UpdateAllOptions, and that function marks both the Locations and the
+ *       Tricks page.
  *
  * Every global the row writes (gSaveContext, OoT_gPlayState, the TTS banks, the
  * TimeSavers keys, the chime cooldown, the hooks it registered, the Rando
@@ -100,6 +111,7 @@
 #include "soh/Enhancements/randomizer/SeedContext.h"
 #include "soh/Enhancements/randomizer/logic.h"
 #include "soh/Enhancements/randomizer/item_category_adj.h"
+#include "soh/SohGui/SohMenu.h" // (j): the Cheats page's Speed Modifier slider
 
 #include <nlohmann/json.hpp>
 
@@ -950,12 +962,138 @@ void Rf1749GiveWithoutActorLegs(Rf1749Stage& s, const std::string& sourceDir) {
                  "(i) OoT_Player_ActionHandler_2 skips the get-item cutscene of a randomizer item from a drop");
 }
 
+// `text` with every // comment cut to the end of its line, so a call that is
+// commented out does not count as present.
+std::string Rf1749StripLineComments(const std::string& text) {
+    std::string out;
+    std::istringstream lines(text);
+    std::string line;
+    while (std::getline(lines, line)) {
+        const size_t slashes = line.find("//");
+        out += (slashes == std::string::npos) ? line : line.substr(0, slashes);
+        out += "\n";
+    }
+    return out;
+}
+
+// ---------------------------------------------------------------------------
+// (j) speed modifier below 100%
+
+// A real SohMenu whose pages the leg can read (soh_menu_capability_test.cpp).
+class Rf1749MenuProbe final : public SohGui::SohMenu {
+  public:
+    Rf1749MenuProbe() : SohGui::SohMenu("", "Runtime Fixes 1749 Probe") {
+    }
+
+    std::unordered_map<std::string, MainMenuEntry>& Entries() {
+        return menuEntries;
+    }
+};
+
+void Rf1749SpeedModifierLegs() {
+    Rf1749MenuProbe probe;
+    probe.AddMenuEnhancements();
+    auto& entries = probe.Entries();
+    if (!entries.contains("Enhancements") || !entries.at("Enhancements").sidebars.contains("Cheats")) {
+        Rf1749Fail("(j) AddMenuEnhancements registered no Enhancements > Cheats page");
+        return;
+    }
+    const WidgetInfo* slider = nullptr;
+    for (const std::vector<WidgetInfo>& column : entries.at("Enhancements").sidebars.at("Cheats").columnWidgets) {
+        for (const WidgetInfo& row : column) {
+            if (row.cVar != nullptr && std::string(row.cVar) == CVAR_CHEAT("SpeedModifier.Value")) {
+                slider = &row;
+            }
+        }
+    }
+    if (slider == nullptr || slider->type != WIDGET_CVAR_SLIDER_FLOAT || slider->options == nullptr) {
+        Rf1749Fail("(j) Cheats has no float slider bound to %s", CVAR_CHEAT("SpeedModifier.Value"));
+        return;
+    }
+    RF1749_CHECK(slider->name == "Multiplier:", "(j) the speed slider is labelled \"%s\", want \"Multiplier:\"",
+                 slider->name.c_str());
+    const auto opts = std::static_pointer_cast<UIWidgets::FloatSliderOptions>(slider->options);
+    // b6f227961: the slider reaches down to 1%, not 100%, so the modifier can slow Link as well as speed him up; it
+    // stops above 0, where holding the button would stand Link still.
+    RF1749_CHECK(opts->min > 0.0f && opts->min < 1.0f,
+                 "(j) the speed slider starts at %.0f%%; it must go below 100%% (and stay above 0%%)",
+                 opts->min * 100.0f);
+    RF1749_CHECK(opts->max == 5.0f && opts->defaultValue == 1.0f,
+                 "(j) the speed slider spans up to %.0f%% with default %.0f%%; want 500%% and 100%%",
+                 opts->max * 100.0f, opts->defaultValue * 100.0f);
+}
+
+// ---------------------------------------------------------------------------
+// (k) fishing record with a lowered minimum
+
+void Rf1749FishingLegs(const std::string& sourceDir) {
+    const std::string file = "games/oot/src/overlays/actors/ovl_Fishing/z_fishing.c";
+    const std::string body = Rf1749StripLineComments(Rf1749FunctionBody(
+        Rf1749ReadFile(sourceDir + "/" + file), "void Fishing_Init(Actor* thisx, PlayState* play2) {"));
+    if (body.empty()) {
+        Rf1749Fail("(k) cannot find Fishing_Init in %s", file.c_str());
+        return;
+    }
+    struct Age {
+        const char* name;
+        const char* record;   // the branch that keeps a caught record
+        const char* fallback; // the vanilla no-record length
+        const char* pounds;
+    };
+    const Age ages[] = {
+        { "child", "sFishingRecordLength = HIGH_SCORE(HS_FISHING) & HS_FISH_LENGTH_CHILD;",
+          "sFishingRecordLength = 40.0f;", "6" },
+        { "adult", "sFishingRecordLength = (HIGH_SCORE(HS_FISHING) & HS_FISH_LENGTH_ADULT) >> 0x18;",
+          "sFishingRecordLength = 45.0f;", "7" },
+    };
+    for (const Age& age : ages) {
+        const size_t record = body.find(age.record);
+        const size_t fallback = (record == std::string::npos) ? std::string::npos : body.find(age.fallback, record);
+        if (record == std::string::npos || fallback == std::string::npos) {
+            Rf1749Fail("(k) Fishing_Init has no %s record branch followed by the vanilla %s lbs length", age.name,
+                       age.pounds);
+            continue;
+        }
+        // 256ab0163: with no record caught, Customize Fishing's minimum weight is the length the owner quotes, so
+        // he no longer names the vanilla 6 or 7 lbs when the option lowers the bar.
+        const std::string between = body.substr(record, fallback - record);
+        RF1749_CHECK(between.find("CVarGetInteger(CVAR_ENHANCEMENT(\"CustomizeFishing\"), 0)") != std::string::npos &&
+                         between.find("sFishingRecordLength = Fishing_GetMinimumRequiredScore();") != std::string::npos,
+                     "(k) with no %s record Fishing_Init sets the vanilla %s lbs length even under Customize Fishing; "
+                     "the owner should quote the minimum weight",
+                     age.name, age.pounds);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// (l) a dropped config refreshes the Locations and Tricks pages
+
+void Rf1749ConfigDropLegs(const std::string& sourceDir) {
+    const std::string globals = Rf1749StripLineComments(Rf1749FunctionBody(
+        Rf1749ReadFile(sourceDir + "/games/oot/soh/OTRGlobals.cpp"), "\nbool SoH_HandleConfigDrop(char* filePath) {"));
+    const size_t options = globals.find("Rando::Settings::GetInstance()->UpdateAllOptions();");
+    const size_t dirty = globals.find("SohGui::MarkRandomizerMenusDirty();");
+    // ccfa31a24: the Locations and Tricks pages cache the lists they show and re-read the CVars only when marked
+    // dirty, so a dropped config that rewrites ExcludedLocations or EnabledTricks must mark them, or the page shows
+    // (and its next click writes back) the old list.
+    RF1749_CHECK(options != std::string::npos && dirty != std::string::npos && dirty > options,
+                 "(l) SoH_HandleConfigDrop does not mark the randomizer pages dirty after UpdateAllOptions "
+                 "(UpdateAllOptions at %d, MarkRandomizerMenusDirty at %d)",
+                 options == std::string::npos ? -1 : (int)options, dirty == std::string::npos ? -1 : (int)dirty);
+    const std::string mark = Rf1749StripLineComments(
+        Rf1749FunctionBody(Rf1749ReadFile(sourceDir + "/games/oot/soh/SohGui/SohMenuRandomizer.cpp"),
+                           "\nvoid MarkRandomizerMenusDirty() {"));
+    RF1749_CHECK(mark.find("locationsDirty = true;") != std::string::npos &&
+                     mark.find("tricksDirty = true;") != std::string::npos,
+                 "(l) MarkRandomizerMenusDirty does not mark both the Locations and the Tricks page");
+}
+
 } // namespace
 
 extern "C" int OoT_RuntimeFixes1749_RunHeadless(const char* sourceDir) {
     printf("[TEST] oot-runtime-fixes-1749: spoken names, Infinite Ammo bombchus, chime cooldown, time-saver hooks, "
-           "credits blue warp, item categories, one-point timers, bean planting, item given without an actor "
-           "(#1749)\n");
+           "credits blue warp, item categories, one-point timers, bean planting, item given without an actor, speed "
+           "below 100%%, fishing minimum, dropped config (#1749)\n");
     sRf1749Failures = 0;
     if (sourceDir == nullptr || sourceDir[0] == '\0') {
         printf("[TEST] FAIL (oot-runtime-fixes-1749): no source directory\n");
@@ -1018,6 +1156,9 @@ extern "C" int OoT_RuntimeFixes1749_RunHeadless(const char* sourceDir) {
     Rf1749OnePointLegs(stage);
     Rf1749BeanLegs(stage, sourceDir);
     Rf1749GiveWithoutActorLegs(stage, sourceDir);
+    Rf1749SpeedModifierLegs();
+    Rf1749FishingLegs(sourceDir);
+    Rf1749ConfigDropLegs(sourceDir);
 
     // Teardown, on pass or fail. The keys and the save go back first, so a
     // restoring registrar pass sees the conditions the boot pass saw.
