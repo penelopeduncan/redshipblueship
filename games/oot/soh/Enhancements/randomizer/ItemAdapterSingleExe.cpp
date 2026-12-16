@@ -198,6 +198,9 @@ uint8_t OoTItemSeed::Option(RandomizerSettingKey key) const {
                 return (b & (1u << 13)) != 0 ? 1 : 0;
             case RSK_ROCS_FEATHER:
                 return (b & (1u << 14)) != 0 ? 1 : 0;
+            // RSBS (upstream 0b3ebd584): Progressive Bombchu Bags, bit 15.
+            case RSK_BOMBCHU_BAG:
+                return (b & (1u << 15)) != 0 ? RO_BOMBCHU_BAG_PROGRESSIVE : RO_BOMBCHU_BAG_NONE;
             default:
                 return 0;
         }
@@ -516,6 +519,25 @@ uint32_t OoTItemSharedSong2Bit(uint32_t quest) {
                : 0u;
 }
 
+/** The bombchu ceiling OoT enforces over `src` (upstream 0b3ebd584's tracker capacity; the ammo shim's
+ *  OoT_BombchuCapacity): under Progressive Bombchu Bags in a randomizer file, Rando::Context::GetBombchuCapacity's
+ *  levels over this buffer's upgrade level; otherwise `fixedCap` (50). */
+int OoTItemBombchuCapacity(const SaveContext* src, int fixedCap) {
+    if (!IS_RANDO || OoTItemSeedRead().Option(RSK_BOMBCHU_BAG) != RO_BOMBCHU_BAG_PROGRESSIVE) {
+        return fixedCap;
+    }
+    switch (gSaveContext.ship.quest.data.randomizer.bombchuUpgradeLevel) {
+        case 1:
+            return 20;
+        case 2:
+            return 30;
+        case 3:
+            return 50;
+        default:
+            return 0;
+    }
+}
+
 bool Derive(const SaveContext* src, const RowDef& def, ComboItemRow* out) {
     out->group = def.group;
     out->slotKey = def.slotKey;
@@ -540,9 +562,17 @@ bool Derive(const SaveContext* src, const RowDef& def, ComboItemRow* out) {
             return true;
         case RK_INV_FIXED:
             FillSlot(out, InvContentOf(src, def.item), def);
+            if (def.item == (uint8_t)ITEM_BOMBCHU) {
+                // Upstream 0b3ebd584: Progressive Bombchu Bags grow the bombchus' capacity, so the row
+                // counts like a bag (SoH's maxCapacity 50) at the capacity OoT enforces.
+                // RSBS divergence: at level 0 with Bombchus held (transient; Bombchus.cpp's clamp empties
+                // them) max is 0, so the view prints the amount where SoH's currentCapacity > 0 guard prints none.
+                out->capacityMax = (int)def.data;
+            }
             if (out->have) {
                 out->count = AMMO(def.item);
-                out->max = (int)def.data;
+                out->max =
+                    def.item == (uint8_t)ITEM_BOMBCHU ? OoTItemBombchuCapacity(src, (int)def.data) : (int)def.data;
             }
             return true;
         case RK_BOTTLE:
@@ -1768,6 +1798,25 @@ extern "C" int OoT_ItemAdapter_TestAuthorSave(void* buf, size_t size, int varian
         s->inventory.items[SLOT_HOOKSHOT] = ITEM_HOOKSHOT;
         s->inventory.questItems |= (1u << QUEST_SONG_TIME);
     }
+    return 1;
+}
+
+/**
+ * Upstream 0b3ebd584's world: a started save in `buf` (zeroed first) holding
+ * `ammo` Bombchus at Progressive Bombchu Bag level `level`, a randomizer file
+ * when `rando` is 1, a vanilla one otherwise. The Bombchu Bag option itself is
+ * the seed's (OoT_ItemAdapter_TestOverrideOptions bit 15). Returns 1, or 0 when
+ * `size` cannot hold a SaveContext or `buf` is misaligned.
+ */
+extern "C" int OoT_ItemAdapter_TestAuthorBombchus(void* buf, size_t size, int rando, int level, int ammo) {
+    if (OoT_ItemAdapter_TestAuthorSave(buf, size, 1) != 1) {
+        return 0;
+    }
+    SaveContext* s = static_cast<SaveContext*>(buf);
+    s->ship.quest.id = rando == 1 ? QUEST_RANDOMIZER : QUEST_NORMAL;
+    s->inventory.items[SLOT_BOMBCHU] = ITEM_BOMBCHU;
+    s->inventory.ammo[SLOT_BOMBCHU] = (s8)ammo;
+    s->ship.quest.data.randomizer.bombchuUpgradeLevel = (uint8_t)level;
     return 1;
 }
 

@@ -13,6 +13,11 @@
  *       English, German and French; the swap to CustomMessage::TWO_WAY_CHOICE kept it.
  *   T5  94a5311cb (upstream PR 6541): Text lives at custom-message/text.h and the old
  *       3drando/text.hpp is gone.
+ *   T6  94a5311cb, second half: Text is constructible from one std::string but no longer
+ *       converts to it implicitly (the one-argument constructor is explicit).
+ *   T7  The four-argument constructor keeps its Spanish text (it used to store ""), and
+ *       operator+ carries it: {"a","b","c","d"} + {"x"} reads "dx" in Spanish, not "ax".
+ *   T8  Text has no Capitalize or SetForm, and text.h defines neither PLURAL nor SINGULAR.
  *   G1  6b160fac1 (upstream PR 6186): neither Entrance nor Location has Getuint32_t.
  *   G2  Region::GetExit (which now compares GetConnectedRegionKey) returns the exit
  *       with the asked-for connected region and the right parent.
@@ -23,11 +28,13 @@
  *       renames that reverse (as upstream renamed the region) and must stay open;
  *       K4 gives the Forest Temple reverse the old exempt name and must stay closed.
  *
- * The member probes (G1) use the detection idiom on class templates, not a
+ * The member probes (G1, T8) use the detection idiom on class templates, not a
  * requires-expression in a plain function: outside a template a missing member
  * is a hard compile error, so such a leg could never report.
  */
 
+// text.h comes before every header that can pull in windows.h: see the SetForm note at the T8 probe.
+#include "soh/Enhancements/custom-message/text.h"
 #include "soh/Enhancements/randomizer/static_data.h"
 #include "soh/Enhancements/randomizer/entrance.h"
 #include "soh/Enhancements/randomizer/location.h"
@@ -66,6 +73,23 @@ constexpr bool kRrpNewTextHeader = false;
 template <class T, class = void> struct RrpHasGetuint32 : std::false_type {};
 template <class T>
 struct RrpHasGetuint32<T, std::void_t<decltype(std::declval<const T&>().Getuint32_t())>> : std::true_type {};
+
+template <class T, class = void> struct RrpHasTextCapitalize : std::false_type {};
+template <class T>
+struct RrpHasTextCapitalize<T, std::void_t<decltype(std::declval<const T&>().Capitalize())>> : std::true_type {};
+
+// winspool.h (through windows.h) defines SetForm as SetFormW. With that macro in force the probe asks Text for a
+// SetFormW, which it never had, and T8 could not fail on Windows.
+#undef SetForm
+template <class T, class = void> struct RrpHasTextSetForm : std::false_type {};
+template <class T>
+struct RrpHasTextSetForm<T, std::void_t<decltype(std::declval<T&>().SetForm(0))>> : std::true_type {};
+
+#if defined(PLURAL) || defined(SINGULAR)
+constexpr bool kRrpTextFormMacros = true;
+#else
+constexpr bool kRrpTextFormMacros = false;
+#endif
 
 int RrpCountByte(const std::string& text, char byte) {
     int count = 0;
@@ -111,6 +135,44 @@ extern "C" int OoTTest_RandoRefactorPins(void) {
     if (!kRrpNewTextHeader || kRrpOldTextHeader) {
         printf("[TEST] FAIL T5: Text is not (only) at soh/Enhancements/custom-message/text.h\n");
         failures++;
+    }
+
+    // T6. The one-argument constructor is explicit: a std::string no longer becomes a Text unasked.
+    {
+        constexpr bool constructible = std::is_constructible_v<Text, std::string>;
+        constexpr bool convertible = std::is_convertible_v<std::string, Text>;
+        printf("[TEST]   T6: Text from std::string constructible = %d, implicitly convertible = %d\n",
+               (int)constructible, (int)convertible);
+        if (!constructible || convertible) {
+            printf("[TEST] FAIL T6: Text(std::string) is not an explicit constructor\n");
+            failures++;
+        }
+    }
+
+    // T7. The four-argument constructor keeps its Spanish text, and operator+ (which builds a Text from four
+    // strings) carries it.
+    {
+        const Text four{ "a", "b", "c", "d" };
+        const Text sum = four + Text{ "x" };
+        printf("[TEST]   T7: spanish = \"%s\", sum = {\"%s\", \"%s\", \"%s\", \"%s\"}\n", four.spanish.c_str(),
+               sum.GetEnglish().c_str(), sum.GetFrench().c_str(), sum.GetGerman().c_str(), sum.GetSpanish().c_str());
+        if (four.spanish != "d" || sum.GetEnglish() != "ax" || sum.GetFrench() != "bx" || sum.GetGerman() != "cx" ||
+            sum.GetSpanish() != "dx") {
+            printf("[TEST] FAIL T7: the four-argument Text lost its Spanish text\n");
+            failures++;
+        }
+    }
+
+    // T8. 94a5311cb removed Text::Capitalize, Text::SetForm and the PLURAL / SINGULAR macros.
+    {
+        const bool capitalize = RrpHasTextCapitalize<Text>::value;
+        const bool setForm = RrpHasTextSetForm<Text>::value;
+        printf("[TEST]   T8: Capitalize = %d, SetForm = %d, PLURAL or SINGULAR defined = %d\n", (int)capitalize,
+               (int)setForm, (int)kRrpTextFormMacros);
+        if (capitalize || setForm || kRrpTextFormMacros) {
+            printf("[TEST] FAIL T8: Text still has Capitalize, SetForm, PLURAL or SINGULAR\n");
+            failures++;
+        }
     }
 
     // C2. The warp-song prompt keeps its two-way-choice byte in every language.
@@ -199,6 +261,7 @@ extern "C" int OoTTest_RandoRefactorPins(void) {
         printf("[TEST] FAIL: oot-rando-refactor-pins: %d assertion(s) failed\n", failures);
         return 1;
     }
-    printf("[TEST] PASS: the three refactors are in place and the Spirit return is exempted by region key\n");
+    printf("[TEST] PASS: the refactors are in place, Text is split as upstream has it, and the Spirit return is "
+           "exempted by region key\n");
     return 0;
 }
