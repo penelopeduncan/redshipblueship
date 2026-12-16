@@ -53,6 +53,10 @@
 #include <cstring>
 
 extern "C" uint16_t Combo_CheckEntranceSwitch(uint16_t entranceIndex);
+// games/oot/soh: OoT's F10 edge (GameExports_SingleExe.cpp) and the triforce
+// hunt credits warp's arm (GameInteractor_State.cpp), for section 5b.
+extern "C" void OoT_Combo_OnF10Edge(void);
+extern "C" void GameInteractor_SetTriforceHuntCreditsWarpActive(uint8_t state);
 
 #define CR_ASSERT(cond, msg)                                                    \
     do {                                                                        \
@@ -183,6 +187,39 @@ TestResult CrRun(void) {
               "control: F10 into a playable game must request the switch");
     Combo_ClearGameSwitchRequest();
 
+    // ---- 5b. OoT's triforce hunt credits pending (39dcc0a73) ------------------
+    // The credits wait for OoT's item queue to drain; a crossing out of OoT in
+    // that window is refused on both departure paths, so they start in OoT once.
+    // Section 4 (the flag clear) is the door's control.
+    Context_SetCurrentGame(GAME_OOT);
+    CR_ASSERT(CrResetCrossingState(), "setup: the production links register on a clean table");
+    Switch_SetTargetStatusForTest(SWITCH_TARGET_PLAYABLE);
+    GameInteractor_SetTriforceHuntCreditsWarpActive(1);
+    const uint16_t creditsDoor = Combo_CheckEntranceSwitch(OOT_ENTR_HAPPY_MASK_SHOP);
+    printf("[TEST] OoT door with the triforce credits pending: entrance 0x%04X loads 0x%04X\n",
+           OOT_ENTR_HAPPY_MASK_SHOP, creditsDoor);
+    const bool doorRefused = creditsDoor == OOT_ENTR_MARKET_FROM_MASK_SHOP && !Combo_IsCrossGameSwitch() &&
+                             !Combo_IsGameSwitchRequested() && Context_HasFrozenState(GAME_OOT) == 0;
+    OoT_Combo_OnF10Edge();
+    const bool f10Refused = !Combo_IsGameSwitchRequested();
+    Combo_ClearGameSwitchRequest();
+    // MM's departures run through the same two functions; the OoT flag never
+    // blocks them.
+    Context_SetCurrentGame(GAME_MM);
+    OoT_Combo_OnF10Edge();
+    const bool mmF10Crosses = Combo_IsGameSwitchRequested();
+    Combo_ClearGameSwitchRequest();
+    Context_SetCurrentGame(GAME_OOT);
+    GameInteractor_SetTriforceHuntCreditsWarpActive(0);
+    OoT_Combo_OnF10Edge();
+    const bool f10Control = Combo_IsGameSwitchRequested();
+    Combo_ClearGameSwitchRequest();
+    CR_ASSERT(doorRefused, "39dcc0a73: the Happy Mask Shop door crossed while OoT's triforce hunt credits waited for "
+                           "the item queue: they would start in a game that is not running");
+    CR_ASSERT(f10Refused, "39dcc0a73: F10 crossed while OoT's triforce hunt credits waited for the item queue");
+    CR_ASSERT(mmF10Crosses, "39dcc0a73: OoT's pending credits refused a crossing out of Majora's Mask");
+    CR_ASSERT(f10Control, "control: OoT's F10 edge with no credits pending must request the switch");
+
     // ---- 6. GameRunner_ReenterActive ------------------------------------------
     GameRunner runner;
     GameRunner_Init(&runner);
@@ -211,6 +248,8 @@ TestResult Test_CrossingRefusal(void) {
     const TestResult result = CrRun();
     // Leave the process as the next row expects it, on pass or fail.
     Switch_SetTargetStatusForTest(-1);
+    GameInteractor_SetTriforceHuntCreditsWarpActive(0);
+    Combo_ClearGameSwitchRequest();
     Context_SetCurrentGame(prevGame);
     ComboEntrance_Init();
     (void)Entrance_RegisterDefaultLinks();

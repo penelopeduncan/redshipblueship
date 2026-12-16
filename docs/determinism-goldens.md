@@ -1359,6 +1359,24 @@ identity as the one this build makes from the same seed, and can differ from it.
 A file this build writes may hold area 36, which a build from before this change
 does not know.
 
+2026-12-15: spoiler names and option-gated rows (issues #1749, #1746 and #1917),
+still version 8, in the same unreleased window. No default world moves, and no
+golden. Worlds move only with one of these on: the two appended tricks
+(`RT_DC_ALCOVE_GS`, `RT_GV_HOOKSHOT_BRIDGE`; the fold skips both while they are
+off); Item Extension, which no longer takes an adult over the broken Gerudo Valley
+bridge with only the Hookshot (the bridge trick does); Visible Collision or
+Boulder Collision with a Master Quest Dodongo's Cavern; Link's Pocket Reward Type
+on Stone or Medallion where the reward draw reads it (the fold skips it
+everywhere else); Shuffle Grass on All, whose value text "All Grass" the fold
+reads, so each such world has a new settings hash and fill seed; and the Hell
+Mode preset. `CreationHeavyProfileBudget` creates a world with Shuffle Grass on
+All, so that row measures a different world than before. The comment above
+`RSBS_GENERATOR_VERSION` (`src/common/foreign_items.h`) names the upstream
+commits and the old names that stay load keys.
+
+The residual: the new option raises `RSK_MAX` to 289, which every save records, so
+a build from before this change refuses a file that this build has written.
+
 ## Comparing two binaries by hand: never read a file a bare `--test` did not write
 
 The golden rows answer one question: does *this* binary still produce the pinned

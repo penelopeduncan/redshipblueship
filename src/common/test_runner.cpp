@@ -1125,6 +1125,11 @@ extern "C" {
 // MAX_AUTHENTIC_SEQID). Pure arithmetic — no audio subsystem, no archives.
 #include "tests/test_seq_map_bounds.c"
 
+// Sound font ids in 16 bits in both games (#1743, #1467 item 1). Included at FILE SCOPE: it declares the C-linkage
+// helpers of both games' audio loaders itself (no game header), drives the shared AudioSequence factory over a
+// temporary O2R and MM's by-value GetFontsForSequence. Wrapper: Test_AudioFontIds, beside mm-audio-editor-replacement.
+#include "tests/test_audio_font_ids.c"
+
 // MM sequence replacement (W6-AUDIO-SEQ, #1239): the lookup MM's audio core calls answers from MM's own namespaced
 // replacement keys, never SoH's, and SoH's randomize combobox reaches MM. C entry point in
 // games/mm/2s2h/mm_audio_editor_test.cpp; returns 0 on pass, non-zero on fail. Wrapper: beside mm-hud-editor-reader.
@@ -1974,6 +1979,18 @@ static TestResult Test_MMTextMods(void) {
     return MM_TextMods_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// Sound font ids in 16 bits (#1743, #1467 item 1); body in src/common/tests/test_audio_font_ids.c. The display-free
+// shared bring-up, because the resource legs mount a temporary O2R and parse sequences through the resource manager.
+static TestResult Test_AudioFontIds(void) {
+    printf("[TEST] audio-font-ids: sound font ids are 16-bit in both games (#1743, #1467 item 1)\n");
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return AudioFontIds_Run() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // MM sequence replacement (W6-AUDIO-SEQ, see the extern decl beside seq-map-bounds). The display-free shared
 // bring-up, because the row writes and clears MM's and SoH's gAudioEditor.* keys.
 static TestResult Test_MMAudioEditorReplacement(void) {
@@ -2076,6 +2093,39 @@ static TestResult Test_OoTItemsTextHookify(void) {
         return TEST_FAIL;
     }
     return OoT_ItemsTextHookify_RunHeadless(RSBS_SOURCE_DIR) == 0 ? TEST_PASS : TEST_FAIL;
+#endif
+}
+
+// Backport #1923 (SoH 228f9fece, upstream PR 6642): adult mask display lists for mods
+// (AgeDependentMasks.cpp, object_link_boy.h, GIVanillaBehavior.h, z_player.c). Body in
+// games/oot/soh/oot_adult_mask_dl_test.cpp; return 0 on pass.
+//
+// SKIP (not FAIL) when soh.o2r is unresolvable, the same policy as mm-text-mods: with no archive mounted at the
+// bring-up libultraship pauses the resource thread pool, so leg 3's ResourceGetIsCustomByName would never return and
+// the netplay-relay job's archive-less control run of this label would burn the row's timeout (and AllTests').
+extern "C" int OoT_AdultMaskDl_RunHeadless(const char* sourceDir);
+static TestResult Test_OoTAdultMaskDl(void) {
+#ifndef RSBS_SOURCE_DIR
+    printf("[TEST] FAIL (oot-adult-mask-dl): RSBS_SOURCE_DIR is undefined\n");
+    return TEST_FAIL;
+#else
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    const std::string sohArchive = Ship::Context::LocateFileAcrossAppDirs("soh.o2r");
+    if (!std::filesystem::exists(sohArchive)) {
+        printf("[TEST] SKIP: no soh.o2r resolvable (tried '%s'): the archive-less redship control run keeps this row "
+               "skipped by design (#562)\n",
+               sohArchive.c_str());
+        return TEST_SKIP;
+    }
+    if (OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_AdultMaskDl_RunHeadless(RSBS_SOURCE_DIR) == 0 ? TEST_PASS : TEST_FAIL;
 #endif
 }
 
@@ -2383,6 +2433,18 @@ static TestResult Test_OoTEnhBackports1917(void) {
         return TEST_FAIL;
     }
     return OoT_EnhBackports1917_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// #1929 (slice of #1917; upstream PR 6650, upstream PR 7493, upstream PR 7550):
+// Crowd Control game-thread execution, AddOrTakeAmmo clamp, and Return_Item Giant's Knife.
+extern "C" int OoT_NetplayFixes1917_RunHeadless(void);
+static TestResult Test_OoTNetplayFixes1917(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_NetplayFixes1917_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
 // #1420 (see the extern decl beside oot-price-range-minimum). The display-free shared bring-up, because leg 1 writes
@@ -3374,6 +3436,23 @@ TestResult Test_RandoShopCrossingsMM(void) {
     printf("[TEST] PASS: an OoT item crossed into an MM shop slot and into a Tingle map slot, and the MM spoiler "
            "lists each with its price\n");
     return TEST_PASS;
+}
+
+// ab678038a (upstream PR 7441, #1917) and #1949: one-off items are not "already
+// had" for a foreign slot value, and the pickup toast names every item in every
+// language. Same bring-up as rando-triforce-hunt-win (one headless generation).
+// Assertions in games/oot/soh/oot_one_off_obtainability_test.cpp.
+extern "C" int OoT_OneOffObtainability_RunGenerated(void);
+TestResult Test_RandoOneOffObtainability(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    static char oooArg0[] = "redship";
+    static char* oooArgv[] = { oooArg0, nullptr };
+    InitOTRForMMFirstBoot(1, oooArgv);
+    return OoT_OneOffObtainability_RunGenerated() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
 // #951: THE STATIC HINTS' TEXT IS A FUNCTION OF THE SEED, NOT OF THE STL. A real paired
@@ -11029,6 +11108,16 @@ TestResult Test_OoTSwordlessEponaItems(void) {
     }
     return OoT_SwordlessEponaItemsTest_Run(RSBS_SOURCE_DIR) == 0 ? TEST_PASS : TEST_FAIL;
 }
+// #1749 lane w8-names (SoH 92a1d260d, upstream PR 6213): Link's Pocket Reward Type's option, menu state and nine
+// generations, the load aliases of the lane's renames, and the Hell Mode preset. Same bring-up as the row above;
+// body in games/oot/soh/oot_links_pocket_reward_test.cpp.
+extern "C" int OoT_LinksPocketRewardTest_Run(const char* sourceDir);
+TestResult Test_OoTLinksPocketReward(void) {
+    if (!TrackerReachabilityBringUp()) {
+        return TEST_FAIL;
+    }
+    return OoT_LinksPocketRewardTest_Run(RSBS_SOURCE_DIR) == 0 ? TEST_PASS : TEST_FAIL;
+}
 // #1364 / #1530: Shuffle Treasure Chest Game (SoH 6706b49d1, 4868b0712): the options,
 // the settings fold over default and enabled paired generations, and the shopkeeper's
 // real wait action. Same bring-up as the row above; body in
@@ -12491,6 +12580,8 @@ const TestDescriptor gTests[] = {
       Test_ComboSettingsWindow },
     { "mm-scene-parse", "MM scene commands parse via the S2H factory (#344)", Test_MMSceneParse },
     { "seq-map-bounds", "Sequence-map capacity covers the id range + custom slack (#371, #378)", Test_SeqMapBounds },
+    { "audio-font-ids", "Sound font ids are 16-bit in both games, through the shared factory (#1743, #1467)",
+      Test_AudioFontIds },
     { "mm-audio-editor-replacement",
       "MM's sequence lookup answers from MM's own replacement keys, and SoH's randomize mode reaches MM (#1239)",
       Test_MMAudioEditorReplacement },
@@ -12830,6 +12921,11 @@ const TestDescriptor gTests[] = {
     // display, no ROM, no Ship::Context, no connection).
     { "oot-netplay-fixes", "PlayerUpdate defaults, DummyPlayer unk_862 clamp & null PlayState (#1751, #1750)",
       Test_OoTNetplayFixes },
+    // Crowd Control game-thread execution, AddOrTakeAmmo clamp & Giant's Knife
+    // Return_Item (#1929, slice of #1917; upstream PR 6650 / 7493 / 7550):
+    // display-free, ROM-free, connection-free.
+    { "oot-netplay-fixes-1917", "Crowd Control game-thread queue, ammo floor & Giant's Knife Return_Item (#1929)",
+      Test_OoTNetplayFixes1917 },
     // #618 (#516 Phase 3): the ExtensionCache rescan MM's two remaining InitOTR
     // entries depend on. Placed near the END on purpose — it MOUNTS an extra MM
     // archive into the shared ArchiveManager, and resolution is last-added-wins,
@@ -13250,6 +13346,12 @@ const TestDescriptor gTests[] = {
     { "rando-shop-crossings-mm",
       "A paired creation with both shop shuffles on crosses an OoT item into an MM shop slot (#800)",
       Test_RandoShopCrossingsMM },
+    // ab678038a (upstream PR 7441, #1917) and #1949. Needs a generation; skipped
+    // by `--test all` below like its siblings.
+    { "rando-one-off-obtainability",
+      "One-off items are not \"already had\" while their slot holds another item, and the pickup toast names every "
+      "item in every language (ab678038a, #1949)",
+      Test_RandoOneOffObtainability },
     { "rando-static-hint-order", "Static hints read the pinned text for the pinned seed on every STL (#951)",
       Test_RandoStaticHintOrder },
     { "hash-bytes-unsigned", "SohUtils::Hash and Ship_Hash fold bytes >= 0x80 unsigned (#951)",
@@ -14147,6 +14249,11 @@ const TestDescriptor gTests[] = {
       "vanilla glitch is theirs; a sword on B survives the restore, and the settings fingerprint never folds it "
       "(#1736, upstream PR 6727)",
       Test_OoTSwordlessEponaItems },
+    { "oot-links-pocket-reward",
+      "Link's Pocket Reward Type: shown and hidden as upstream means, a stone or a medallion in Link's Pocket, one "
+      "settings line only when not the default; and Sleeping Waterfall, All Grass/Bushes, the old grotto stone and "
+      "fairy names and six French item names still load (#1749, upstream PR 6213)",
+      Test_OoTLinksPocketReward },
     // #1364 / #1530. Two real generations; skipped by `--test all` below like its siblings.
     { "oot-chest-game-shuffle",
       "Shuffle Chest Minigame ships off and enabled, a default world's settings fold reads none of the lines it "
@@ -14707,6 +14814,7 @@ int TestRunner_Run(const char* testName) {
                 strcmp(gTests[i].name, "rando-entrance-pin") == 0 ||
                 strcmp(gTests[i].name, "oot-playthrough-paring") == 0 ||
                 strcmp(gTests[i].name, "rando-shop-crossings-mm") == 0 ||
+                strcmp(gTests[i].name, "rando-one-off-obtainability") == 0 ||
                 strcmp(gTests[i].name, "rando-static-hint-order") == 0 ||
                 strcmp(gTests[i].name, "oot-logic-export") == 0 ||
                 strcmp(gTests[i].name, "rando-settings-fold-excludes") == 0 ||
@@ -14728,6 +14836,7 @@ int TestRunner_Run(const char* testName) {
                 strcmp(gTests[i].name, "oot-time-travel-sword") == 0 ||
                 strcmp(gTests[i].name, "oot-early-granny-shop") == 0 ||
                 strcmp(gTests[i].name, "oot-swordless-epona-items") == 0 ||
+                strcmp(gTests[i].name, "oot-links-pocket-reward") == 0 ||
                 strcmp(gTests[i].name, "oot-chest-game-shuffle") == 0 ||
                 strcmp(gTests[i].name, "oot-shuffle-silver") == 0 ||
                 strcmp(gTests[i].name, "oot-chest-silver-paired") == 0 ||

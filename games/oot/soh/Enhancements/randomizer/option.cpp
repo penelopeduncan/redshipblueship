@@ -215,6 +215,12 @@ uint8_t Option::GetValueFromText(const std::string text) {
     return defaultOption;
 }
 
+void Option::AddTextAlias(const std::string& text, const uint8_t value) {
+    if (value < options.size()) {
+        optionsTextToVar.emplace(text, value);
+    }
+}
+
 void Option::SetContextIndexFromText(const std::string text) {
     if (optionsTextToVar.contains(text)) {
         SetContextIndex(optionsTextToVar[text]);

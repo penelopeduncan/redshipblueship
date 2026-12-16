@@ -1462,6 +1462,11 @@ if(BUILD_TESTING)
     # bound-arithmetic bugs, so the capacity computation was factored into pure
     # helpers this test calls directly — display-free, ROM-free.
     redship_add_test(NAME SeqMapBounds COMMAND redship --test seq-map-bounds)
+    # Sound font ids in 16 bits in both games (#1743, SoH 9308ba794; #1467 item 1, 2Ship 818e7a6bb): the pure helpers
+    # (custom font ids past 255, the widened fields, FONT_ID_NONE, the streamed CRC, MM's permanent cache, the
+    # by-value SequenceData layout, the font-map bound), then sequences parsed by the one shared factory from a
+    # temporary O2R and read through MM's by-value path. Display-free shared bring-up, ROM-free, generates nothing.
+    redship_add_test(NAME AudioFontIds COMMAND redship --test audio-font-ids)
     # MM sequence replacement (W6-AUDIO-SEQ, #1239): MM's lookup answers from MM's namespaced replacement keys, a
     # colliding sfxKey under SoH's spelling leaves MM alone, and SoH's randomize combobox reaches MM's hooks. ROM-free.
     redship_add_test(NAME MMAudioEditorReplacement COMMAND redship --test mm-audio-editor-replacement)
@@ -1799,6 +1804,11 @@ if(BUILD_TESTING)
     # display, no ROM, no Ship::Context, no connection), so it runs in this
     # redship tier.
     redship_add_test(NAME OoTNetplayFixes COMMAND redship --test oot-netplay-fixes)
+    # #1929 (slice of #1917; upstream PR 6650, upstream PR 7493, upstream PR 7550):
+    # Crowd Control game-thread queue, timed-effect removal retry, version
+    # response, AddOrTakeAmmo floor clamp, and Return_Item Giant's Knife.
+    # Display-free, ROM-free, connection-free, so it runs in this redship tier.
+    redship_add_test(NAME OoTNetplayFixes1917 COMMAND redship --test oot-netplay-fixes-1917)
     # The MM twin of the row above, and the same elided-registrar class (#678).
     # games/mm/2s2h/Enhancements/Songs/BetterSongOfDoubleTime.cpp and
     # SkipSoTCutscenes.cpp register only through a file-scope
@@ -2085,7 +2095,7 @@ if(BUILD_TESTING)
     redship_add_test(NAME PresetsSkipNonJson COMMAND redship --test presets-skip-non-json)
     # #1842 (backport #1733): ConfigVersion migrations on presets and dropped
     # configs (upstream PR 7312) and custom preset DeletePreset (upstream PR
-    # 5994). Checks GetConfigVersion, GetLatestConfigVersion == 12,
+    # 5994). Checks GetConfigVersion, GetLatestConfigVersion == 13,
     # RunVersionUpdatesFrom (v11 SkipChildZelda -> StartingZeldasLetter +
     # ShuffleWeirdEgg), the nine shipped built-in preset stamps, DeletePreset
     # via its seam, and source call sites. Display-free and ROM-free.
@@ -3594,6 +3604,15 @@ if(BUILD_TESTING)
         TIMEOUT 300
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1"
         OUTPUTS "crossos=rsbs_shop_crossings_digest.txt")
+    # ab678038a (upstream PR 7441, #1917): shops, scrubs and every other check
+    # test a one-off item's own slot for "already have", so a foreign value there
+    # (a bottle) no longer refuses it; and #1949: the pickup toast names every item
+    # in every language. `rando`: it reads the generated context (one headless
+    # generation, no placement asserted). games/oot/soh/oot_one_off_obtainability_test.cpp.
+    redship_add_test(NAME RandoOneOffObtainability COMMAND redship --test rando-one-off-obtainability
+        LABEL rando
+        TIMEOUT 300
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     # #951: the static hints' text against one pinned digest, so Windows/MSVC and
     # Linux/GCC must build them in the same order. A real paired creation at the
     # default hint clarity, with every on/off static hint set on by the dispatch and
@@ -5027,6 +5046,19 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     redship_add_test(NAME OoTSwordlessEponaItems COMMAND redship --test oot-swordless-epona-items
         LABEL rando
         TIMEOUT 300
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1749 lane w8-names (SoH 92a1d260d, upstream PR 6213): Link's Pocket Reward
+    # Type's option and menu state, nine real generations (the default folds no new
+    # line; Stone and Medallion put one in Link's Pocket under End of Dungeons on
+    # three seeds each, Stone under Any Dungeon with Link's Pocket on Dungeon Reward,
+    # and Stone where the draw never reads it folds nothing), the load aliases of
+    # the lane's renames (Sleeping Waterfall, All Grass/Bushes, the grotto stone and
+    # fairy names, six French item names) and the Hell Mode preset. Nine
+    # generations, so a longer timeout than oot-chest-game-shuffle's two. Same
+    # bring-up as the row above. games/oot/soh/oot_links_pocket_reward_test.cpp.
+    redship_add_test(NAME OoTLinksPocketReward COMMAND redship --test oot-links-pocket-reward
+        LABEL rando
+        TIMEOUT 1200
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     # #1364 / #1530: Shuffle Treasure Chest Game (SoH 6706b49d1) ships off and
     # enabled; default generation folds none of the lines it added (the default

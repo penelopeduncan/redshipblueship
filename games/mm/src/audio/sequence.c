@@ -132,10 +132,12 @@ void AudioSeq_ProcessSeqCmd(u32 cmd) {
                     MM_gActiveSeqs[seqPlayerIndex].startAsyncSeqCmd =
                         (cmd & ~(SEQ_FLAG_ASYNC | SEQCMD_ASYNC_ACTIVE)) + SEQCMD_ASYNC_ACTIVE;
                     MM_gActiveSeqs[seqPlayerIndex].isWaitingForFonts = true;
-                    u8* fontBuff[16];
-                    u8* prevFontBuff[16];
-                    u8* font = AudioThread_GetFontsForSequence(seqId, &outNumFonts, fontBuff);
-                    MM_gActiveSeqs[seqPlayerIndex].fontId = *font;
+                    // RSBS (#1467 item 1): these were u8* arrays (16 pointers) and a u8* read of the result; the
+                    // font list is u16 now. Unreachable (`|| 1` above); ActiveSequence.fontId stays u8.
+                    u16 fontBuff[16];
+                    u16 prevFontBuff[16];
+                    u16* font = AudioThread_GetFontsForSequence(seqId, &outNumFonts, fontBuff);
+                    MM_gActiveSeqs[seqPlayerIndex].fontId = (u8)*font;
                     AudioSeq_StopSequence(seqPlayerIndex, 1);
 
                     if (MM_gActiveSeqs[seqPlayerIndex].prevSeqId != NA_BGM_DISABLED) {

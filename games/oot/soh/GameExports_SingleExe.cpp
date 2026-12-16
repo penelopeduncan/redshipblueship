@@ -253,7 +253,10 @@ static_assert(RSK_MASKS_AS_ADULT == RSK_BUNNY_HOOD + 1 && RSK_MASKS_AS_ADULT == 
 // SoH 360f4882d's Swordless Epona Items seed setting (#1736), appended after the Masks as Adult key.
 static_assert(RSK_SWORDLESS_EPONA_ITEMS == RSK_MASKS_AS_ADULT + 1 && RSK_SWORDLESS_EPONA_ITEMS == 287,
               "OoT's Swordless Epona Items key (SoH 360f4882d) is 287, after the Masks as Adult key");
-static_assert(RSK_MAX == 288, "OoT's RSK_MAX is 288 after the Swordless Epona Items key (SoH 360f4882d)");
+// SoH 92a1d260d's Link's Pocket Reward Type seed setting, appended after the Swordless Epona Items key.
+static_assert(RSK_LINKS_POCKET_REWARD == RSK_SWORDLESS_EPONA_ITEMS + 1 && RSK_LINKS_POCKET_REWARD == 288,
+              "OoT's Link's Pocket Reward Type key (SoH 92a1d260d) is 288, after the Swordless Epona Items key");
+static_assert(RSK_MAX == 289, "OoT's RSK_MAX is 289 after the Link's Pocket Reward Type key (SoH 92a1d260d)");
 static_assert(RT_BOMB_DETONATION == RT_GTG_STATUE_JUMP + 1,
               "OoT's RT_BOMB_DETONATION (#1409) is appended after #1405's RT_GTG_STATUE_JUMP");
 static_assert(RT_WATER_HIGH_EMBLEM_JUMP == RT_BOMB_DETONATION + 1 &&
@@ -261,8 +264,12 @@ static_assert(RT_WATER_HIGH_EMBLEM_JUMP == RT_BOMB_DETONATION + 1 &&
               "OoT's RT_DC_EYES_BUNNYHOVERS (SoH eca767dcb) is appended after RT_WATER_HIGH_EMBLEM_JUMP");
 static_assert(RT_VOIDOUT_COLLECTION == RT_DC_EYES_BUNNYHOVERS + 1,
               "OoT's RT_VOIDOUT_COLLECTION (SoH e86e0ff69) is appended after RT_DC_EYES_BUNNYHOVERS");
-static_assert(RT_GTG_MQ_LAVA_ROOM == RT_VOIDOUT_COLLECTION + 1 && RT_MAX == RT_GTG_MQ_LAVA_ROOM + 1,
+static_assert(RT_GTG_MQ_LAVA_ROOM == RT_VOIDOUT_COLLECTION + 1,
               "OoT's RT_GTG_MQ_LAVA_ROOM (SoH eca767dcb) is appended after RT_VOIDOUT_COLLECTION");
+static_assert(RT_DC_ALCOVE_GS == RT_GTG_MQ_LAVA_ROOM + 1 && RT_GV_HOOKSHOT_BRIDGE == RT_DC_ALCOVE_GS + 1 &&
+                  RT_MAX == RT_GV_HOOKSHOT_BRIDGE + 1,
+              "OoT's RT_DC_ALCOVE_GS (SoH c76d17552) and RT_GV_HOOKSHOT_BRIDGE (SoH 178471bf2) are appended "
+              "after RT_GTG_MQ_LAVA_ROOM");
 // THE LAYOUT PINS (src/common/save_layout_pins.h): 0 until measured, then exact.
 RSBS_LAYOUT_PIN_ASSERT(RSBS_PIN_OOT_SAVE_CONTEXT_SIZEOF, sizeof(SaveContext));
 RSBS_LAYOUT_PIN_ASSERT(RSBS_PIN_OOT_SHIP, offsetof(SaveContext, ship));
@@ -7879,6 +7886,30 @@ extern "C" void OoT_ApplySharedResourcesAtFileLoad(void) {
 static bool sLastF10State = false;
 
 /**
+ * 39dcc0a73 (upstream PR 6519) makes OoT's triforce hunt credits wait for the
+ * item queue to drain. While they wait (GameInteractor::State::
+ * TriforceHuntCreditsWarpActive), a crossing out of OoT is refused, so the
+ * queue drains and the credits start in OoT, once. Upstream has one game and
+ * needs no such refusal. Only OoT's departures are refused: both
+ * Combo_CheckEntranceSwitch and Combo_CheckHotSwap also run for MM's
+ * departures (MM's z_play.c and graph.c), which this OoT flag must never block.
+ */
+static bool OoT_TriforceCreditsRefuseCrossing(const char* path) {
+    if (Context_GetCurrentGame() == GAME_MM || !GameInteractor::State::TriforceHuntCreditsWarpActive) {
+        return false;
+    }
+    fprintf(stderr, "[Combo] %s crossing refused: the triforce hunt credits are pending (39dcc0a73)\n", path);
+    return true;
+}
+
+/** An F10 press edge: request the switch unless the crossing is refused. */
+extern "C" void OoT_Combo_OnF10Edge(void) {
+    if (!OoT_TriforceCreditsRefuseCrossing("F10")) {
+        Switch_RequestHotSwap();
+    }
+}
+
+/**
  * Check if F10 was pressed and request game switch.
  * Also checks for pending cross-game entrance switches.
  * Called from the OoT game loop (graph.c) each frame.
@@ -7905,7 +7936,7 @@ extern "C" bool Combo_CheckHotSwap(void) {
     // Refused here, while the running game is still in its loop, when the
     // other game cannot run (#954): see Switch_RefuseUnplayableTarget.
     if (f10Pressed && !sLastF10State) {
-        Switch_RequestHotSwap();
+        OoT_Combo_OnF10Edge();
     }
     sLastF10State = f10Pressed;
 
@@ -7961,6 +7992,11 @@ extern "C" uint16_t Combo_CheckEntranceSwitch(uint16_t entranceIndex) {
                     "[COMBO] Crossing (%s) to %s refused at entrance 0x%04X: %s keeps running, Link goes back "
                     "outside the door (entrance 0x%04X)\n",
                     gameId, Game_ToString(target), entranceIndex, gameId, outside);
+            return outside;
+        }
+        if (OoT_TriforceCreditsRefuseCrossing("door")) {
+            const uint16_t outside = Combo_GetSwitchReturnEntrance();
+            Combo_ClearPendingSwitch();
             return outside;
         }
 
