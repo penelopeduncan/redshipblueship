@@ -999,12 +999,12 @@ inline constexpr DistinctPair kMustStayDistinct[] = {
       "stops the random drops of grass, beehives and the Shadow Temple's giant skull jar), and its row says random "
       "drops only, 'except from the Goron Pot, Dampe, and Bosses'. 2Ship's NoRandomDrops.cpp ('Prevents spawning of "
       "any collectibles.') cancels VB_DROP_COLLECTIBLE in MM_Item_DropCollectible as well as "
-      "MM_Item_DropCollectibleRandom, so SET drops vanish too: a stray fairy in a pot, the Hero's Shield a Like Like "
-      "gives back, the Swordsman's School gong rupee, a rupee trap's rupees. It spares only arrows and magic in a "
-      "few rooms that need them. On SoH's key one switch would delete Termina contents its row never mentions, so "
-      "the keys stay distinct and MM's row is hosted beside SoH's on Enhancements > Difficulty > Drops. Converging "
-      "needs MM's rule narrowed to random drops first. MM-only key: an importer must carry it as MM's own and never "
-      "onto SoH's." },
+      "MM_Item_DropCollectibleRandom, so SET drops vanish too: the Hero's Shield a Like Like gives back, the "
+      "Swordsman's School gong rupee, a rupee trap's rupees. It spares stray fairies (2Ship 6d9dffcf1, #1919), and "
+      "arrows and magic in a few rooms that need them. On SoH's key one switch would delete Termina contents its row "
+      "never mentions, so the keys stay distinct and MM's row is hosted beside SoH's on Enhancements > Difficulty > "
+      "Drops. Converging needs MM's rule narrowed to random drops first. MM-only key: an importer must carry it as "
+      "MM's own and never onto SoH's." },
     { "PARKED: infinite ammo scope", RSBS_CVAR_MM_CHEATS_INFINITE_CONSUMABLES, "gCheats.InfiniteAmmo",
       "MM's 'consumables' scope may be wider than OoT's 'ammo'. Pending a maintainer answer; do not "
       "converge until it lands." },
