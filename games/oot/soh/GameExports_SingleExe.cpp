@@ -99,6 +99,8 @@ void OoT_Audio_PreNMI(void);
 void OoT_Graph_ResetRunFrameContext(void);
 // Defined below OoT_Game_Suspend, which calls it (#750).
 void OoT_RetireAbandonedSession(void);
+// [RSBS #1921] Enhancements/Items/RemoteBombchu.cpp: forget a Bombchu steered at the departure.
+void OoT_RemoteBombchu_RetireAbandonedSession(void);
 // Wait for the OTR audio std::thread to finish any in-flight buffer before
 // the switch hot-swaps resource archives (OTRGlobals.cpp).
 void OoT_Audio_DrainForSuspend(void);
@@ -5150,6 +5152,10 @@ void OoT_Game_Suspend(void) {
  * static got that restore in a reset of their own (the [RSBS #750] blocks
  * under games/oot/src/overlays/actors).
  *
+ * Enhancement state that only a Play_Destroy hook clears is reset here too,
+ * without touching the retired Play: Remote Bombchu's control (#1921, locked
+ * by the oot-remote-bombchu row).
+ *
  * The oot-abandoned-session-statics row (oot_abandoned_session_test.cpp) drives
  * OoT_GetGameOps()->suspend, so it fails if this call leaves OoT_Game_Suspend
  * or moves ahead of OoT_Graph_ResetRunFrameContext.
@@ -5172,6 +5178,7 @@ void OoT_RetireAbandonedSession(void) {
         }
     }
     const size_t extensions = ObjectExtension::GetInstance().ClearAll();
+    OoT_RemoteBombchu_RetireAbandonedSession(); // [RSBS #1921]
 
     fprintf(stderr, "[OoT] Abandoned session retired: %d overlay(s) reset, %zu object extension entries dropped\n",
             (int)overlays, extensions);

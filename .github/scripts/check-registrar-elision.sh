@@ -678,9 +678,11 @@ main() {
         # the archive gate above covers the same file by member.
         "RegisterCameraFreeLook()"
         # W6-CAM-GYRO (#1235, #1236, #1240): the debug camera, Remote Bombchu Control and the speed modifiers, in
-        # lib2ship_enh_registrars.a. None of the three names has an OoT twin (grep games/oot).
+        # lib2ship_enh_registrars.a. Remote Bombchu Control's registrar is MM_-prefixed in the source because Ocarina
+        # of Time ships RegisterRemoteBombchu (upstream PR 6136, tracker #1747), so the OoT copy cannot satisfy the
+        # probe; the other two names have no OoT twin (grep games/oot).
         "RegisterDebugCam()"
-        "RegisterRemoteBombchu()"
+        "MM_RegisterRemoteBombchu()"
         "RegisterLinkSpeedModifier()"
         # #1030-#1034: the key-gap registrars in lib2ship_enh_registrars.a (Disable Screen Flash for Finishing Blow,
         # 3D Dropped Items, Skip Misc Interactions (every TU under Cutscenes/MiscInteractions, and
