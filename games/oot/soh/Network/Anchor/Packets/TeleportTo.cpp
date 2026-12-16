@@ -45,6 +45,13 @@ void Anchor::HandlePacket_TeleportTo(nlohmann::json payload) {
         return;
     }
 
+    // RSBS: the transition reads gEntranceTable[entranceIndex + layer] for scene layers 0-3, so the last entrance
+    // a peer can name is ENTR_MAX - 4 (each entrance has a row per layer).
+    if (entranceIndex > ENTR_MAX - 4) {
+        SPDLOG_ERROR("[Anchor] TELEPORT_TO: entranceIndex {} past the entrance table", entranceIndex);
+        return;
+    }
+
     PosRot posRot = payload.at("posRot").get<PosRot>();
 
     OoT_gPlayState->nextEntranceIndex = entranceIndex;

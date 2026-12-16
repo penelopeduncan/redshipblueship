@@ -288,10 +288,20 @@ int RunAnchorUpstreamBoundsLegs() {
     NF1917_ASSERT(Nf1917SaveUnchanged() && sPlayState.nextEntranceIndex == 0x0123 &&
                       sPlayState.transitionTrigger == TRANS_TRIGGER_OFF,
                   "NF8(d): TELEPORT_TO with roomIndex -1 changed the save or started a transition");
-    Nf1917Deliver(*anchor, Nf1917TeleportPacket(ENTR_MAX - 1, 0));
-    NF1917_ASSERT(gSaveContext.respawn[RESPAWN_MODE_DOWN].entranceIndex == ENTR_MAX - 1 &&
-                      sPlayState.nextEntranceIndex == ENTR_MAX - 1,
-                  "NF8(d): TELEPORT_TO with the last entrance in the table was not applied");
+    // NF10: TELEPORT_TO refuses an entrance whose scene-layer rows run past gEntranceTable (each entrance has
+    // four, one per layer, so the last one a peer can name is ENTR_MAX - 4).
+    Nf1917Deliver(*anchor, Nf1917TeleportPacket(ENTR_MAX - 3, 0));
+    NF1917_ASSERT(Nf1917SaveUnchanged() && sPlayState.nextEntranceIndex == 0x0123 &&
+                      sPlayState.transitionTrigger == TRANS_TRIGGER_OFF,
+                  "NF10: TELEPORT_TO with entranceIndex ENTR_MAX - 3 changed the save or started a transition");
+    Nf1917Deliver(*anchor, Nf1917TeleportPacket(ENTR_MAX, 0));
+    NF1917_ASSERT(Nf1917SaveUnchanged() && sPlayState.nextEntranceIndex == 0x0123 &&
+                      sPlayState.transitionTrigger == TRANS_TRIGGER_OFF,
+                  "NF10: TELEPORT_TO with entranceIndex ENTR_MAX changed the save or started a transition");
+    Nf1917Deliver(*anchor, Nf1917TeleportPacket(ENTR_MAX - 4, 0));
+    NF1917_ASSERT(gSaveContext.respawn[RESPAWN_MODE_DOWN].entranceIndex == ENTR_MAX - 4 &&
+                      sPlayState.nextEntranceIndex == ENTR_MAX - 4,
+                  "NF8(d)/NF10: TELEPORT_TO with the last entrance in the table was not applied");
 
     // NF8(e): SET_CHECK_STATUS refuses an rc at or past RC_MAX, or below 0, before touching the location table.
     {
