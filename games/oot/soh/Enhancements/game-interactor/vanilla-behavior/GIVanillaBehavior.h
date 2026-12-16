@@ -3746,6 +3746,15 @@ typedef enum {
     // #### `args`
     // - `*EnTakaraMan`
     VB_TAKARA_MAN_SET_FINAL_ROOM_TEXT,
+
+    // Fires once after the file name keyboard has been initialized.
+    // #### `result`
+    // ```c
+    // true (unused)
+    // ```
+    // #### `args`
+    // - `*FileChooseContext`
+    VB_FILE_SELECT_NAME_ENTRY_READY,
 } GIVanillaBehavior;
 
 #endif
