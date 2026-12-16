@@ -104,6 +104,7 @@
 #         -DGOLDEN_NAME=seed-digest-default [-DARCHIVE_FREE_ONLY=ON]
 #         [-DREGEN=ON -DALLOW_ROM_ARCHIVE_REGEN=ON|OFF]
 #         [-DPRE_DISPATCH=<dispatch> -DPACKAGE_ENV=<variable>]  (#1044: a first process)
+#         [-DREQUIRE_POSITIVE=<field>[,<field>...]]  (#1600 step 7: see below)
 #         -P CheckGoldenDigest.cmake
 # REGEN=ON writes the generated digest over the golden instead of comparing. It is
 # the ONLY supported way to re-pin — see docs/determinism-goldens.md and the
@@ -543,6 +544,33 @@ _digest_lines("${_actual}" _actual_lines)
 string(REPLACE ";" "\n  " _pretty "${_actual_lines}")
 message(STATUS "[golden-digest] ${GOLDEN_NAME} host=${CMAKE_HOST_SYSTEM_NAME} dispatch=${DISPATCH} "
                "env=${_run_env}\n  ${_pretty}")
+
+# ----------------------------------------------------------------------------
+# REQUIRE_POSITIVE (#1600 step 7): fields the GENERATED digest must carry with a
+# value other than 0, checked before a REGEN writes and before the comparison. A
+# golden whose whole point is that something happened (the world-pickups golden:
+# at least one crossing on a world pickup in each game) must not be re-pinnable
+# with it not happening, and the comparison alone would only pin whatever the
+# re-pin recorded. An absent field fails too: a writer that stopped emitting it
+# is not a world where it is positive. Fields are separated by ',' (a ';' would
+# split the add_test argument).
+# ----------------------------------------------------------------------------
+if(REQUIRE_POSITIVE)
+    _digest_keys("${_actual_lines}" _positive_keys "_positive_")
+    string(REPLACE "," ";" _positive_fields "${REQUIRE_POSITIVE}")
+    foreach(_field IN LISTS _positive_fields)
+        if(NOT _field IN_LIST _positive_keys)
+            message(FATAL_ERROR
+                "CheckGoldenDigest(${GOLDEN_NAME}): REQUIRE_POSITIVE names ${_field}, which the digest does not "
+                "carry; this golden exists to pin a world where it is positive.")
+        endif()
+        if(NOT "${_positive_${_field}}" MATCHES "^[0-9]+$" OR "${_positive_${_field}}" EQUAL 0)
+            message(FATAL_ERROR
+                "CheckGoldenDigest(${GOLDEN_NAME}): ${_field}=${_positive_${_field}}, but this golden exists to pin a "
+                "world where it is a positive count (REQUIRE_POSITIVE); refusing to pin or pass it.")
+        endif()
+    endforeach()
+endif()
 
 # ----------------------------------------------------------------------------
 # Resolve the golden: per-platform file first, portable file second.
