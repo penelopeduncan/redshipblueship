@@ -157,6 +157,7 @@ games/oot/soh/Enhancements/cosmetics/CosmeticsEditorMm.cpp
 games/oot/soh/Enhancements/cosmetics/CosmeticsEditorMm.h
 games/oot/soh/Enhancements/cosmetics/OwedGfxPatches.cpp
 games/oot/soh/Enhancements/cosmetics/OwedGfxPatches.h
+games/oot/soh/Enhancements/custom-message/text.cpp
 games/oot/soh/Enhancements/randomizer/ForeignItemsSingleExe.cpp
 games/oot/soh/Enhancements/randomizer/ShopRestockSingleExe.cpp
 games/oot/soh/Enhancements/randomizer/HintAreaOoT.cpp
@@ -442,3 +443,4 @@ games/oot/soh/oot_cutscene_time_test.cpp
 games/oot/soh/oot_bombchu_bowling_first_prize_test.cpp
 games/oot/soh/oot_minigame_hookify_test.cpp
 games/oot/soh/oot_links_pocket_reward_test.cpp
+games/oot/soh/Enhancements/FirstPerson.cpp

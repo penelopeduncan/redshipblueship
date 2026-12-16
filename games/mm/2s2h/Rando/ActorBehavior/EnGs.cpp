@@ -24,6 +24,7 @@ extern "C" {
 
 #define FIRST_GS_MESSAGE 0x20D1
 #define SECOND_GS_MESSAGE 0x20C0
+#define MOON_GS_MASK_MESSAGE 0x20D4
 
 std::vector<std::string> flavorText = {
     "Good luck on your journey ...",
@@ -216,12 +217,32 @@ static uint32_t GossipStoneSeed(s16 sceneId, const Vec3f& homePos) {
 }
 #endif // RSBS_SINGLE_EXECUTABLE
 
-GossipHintTarget GetRandomCheck(bool repeatableOnlyObtained = false) {
+static EnGs* GetGossipStone() {
     Player* player = GET_PLAYER(MM_gPlayState);
     if (player->talkActor == nullptr || player->talkActor->id != ACTOR_EN_GS) {
+        return nullptr;
+    }
+    return (EnGs*)player->talkActor;
+}
+
+static bool ShouldHintMoonMask(EnGs* enGs) {
+    return RANDO_SAVE_OPTIONS[RO_HINTS_MOON_GOSSIP_STONES] && enGs != nullptr && enGs->actor.params == ENGS_0 &&
+           enGs->unk_195 >= 1 && enGs->unk_195 <= 20; // 20 moon gossip stones
+}
+
+// #1754: the mask a stone of the Moon's trials describes: z_en_gs.c continues
+// its talk with text 0x20D3 + unk_195, the Mask of Truth's for 1 through the
+// Giant's Mask's for 20, which is ITEM_MASK_TRUTH + unk_195 - 1 (upstream's
+// expression, in the hook below).
+static RandoItemId MoonStoneMaskItem(u8 maskIndex) {
+    return Rando::StaticData::GetItemIdFromVanillaItemId(ITEM_MASK_TRUTH + maskIndex - 1);
+}
+
+GossipHintTarget GetRandomCheck(bool repeatableOnlyObtained = false) {
+    EnGs* enGs = GetGossipStone();
+    if (enGs == nullptr) {
         return RC_UNKNOWN;
     }
-    EnGs* enGs = (EnGs*)player->talkActor;
 
 #ifdef RSBS_SINGLE_EXECUTABLE
     std::vector<GossipHintTarget> availableChecks = GossipHintCandidates(repeatableOnlyObtained);
@@ -395,10 +416,15 @@ extern "C" int MM_Rando_Hints_DigestCandidates(uint32_t* outDigest) {
 // GossipStoneSeed. Unique by those three; a stone placed in several setups at one
 // spot is one row. Read off the ROM-derived archive's actor lists (actor id 0xEF)
 // once, so the free-stone digest below needs no archive.
+// #1754: `moonMask` is the stone's unk_195 (z_en_gs.c) when it is one of the 20
+// stones in the Moon's trials (ENGS_0, unk_195 1..20: the mask the stone
+// describes, ITEM_MASK_TRUTH + unk_195 - 1), read off the same actor lists; 0 for
+// every other stone (ENGS_1..3, which describe no mask).
 struct MmGossipStone {
     s16 sceneId;
     s16 x;
     s16 z;
+    u8 moonMask;
 };
 
 static const MmGossipStone kMmGossipStones[] = {
@@ -426,40 +452,40 @@ static const MmGossipStone kMmGossipStones[] = {
     { SCENE_13HUBUKINOMITI, 267, 6567 },
     { SCENE_ROMANYMAE, -4467, 1198 },
     { SCENE_KINSTA1, 0, -2416 },
-    { SCENE_LAST_DEKU, 761, -1144 },
-    { SCENE_LAST_DEKU, 780, 0 },
-    { SCENE_LAST_DEKU, 1710, -1140 },
-    { SCENE_LAST_DEKU, 1800, 120 },
-    { SCENE_LAST_DEKU, 3048, 284 },
+    { SCENE_LAST_DEKU, 761, -1144, 6 },
+    { SCENE_LAST_DEKU, 780, 0, 7 },
+    { SCENE_LAST_DEKU, 1710, -1140, 8 },
+    { SCENE_LAST_DEKU, 1800, 120, 9 },
+    { SCENE_LAST_DEKU, 3048, 284, 10 },
     { SCENE_00KEIKOKU, 4479, 1255 },
     { SCENE_F01, -1008, 1960 },
     { SCENE_F01, -568, -1887 },
     { SCENE_F01, 2597, 1053 },
     { SCENE_30GYOSON, 1530, -2246 },
     { SCENE_31MISAKI, 2867, 1936 },
-    { SCENE_LAST_GORON, -6780, -1560 },
-    { SCENE_LAST_GORON, -4995, -2280 },
-    { SCENE_LAST_GORON, -4785, -2280 },
-    { SCENE_LAST_GORON, -3195, -2490 },
-    { SCENE_LAST_GORON, -2985, -2490 },
+    { SCENE_LAST_GORON, -6780, -1560, 11 },
+    { SCENE_LAST_GORON, -4995, -2280, 14 },
+    { SCENE_LAST_GORON, -4785, -2280, 15 },
+    { SCENE_LAST_GORON, -3195, -2490, 12 },
+    { SCENE_LAST_GORON, -2985, -2490, 13 },
     { SCENE_24KEMONOMITI, 1907, 2392 },
     { SCENE_F01_B, -4747, 2516 },
     { SCENE_F01C, -3551, -927 },
     { SCENE_20SICHITAI, 4170, -1657 },
-    { SCENE_LAST_ZORA, 9377, -3555 },
-    { SCENE_LAST_ZORA, 9377, -2901 },
-    { SCENE_LAST_ZORA, 9377, -1788 },
-    { SCENE_LAST_ZORA, 9377, -1221 },
-    { SCENE_LAST_ZORA, 9377, -666 },
+    { SCENE_LAST_ZORA, 9377, -3555, 16 },
+    { SCENE_LAST_ZORA, 9377, -2901, 17 },
+    { SCENE_LAST_ZORA, 9377, -1788, 18 },
+    { SCENE_LAST_ZORA, 9377, -1221, 19 },
+    { SCENE_LAST_ZORA, 9377, -666, 20 },
     { SCENE_10YUKIYAMANOMURA, -805, 1346 },
     { SCENE_IKANAMAE, 1084, -1560 },
     { SCENE_10YUKIYAMANOMURA2, -805, 1346 },
     { SCENE_10YUKIYAMANOMURA2, 3685, -1101 },
-    { SCENE_LAST_LINK, -210, -3180 },
-    { SCENE_LAST_LINK, 0, -3720 },
-    { SCENE_LAST_LINK, 0, -2280 },
-    { SCENE_LAST_LINK, 0, -1120 },
-    { SCENE_LAST_LINK, 210, -3180 },
+    { SCENE_LAST_LINK, -210, -3180, 3 },
+    { SCENE_LAST_LINK, 0, -3720, 5 },
+    { SCENE_LAST_LINK, 0, -2280, 2 },
+    { SCENE_LAST_LINK, 0, -1120, 1 },
+    { SCENE_LAST_LINK, 210, -3180, 4 },
 };
 
 /** TEST BRIDGE (#1047): stone `index` of kMmGossipStones and its seed. Returns the
@@ -576,6 +602,71 @@ bool Rando::HintSources::ResolveStone(const RandoSaveCheck* checks, uint32_t fin
     if (out != nullptr) {
         *out = answer.hint;
     }
+    return true;
+}
+
+// ---- #1754: the Moon's gossip stones (2Ship 966bff624, upstream PR 1903) ----
+
+/**
+ * What a stone of the Moon's trials says under Moon Gossip Stones, over the world
+ * `checks`, before colours and line breaks: where mask `maskIndex` (its unk_195)
+ * is, by Rando::HintArea::ItemLocation (the MM check holding it, else the OoT
+ * check the crossing store puts it on, else the shared family's host record or
+ * Link's Pocket for one the file starts with), named as every other stone names
+ * a place. A mask placed on a check with no area (an enemy drop) is "somewhere";
+ * a mask no check holds is never given a place: the plain line says so.
+ * Upstream's text names FindItemPlacement's check through
+ * GetLocationNameForHint, which this tree has not taken (#else).
+ */
+static std::string MoonMaskHintTextFor(const RandoSaveCheck* checks, u8 maskIndex, ComboHintResolution* out) {
+    const RandoItemId mask = MoonStoneMaskItem(maskIndex);
+    uint8_t game = (uint8_t)GAME_NONE;
+    uint16_t check = 0;
+    ComboArea area = { (uint8_t)GAME_MM, (uint8_t)COMBO_AREA_NONE };
+    const bool placed = Rando::HintArea::ItemLocation(checks, mask, &game, &check, &area);
+    std::string msg;
+    if (area.area != COMBO_AREA_NONE) {
+        msg = "They say %g{{item}}%w is hidden {{prepos}} %y{{location}}%w...";
+        Rando::HintArea::ReplaceItemLocation(checks, &msg, "{{location}}", mask); // the same ItemLocation area
+    } else if (placed) {
+        msg = "They say %g{{item}}%w is hidden somewhere in this world...";
+    } else {
+        msg = "They say %g{{item}}%w is hidden nowhere in this world...";
+    }
+    CustomMessage::Replace(&msg, "{{item}}", Rando::StaticData::GetItemName(mask));
+    if (out != nullptr) {
+        ComboHintTarget t = {};
+        if (placed) {
+            t.checkGame = game;
+            t.check = check;
+        }
+        t.itemGame = (uint8_t)GAME_MM;
+        t.item = (uint16_t)mask;
+        t.area = area;
+        out->type = COMBO_HINT_TYPE_ITEM;
+        (void)Combo_HintResolutionAddTarget(out, &t);
+        if (area.area != COMBO_AREA_NONE) {
+            (void)Combo_HintResolutionAddArea(out, area);
+        }
+        (void)Combo_HintResolutionSetText(out, msg.c_str());
+    }
+    return msg;
+}
+
+uint8_t Rando::HintSources::StoneMoonMask(int index) {
+    if (index < 0 || index >= StoneCount()) {
+        return 0;
+    }
+    return kMmGossipStones[index].moonMask;
+}
+
+bool Rando::HintSources::ResolveMoonStone(const RandoSaveCheck* checks, int index, ComboHintResolution* out) {
+    Combo_HintResolutionClear(out);
+    const uint8_t maskIndex = StoneMoonMask(index);
+    if (checks == nullptr || maskIndex == 0) {
+        return false;
+    }
+    (void)MoonMaskHintTextFor(checks, maskIndex, out);
     return true;
 }
 
@@ -712,19 +803,65 @@ static std::string FreeStoneHintText(GossipHintTarget randoCheckId) {
 }
 #endif // RSBS_SINGLE_EXECUTABLE
 
-void Rando::ActorBehavior::InitEnGsBehavior() {
-    bool shouldRegister =
-        IS_RANDO && (RANDO_SAVE_OPTIONS[RO_HINTS_GOSSIP_STONES] || RANDO_SAVE_OPTIONS[RO_HINTS_PURCHASEABLE]);
+// #1754: the Moon stone's text at talk time (the OnOpenText[0x20D4] hook below
+// calls it in both builds; a directive is ill-formed inside its COND_ID_HOOK
+// argument). The #else is upstream's lookup (FindItemPlacement) named through
+// this tree's ReplaceLocation, the scene name, with "at" before it, because
+// upstream's GetLocationNameForHint is not in this tree.
+static std::string MoonMaskHintText(EnGs* enGs) {
+#ifdef RSBS_SINGLE_EXECUTABLE
+    // #1475: the hint tracker's read record: this stone's textbox is opening.
+    MarkGossipStoneRead(MM_gPlayState->sceneId, enGs->actor.home.pos);
+    return MoonMaskHintTextFor(RANDO_SAVE_CHECKS, enGs->unk_195, nullptr);
+#else
+    const RandoItemId randoItemId = MoonStoneMaskItem(enGs->unk_195);
+    const RandoCheckId randoCheckId = Rando::FindItemPlacement(randoItemId);
+    std::string msg = "They say %g{{item}}%w is hidden at %y{{location}}%w...";
+    CustomMessage::Replace(&msg, "{{item}}", Rando::StaticData::GetItemName(randoItemId));
+    Rando::HintArea::ReplaceLocation(&msg, "{{location}}", randoCheckId);
+    return msg;
+#endif
+}
 
-    COND_VB_SHOULD(VB_GS_CONSIDER_MASK_OF_TRUTH_EQUIPPED, shouldRegister, { *should = true; });
+void Rando::ActorBehavior::InitEnGsBehavior() {
+    bool randomHints =
+        IS_RANDO && (RANDO_SAVE_OPTIONS[RO_HINTS_GOSSIP_STONES] || RANDO_SAVE_OPTIONS[RO_HINTS_PURCHASEABLE]);
+    bool moonMaskHints = IS_RANDO && RANDO_SAVE_OPTIONS[RO_HINTS_MOON_GOSSIP_STONES];
+
+    COND_VB_SHOULD(VB_GS_CONSIDER_MASK_OF_TRUTH_EQUIPPED, randomHints, { *should = true; });
+
+    COND_VB_SHOULD(VB_GS_CONSIDER_MASK_OF_TRUTH_EQUIPPED, moonMaskHints, {
+        if (ShouldHintMoonMask(va_arg(args, EnGs*))) {
+            *should = true;
+        }
+    });
 
     // Override the message ID so that we can control the text
-    COND_VB_SHOULD(VB_GS_CONTINUE_TEXTBOX, shouldRegister, {
+    COND_VB_SHOULD(VB_GS_CONTINUE_TEXTBOX, randomHints, {
+        // Moon stones have a mask hint of their own, which takes priority
+        if (ShouldHintMoonMask(va_arg(args, EnGs*))) {
+            return;
+        }
+
         *should = false;
         MM_Message_ContinueTextbox(MM_gPlayState, SECOND_GS_MESSAGE);
     });
 
-    COND_ID_HOOK(OnOpenText, FIRST_GS_MESSAGE, shouldRegister, [](u16* textId, bool* loadFromMessageTable) {
+    COND_VB_SHOULD(VB_GS_CONTINUE_TEXTBOX, moonMaskHints, {
+        if (!ShouldHintMoonMask(va_arg(args, EnGs*))) {
+            return;
+        }
+
+        *should = false;
+        MM_Message_ContinueTextbox(MM_gPlayState, MOON_GS_MASK_MESSAGE);
+    });
+
+    COND_ID_HOOK(OnOpenText, FIRST_GS_MESSAGE, randomHints, [](u16* textId, bool* loadFromMessageTable) {
+        // Moon stones keep their vanilla opening line and answer with a mask hint instead
+        if (ShouldHintMoonMask(GetGossipStone())) {
+            return;
+        }
+
         auto entry = CustomMessage::LoadVanillaMessageTableEntry(*textId);
 
         if (RANDO_SAVE_OPTIONS[RO_HINTS_GOSSIP_STONES]) {
@@ -763,7 +900,7 @@ void Rando::ActorBehavior::InitEnGsBehavior() {
         *loadFromMessageTable = false;
     });
 
-    COND_ID_HOOK(OnOpenText, SECOND_GS_MESSAGE, shouldRegister, [](u16* textId, bool* loadFromMessageTable) {
+    COND_ID_HOOK(OnOpenText, SECOND_GS_MESSAGE, randomHints, [](u16* textId, bool* loadFromMessageTable) {
         MessageContext* msgCtx = &MM_gPlayState->msgCtx;
         auto entry = CustomMessage::LoadVanillaMessageTableEntry(*textId);
 
@@ -788,6 +925,19 @@ void Rando::ActorBehavior::InitEnGsBehavior() {
         } else {
             entry.msg = flavorText[Ship_Random(0, flavorText.size())];
         }
+
+        CustomMessage::LoadCustomMessageIntoFont(entry);
+        *loadFromMessageTable = false;
+    });
+
+    COND_ID_HOOK(OnOpenText, MOON_GS_MASK_MESSAGE, moonMaskHints, [](u16* textId, bool* loadFromMessageTable) {
+        EnGs* enGs = GetGossipStone();
+        if (!ShouldHintMoonMask(enGs)) {
+            return;
+        }
+
+        auto entry = CustomMessage::LoadVanillaMessageTableEntry(*textId);
+        entry.msg = MoonMaskHintText(enGs);
 
         CustomMessage::LoadCustomMessageIntoFont(entry);
         *loadFromMessageTable = false;

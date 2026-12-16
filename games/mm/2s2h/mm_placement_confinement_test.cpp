@@ -170,6 +170,7 @@ const RandoOptionId kAppendedOptions[] = {
     RO_HINTS_TRANSFORMATIONS,
     RO_SHUFFLE_TYCOON_WALLET, // #1702 C4
     RO_STARTING_CHILD_WALLET, // #1900
+    RO_HINTS_MOON_GOSSIP_STONES,
 };
 
 /** The five options and MM's host pool (with its cached groups) as the row found
@@ -606,9 +607,10 @@ extern "C" int MM_PlacementConfinement_RunHeadless(void) {
         // digest is the base's. Both strings at 0 are the all-zero ones verbatim.
         // #1702 C3: RO_SHUFFLE_CHILD_WALLET the same way; #1702 C4: RO_SHUFFLE_TYCOON_WALLET;
         // #1900: RO_STARTING_CHILD_WALLET (a pure fold of the array: step 4's lock is
-        // the resolution's, not the fold's).
-        for (const RandoOptionId yesNo :
-             { RO_SHUFFLE_OCARINA, RO_SHUFFLE_CHILD_WALLET, RO_SHUFFLE_TYCOON_WALLET, RO_STARTING_CHILD_WALLET }) {
+        // the resolution's, not the fold's); #1754: RO_HINTS_MOON_GOSSIP_STONES (Off 0,
+        // On 1, the same two values).
+        for (const RandoOptionId yesNo : { RO_SHUFFLE_OCARINA, RO_SHUFFLE_CHILD_WALLET, RO_SHUFFLE_TYCOON_WALLET,
+                                           RO_STARTING_CHILD_WALLET, RO_HINTS_MOON_GOSSIP_STONES }) {
             const char* name = Rando::StaticData::Options[yesNo].name;
             std::vector<uint32_t> off(RO_MAX, 0u);
             off[yesNo] = RO_GENERIC_NO;

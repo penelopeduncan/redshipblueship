@@ -120,6 +120,8 @@ Everything below passed the automated gates. None of it has been checked by a pe
 - Majora's Mask's Transformation Mask Hints (issue #1754). Nobody has read the sign in a running game; a test runs
   its text over test records. A mask placed in Ocarina of Time is still named by its Ocarina of Time area after you
   have collected it, where a mask placed in Majora's Mask reads "Link's pocket".
+- Majora's Mask's Moon Gossip Stone Hints (issue #1754). Nobody has talked to a Moon stone in a running game; a test
+  drives the stone's hooks and its text over test records.
 - Majora's Mask's Better Owl Warp Menu (issue #1754). Nobody has used it in a running game. Its tests move the cursor
   without a running game; they do not cover the pause menu's map with Pause Owl Warp or its page-turn arrows.
 - Disable Kokiri Fade (issue #1753), carried over from Ship of Harkinian. Nobody has checked the fades in a running

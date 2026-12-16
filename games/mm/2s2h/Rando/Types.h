@@ -252,7 +252,7 @@ typedef enum {
     RC_ROMANI_RANCH_FIELD_COW_NEAR_HOUSE_BACK,
     RC_ROMANI_RANCH_FIELD_COW_NEAR_HOUSE_FRONT,
     RC_ROMANI_RANCH_GROG,
-    RC_SECRET_SHRINE_DINALFOS_CHEST,
+    RC_SECRET_SHRINE_DINOLFOS_CHEST,
     RC_SECRET_SHRINE_GARO_MASTER_CHEST,
     RC_SECRET_SHRINE_PIECE_OF_HEART_CHEST,
     RC_SECRET_SHRINE_WART_CHEST,
@@ -3462,6 +3462,10 @@ typedef enum {
     // (Foreign.cpp, ResolveProfileValues). The identity strings fold it only when
     // it is on (off, 0, is the default).
     RO_STARTING_CHILD_WALLET,
+    // Appended for the same reason (#1754): 2Ship's Moon Gossip Stones hint
+    // option (966bff624, upstream PR 1903). The identity strings fold it only
+    // when it is on (off, 0, is the default).
+    RO_HINTS_MOON_GOSSIP_STONES,
     RO_MAX,
 } RandoOptionId;
 
@@ -3681,7 +3685,7 @@ typedef enum {
     RE_RETURN_DEKU_PRINCESS,
     RE_COWS_FROM_ALIENS,
     RE_SAVED_KOUME,
-    RE_SECRET_SHRINE_DINALFOS,
+    RE_SECRET_SHRINE_DINOLFOS,
     RE_SECRET_SHRINE_WIZZROBE,
     RE_SECRET_SHRINE_WART,
     RE_SECRET_SHRINE_GARO_MASTER,

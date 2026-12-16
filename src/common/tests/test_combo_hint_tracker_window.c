@@ -24,8 +24,10 @@
  *    groups in key order with "(read/total)" headers and every row; the
  *    Journal's read rows only, by type group, found entries last and Hide Found
  *    dropping them from the list but not the counts, "(read)" headers; the
- *    search matching an entry's name or its group's and dropping the groups it
- *    empties; the pane totals counting every row in both views.
+ *    search matching an entry's name, its group's or a read hint's text (never
+ *    an unread one's, nor a compact Journal line's: SoH since upstream PR 7568)
+ *    and dropping the groups it empties; the pane totals counting every row in
+ *    both views.
  *
  * 4. SoH's ITEM SLOT (ItemHintSlot) and MM's Journal decisions
  *    (ComboHintMMPaneRow): Way of the Hero / Foolish compact and coloured by the
@@ -257,6 +259,28 @@ bool HtwGrouping() {
     ComboGroupHintRows(rows, true, "major", false, pane); // a group's name keeps all its entries
     HTW_CHECK(pane.groups.size() == 1 && pane.groups[0].entries.size() == 2);
     ComboGroupHintRows(rows, false, "zzz", false, pane); // nothing matches: no group, the totals stand
+    HTW_CHECK(pane.groups.empty() && pane.total == 4 && pane.read == 3);
+
+    // #1937: a read hint's text answers the search in both views, as in SoH's list.
+    ComboGroupHintRows(rows, false, "text of zebra", false, pane);
+    HTW_CHECK(pane.groups.size() == 1 && pane.groups[0].key == 2 && HtwNames(pane.groups[0]) == "Zebra Stone");
+    HTW_CHECK(pane.total == 4 && pane.read == 3);
+    ComboGroupHintRows(rows, true, "text of zebra", false, pane);
+    HTW_CHECK(pane.groups.size() == 1 && pane.groups[0].key == kComboHintJournalItem &&
+              HtwNames(pane.groups[0]) == "Zebra Stone");
+    // A text of several messages is searched on one line, as SoH joins it.
+    rows[2].text = "line one\nline two";
+    ComboGroupHintRows(rows, false, "one line", false, pane);
+    HTW_CHECK(pane.groups.size() == 1 && HtwNames(pane.groups[0]) == "Zebra Stone");
+    // A compact Journal line draws no text, so its text is not searched there (SoH).
+    ComboGroupHintRows(rows, true, "text of woth", false, pane);
+    HTW_CHECK(pane.groups.empty());
+    ComboGroupHintRows(rows, false, "text of woth", false, pane);
+    HTW_CHECK(pane.groups.size() == 1 && HtwNames(pane.groups[0]) == "Woth Stone");
+    // An unread row never answers with its text, even one an adapter handed over.
+    rows[1].text = "secret";
+    rows[1].hasText = true;
+    ComboGroupHintRows(rows, false, "secret", false, pane);
     HTW_CHECK(pane.groups.empty() && pane.total == 4 && pane.read == 3);
     return true;
 }

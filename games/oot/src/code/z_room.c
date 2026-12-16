@@ -519,6 +519,22 @@ void func_80096FD4(PlayState* play, Room* room) {
     room->segment = NULL;
 }
 
+// RSBS: the room the scene loads first. A respawn room comes from the save, and an Anchor TELEPORT_TO from another
+// player's game writes it, so one past the scene's rooms falls back to the entrance's own room instead of reaching
+// func_8009728C, which loads nothing for it and leaves the room load to run on a stale room.
+s32 OoT_Room_GetFrontRoom(PlayState* play) {
+    s32 frontRoom = gSaveContext.respawnFlag > 0
+                        ? ((void)0, gSaveContext.respawn[gSaveContext.respawnFlag - 1].roomIndex)
+                        : play->setupEntranceList[play->curSpawn].room;
+
+    if (frontRoom >= play->numRooms) {
+        LUSLOG_ERROR("Respawn room %d is past the scene's %d rooms; using the entrance's room", frontRoom,
+                     play->numRooms);
+        frontRoom = play->setupEntranceList[play->curSpawn].room;
+    }
+    return frontRoom;
+}
+
 u32 func_80096FE8(PlayState* play, RoomContext* roomCtx) {
     u32 maxRoomSize = 0;
     RomFile* roomList = play->roomList;
@@ -574,8 +590,7 @@ u32 func_80096FE8(PlayState* play, RoomContext* roomCtx) {
     roomCtx->unk_30 = 0;
     roomCtx->status = 0;
 
-    frontRoom = gSaveContext.respawnFlag > 0 ? ((void)0, gSaveContext.respawn[gSaveContext.respawnFlag - 1].roomIndex)
-                                             : play->setupEntranceList[play->curSpawn].room;
+    frontRoom = OoT_Room_GetFrontRoom(play);
     func_8009728C(play, roomCtx, frontRoom);
 
     return maxRoomSize;

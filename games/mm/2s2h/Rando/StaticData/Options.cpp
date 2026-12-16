@@ -141,6 +141,7 @@ std::map<RandoOptionId, RandoStaticOption> Options = {
     RO(RO_HINTS_SONG_OF_SOARING,       RO_GENERIC_OFF), // 2Ship Song of Soaring hint (#1754)
     RO(RO_HINTS_BANK_SIGN,             RO_GENERIC_OFF), // 2Ship Bank Reward hint (#1754)
     RO(RO_HINTS_TRANSFORMATIONS,       RO_GENERIC_OFF), // 2Ship Transformation Mask hint (#1754)
+    RO(RO_HINTS_MOON_GOSSIP_STONES,    RO_GENERIC_OFF), // 2Ship Moon Gossip Stones hint (#1754)
 };
 // clang-format on
 

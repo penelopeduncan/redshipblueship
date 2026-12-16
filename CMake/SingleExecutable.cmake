@@ -2273,6 +2273,11 @@ if(BUILD_TESTING)
     # with Player* arg, Text Speed / Slow Text Speed crawl + quicktext +
     # softlock hooks, and Better Owl hook. Runs the four registrars out of
     # ShipInit's map and drives GameInteractor_Should. Display-free and ROM-free.
+    # Also #1753 Move in First Person (SoH 97fb13cbe, upstream PR 7189;
+    # 3e0225272, upstream PR 6104; bd8a5825f): FirstPerson.cpp's hooks over a
+    # zeroed first-person Player (Right Stick Aiming off -> nothing; land speed,
+    # swim cap, Bunny Hood factor), and z_player.c / the Bindings window read
+    # from the checkout (RSBS_SOURCE_DIR).
     redship_add_test(NAME OoTItemsTextHookify COMMAND redship --test oot-items-text-hookify)
 
     # Backport #1923 (SoH 228f9fece, upstream PR 6642): adult mask display lists
