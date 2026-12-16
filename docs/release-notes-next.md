@@ -605,10 +605,6 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   state is copied as before. What a state holds changes in four small ways: the Zora's River frogs' state and the
   Gohma Larvae's spawn count, which a state saved but never put back, are now restored when you load it, and the eye
   switches' count and one camera value are now saved too.
-- **Majora's Mask: the Curiosity Shop says why it won't sell a refill** (issue #1755). With Curiosity Shop Refills on
-  (Enhancements > Difficulty, Majora's Mask block), choosing "I'll buy it" on a refill without an empty bottle now plays
-  the error sound, and the shopkeeper says he can't sell it if you have nothing to put it in. Before, nothing happened:
-  the choice stayed up and nothing was sold. The Ammo Buyback Options tooltip now also names the bottled Seahorse.
 
 ### Build and tests
 
