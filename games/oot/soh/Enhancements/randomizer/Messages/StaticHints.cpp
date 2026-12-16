@@ -132,7 +132,27 @@ static CustomMessage SkulltulaRewardItemName(RandomizerCheck rc) {
         return CustomMessage(plain, plain, plain);
     }
 #endif
+    // SoH 6c47bb970 (upstream PR 7545), adapted: an ice trap is named by its fake name. Our text says
+    // "my [[1]]", so the bare trick name, without the article upstream adds; find, not operator[], so a
+    // trap with no override keeps its own name and no override is created.
+    if (placed == RG_ICE_TRAP) {
+        auto& overrides = OTRGlobals::Instance->gRandoContext->overrides;
+        auto trap = overrides.find(rc);
+        if (trap != overrides.end()) {
+            return CustomMessage(trap->second.GetTrickName());
+        }
+    }
     return CustomMessage(Rando::StaticData::RetrieveItem(placed).GetName());
+}
+
+// The colour a Skulltula house reward hint gives the item check `rc` holds: the item's
+// own colour, or for an ice trap the colour of the item it looks like (SoH 6c47bb970,
+// upstream PR 7545, ItemLocation::GetPlacedItemColor, written here with find).
+static std::string SkulltulaRewardItemColor(RandomizerCheck rc) {
+    const RandomizerGet placed = RAND_GET_ITEM_LOC(rc)->GetPlacedRandomizerGet();
+    auto& overrides = OTRGlobals::Instance->gRandoContext->overrides;
+    auto trap = placed == RG_ICE_TRAP ? overrides.find(rc) : overrides.end();
+    return Rando::StaticData::RetrieveItem(trap != overrides.end() ? trap->second.LooksLike() : placed).GetColor();
 }
 
 void BuildSkulltulaPeopleMessage(uint16_t* textId, bool* loadFromMessageTable) {
@@ -157,7 +177,6 @@ void BuildSkulltulaPeopleMessage(uint16_t* textId, bool* loadFromMessageTable) {
     } else {
         return;
     }
-    Rando::Item& item = Rando::StaticData::RetrieveItem(RAND_GET_ITEM_LOC(rc)->GetPlacedRandomizerGet());
     CustomMessage msg = CustomMessage("Yeaaarrgh! I'm cursed!!^Please save me by destroying %y[[d]] Spiders of the "
                                       "Curse%w and I will give you my [[color]][[1]]%w!",
                                       /*german*/
@@ -167,7 +186,7 @@ void BuildSkulltulaPeopleMessage(uint16_t* textId, bool* loadFromMessageTable) {
                                       "Yeaaarrgh! Je suis maudit!^Détruit encore %y[[d]] Araignées de la Malédiction%w "
                                       "et j'aurai quelque chose à te donner! [[color]]([[1]])%w");
     msg.InsertNumber(count);
-    msg.Replace("[[color]]", item.GetColor());
+    msg.Replace("[[color]]", SkulltulaRewardItemColor(rc));
     msg.InsertNames({ SkulltulaRewardItemName(rc) }); // #1698: a shared item without its tag
     msg.AutoFormat();
     msg.LoadIntoFont();
@@ -183,9 +202,7 @@ void Build100SkullsHintMessage(uint16_t* textId, bool* loadFromMessageTable) {
                                       /*french*/
                                       "Yeaaarrgh! Je suis maudit!^Détruit encore %y100 Araignées de la Malédiction%w "
                                       "et j'aurai quelque chose à te donner! [[color]]([[1]])%w");
-    msg.Replace("[[color]]", Rando::StaticData::RetrieveItem(
-                                 RAND_GET_ITEM_LOC(RC_KAK_100_GOLD_SKULLTULA_REWARD)->GetPlacedRandomizerGet())
-                                 .GetColor());
+    msg.Replace("[[color]]", SkulltulaRewardItemColor(RC_KAK_100_GOLD_SKULLTULA_REWARD));
     msg.InsertNames({ SkulltulaRewardItemName(RC_KAK_100_GOLD_SKULLTULA_REWARD) }); // #1698
     msg.AutoFormat();
     msg.LoadIntoFont();

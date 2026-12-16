@@ -151,7 +151,9 @@ void OoT_EnMs_Talk(EnMs* this, PlayState* play) {
 
 void OoT_EnMs_Sell(EnMs* this, PlayState* play) {
     if (OoT_Actor_HasParent(&this->actor, play)) {
-        OoT_Rupees_ChangeBy(-sPrices[BEANS_BOUGHT]);
+        if (GameInteractor_Should(VB_MAGIC_BEAN_SALESMAN_TAKE_MONEY, true, this)) {
+            OoT_Rupees_ChangeBy(-sPrices[BEANS_BOUGHT]);
+        }
         this->actor.parent = NULL;
         this->actionFunc = OoT_EnMs_TalkAfterPurchase;
     } else {

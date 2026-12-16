@@ -4782,6 +4782,17 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
         LABEL rando
         TIMEOUT 300
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1749 / #1917: the last Magic Bean costs the 99 rupees its text says (SoH
+    # 14b464bab), its German and French choices work, the bought carpet salesman
+    # keeps the ROM's text (b728e671b), and a disguised ice trap is named and
+    # coloured as its disguise at merchants and the Skulltula house (6c47bb970);
+    # a source anchor that the junk-only get-item skip reads the adjusted item
+    # category (77f288351). One generation for the context, then the real
+    # builders and the real bean sale. games/oot/soh/oot_merchant_text_fixes_test.cpp.
+    redship_add_test(NAME OoTMerchantTextFixes COMMAND redship --test oot-merchant-text-fixes
+        LABEL rando
+        TIMEOUT 300
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     # #1187: a dungeon map's get-item text left "[[name]]" in place and was never
     # auto-formatted, and the Great Deku Tree Compass opened the map's text id.
     # Reads the real builder's text after a generation and every map and compass

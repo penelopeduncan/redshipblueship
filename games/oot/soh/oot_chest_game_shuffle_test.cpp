@@ -42,6 +42,19 @@
  *       H2 the next frame, Link has not taken it: the item is offered again and
  *          still nothing is queued.
  *       H3 Link has taken it: the shopkeeper moves on and offers nothing.
+ *  R  THE FINAL ROOM (SoH 015b5d68a, upstream PR 7595, #1749). The shopkeeper's real
+ *     idle action (func_80B1778C) for one frame on a stub play state, Link out of his
+ *     talk arc, with the real hooks (RegisterShuffleTreasureChestGame, the option on).
+ *       R1 unpaid, Link in room 6 (the keys came from elsewhere): he keeps his offer
+ *          (0x6D, a choice) and does not mark the final room seen. Without the hook
+ *          he took his final text with TEXT_STATE_DONE, which refuses talk, so he
+ *          would not sell his check until Link left the shop.
+ *       R2 control, paid, room 6: he takes his final text as in vanilla.
+ *       R3 paid and the final chest open (ITEMGETINF_1B), Link in room 0, unk_214 1 as
+ *          EnTakaraMan_RandomizerInit leaves a re-entered shopkeeper once paid: his
+ *          final text at once. Without the hook he says "Proceed" (0x704C).
+ *       R4 the registrar re-run with the option off, R1's state: the vanilla final
+ *          text, so R1's frame does reach the line the hook guards.
  *  S  THE SENTINEL HAS NO BIT. RAND_INF_MAX (kept by unidentified crates, grass,
  *     pots and cows) is no flag: setting it writes nothing, and it reads unset (and
  *     unsetting it clears nothing) with its own word all ones. (Before save format
@@ -56,7 +69,9 @@
  * back behind the flag guard (the shape this PR first had), H2 sees no offer; with
  * the menu greying put back, the keyring left disabled while the option is on, or
  * Key Rings renamed, D fails; with the bound removed from Flags_SetRandomizerInf S1 fails
- * (foreignMask written), and from Flags_GetRandomizerInf S2 fails (it reads 1).
+ * (foreignMask written), and from Flags_GetRandomizerInf S2 fails (it reads 1). With
+ * z_en_takara_man.c's GameInteractor_Should(VB_TAKARA_MAN_SET_FINAL_ROOM_TEXT, ...) put
+ * back to the raw room test, R1 and R3 fail; with the shuffle's hook unregistered, the same.
  * Flags_UnsetRandomizerInf's own bound is not separately observable: it writes only
  * after Flags_GetRandomizerInf reads the bit set, which that bound already stops.
  *
@@ -101,6 +116,8 @@ extern PlayState* OoT_gPlayState;
 // (external linkage there).
 void func_80B17A6C(EnTakaraMan* thisx, PlayState* play);
 void func_80B17AC4(EnTakaraMan* thisx, PlayState* play);
+// z_en_takara_man.c: the shopkeeper's idle action, where he picks his text (external linkage there).
+void func_80B1778C(EnTakaraMan* thisx, PlayState* play);
 // hook_handlers.cpp: the test bridge that empties the check queue the flag-set
 // handler feeds.
 int OoT_Rando_TestTakeQueuedChecks(uint16_t* out, int cap);
@@ -613,6 +630,106 @@ void CheckShopkeeper(Rando::Context& world) {
     free(s.takaraMan);
 }
 
+// ---- R: the final room (SoH 015b5d68a) ------------------------------------------------------
+
+s32 CgNoSkelUpdate(SkelAnime* skelAnime) {
+    (void)skelAnime;
+    return 0;
+}
+
+struct CgRoomFrame {
+    s16 finalSeen; // unk_21A: the shopkeeper has taken his final text
+    u16 textId;
+    s16 dialogState;
+};
+
+/** One frame of the shopkeeper's idle action. Link stands outside his talk arc
+ *  (yaw 0x7000 off his facing), so the frame neither talks nor turns him. */
+CgRoomFrame CgRunRoomFrame(PlayState* play, EnTakaraMan* man, s16 room, s16 paidField, bool paidFlag, bool won) {
+    std::memset(play, 0, sizeof(PlayState));
+    std::memset(man, 0, sizeof(EnTakaraMan));
+    play->sceneNum = SCENE_TREASURE_BOX_SHOP;
+    play->roomCtx.curRoom.num = room;
+    man->actor.id = ACTOR_EN_TAKARA_MAN;
+    man->skelAnime.update.normal = CgNoSkelUpdate;
+    man->actionFunc = func_80B1778C;
+    man->actor.textId = 0x6D; // as func_80B176E0 leaves an unpaid shopkeeper
+    man->dialogState = TEXT_STATE_CHOICE;
+    man->unk_214 = paidField;
+    man->originalRoomNum = 0;
+    man->actor.yawTowardsPlayer = 0x7000;
+    if (paidFlag) {
+        Flags_SetRandomizerInf(RAND_INF_MARKET_TREASURE_CHEST_GAME_SHOPKEEPER);
+    } else {
+        Flags_UnsetRandomizerInf(RAND_INF_MARKET_TREASURE_CHEST_GAME_SHOPKEEPER);
+    }
+    if (won) {
+        Flags_SetItemGetInf(ITEMGETINF_1B);
+    } else {
+        gSaveContext.itemGetInf[ITEMGETINF_1B >> 4] &= ~(1 << (ITEMGETINF_1B & 0xF));
+    }
+    func_80B1778C(man, play);
+    return { man->unk_21A, man->actor.textId, man->dialogState };
+}
+
+void CgPrintRoomFrame(const char* leg, const CgRoomFrame& f) {
+    printf("[TEST] %s: final room seen %d, text 0x%04X, dialog state %d\n", leg, (int)f.finalSeen, (unsigned)f.textId,
+           (int)f.dialogState);
+}
+
+void CheckFinalRoom(Rando::Context& world) {
+    PlayState* play = (PlayState*)calloc(1, sizeof(PlayState));
+    EnTakaraMan* man = (EnTakaraMan*)calloc(1, sizeof(EnTakaraMan));
+    if (play == nullptr || man == nullptr) {
+        CgFail("R: could not allocate the stub play state");
+        free(play);
+        free(man);
+        return;
+    }
+    const uint8_t priorOption = world.GetOption(RSK_SHUFFLE_CHEST_MINIGAME).Get();
+    std::memset(&gSaveContext, 0, sizeof(SaveContext));
+    gSaveContext.ship.quest.id = QUEST_RANDOMIZER; // IS_RANDO, as a randomizer load leaves it
+    {
+        HooksAside<GameInteractor::OnVanillaBehavior> asideVb;
+        HooksAside<GameInteractor::OnFlagSet> asideFlags;
+        HooksAside<GameInteractor::OnFlagUnset> asideUnset;
+        world.GetOption(RSK_SHUFFLE_CHEST_MINIGAME).Set(RO_GENERIC_ON);
+        RegisterShuffleTreasureChestGame();
+
+        const CgRoomFrame r1 = CgRunRoomFrame(play, man, 6, 0, false, false);
+        CgPrintRoomFrame("R1", r1);
+        CG_CHECK(r1.finalSeen == 0 && r1.textId == 0x6D && r1.dialogState == TEXT_STATE_CHOICE,
+                 "R1: unpaid in room 6, the shopkeeper took his final text (seen %d, 0x%04X, state %d): he would "
+                 "not sell his check until Link left the shop",
+                 (int)r1.finalSeen, (unsigned)r1.textId, (int)r1.dialogState);
+
+        const CgRoomFrame r2 = CgRunRoomFrame(play, man, 6, 1, true, false);
+        CgPrintRoomFrame("R2", r2);
+        CG_CHECK(r2.finalSeen == 1 && r2.textId == 0x6E && r2.dialogState == TEXT_STATE_DONE,
+                 "R2: paid in room 6, the shopkeeper did not take his final text (seen %d, 0x%04X, state %d)",
+                 (int)r2.finalSeen, (unsigned)r2.textId, (int)r2.dialogState);
+
+        const CgRoomFrame r3 = CgRunRoomFrame(play, man, 0, 1, true, true);
+        CgPrintRoomFrame("R3", r3);
+        CG_CHECK(r3.finalSeen == 1 && r3.textId == 0x6E && r3.dialogState == TEXT_STATE_DONE,
+                 "R3: paid with the final chest open, the shopkeeper in room 0 did not give his final text (seen "
+                 "%d, 0x%04X, state %d)",
+                 (int)r3.finalSeen, (unsigned)r3.textId, (int)r3.dialogState);
+
+        world.GetOption(RSK_SHUFFLE_CHEST_MINIGAME).Set(RO_GENERIC_OFF);
+        RegisterShuffleTreasureChestGame();
+        const CgRoomFrame r4 = CgRunRoomFrame(play, man, 6, 0, false, false);
+        CgPrintRoomFrame("R4", r4);
+        CG_CHECK(r4.finalSeen == 1 && r4.textId == 0x6E && r4.dialogState == TEXT_STATE_DONE,
+                 "R4: with the option off the shopkeeper in room 6 did not take his vanilla final text (seen %d, "
+                 "0x%04X, state %d), so R1's frame never reached the guarded line",
+                 (int)r4.finalSeen, (unsigned)r4.textId, (int)r4.dialogState);
+    }
+    world.GetOption(RSK_SHUFFLE_CHEST_MINIGAME).Set(priorOption);
+    free(play);
+    free(man);
+}
+
 // S: RAND_INF_MAX (the sentinel unidentified crates, grass, pots and cows keep) is
 // no flag. Since save format 6 its word is inside randomizerInf's fixed capacity
 // (spare, never a flag), so a guard-less accessor would set and read a real bit
@@ -673,6 +790,7 @@ extern "C" int OoT_ChestGameShuffleTest_Run(void) {
     auto world = Rando::Context::GetInstance();
     if (generated && world != nullptr) {
         CheckShopkeeper(*world);
+        CheckFinalRoom(*world);
         world->GetOption(RSK_SHUFFLE_CHEST_MINIGAME).Set(RO_GENERIC_OFF);
         world->GetOption(RSK_KEYRINGS_CHEST_GAME).Set(RO_KEYRING_FOR_DUNGEON_OFF);
     } else {
