@@ -2855,6 +2855,65 @@ extern "C" uint32_t Rando_TestStaticHintTexts(int* outCount) {
 // writes its OoT half with Rando_HeadlessWriteDeterminismHead below.
 extern "C" int Rando_HeadlessWriteDeterminismHead(const char* outPath);
 
+/**
+ * #1600 step 7: every gRandoSettings.* assignment in RSBS_DIAG_CVARS must name an
+ * OoT setting (Settings' option CVars) and the generation's context must hold the
+ * value asked. Rando_HeadlessSeedTest sets each with CVarSetInteger and checks
+ * nothing, so a misspelled key, or a value a paired rule overwrote, would let a
+ * golden re-pin record a smaller world. Zero values are compared too. A setting a
+ * paired world deliberately refuses is named here, still required to exist, and
+ * not compared. Logs each key, as MM's GoldenMMProfileTook does.
+ * @return false (after a FAIL line) when a requested OoT key did not take.
+ */
+static bool GoldenOoTSettingsTook(const std::shared_ptr<Rando::Context>& ctx) {
+    const char* cvars = std::getenv("RSBS_DIAG_CVARS");
+    if (cvars == nullptr) {
+        return true;
+    }
+    static const std::string kSettingPrefix = CVAR_RANDOMIZER_SETTING("");
+    auto settings = Rando::Settings::GetInstance();
+    bool ok = true;
+    std::stringstream ss(cvars);
+    std::string pair;
+    while (std::getline(ss, pair, ',')) {
+        const size_t eq = pair.find('=');
+        if (eq == std::string::npos || pair.rfind(kSettingPrefix, 0) != 0) {
+            continue;
+        }
+        const std::string cvar = pair.substr(0, eq);
+        const int want = std::atoi(pair.c_str() + eq + 1);
+        int key = -1;
+        for (int i = 0; i < RSK_MAX; i++) {
+            if (settings->GetOption(static_cast<RandomizerSettingKey>(i)).GetCVarName() == cvar) {
+                key = i;
+                break;
+            }
+        }
+        if (key < 0) {
+            fprintf(stderr, "[golden-profile] OoT setting %s NAMES NO OOT SETTING\n", cvar.c_str());
+            ok = false;
+            continue;
+        }
+        const int held = (int)ctx->GetOption(static_cast<RandomizerSettingKey>(key)).Get();
+#if RSBS_OOT_BUTTERFLY_FAIRIES_PAIRED_PIN
+        // Pinned off in every paired world (randomizerTypes.h).
+        if (key == RSK_SHUFFLE_BUTTERFLY_FAIRIES) {
+            fprintf(stderr, "[golden-profile] OoT setting %d = %s=%d pinned off in a paired world, not compared\n", key,
+                    cvar.c_str(), want);
+            continue;
+        }
+#endif
+        const bool took = held == want;
+        fprintf(stderr, "[golden-profile] OoT setting %d = %s=%d %s (context holds %d)\n", key, cvar.c_str(), want,
+                took ? "took" : "DID NOT TAKE", held);
+        ok = ok && took;
+    }
+    if (!ok) {
+        fprintf(stderr, "[golden-profile] FAIL: a golden profile's OoT key did not reach OoT's world (lines above)\n");
+    }
+    return ok;
+}
+
 extern "C" int Rando_HeadlessSeedDeterminismDigest(const char* seedStr, const char* outPath) {
     int rc = Rando_HeadlessSeedTest(seedStr);
     if (rc != 0) {
@@ -2931,6 +2990,10 @@ extern "C" int Rando_HeadlessWriteDeterminismHead(const char* outPath) {
                     sGoldenExcludesRequested, sGoldenTricksRequested, goldenExcluded, goldenTricks);
             return 6;
         }
+    }
+    // #1600 step 7: and each of its gRandoSettings.* keys.
+    if (!GoldenOoTSettingsTook(ctx)) {
+        return 7;
     }
     FILE* out = stdout;
     bool closeOut = false;

@@ -815,7 +815,10 @@ PairedMMWorldHashes ComputePairedMMWorldHashes() {
  * gRando.Tricks.* assignment RSBS_DIAG_CVARS turns on must name an MM trick that
  * froze on: a misspelled CVar names none, and a trick later flagged reserved
  * resolves off (ResolveTrickFromCVar), so either would otherwise let a re-pin
- * record a smaller profile. Logs each MM key it checks, so a re-pin reader sees
+ * record a smaller profile. Every gRando.Options.RO_* assignment must, the same
+ * way, name an MM option that froze at the value asked (#1600 step 7), except the
+ * two rows a paired world derives from elsewhere (kDerivedMMOptions below). Logs
+ * each MM key it checks, so a re-pin reader sees
  * them by name. With neither variable naming an MM key it checks nothing.
  * @return false (after a FAIL line) when a requested MM key did not take.
  */
@@ -857,6 +860,67 @@ bool GoldenMMProfileTook() {
             const bool took = id >= 0 && gSaveContext.save.shipSaveInfo.rando.randoSaveTricks[id] != 0;
             fprintf(stderr, "[golden-profile] MM trick %d = %s %s\n", id, cvar.c_str(),
                     id < 0 ? "NAMES NO MM TRICK" : (took ? "took" : "DID NOT TAKE (reserved?)"));
+            ok = ok && took;
+        }
+    }
+    // #1600 step 7: every gRando.Options.RO_* assignment must name an MM option and
+    // have frozen at its value (RANDO_SAVE_OPTIONS). A misspelled key names none, and
+    // a row the paired profile resets (PARTIAL, Foreign.cpp's (1a)) freezes at its
+    // default, so either would otherwise let a re-pin record a smaller world while
+    // the other keys keep the REQUIRE_POSITIVE counts positive. Zero values are
+    // compared too. The keys a paired world deliberately derives from elsewhere are
+    // named, still required to exist, and not compared:
+    struct DerivedMMOption {
+        const char* cvar;
+        const char* why;
+    };
+    static const DerivedMMOption kDerivedMMOptions[] = {
+        // GoldenSeedDigestMMConfined keeps its dead RO_SHUFFLE_SONGS=1.
+        { "gRando.Options.RO_SHUFFLE_SONGS", "follows Ocarina of Time's Shuffle Songs in a paired world (#1542)" },
+        // GoldenSeedDigestMMNearlyNoLogic sets it to prove the key moves nothing.
+        { "gRando.Options.RO_LOGIC", "follows [Both Games] Logic in a paired world (#1367)" },
+    };
+    if (const char* cvars = std::getenv("RSBS_DIAG_CVARS")) {
+        static const std::string kOptionPrefix = "gRando.Options.RO_";
+        std::stringstream ss(cvars);
+        std::string pair;
+        while (std::getline(ss, pair, ',')) {
+            const size_t eq = pair.find('=');
+            if (eq == std::string::npos || pair.rfind(kOptionPrefix, 0) != 0) {
+                continue;
+            }
+            const std::string cvar = pair.substr(0, eq);
+            const uint32_t want = (uint32_t)std::atoi(pair.c_str() + eq + 1);
+            int id = -1;
+            for (auto& [randoOptionId, randoStaticOption] : Rando::StaticData::Options) {
+                if (cvar == randoStaticOption.cvar) {
+                    id = (int)randoOptionId;
+                    break;
+                }
+            }
+            const char* derived = nullptr;
+            for (const DerivedMMOption& row : kDerivedMMOptions) {
+                if (cvar == row.cvar) {
+                    derived = row.why;
+                    break;
+                }
+            }
+            if (id < 0) {
+                fprintf(stderr, "[golden-profile] MM option %s NAMES NO MM OPTION\n", cvar.c_str());
+                ok = false;
+                continue;
+            }
+            const uint32_t froze = RANDO_SAVE_OPTIONS[id];
+            if (derived != nullptr) {
+                fprintf(stderr, "[golden-profile] MM option %d = %s=%u derived, not compared: %s (froze %u)\n", id,
+                        cvar.c_str(), (unsigned)want, derived, (unsigned)froze);
+                continue;
+            }
+            const bool took = froze == want;
+            const bool partial = MM_RandoOptionsUi_RowIsPartial((uint16_t)id) != 0;
+            fprintf(stderr, "[golden-profile] MM option %d = %s=%u %s (froze %u%s)\n", id, cvar.c_str(), (unsigned)want,
+                    took ? "took" : "DID NOT TAKE", (unsigned)froze,
+                    !took && partial ? ", a PARTIAL row a paired world resets" : "");
             ok = ok && took;
         }
     }
