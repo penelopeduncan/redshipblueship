@@ -69,6 +69,10 @@
  * arms (by type), so a check added, removed or reclassed upstream turns the
  * row red until someone looks at it.
  *
+ * TIMING (E). Leg B times every check; the row prints one summary line per
+ * flag class (checks, failures, milliseconds) and the whole row's time. It
+ * runs in a few seconds in Release, far under its CTest timeout.
+ *
  * Red before: the row did not exist. Every leg reads the real tables and the
  * real resolvers, so a table edit that breaks the contract turns it red.
  */
@@ -102,6 +106,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -560,6 +565,18 @@ bool Host(RandomizerCheck rc, const SharedItem& item, const ComboContext& paired
     return Combo_Crossings_Replace(&row, 1, nullptr, 0) == 1;
 }
 
+/**
+ * Will the drain take its foreign branch for `rc`? Only then may it run here:
+ * its native fall-through can drop a collectible into the play state, whose
+ * actor buffers this row does not build. The branch records whenever the check
+ * hosts an MM item, the pairing is live and the outbox has a row
+ * (OoT_Rando_Foreign_HoldPickup, Combo_RecordSharedItemCrossing's one refusal).
+ */
+bool ForeignBranchCertain(RandomizerCheck rc) {
+    return Combo_GetForeignPlacementForOoTCheck((uint16_t)rc) != nullptr && Combo_ForeignPairingActive() &&
+           Combo_SharedItemCrossingHasRoom();
+}
+
 /*
  * FINDINGS (leg B): checks with a flag that the drain does not deliver as the
  * contract says. None today: every one is queued by its own flag, recorded
@@ -590,6 +607,10 @@ bool SweepOne(Rando::Context& ctx, const Rando::Location& loc, const SharedItem&
     }
 
     // The drain, once.
+    if (!ForeignBranchCertain(rc)) {
+        std::snprintf(why, whyCap, "the drain would not take its foreign branch");
+        return false;
+    }
     (void)OoT_Rando_Foreign_PlaytestQueueCheck((uint16_t)rc);
     RandomizerOnPlayerUpdateForRCQueueHandler();
     int occupied = 0;
@@ -621,6 +642,8 @@ bool SweepOne(Rando::Context& ctx, const Rando::Location& loc, const SharedItem&
 
 struct SweepResult {
     int checks[2][FC_COUNT] = {}; // [0] every dungeon vanilla, [1] every dungeon Master Quest
+    int failures[FC_COUNT] = {};
+    double ms[FC_COUNT] = {};
     std::vector<RandomizerCheck> failed;
 };
 
@@ -639,9 +662,12 @@ void LegDrain(Rando::Context& ctx, const SharedItem& item, const ComboContext& p
                 continue;
             }
             char why[256] = {};
+            const auto start = std::chrono::steady_clock::now();
             const bool ok = SweepOne(ctx, *loc, item, paired, why, sizeof(why));
+            out->ms[fc] += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
             out->checks[pass][fc]++;
             if (!ok) {
+                out->failures[fc]++;
                 out->failed.push_back((RandomizerCheck)rc);
                 if (printed++ < 25) {
                     std::printf("[TEST]   B: %s dungeons: %d (%s, %s): %s\n", mq ? "MQ" : "vanilla", rc,
@@ -659,11 +685,19 @@ void LegDrain(Rando::Context& ctx, const SharedItem& item, const ComboContext& p
     std::sort(expected.begin(), expected.end());
     std::sort(out->failed.begin(), out->failed.end());
     int swept = 0;
-    for (int pass = 0; pass < 2; pass++) {
-        for (int fc = 0; fc < FC_COUNT; fc++) {
-            swept += out->checks[pass][fc];
+    double ms = 0.0;
+    for (int fc = 0; fc < FC_COUNT; fc++) {
+        const int n = out->checks[0][fc] + out->checks[1][fc];
+        swept += n;
+        ms += out->ms[fc];
+        if (n > 0) {
+            std::printf("[TEST] E: %-14s %4d checks (vanilla %4d, Master Quest %4d), %d failures, %8.1f ms (%.1f us "
+                        "each)\n",
+                        kClassNames[fc], n, out->checks[0][fc], out->checks[1][fc], out->failures[fc], out->ms[fc],
+                        1000.0 * out->ms[fc] / n);
         }
     }
+    std::printf("[TEST] E: the drain sweep: %d checks in %.1f ms\n", swept, ms);
     std::printf("[TEST] B: %d checks through the drain, %zu break the contract (%zu listed findings)\n", swept,
                 out->failed.size(), expected.size());
     HCS_CHECK(swept > 0, "B: the sweep reached no check\n");
@@ -829,6 +863,10 @@ void ArmAndDrain(Rando::Context& ctx, RandomizerCheck rc, const SharedItem& item
     uint16_t queued[4] = {};
     const int n = OoT_Rando_TestTakeQueuedChecks(queued, 4);
     *queuedOut = n == 1 && queued[0] == (uint16_t)rc ? 1 : -n;
+    if (!ForeignBranchCertain(rc) || ctx.GetItemLocation(rc)->HasObtained()) {
+        *queuedOut = -100; // not drained: see ForeignBranchCertain
+        return;
+    }
     (void)OoT_Rando_Foreign_PlaytestQueueCheck((uint16_t)rc);
     RandomizerOnPlayerUpdateForRCQueueHandler();
 }
@@ -1118,6 +1156,7 @@ extern "C" int OoT_HostContractSweep_Run(const char* sourceDir) {
     std::printf("[TEST] oot-host-contract-sweep: every Ocarina of Time check is armed by its own flag and delivered "
                 "through the RC queue once, or is a listed exception (#1600 step 4)\n");
     sFailures = 0;
+    const auto rowStart = std::chrono::steady_clock::now();
     if (OTRGlobals::Instance == nullptr || OTRGlobals::Instance->gRandoContext == nullptr ||
         OTRGlobals::Instance->gRandomizer == nullptr) {
         std::printf("[TEST] FAIL (oot-host-contract-sweep): needs OTRGlobals' randomizer and its context\n");
@@ -1252,6 +1291,8 @@ extern "C" int OoT_HostContractSweep_Run(const char* sourceDir) {
     world.Restore(ctx);
     CheckTracker::RecalculateAllAreaTotals();
     HCS_CHECK(slotBefore == (int)RC_UNKNOWN_CHECK, "the give slot was occupied before the row (%d)\n", slotBefore);
+    std::printf("[TEST] E: the whole row: %.1f ms\n",
+                std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - rowStart).count());
     if (sFailures != 0) {
         std::printf("[TEST] FAIL (oot-host-contract-sweep): %d failure(s)\n", sFailures);
         return 1;
