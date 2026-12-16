@@ -2406,8 +2406,11 @@ if(BUILD_TESTING)
     # #1921 (upstream PR 6136, upstream PR 7108): RemoteBombchu.cpp ShipInit
     # registration under "*" and gEnhancements.RemoteBombchu, key gating of
     # OnActorInit/OnActorUpdate/OnActorDestroy for ACTOR_EN_BOM_CHU, unconditional
-    # OnPlayDestroy registration, and StartControl SUBCAM_NONE early return when
-    # all NUM_CAMS slots are occupied. Display-free and ROM-free.
+    # OnPlayDestroy registration, no change when StartControl finds no free
+    # sub-camera, StartControl reached by a moving Bombchu, control cleared by
+    # OoT_RetireAbandonedSession, the option turned off with Majora's Mask running
+    # (no Play touched) or OoT running, and OnPlayDestroy with no Player.
+    # Display-free and ROM-free.
     redship_add_test(NAME OoTRemoteBombchu COMMAND redship --test oot-remote-bombchu)
 
     # #1909 (upstream PR 6305): DisableKokiriDrawDistance.cpp registrar, VB_FADE_KOKIRI,

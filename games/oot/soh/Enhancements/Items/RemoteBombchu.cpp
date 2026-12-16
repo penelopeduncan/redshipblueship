@@ -1,5 +1,8 @@
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 #include "soh/ShipInit.hpp"
+#if defined(RSBS_SINGLE_EXECUTABLE)
+#include "context.h" // [RSBS #1921] src/common: Context_GetCurrentGame
+#endif
 
 extern "C" {
 #include "src/overlays/actors/ovl_En_Bom_Chu/z_en_bom_chu.h"
@@ -32,6 +35,24 @@ typedef struct {
 } RemoteBombchuState;
 
 static RemoteBombchuState sState = { nullptr, SUBCAM_NONE, false, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f } };
+
+// [RSBS #1921] Forget the control without touching any Play.
+static void ResetState() {
+    sState.activeChu = nullptr;
+    sState.subCamId = SUBCAM_NONE;
+    sState.isActive = false;
+}
+
+// [RSBS #1921] Whether OoT runs a Play that StopControl may write. The option can be turned off from the other
+// game's session, after OoT's Play was retired.
+static bool PlayLive() {
+#if defined(RSBS_SINGLE_EXECUTABLE)
+    if (Context_GetCurrentGame() != GAME_OOT) {
+        return false;
+    }
+#endif
+    return OoT_gPlayState != nullptr;
+}
 
 static void RotateVectorAroundAxis(Vec3f* vec, Vec3f* axis, f32 angle) {
     Matrix_RotateAxis(angle, axis, MTXMODE_NEW);
@@ -209,7 +230,11 @@ static void OnActorUpdate(void* refActor) {
 void RegisterRemoteBombchu() {
     // Turning off mid-flight would drop hooks with disabled input
     if (!CVAR_REMOTE_BOMBCHU_VALUE && sState.isActive) {
-        StopControl(OoT_gPlayState);
+        if (PlayLive()) { // [RSBS #1921]
+            StopControl(OoT_gPlayState);
+        } else {
+            ResetState();
+        }
     }
 
     COND_HOOK(OnPlayDestroy, true, OnPlayDestroy);
@@ -219,3 +244,25 @@ void RegisterRemoteBombchu() {
 }
 
 static RegisterShipInitFunc initFunc(RegisterRemoteBombchu, { CVAR_REMOTE_BOMBCHU_NAME });
+
+#if defined(RSBS_SINGLE_EXECUTABLE)
+// [RSBS #1921] Called by OoT_RetireAbandonedSession: a departure retires the Play without Play_Destroy, so
+// OnPlayDestroy never stops the control. The next session builds a new Player and new cameras, so the input flag
+// and camera status StartControl set die with the old ones; only this file's state needs clearing.
+extern "C" void OoT_RemoteBombchu_RetireAbandonedSession(void) {
+    ResetState();
+}
+
+// [RSBS #1921] OoTRemoteBombchu row: seed and read the control state.
+extern "C" void OoT_RemoteBombchu_SetStateForTest(void* chu, s16 subCamId, s32 active) {
+    sState.activeChu = (EnBomChu*)chu;
+    sState.subCamId = subCamId;
+    sState.isActive = active != 0;
+}
+
+extern "C" s32 OoT_RemoteBombchu_StateForTest(void** chu, s16* subCamId) {
+    *chu = sState.activeChu;
+    *subCamId = sState.subCamId;
+    return sState.isActive ? 1 : 0;
+}
+#endif

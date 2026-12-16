@@ -2286,9 +2286,10 @@ static TestResult Test_OoTQolOptions1747(void) {
     return OoT_QolOptions1747_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
-// #1921 (upstream PR 6136, upstream PR 7108): Remote Bombchu registration, key gating, unconditional OnPlayDestroy
-// and SUBCAM_NONE early return. Body in games/oot/soh/oot_remote_bombchu_test.cpp; return 0 on pass. Display-free
-// shared Context bring-up (writes/clears gEnhancements.RemoteBombchu in memory only).
+// #1921 (upstream PR 6136, upstream PR 7108): Remote Bombchu registration, key gating, unconditional OnPlayDestroy,
+// StartControl reached and the no-free-sub-camera case, the departure reset, the option-off path with either game
+// running, and the teardown stop with no Player. Body in games/oot/soh/oot_remote_bombchu_test.cpp; return 0 on pass.
+// Display-free shared Context bring-up (writes/clears gEnhancements.RemoteBombchu in memory only).
 extern "C" int OoT_RemoteBombchu_RunHeadless(void);
 static TestResult Test_OoTRemoteBombchu(void) {
     auto ctx = CreateHarnessStyleContext();
@@ -12883,10 +12884,11 @@ const TestDescriptor gTests[] = {
       "their options and are vanilla with them off (SoH #6138, #6663, #6569, #7023, #6604)",
       Test_OoTQolOptions1747 },
     // #1921 (upstream PR 6136, upstream PR 7108): display-free and ROM-free; restores gEnhancements.RemoteBombchu
-    // (cleared, never stored, when unset), registrar state, OoT_gPlayState, gGameInfo and the current game.
+    // (cleared, never stored, when unset), registrar state, the control state, OoT_gPlayState, gGameInfo and the
+    // current game.
     { "oot-remote-bombchu",
-      "Remote Bombchu registration, ACTOR_EN_BOM_CHU hook key gating, unconditional OnPlayDestroy and SUBCAM_NONE "
-      "guard (upstream PR 6136, upstream PR 7108)",
+      "Remote Bombchu registration, ACTOR_EN_BOM_CHU hook key gating, unconditional OnPlayDestroy, StartControl and "
+      "its SUBCAM_NONE guard, the departure reset and the option-off path (upstream PR 6136, upstream PR 7108)",
       Test_OoTRemoteBombchu },
     // #1909 (upstream PR 6305): display-free and ROM-free; restores DisableKokiriDrawDistance (cleared, never stored,
     // when unset), registrar state, OoT_gPlayState, gDbgCamEnabled and the current game.

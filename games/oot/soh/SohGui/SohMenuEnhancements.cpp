@@ -1076,7 +1076,8 @@ void SohMenu::AddMenuEnhancements() {
         .Options(CheckboxOptions().Tooltip("Allows you to control a Bombchu after dropping it.\n"
                                            "Control Stick: Steer\n"
                                            "B: Detonate\n"
-                                           "A: Quit Control"));
+                                           "A: Quit Control\n\n"
+                                           "Ocarina of Time only. Majora's Mask has its own row below."));
     AddWidget(path, "Deku Nuts Explode Bombs", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ENHANCEMENT("NutsExplodeBombs"))
         .Options(CheckboxOptions().Tooltip("Make Deku Nuts explode Bombs, similar to how they interact with Bombchus. "
