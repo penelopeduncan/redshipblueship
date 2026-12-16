@@ -7886,6 +7886,30 @@ extern "C" void OoT_ApplySharedResourcesAtFileLoad(void) {
 static bool sLastF10State = false;
 
 /**
+ * 39dcc0a73 (upstream PR 6519) makes OoT's triforce hunt credits wait for the
+ * item queue to drain. While they wait (GameInteractor::State::
+ * TriforceHuntCreditsWarpActive), a crossing out of OoT is refused, so the
+ * queue drains and the credits start in OoT, once. Upstream has one game and
+ * needs no such refusal. Only OoT's departures are refused: both
+ * Combo_CheckEntranceSwitch and Combo_CheckHotSwap also run for MM's
+ * departures (MM's z_play.c and graph.c), which this OoT flag must never block.
+ */
+static bool OoT_TriforceCreditsRefuseCrossing(const char* path) {
+    if (Context_GetCurrentGame() == GAME_MM || !GameInteractor::State::TriforceHuntCreditsWarpActive) {
+        return false;
+    }
+    fprintf(stderr, "[Combo] %s crossing refused: the triforce hunt credits are pending (39dcc0a73)\n", path);
+    return true;
+}
+
+/** An F10 press edge: request the switch unless the crossing is refused. */
+extern "C" void OoT_Combo_OnF10Edge(void) {
+    if (!OoT_TriforceCreditsRefuseCrossing("F10")) {
+        Switch_RequestHotSwap();
+    }
+}
+
+/**
  * Check if F10 was pressed and request game switch.
  * Also checks for pending cross-game entrance switches.
  * Called from the OoT game loop (graph.c) each frame.
@@ -7912,7 +7936,7 @@ extern "C" bool Combo_CheckHotSwap(void) {
     // Refused here, while the running game is still in its loop, when the
     // other game cannot run (#954): see Switch_RefuseUnplayableTarget.
     if (f10Pressed && !sLastF10State) {
-        Switch_RequestHotSwap();
+        OoT_Combo_OnF10Edge();
     }
     sLastF10State = f10Pressed;
 
@@ -7968,6 +7992,11 @@ extern "C" uint16_t Combo_CheckEntranceSwitch(uint16_t entranceIndex) {
                     "[COMBO] Crossing (%s) to %s refused at entrance 0x%04X: %s keeps running, Link goes back "
                     "outside the door (entrance 0x%04X)\n",
                     gameId, Game_ToString(target), entranceIndex, gameId, outside);
+            return outside;
+        }
+        if (OoT_TriforceCreditsRefuseCrossing("door")) {
+            const uint16_t outside = Combo_GetSwitchReturnEntrance();
+            Combo_ClearPendingSwitch();
             return outside;
         }
 

@@ -1462,6 +1462,11 @@ if(BUILD_TESTING)
     # bound-arithmetic bugs, so the capacity computation was factored into pure
     # helpers this test calls directly — display-free, ROM-free.
     redship_add_test(NAME SeqMapBounds COMMAND redship --test seq-map-bounds)
+    # Sound font ids in 16 bits in both games (#1743, SoH 9308ba794; #1467 item 1, 2Ship 818e7a6bb): the pure helpers
+    # (custom font ids past 255, the widened fields, FONT_ID_NONE, the streamed CRC, MM's permanent cache, the
+    # by-value SequenceData layout, the font-map bound), then sequences parsed by the one shared factory from a
+    # temporary O2R and read through MM's by-value path. Display-free shared bring-up, ROM-free, generates nothing.
+    redship_add_test(NAME AudioFontIds COMMAND redship --test audio-font-ids)
     # MM sequence replacement (W6-AUDIO-SEQ, #1239): MM's lookup answers from MM's namespaced replacement keys, a
     # colliding sfxKey under SoH's spelling leaves MM alone, and SoH's randomize combobox reaches MM's hooks. ROM-free.
     redship_add_test(NAME MMAudioEditorReplacement COMMAND redship --test mm-audio-editor-replacement)
@@ -3587,6 +3592,15 @@ if(BUILD_TESTING)
         TIMEOUT 300
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1"
         OUTPUTS "crossos=rsbs_shop_crossings_digest.txt")
+    # ab678038a (upstream PR 7441, #1917): shops, scrubs and every other check
+    # test a one-off item's own slot for "already have", so a foreign value there
+    # (a bottle) no longer refuses it; and #1949: the pickup toast names every item
+    # in every language. `rando`: it reads the generated context (one headless
+    # generation, no placement asserted). games/oot/soh/oot_one_off_obtainability_test.cpp.
+    redship_add_test(NAME RandoOneOffObtainability COMMAND redship --test rando-one-off-obtainability
+        LABEL rando
+        TIMEOUT 300
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     # #951: the static hints' text against one pinned digest, so Windows/MSVC and
     # Linux/GCC must build them in the same order. A real paired creation at the
     # default hint clarity, with every on/off static hint set on by the dispatch and
