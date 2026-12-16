@@ -1110,13 +1110,19 @@ void* MM_AudioHeap_SearchPermanentCache(s32 tableType, s32 id) {
     return NULL;
 }
 
+// RSBS (#1467 item 1): true when slot `index` exists in a permanentEntries table of `capacity` entries.
+s32 MM_AudioHeap_PermanentIndexFits(s32 index, s32 capacity) {
+    return index >= 0 && index < capacity;
+}
+
 void* MM_AudioHeap_AllocPermanent(s32 tableType, s32 id, size_t size) {
     void* addr;
     s32 index = gAudioCtx.permanentPool.count;
 
-    // SOH [Bugfix] Bound permanentEntries: large custom-music packs overflowed it and corrupted
-    // gAudioCtx (crashed the audio thread). Refuse rather than corrupt memory; callers handle NULL.
-    if (index >= ARRAY_COUNT(gAudioCtx.permanentEntries)) {
+    // 2S2H [Custom Audio] permanentEntries is heap allocated (see AudioLoad_Init). Fail the load instead of oob
+    // RSBS: the bound is a pure helper (CTest AudioFontIds), and a failed allocation (NULL, capacity 0) refuses too.
+    if (!MM_AudioHeap_PermanentIndexFits(index, gAudioCtx.permanentEntriesCapacity) ||
+        gAudioCtx.permanentEntries == NULL) {
         return NULL;
     }
 

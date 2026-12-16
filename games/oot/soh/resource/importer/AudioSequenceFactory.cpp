@@ -35,8 +35,25 @@ ResourceFactoryBinaryAudioSequenceV2::ReadResource(std::shared_ptr<Ship::File> f
     for (int32_t i = 0; i < 16; i++) {
         audioSequence->sequence.fonts[i] = 0;
     }
-    for (int32_t i = 0; i < audioSequence->sequence.numFonts; i++) {
-        audioSequence->sequence.fonts[i] = reader->ReadUByte();
+
+    if (audioSequence->sequence.numFonts == 0xFFFFFFFF) {
+        // Using crc64 to reference sound font
+        // RSBS (#1743, #1467 item 1): 2Ship 818e7a6bb's branch, adapted. 2Ship stores the four words packed in
+        // fonts[0..3]; both games here rebuild the CRC from the low byte of fonts[0..7] (SoH 9308ba794), so split each
+        // word into its two bytes in memory order. Without this branch the loop below wrote far past fonts[16].
+        for (uint32_t i = 0; i < 4; i++) {
+            uint16_t word = reader->ReadUInt16();
+            audioSequence->sequence.fonts[i * 2] = word & 0xFF;
+            audioSequence->sequence.fonts[i * 2 + 1] = word >> 8;
+        }
+    } else {
+        // RSBS: bounded at the 16 slots fonts[] has.
+        for (uint32_t i = 0; i < audioSequence->sequence.numFonts && i < 16; i++) {
+            audioSequence->sequence.fonts[i] = reader->ReadUByte();
+        }
+        if (audioSequence->sequence.numFonts > 16) {
+            audioSequence->sequence.numFonts = 16;
+        }
     }
 
     return audioSequence;
@@ -332,7 +349,8 @@ ResourceFactoryXMLAudioSequenceV0::ReadResource(std::shared_ptr<Ship::File> file
 
     tinyxml2::XMLElement* fontsElement = child->FirstChildElement();
     tinyxml2::XMLElement* fontElement = fontsElement->FirstChildElement();
-    while (fontElement != nullptr) {
+    // RSBS: bounded at the 16 slots fonts[] has (a 17th <Font> wrote past it).
+    while (fontElement != nullptr && i < 16) {
         sequence->sequence.fonts[i] = fontElement->IntAttribute("FontIdx");
         fontElement = fontElement->NextSiblingElement();
         i++;

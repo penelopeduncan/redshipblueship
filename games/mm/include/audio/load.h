@@ -126,7 +126,10 @@ s32 MM_AudioLoad_SyncLoadInstrument(s32 fontId, s32 instId, s32 drumId);
 void MM_AudioLoad_AsyncLoadSeq(s32 seqId, s32 arg1, s32 retData, OSMesgQueue* retQueue);
 void MM_AudioLoad_AsyncLoadSampleBank(s32 sampleBankId, s32 arg1, s32 retData, OSMesgQueue* retQueue);
 void MM_AudioLoad_AsyncLoadFont(s32 fontId, s32 arg1, s32 retData, OSMesgQueue* retQueue);
-u8* MM_AudioLoad_GetFontsForSequence(s32 seqId, u32* outNumFonts, u8* buff);
+u16* MM_AudioLoad_GetFontsForSequence(s32 seqId, u32* outNumFonts, u16* buff);
+// RSBS (#1467 item 1): pure helpers for the 16-bit sound font ids, tested ROM-free by CTest AudioFontIds.
+s32 MM_AudioLoad_FontIdInMapFor(s32 fontId, size_t mapSize);
+size_t MM_AudioLoad_PermanentCacheCapacityFor(size_t fontMapSize, size_t seqMapSize);
 void MM_AudioLoad_DiscardSeqFonts(s32 seqId);
 void MM_func_8018FA60(u32 tableType, u32 id, s32 type, s32 data);
 s32 MM_AudioLoad_SyncInitSeqPlayer(s32 playerIndex, s32 seqId, s32 arg2);

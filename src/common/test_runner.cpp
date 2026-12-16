@@ -1125,6 +1125,11 @@ extern "C" {
 // MAX_AUTHENTIC_SEQID). Pure arithmetic — no audio subsystem, no archives.
 #include "tests/test_seq_map_bounds.c"
 
+// Sound font ids in 16 bits in both games (#1743, #1467 item 1). Included at FILE SCOPE: it declares the C-linkage
+// helpers of both games' audio loaders itself (no game header), drives the shared AudioSequence factory over a
+// temporary O2R and MM's by-value GetFontsForSequence. Wrapper: Test_AudioFontIds, beside mm-audio-editor-replacement.
+#include "tests/test_audio_font_ids.c"
+
 // MM sequence replacement (W6-AUDIO-SEQ, #1239): the lookup MM's audio core calls answers from MM's own namespaced
 // replacement keys, never SoH's, and SoH's randomize combobox reaches MM. C entry point in
 // games/mm/2s2h/mm_audio_editor_test.cpp; returns 0 on pass, non-zero on fail. Wrapper: beside mm-hud-editor-reader.
@@ -1972,6 +1977,18 @@ static TestResult Test_MMTextMods(void) {
         return TEST_FAIL;
     }
     return MM_TextMods_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// Sound font ids in 16 bits (#1743, #1467 item 1); body in src/common/tests/test_audio_font_ids.c. The display-free
+// shared bring-up, because the resource legs mount a temporary O2R and parse sequences through the resource manager.
+static TestResult Test_AudioFontIds(void) {
+    printf("[TEST] audio-font-ids: sound font ids are 16-bit in both games (#1743, #1467 item 1)\n");
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return AudioFontIds_Run() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
 // MM sequence replacement (W6-AUDIO-SEQ, see the extern decl beside seq-map-bounds). The display-free shared
@@ -12490,6 +12507,8 @@ const TestDescriptor gTests[] = {
       Test_ComboSettingsWindow },
     { "mm-scene-parse", "MM scene commands parse via the S2H factory (#344)", Test_MMSceneParse },
     { "seq-map-bounds", "Sequence-map capacity covers the id range + custom slack (#371, #378)", Test_SeqMapBounds },
+    { "audio-font-ids", "Sound font ids are 16-bit in both games, through the shared factory (#1743, #1467)",
+      Test_AudioFontIds },
     { "mm-audio-editor-replacement",
       "MM's sequence lookup answers from MM's own replacement keys, and SoH's randomize mode reaches MM (#1239)",
       Test_MMAudioEditorReplacement },
