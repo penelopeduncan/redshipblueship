@@ -80,6 +80,7 @@
 #include "warp_song_items.h"      // #1653: Combo_ForeignItemTag, the crossed item's tag
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib> // strtol: the excluded-check list's ids (#1101 lane R3)
@@ -1448,8 +1449,9 @@ static int MM_SongCheckIndex(RandoCheckId randoCheckId) {
 // never armed strands a pinned OoT progression item forever. Nothing logs,
 // nothing errors, and the paired world is unwinnable by construction.
 //
-// So it is an ALLOWLIST now: a check class is a legal host only once someone
-// has traced its arming chain. Tiers A, S and T (below) ship.
+// So no class hosts until someone has traced its arming chain. Tiers A, S and T
+// (below) ship; since #1600 step 6 they are the HOST_OK rows of a per-check
+// reason table, and every other row names the reason it is denied.
 //
 // TIER A — RCTYPE_CHEST carrying FLAG_CYCL_SCENE_CHEST. The arming chain,
 // traced end to end: z_en_box.c:488-495 (MM_EnBox_WaitOpen) calls
@@ -1473,13 +1475,10 @@ static int MM_SongCheckIndex(RandoCheckId randoCheckId) {
 // "armed with zero rando code involved"; the distinction matters only if the
 // EnBox hook's registration condition ever diverges from `.shuffled`.
 //
-// TIER B — every non-shop check with `flagType != FLAG_NONE` minus the false
-// friend FLAG_RANDO_INF (rando-inf flags are written by rando code, not by
-// vanilla actors — z_actor.c:1026). Compiled out. It is NOT audited: the
-// FLAG_WEEK_EVENT_REG-backed NPC/MINIGAME rows have not been checked for a
-// rando VB hook that replaces the NPC's give AND suppresses the vanilla flag
-// write, which is exactly the failure this whole predicate exists to prevent.
-// Do not define RSBS_FOREIGN_HOST_TIER_B until that audit lands (#488).
+// TIER B — compiled out (#488): every check with a flag other than
+// FLAG_RANDO_INF. It is not a tier to turn on any more: what each type still
+// waits on is now written down per check, in HostReason (Foreign.h) and
+// ClassifyHostRow below, and each reason is lifted by its own #1600 step.
 //
 // TIER S — RCTYPE_SHOP (#800 pass 1; operator ruling 2026-09-30: cross-game
 // shops, plain shops first). All 25 rows, traced by give path:
@@ -1541,28 +1540,132 @@ static int MM_SongCheckIndex(RandoCheckId randoCheckId) {
 // Each scene's progression reads its own flag or `.obtained`, never the vanilla
 // song in the inventory: the vanilla gives are suppressed under rando, which
 // already places non-song items of MM's own on all eleven.
+
+// THE HOST REASONS (#1600 step 6). The predicate is "accepted unless a reason
+// denies it": every check row carries exactly one HostReason (Foreign.h, where
+// each reason says what must be true before it is lifted and which #1600 step
+// lifts it), computed once from the row's type and the by-name exceptions
+// below. Only the live conditions stay outside the table: the song rule
+// (HOST_SONG_RULE, IsAllowedHostClass) and the compiled-out Tier B. A new
+// upstream type, or a row of a known type that no rule here describes, is
+// DENY_UNCLASSIFIED, never accepted.
+
+// The business scrubs' sales, priced before the give
+// (EnAkindonuts_ReplacePurchaseMessage): Rando::IsPaidCheck's four
+// (ConvertItem.cpp) and the two heart pieces it misses. By name, because their
+// types (RCTYPE_NPC, RCTYPE_HEART) hold rows of other reasons.
+static bool IsScrubSale(RandoCheckId randoCheckId) {
+    switch (randoCheckId) {
+        case RC_SOUTHERN_SWAMP_SCRUB_BEANS:
+        case RC_ZORA_HALL_SCRUB_POTION_REFILL:
+        case RC_IKANA_CANYON_SCRUB_POTION_REFILL:
+        case RC_GORON_VILLAGE_SCRUB_BOMB_BAG:
+        case RC_IKANA_CANYON_SCRUB_PIECE_OF_HEART:
+        case RC_ZORA_HALL_SCRUB_PIECE_OF_HEART:
+            return true;
+        default:
+            return false;
+    }
+}
+
+// One row's reason, from its id, type and flag type alone.
+static HostReason ClassifyHostRow(RandoCheckId randoCheckId, RandoCheckType checkType, FlagType flagType) {
+    if (randoCheckId <= RC_UNKNOWN || randoCheckId >= RC_MAX) {
+        return HostReason::DENY_UNKNOWN_ROW;
+    }
+    // Tier SG: keyed on the check id, never on the type (the Tier B trap).
+    if (MM_SongCheckIndex(randoCheckId) >= 0) {
+        return HostReason::HOST_SONG_RULE;
+    }
+    if (IsScrubSale(randoCheckId)) {
+        return HostReason::DENY_PRICED_BEFORE_GIVE;
+    }
+    switch (checkType) {
+        case RCTYPE_TINGLE_SHOP:
+            return HostReason::HOST_OK; // Tier T: Tingle's map slots
+        // Tier A: a chest row, only with the chest flag its arming chain runs on.
+        case RCTYPE_CHEST:
+            return flagType == FLAG_CYCL_SCENE_CHEST ? HostReason::HOST_OK : HostReason::DENY_UNCLASSIFIED;
+        case RCTYPE_SHOP:
+            return HostReason::HOST_OK; // Tier S: every shop slot
+        // The actor-armed and flag-armed world pickups #1600 step 5 made ready.
+        case RCTYPE_BARREL:
+        case RCTYPE_BEEHIVE:
+        case RCTYPE_BUTTERFLY:
+        case RCTYPE_COW:
+        case RCTYPE_CRATE:
+        case RCTYPE_FREESTANDING:
+        case RCTYPE_FROG:
+        case RCTYPE_GRASS:
+        case RCTYPE_OWL:
+        case RCTYPE_POT:
+        case RCTYPE_SKULL_TOKEN:
+        case RCTYPE_SNOWBALL:
+        case RCTYPE_STRAY_FAIRY:
+        case RCTYPE_TREE:
+        case RCTYPE_WONDER_ITEM:
+            return HostReason::DENY_WORLD_PICKUP;
+        // A heart piece or container lying in the world is a pickup; the three
+        // flagged otherwise (the postbox, the gossip stone grotto, Evan) are
+        // given by someone no step has traced yet.
+        case RCTYPE_HEART:
+            return flagType == FLAG_CYCL_SCENE_COLLECTIBLE ? HostReason::DENY_WORLD_PICKUP
+                                                           : HostReason::DENY_UNCLASSIFIED;
+        case RCTYPE_NPC:
+            return HostReason::DENY_NAMED_BEFORE_GIVE;
+        case RCTYPE_MINIGAME:
+            return HostReason::DENY_PRICED_BEFORE_GIVE;
+        case RCTYPE_REMAINS:
+            return HostReason::DENY_REWARD;
+        case RCTYPE_ENEMY_DROP:
+            return HostReason::DENY_MULTI_INSTANCE;
+        // A song row that is not one of the eleven, RCTYPE_UNKNOWN, the sentinel
+        // and any type upstream adds after this table was written.
+        case RCTYPE_SONG:
+        case RCTYPE_UNKNOWN:
+        case RCTYPE_MAX:
+        default:
+            return HostReason::DENY_UNCLASSIFIED;
+    }
+}
+
+// The table, built once from the static check rows. An id with no row, or whose
+// row is the RC_UNKNOWN placeholder, keeps DENY_UNKNOWN_ROW.
+static const std::array<HostReason, RC_MAX>& HostReasonTable() {
+    static const std::array<HostReason, RC_MAX> sTable = [] {
+        std::array<HostReason, RC_MAX> table;
+        table.fill(HostReason::DENY_UNKNOWN_ROW);
+        for (const auto& [id, row] : Rando::StaticData::Checks) {
+            if (id <= RC_UNKNOWN || id >= RC_MAX || row.randoCheckId == RC_UNKNOWN) {
+                continue;
+            }
+            table[id] = ClassifyHostRow(row.randoCheckId, row.randoCheckType, row.flagType);
+        }
+        return table;
+    }();
+    return sTable;
+}
+
+HostReason HostReasonFor(RandoCheckId randoCheckId) {
+    if (randoCheckId <= RC_UNKNOWN || randoCheckId >= RC_MAX) {
+        return HostReason::DENY_UNKNOWN_ROW;
+    }
+    return HostReasonTable()[randoCheckId];
+}
+
 static bool IsAllowedHostClass(const Rando::StaticData::RandoStaticCheck& randoStaticCheck) {
-    // Tier SG (#1542): armed under Song Locations since S3, and only in a paired
-    // world: the unpaired spoiler-load gate (Spoiler/Apply.cpp) is the one reader
-    // outside a paired generation, and an unpaired world has no crossings.
+    // Tier SG (#1542), HOST_SONG_RULE: armed under Song Locations since S3, and
+    // only in a paired world: the unpaired spoiler-load gate (Spoiler/Apply.cpp)
+    // is the one reader outside a paired generation, and an unpaired world has
+    // no crossings.
     const int song = MM_SongCheckIndex(randoStaticCheck.randoCheckId);
     if (song >= 0) {
         return Combo_ForeignPairingActive() &&
                Combo_SongCheckAcceptsForeign(song, OoT_Combo_FrozenShuffleSongs(), false);
     }
 
-    // Tier T.
-    if (randoStaticCheck.randoCheckType == RCTYPE_TINGLE_SHOP) {
-        return true;
-    }
-
-    // Tier A.
-    if (randoStaticCheck.randoCheckType == RCTYPE_CHEST && randoStaticCheck.flagType == FLAG_CYCL_SCENE_CHEST) {
-        return true;
-    }
-
-    // Tier S.
-    if (randoStaticCheck.randoCheckType == RCTYPE_SHOP) {
+    // Tiers T, A and S: the table's HOST_OK rows.
+    if (HostReasonFor(randoStaticCheck.randoCheckId) == HostReason::HOST_OK) {
         return true;
     }
 
