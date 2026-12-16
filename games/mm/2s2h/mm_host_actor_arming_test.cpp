@@ -16,7 +16,7 @@
  *   barrel, snowball, grass, tree, hive, butterfly or freestanding item carry the
  *   check again: it showed an item, and touching it gave nothing (CheckQueue's
  *   silent consume, #1605). Now the actor stays vanilla, except a flagged
- *   freestanding item, which spawns nothing (see (i)).
+ *   heart piece, heart container or stray fairy, which spawns nothing (see (i)).
  *
  *   (h) THE HELPER, its truth table: false for RC_UNKNOWN and RC_MAX, for a
  *       native check in every state (unshuffled, fresh, obtained this cycle,
@@ -54,9 +54,10 @@
  *       writes `*should`, so nothing a stand-in can observe tells its answers apart.
  *   (i) ENITEM00'S SHOULDACTORINIT, for a flagged freestanding rupee and a
  *       Piece of Heart: in U and N2 the vanilla item spawns (its flag, set in N2,
- *       removes it); in F2 NOTHING spawns, neither the custom item nor the
- *       vanilla one, as the reset cleared the flag a heart piece or container
- *       would be given by every cycle (red before: the vanilla item spawned).
+ *       removes it); in F2 the rupee is vanilla's again (red before: the custom
+ *       item took its place and gave nothing), and the Piece of Heart does not
+ *       spawn at all: the reset cleared its flag, so it would be given in every
+ *       cycle.
  *   (a) THE ARMING HOOKS that arm a check without an identification gate of
  *       this list, each driven once: EnCow (identify, then
  *       VB_GIVE_ITEM_FROM_COW), ObjWarpstone (VB_OWL_STATUE_ACTIVATE),
@@ -588,8 +589,10 @@ int GateLegs(Blocks& blocks, PlayState* play, bool spawnGatesSafe) {
 // ---- (i) -------------------------------------------------------------------
 
 /** EnItem00's ShouldActorInit on a flagged `item00` at check `id`, in U, N2 and
- *  F2: the vanilla item spawns in U and N2, nothing spawns in F2. */
-int Item00Leg(Blocks& blocks, PlayState* play, const char* name, RandoCheckId id, s16 item00) {
+ *  F2: the vanilla item spawns in U and N2. In F2 it spawns again if it is one
+ *  vanilla gives every cycle (`renewable`, operator ruling 2026-11-14 on #1600),
+ *  else nothing does. */
+int Item00Leg(Blocks& blocks, PlayState* play, const char* name, RandoCheckId id, s16 item00, bool renewable) {
     MHAA_ASSERT(id > RC_UNKNOWN && id < RC_MAX, "(i) %s: its check is not in the table\n", name);
     const auto& row = Rando::StaticData::Checks.at(id);
     MHAA_ASSERT(
@@ -603,23 +606,27 @@ int Item00Leg(Blocks& blocks, PlayState* play, const char* name, RandoCheckId id
         MHAA_ASSERT(a != nullptr, "(i) %s: no actor block\n", name);
         Place(play, a, (s16)row.sceneId, 0, 0);
         const bool vanilla = RunShouldInit(a);
-        MHAA_ASSERT(vanilla == (s != HostF2), "(i) %s: in state %s the vanilla item spawned=%d, expected %d%s\n", name,
-                    kStateNames[s], vanilla ? 1 : 0, s != HostF2 ? 1 : 0,
-                    s == HostF2 ? " (a spent host spawns nothing: its flag was cleared by the reset)" : "");
+        const bool expected = s != HostF2 || renewable;
+        MHAA_ASSERT(vanilla == expected, "(i) %s: in state %s the vanilla item spawned=%d, expected %d%s\n", name,
+                    kStateNames[s], vanilla ? 1 : 0, expected ? 1 : 0,
+                    s != HostF2 ? ""
+                    : renewable ? " (a spent host goes back to its vanilla item)"
+                                : " (vanilla gives it once per file, and the reset cleared its flag)");
         memset(&RANDO_SAVE_CHECKS[id], 0, sizeof(RandoSaveCheck));
     }
     ClearRecords();
-    printf("[TEST] %s: (i) %s spawns the vanilla item in U and N2 and nothing in F2\n", kArmRow, name);
+    printf("[TEST] %s: (i) %s spawns the vanilla item in U and N2 and %s in F2\n", kArmRow, name,
+           renewable ? "again" : "nothing");
     return 0;
 }
 
 int Item00Legs(Blocks& blocks, PlayState* play) {
     if (Item00Leg(blocks, play, "EnItem00 (a flagged freestanding rupee)", FirstCollectibleRow(RCTYPE_FREESTANDING),
-                  ITEM00_RUPEE_GREEN) != 0) {
+                  ITEM00_RUPEE_GREEN, true) != 0) {
         return 1;
     }
     return Item00Leg(blocks, play, "EnItem00 (Deku Palace's Piece of Heart)", Id("RC_DEKU_PALACE_PIECE_OF_HEART"),
-                     ITEM00_HEART_PIECE);
+                     ITEM00_HEART_PIECE, false);
 }
 
 // ---- (k) -------------------------------------------------------------------

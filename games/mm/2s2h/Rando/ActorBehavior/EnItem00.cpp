@@ -122,10 +122,15 @@ void Rando::ActorBehavior::InitEnItem00Behavior() {
             return;
         }
 
-        // #1600: a spent foreign host spawns nothing: the reset cleared its flag,
-        // so a vanilla heart piece or container would be given every cycle.
+        // #1600: a spent foreign host goes back to its vanilla item (a rupee or a
+        // recovery heart). The exceptions are the items vanilla gives once per
+        // file: the reset cleared their flag, so a heart piece, heart container or
+        // stray fairy would be given again every cycle. Those spawn nothing.
         if (Rando::ActorBehavior::IsSpentForeignHost(randoStaticCheck.randoCheckId)) {
-            *should = false;
+            if (randoStaticCheck.randoCheckType == RCTYPE_HEART ||
+                randoStaticCheck.randoCheckType == RCTYPE_STRAY_FAIRY) {
+                *should = false;
+            }
             return;
         }
 

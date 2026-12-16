@@ -17,7 +17,7 @@ void SetObjectRandoCheckId(const void* object, RandoCheckId rc);
 // #1600, delivered means spent: check `rc` held a foreign (OoT) item and its
 // crossing was delivered. Asked at each respawn gate (pots, crates, barrels,
 // snowballs, grass, trees, hives, butterflies, freestanding items, the Treasure
-// Chest Shop), which then treats the check as obtained for good: the three-day
+// Chest Shop), which then goes back to what it does without the randomizer: the three-day
 // reset clears `cycleObtained`, but a crossing is given once per file, so a
 // respawned host would only show an item that gives nothing. Always false for a
 // native check and outside a paired world.
