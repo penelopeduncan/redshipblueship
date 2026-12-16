@@ -33,10 +33,11 @@
  * is a hard compile error, so such a leg could never report.
  */
 
+// text.h comes before every header that can pull in windows.h: see the SetForm note at the T8 probe.
+#include "soh/Enhancements/custom-message/text.h"
 #include "soh/Enhancements/randomizer/static_data.h"
 #include "soh/Enhancements/randomizer/entrance.h"
 #include "soh/Enhancements/randomizer/location.h"
-#include "soh/Enhancements/custom-message/text.h"
 
 #include <cstdio>
 #include <string>
@@ -77,6 +78,9 @@ template <class T, class = void> struct RrpHasTextCapitalize : std::false_type {
 template <class T>
 struct RrpHasTextCapitalize<T, std::void_t<decltype(std::declval<const T&>().Capitalize())>> : std::true_type {};
 
+// winspool.h (through windows.h) defines SetForm as SetFormW. With that macro in force the probe asks Text for a
+// SetFormW, which it never had, and T8 could not fail on Windows.
+#undef SetForm
 template <class T, class = void> struct RrpHasTextSetForm : std::false_type {};
 template <class T>
 struct RrpHasTextSetForm<T, std::void_t<decltype(std::declval<T&>().SetForm(0))>> : std::true_type {};
