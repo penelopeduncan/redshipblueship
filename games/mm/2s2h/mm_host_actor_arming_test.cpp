@@ -73,6 +73,10 @@
  *       the custom draw, and no draw at all once freed); the Clock Town fairy,
  *       spent, is killed at init (VB_KILL_CLOCK_TOWN_STRAY_FAIRY answers true;
  *       red before: false, as its flag is cycle-reset) and no longer arms (a).
+ *   (c) AS IF TAKEN THIS CYCLE (#1600 step 7): a spent frog stays away
+ *       (VB_DESPAWN_FROG), as one taken this cycle does (red before: it came
+ *       back each cycle and said "Take this", giving nothing). Fresh (N1) it
+ *       stays.
  *   (a) THE ARMING HOOKS that arm a check without an identification gate of
  *       this list, each driven once: EnCow (identify, then
  *       VB_GIVE_ITEM_FROM_COW), ObjWarpstone (VB_OWL_STATUE_ACTIVATE),
@@ -156,6 +160,7 @@ extern "C" {
 #include "overlays/actors/ovl_Item_B_Heart/z_item_b_heart.h"
 #include "overlays/actors/ovl_En_Si/z_en_si.h"
 #include "overlays/actors/ovl_En_Elforg/z_en_elforg.h"
+#include "overlays/actors/ovl_En_Minifrog/z_en_minifrog.h"
 void MM_ObjMure_CulledState(ObjMure*, PlayState*);
 void MM_ObjMure_ActiveState(ObjMure*, PlayState*);
 }
@@ -203,7 +208,8 @@ constexpr size_t kActorBlock = 0x1000;
 static_assert(sizeof(EnCow) <= kActorBlock && sizeof(EnKusa2) <= kActorBlock && sizeof(ObjMure) <= kActorBlock &&
                   sizeof(ObjMure2) <= kActorBlock && sizeof(ObjMure3) <= kActorBlock &&
                   sizeof(EnItem00) <= kActorBlock && sizeof(EnRuppecrow) <= kActorBlock &&
-                  sizeof(ItemBHeart) <= kActorBlock && sizeof(EnSi) <= kActorBlock && sizeof(EnElforg) <= kActorBlock,
+                  sizeof(ItemBHeart) <= kActorBlock && sizeof(EnSi) <= kActorBlock && sizeof(EnElforg) <= kActorBlock &&
+                  sizeof(EnMinifrog) <= kActorBlock,
               "a side actor block is too small");
 
 #define MHAA_ASSERT(cond, ...)                                     \
@@ -270,8 +276,8 @@ struct ArmRestore {
     }
 };
 
-/** A live rando save with butterflies, cows, tree drops and wonder items
- *  shuffled, the actor registrars armed as a rando load arms them, a live
+/** A live rando save with butterflies, cows, tree drops, wonder items and
+ *  frogs shuffled, the actor registrars armed as a rando load arms them, a live
  *  pairing, and no record. */
 void ArmSave() {
     memset(&gSaveContext, 0, sizeof(SaveContext));
@@ -285,6 +291,7 @@ void ArmSave() {
     RANDO_SAVE_OPTIONS[RO_SHUFFLE_COWS] = RO_GENERIC_ON;
     RANDO_SAVE_OPTIONS[RO_SHUFFLE_TREE_DROPS] = RO_GENERIC_ON;
     RANDO_SAVE_OPTIONS[RO_SHUFFLE_WONDER_ITEMS] = RO_GENERIC_ON;
+    RANDO_SAVE_OPTIONS[RO_SHUFFLE_FROGS] = RO_GENERIC_ON;
     Rando::ActorBehavior::OnFileLoad();
     Rando::MiscBehavior::CheckQueueReset();
     MM_GameEvents_Queue().clear();
@@ -928,6 +935,32 @@ int OncePerFileLegs(Blocks& blocks, PlayState* play) {
     return 0;
 }
 
+// ---- (c) -------------------------------------------------------------------
+
+/** One VB answered for check `id` in N1, N2 and F2: `false` fresh, `true` taken this cycle or spent. */
+int TakenLeg(const char* name, RandoCheckId id, const std::function<bool()>& drive) {
+    MHAA_ASSERT(id > RC_UNKNOWN && id < RC_MAX, "(c) %s: its check is not in the table\n", name);
+    for (const HostState s : { HostN1, HostN2, HostF2 }) {
+        MHAA_ASSERT(SetState(id, s), "(c) %s: could not build state %s\n", name, kStateNames[s]);
+        const bool taken = drive();
+        memset(&RANDO_SAVE_CHECKS[id], 0, sizeof(RandoSaveCheck));
+        MHAA_ASSERT(taken == (s != HostN1), "(c) %s: in state %s answered taken=%d%s\n", name, kStateNames[s],
+                    taken ? 1 : 0, s == HostF2 ? " (a spent host behaves as one taken this cycle)" : "");
+    }
+    ClearRecords();
+    printf("[TEST] %s: (c) %s behaves as taken this cycle once spent\n", kArmRow, name);
+    return 0;
+}
+
+int TakenLegs(Blocks& blocks) {
+    return TakenLeg("EnMinifrog (VB_DESPAWN_FROG, the Laundry Pool frog)", Id("RC_CLOCK_TOWN_LAUNDRY_FROG"),
+                    [&blocks]() {
+                        EnMinifrog* frog = (EnMinifrog*)blocks.Make(ACTOR_EN_MINIFROG, 0);
+                        frog->frogIndex = 4; // GetFrogCheck(4): the Laundry Pool frog
+                        return GameInteractor_Should(VB_DESPAWN_FROG, false, frog);
+                    });
+}
+
 } // namespace
 
 /**
@@ -963,6 +996,9 @@ extern "C" int MM_HostActorArming_Run(uint8_t ootOrigin, uint16_t ootItemId, int
             }
             if (rc == 0) {
                 rc = OncePerFileLegs(blocks, play);
+            }
+            if (rc == 0) {
+                rc = TakenLegs(blocks);
             }
             if (rc == 0) {
                 rc = ArmLegs(blocks, play);

@@ -31,7 +31,7 @@
  *      step 5 asks it next to `cycleObtained`: kMhcGates gives each file's
  *      count of calls (ObjTsubo, ObjKibako, ObjTaru, ObjSnowball, ObjGrass five,
  *      ObjTree two, ObjComb two, EnButte, EnItem00 two, EnTakaraya, WonderItems
- *      five, EnRuppecrow, EnGamelupy; since step 7 ItemBHeart, EnSi, EnElforg three, EnCow), and every
+ *      five, EnRuppecrow, EnGamelupy; since step 7 ItemBHeart, EnSi, EnElforg three, EnCow, EnMinifrog), and every
  *      call sits within a few lines of a `cycleObtained` read (EnTakaraya's: of
  *      the check id's range test, as it gates the swap to the rando's action;
  *      ItemBHeart's: of its save check's read). Red when a gate
@@ -233,6 +233,7 @@ const MhcGateFile kMhcGates[] = {
     { "games/mm/2s2h/Rando/ActorBehavior/EnElforg.cpp", 3, "STRAY_FAIRY" },
     // A spent cow, frog or owl statue behaves as one taken this cycle.
     { "games/mm/2s2h/Rando/ActorBehavior/EnCow.cpp", 1, "cycleObtained" },
+    { "games/mm/2s2h/Rando/ActorBehavior/EnMinifrog.cpp", 1, "cycleObtained" },
 };
 
 /** (r); the number of failures. */
