@@ -64,7 +64,15 @@
  *       a kill (both NULL) shows: fresh (N1) each keeps its custom draw; spent
  *       (F2) it spawns nothing, as EnItem00 already does for a heart piece (red
  *       before: the hook dressed it again, and touching it gave nothing).
- *       ItemBHeart (a boss's heart container), EnSi (a Gold Skulltula's token).
+ *       ItemBHeart (a boss's heart container), EnSi (a Gold Skulltula's token),
+ *       EnElforg's boxed (COLLECTIBLE) and free-floating stray fairies. And the
+ *       fairies that stay: one an enemy or a bubble holds, spent, is a plain
+ *       vanilla fairy (no check, not the custom draw, not killed: whether a kill
+ *       is safe there is not established), and when its holder is beaten
+ *       VB_SET_DRAW_FOR_SAVED_STRAY_FAIRY lets vanilla set its draw (red before:
+ *       the custom draw, and no draw at all once freed); the Clock Town fairy,
+ *       spent, is killed at init (VB_KILL_CLOCK_TOWN_STRAY_FAIRY answers true;
+ *       red before: false, as its flag is cycle-reset) and no longer arms (a).
  *   (a) THE ARMING HOOKS that arm a check without an identification gate of
  *       this list, each driven once: EnCow (identify, then
  *       VB_GIVE_ITEM_FROM_COW), ObjWarpstone (VB_OWL_STATUE_ACTIVATE),
@@ -147,6 +155,7 @@ extern "C" {
 #include "overlays/actors/ovl_En_Ruppecrow/z_en_ruppecrow.h"
 #include "overlays/actors/ovl_Item_B_Heart/z_item_b_heart.h"
 #include "overlays/actors/ovl_En_Si/z_en_si.h"
+#include "overlays/actors/ovl_En_Elforg/z_en_elforg.h"
 void MM_ObjMure_CulledState(ObjMure*, PlayState*);
 void MM_ObjMure_ActiveState(ObjMure*, PlayState*);
 }
@@ -154,6 +163,7 @@ void MM_ObjMure_ActiveState(ObjMure*, PlayState*);
 // The custom draws the once-per-file hooks set (Rando/ActorBehavior).
 void ItemBHeart_DrawCustom(Actor* thisx, PlayState* play);
 void EnSi_DrawCustom(Actor* thisx, PlayState* play);
+void EnElforg_DrawCustom(Actor* thisx, PlayState* play);
 
 // Rando/MiscBehavior/OnCycleSave.cpp: the three-day reset's scratch copy, which
 // BeforeEndOfCycleSave overwrites; restored on the way out.
@@ -170,7 +180,6 @@ const char* const kArmRow = "mm-host-actor-arming";
 const char* const kArmsSpentHost[] = {
     "EnCow",        // the cow is identified every cycle (its init gate reads cycleObtained) and gives on the song
     "ObjWarpstone", // an owl statue reads cycleObtained; VB_OWL_STATUE_BE_ACTIVE shows it inactive again
-    "EnElforg",     // the Clock Town fairy arms on every catch; VB_KILL_CLOCK_TOWN_STRAY_FAIRY reads cycleObtained
     "EnKnight",     // Igos du Ikana's song arms on every defeat
     "EnMnk",        // the Deku King's monkey arms on every lesson
     "EnMa4",        // Romani's song arms on every lesson
@@ -195,7 +204,7 @@ constexpr size_t kActorBlock = 0x1000;
 static_assert(sizeof(EnCow) <= kActorBlock && sizeof(EnKusa2) <= kActorBlock && sizeof(ObjMure) <= kActorBlock &&
                   sizeof(ObjMure2) <= kActorBlock && sizeof(ObjMure3) <= kActorBlock &&
                   sizeof(EnItem00) <= kActorBlock && sizeof(EnRuppecrow) <= kActorBlock &&
-                  sizeof(ItemBHeart) <= kActorBlock && sizeof(EnSi) <= kActorBlock,
+                  sizeof(ItemBHeart) <= kActorBlock && sizeof(EnSi) <= kActorBlock && sizeof(EnElforg) <= kActorBlock,
               "a side actor block is too small");
 
 #define MHAA_ASSERT(cond, ...)                                     \
@@ -857,6 +866,66 @@ int OncePerFileLegs(Blocks& blocks, PlayState* play) {
                 (s16)tokenRow.sceneId, EnSi_DrawCustom) != 0) {
         return 1;
     }
+
+    // Stray fairies: params are the flag (bits 9-15) and the fairy type (bits 0-3).
+    const RandoCheckId boxed = FirstFlaggedRow(RCTYPE_STRAY_FAIRY, FLAG_CYCL_SCENE_COLLECTIBLE, 0x80);
+    const RandoCheckId floating = FirstFlaggedRow(RCTYPE_STRAY_FAIRY, FLAG_CYCL_SCENE_SWITCH, 0x80);
+    MHAA_ASSERT(boxed != RC_UNKNOWN && floating != RC_UNKNOWN,
+                "(o) no stray fairy has a collectible (or a switch) flag its scene maps back to it\n");
+    const auto& boxedRow = Rando::StaticData::Checks.at(boxed);
+    const auto& floatingRow = Rando::StaticData::Checks.at(floating);
+    const s16 boxedParams = (s16)((boxedRow.flag << 9) | STRAY_FAIRY_TYPE_COLLECTIBLE);
+    const s16 floatingFlag = (s16)(floatingRow.flag << 9);
+    if (OnceLeg(blocks, play, "EnElforg (a boxed stray fairy)", boxed, ACTOR_EN_ELFORG, boxedParams,
+                (s16)boxedRow.sceneId, EnElforg_DrawCustom) != 0 ||
+        OnceLeg(blocks, play, "EnElforg (a free-floating stray fairy)", floating, ACTOR_EN_ELFORG,
+                (s16)(floatingFlag | STRAY_FAIRY_TYPE_FREE_FLOATING), (s16)floatingRow.sceneId,
+                EnElforg_DrawCustom) != 0) {
+        return 1;
+    }
+
+    for (const s16 type : { (s16)STRAY_FAIRY_TYPE_ENEMY, (s16)STRAY_FAIRY_TYPE_BUBBLE }) {
+        const char* name =
+            type == STRAY_FAIRY_TYPE_ENEMY ? "EnElforg (a fairy an enemy holds)" : "EnElforg (a fairy in a bubble)";
+        for (const HostState s : { HostN1, HostF2 }) {
+            MHAA_ASSERT(SetState(floating, s), "(o) %s: could not build state %s\n", name, kStateNames[s]);
+            Actor* a = InitSide(blocks, play, ACTOR_EN_ELFORG, (s16)(floatingFlag | type), (s16)floatingRow.sceneId);
+            MHAA_ASSERT(a != nullptr, "(o) %s: no actor block\n", name);
+            const bool killed = Killed(a);
+            const bool custom = a->draw == EnElforg_DrawCustom;
+            const s16 param = a->home.rot.x;
+            // Freed from its holder: the draw vanilla sets only through this VB.
+            const bool vanillaDraw = GameInteractor_Should(VB_SET_DRAW_FOR_SAVED_STRAY_FAIRY, true, a);
+            memset(&RANDO_SAVE_CHECKS[floating], 0, sizeof(RandoSaveCheck));
+            MHAA_ASSERT(!killed, "(o) %s: killed in state %s\n", name, kStateNames[s]);
+            if (s == HostN1) {
+                MHAA_ASSERT(custom && param == (s16)floating && !vanillaDraw,
+                            "(o) %s: fresh, custom draw=%d check=%d vanilla draw when freed=%d\n", name, custom ? 1 : 0,
+                            (int)param, vanillaDraw ? 1 : 0);
+            } else {
+                MHAA_ASSERT(!custom && param == (s16)RC_UNKNOWN && vanillaDraw,
+                            "(o) %s: spent, custom draw=%d check=%d vanilla draw when freed=%d (a spent host's fairy "
+                            "must be vanilla: no check, vanilla's draw)\n",
+                            name, custom ? 1 : 0, (int)param, vanillaDraw ? 1 : 0);
+            }
+        }
+        ClearRecords();
+        printf("[TEST] %s: (o) %s carries its check fresh and is a plain vanilla fairy when spent\n", kArmRow, name);
+    }
+
+    const RandoCheckId clockTown = Id("RC_CLOCK_TOWN_STRAY_FAIRY");
+    MHAA_ASSERT(clockTown != RC_UNKNOWN, "(o) RC_CLOCK_TOWN_STRAY_FAIRY is not in the table\n");
+    for (const HostState s : { HostN1, HostN2, HostF2 }) {
+        MHAA_ASSERT(SetState(clockTown, s), "(o) the Clock Town fairy: could not build state %s\n", kStateNames[s]);
+        Actor* a = blocks.Make(ACTOR_EN_ELFORG, STRAY_FAIRY_TYPE_CLOCK_TOWN);
+        MHAA_ASSERT(a != nullptr, "(o) the Clock Town fairy: no actor block\n");
+        const bool kill = GameInteractor_Should(VB_KILL_CLOCK_TOWN_STRAY_FAIRY, false, (EnElforg*)a);
+        memset(&RANDO_SAVE_CHECKS[clockTown], 0, sizeof(RandoSaveCheck));
+        MHAA_ASSERT(kill == (s != HostN1), "(o) the Clock Town fairy: in state %s killed at init=%d%s\n",
+                    kStateNames[s], kill ? 1 : 0, s == HostF2 ? " (a spent host must stay gone)" : "");
+    }
+    ClearRecords();
+    printf("[TEST] %s: (o) the Clock Town fairy is killed at init once taken this cycle, or spent\n", kArmRow);
     return 0;
 }
 
