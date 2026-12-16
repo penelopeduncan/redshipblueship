@@ -22,3 +22,13 @@ Once you have prepared your sequences folder:
     - This `mods` folder should be in the same folder as your `oot.o2r` file.
 
 Assuming you have done everything correctly, boot up SoH and select the SFX Editor from the enhancements dropdown menu. You should now be able to swap out any of the in game sequences/fanfares for the sequences added in your newly generated OTR file. If you have any trouble with this process, please reach out in the support section of the Discord.
+
+#### Custom sound fonts (RedShipBlueShip)
+
+A music pack can bring its own sound fonts (`custom/fonts/...`), and a streamed track names its font by checksum. Each game numbers custom fonts after its own: Ocarina of Time has 38 and Majora's Mask 41, and Majora's Mask reads only the packs in `mods/mm`. Both games carry a sound font id in 16 bits (issues #1743 and #1467), so a very large pack no longer runs out at about 215 custom fonts, where tracks used to play silent or with the wrong instruments.
+
+Limits that remain, as in Ship of Harkinian and 2Ship2Harkinian:
+- A streamed track whose font would get id 65535 or more is left out, and the log says `Font limit (0xFFFF) exceeded`.
+- The audio caches keep font ids in signed 16 bits, so a font with id 32768 or more is never found in a cache and plays silent.
+- Ocarina of Time keeps at most 512 permanently loaded fonts and sequences in one session; past that, newly played custom fonts are silent until the game restarts. Majora's Mask sizes this table to fit every font and sequence it found.
+- A sequence that names a font id the game does not have plays those notes silent.
