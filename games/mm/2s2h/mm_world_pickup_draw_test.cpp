@@ -45,8 +45,11 @@
  *       scene (CheckQueue: 30x, then the descriptor) and the shelves (the
  *       shelf's 0.25 actor scale, then the descriptor) use over a native
  *       item; the matrix stack is balanced; and the fairy's actor-less call is
- *       safe. Red when DrawCheckItem skips the model, when a pickup's
- *       pre-scale changes, or when the actor-less call reaches the highlight.
+ *       safe. Red when DrawCheckItem skips the model, when the fairy's or the
+ *       Deku Playground rupee's pre-scale changes, or when the actor-less call
+ *       reaches the highlight. The drop case restates the drop lambdas' shape
+ *       and pins no production line: the C half's (w) scan pins each drop's
+ *       30x (and the butterfly's 8x, which no case drives) in source.
  *   (v) THE DRESSING ("Chest Size & Texture Matches Contents"): a pot hosting
  *       the OoT item (a major item in OoT) is dressed as major
  *       (Rando::ActorBehavior::DressingTypeForCheck, Rando::Foreign::
@@ -59,8 +62,9 @@
  *
  *   Every piece of state touched (the whole MM SaveContext, the combo record,
  *   the play and game state, the matrix stack, the model mount answer, the
- *   unloaded-emit switch, the effect table, the dressing CVar) is restored
- *   before the row returns.
+ *   unloaded-emit switch, the effect table, MM's random seed, which the
+ *   fairy's sparkles advance, the dressing CVar) is restored before the row
+ *   returns.
  */
 
 #include "global.h"
@@ -289,6 +293,25 @@ struct NoEffectSlot {
     }
 };
 
+/** MM's random seed (rand.c keeps it file-static), put back exactly: one
+ *  MM_Rand_Next reads the next state, and the multiplier's inverse mod 2^32
+ *  steps it back. EnElforg_SpawnSparkles draws from it before its spawn finds
+ *  no slot. */
+struct RandRestore {
+    u32 seed;
+    RandRestore() {
+        u32 inverse = RAND_MULTIPLIER; // odd: Newton's step doubles the bits correct (3 to start)
+        for (int i = 0; i < 5; i++) {
+            inverse *= 2u - (u32)RAND_MULTIPLIER * inverse;
+        }
+        seed = (MM_Rand_Next() - (u32)RAND_INCREMENT) * inverse;
+        MM_Rand_Seed(seed);
+    }
+    ~RandRestore() {
+        MM_Rand_Seed(seed);
+    }
+};
+
 /** Every display-list call one layer carries, in order: a plain G_DL's target,
  *  or a marker for a list MM resolved by path (never a foreign model's: the
  *  row emits its parts unresolved). */
@@ -385,17 +408,19 @@ int DrawLegs() {
     const ComboModel& model = answer.model;
 
     NoEffectSlot noEffects;
+    RandRestore randRestore;
     for (int mounted = 0; mounted <= 1; mounted++) {
         // 0: no model archive, the foreign model is refused (d); 1: every path mounted (m).
         MM_ForeignModel_TestSetMountOverride(mounted);
         MM_ForeignModel_TestSetEmitUnresolved(mounted);
         for (const DrawCase& c : cases) {
             Combo_ClearForeignPlacements();
-            MWPD_ASSERT(HostForeign(c.check), "(d) %s: could not place the OoT item on its check\n", c.name);
+            MWPD_ASSERT(HostForeign(c.check), "(%c) %s: could not place the OoT item on its check\n",
+                        mounted ? 'm' : 'd', c.name);
             FakeDrawPlay fake;
             fake.play->sceneId = c.sceneId;
             void* block = calloc(1, 0x1000);
-            MWPD_ASSERT(block != nullptr, "(d) %s: no actor block\n", c.name);
+            MWPD_ASSERT(block != nullptr, "(%c) %s: no actor block\n", mounted ? 'm' : 'd', c.name);
             Actor* actor = (Actor*)block;
             actor->id = c.actorId;
             actor->params = c.params;
