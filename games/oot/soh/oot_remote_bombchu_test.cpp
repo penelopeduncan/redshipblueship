@@ -192,6 +192,13 @@ void RbcSetKey(bool on) {
     RbcRunRegistrar(kRbcKey, kRbcFile);
 }
 
+// Unregistering is deferred: a hook leaves its bucket at the next dispatch of its type and id.
+void RbcFlushActorHooks(void) {
+    GameInteractor_ExecuteOnActorInit(&sRbcChu);
+    GameInteractor_ExecuteOnActorUpdate(&sRbcChu);
+    GameInteractor_ExecuteOnActorDestroy(&sRbcChu);
+}
+
 template <typename H> size_t RbcIdHookCount(int32_t id) {
     const auto& buckets = GameInteractor::RegisteredGameHooks<H>::functionsForID;
     const auto it = buckets.find(id);
@@ -237,9 +244,7 @@ void RbcLegKeyGating(void) {
               RbcIdHookCount<GameInteractor::OnActorDestroy>(ACTOR_EN_BOM_CHU));
 
     RbcSetKey(false);
-    GameInteractor_ExecuteOnActorInit(&sRbcChu);
-    GameInteractor_ExecuteOnActorUpdate(&sRbcChu);
-    GameInteractor_ExecuteOnActorDestroy(&sRbcChu);
+    RbcFlushActorHooks();
     RBC_CHECK(RbcIdHookCount<GameInteractor::OnActorInit>(ACTOR_EN_BOM_CHU) == (size_t)0,
               "(a) after clear+dispatch: OnActorInit count=%zu, want 0",
               RbcIdHookCount<GameInteractor::OnActorInit>(ACTOR_EN_BOM_CHU));
@@ -265,6 +270,7 @@ void RbcLegOnPlayDestroy(void) {
 
     RbcSetKey(false);
     GameInteractor_ExecuteOnPlayDestroy();
+    RbcFlushActorHooks();
 }
 
 void RbcLegNoFreeSubCamera(void) {

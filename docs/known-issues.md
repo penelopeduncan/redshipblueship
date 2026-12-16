@@ -1963,8 +1963,8 @@ arrival or file load (read in code, #770). ~~A sun switch lit by a Light Arrow u
 Sunlight Arrows enhancement stays on after a departure, and an F10 between an age change and
 its scene reload freezes the old `linkAge`~~ — RESOLVED (#807): the departure now turns that
 sun switch off and applies the pending age with its equipment swap, as those teardowns do. State cleared only by destroy
-hooks is not retired either: a remote bombchu's camera focus and the entrance-randomizer Epona
-state (PRs [#751](https://github.com/penelopeduncan/redshipblueship/pull/751), [#767](https://github.com/penelopeduncan/redshipblueship/pull/767)).
+hooks is not retired either: Majora's Mask's remote Bombchu camera focus (OoT's is cleared, #1921)
+and the entrance-randomizer Epona state (PRs [#751](https://github.com/penelopeduncan/redshipblueship/pull/751), [#767](https://github.com/penelopeduncan/redshipblueship/pull/767)).
 
 ---
 
