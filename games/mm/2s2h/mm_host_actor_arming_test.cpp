@@ -73,6 +73,13 @@
  *       (Rando::Foreign::IsForeignHostClass), so opening one fails here until it
  *       is gated and taken off the list.
  *
+ *   (n) THE ACTOR TABLE FULL (255 actors, where MM_Actor_Spawn returns NULL):
+ *       the real CustomItem::Spawn answers nullptr and writes nothing, and the
+ *       ObjMure3 ring and the Guay, fresh (N1), leave vanilla its own rupee
+ *       (red before: Spawn wrote the action and draw through NULL, and both
+ *       callers wrote through its answer). Older than #1600: a native host
+ *       spawns the same actor.
+ *
  *   NOT DRIVEN, and why: EnMinifrog (MiniFrog_TalkAndVanish arms inside the
  *   frog's talk action, which kills the actor and plays a sound); EnTakaraya
  *   (its gate, on the swap to the rando's action, finds the chest through the
@@ -108,6 +115,7 @@ extern "C" int MM_HostActorArming_Run(uint8_t, uint16_t, int) {
 }
 #else
 
+#include "2s2h/CustomItem/CustomItem.h"
 #include "2s2h/GameInteractor/GameInteractor.h"
 #include "2s2h/ObjectExtension/ActorListIndex.h"
 #include "2s2h/ObjectExtension/ObjectExtension.h"
@@ -721,6 +729,51 @@ int ArmLegs(Blocks& blocks, PlayState* play) {
     return 0;
 }
 
+// ---- (n) -------------------------------------------------------------------
+
+void NeverCalled(Actor*, PlayState*) {
+}
+
+/** The actor table full: CustomItem::Spawn and two callers that use its answer. */
+int FullTableLegs(Blocks& blocks, PlayState* play) {
+    struct TableFull {
+        PlayState* play;
+        explicit TableFull(PlayState* p) : play(p) {
+            play->actorCtx.totalLoadedActors = 255; // MM_Actor_Spawn's first test answers NULL
+        }
+        ~TableFull() {
+            play->actorCtx.totalLoadedActors = 0;
+        }
+    } full(play);
+
+    EnItem00* spawned = CustomItem::Spawn(0.0f, 0.0f, 0.0f, 0, 0, 0, NeverCalled, NeverCalled);
+    MHAA_ASSERT(spawned == nullptr, "(n) CustomItem::Spawn answered an actor with the actor table full\n");
+
+    const RandoCheckId ringRupee = Id("RC_DEKU_PALACE_FREESTANDING_RUPEE_12");
+    MHAA_ASSERT(ringRupee != RC_UNKNOWN && SetState(ringRupee, HostN1), "(n) could not build the ring rupee's N1\n");
+    Actor* ring = blocks.Make(ACTOR_OBJ_MURE3, 0);
+    MHAA_ASSERT(ring != nullptr, "(n) no actor block\n");
+    Place(play, ring, SCENE_22DEKUCITY, 1, 17);
+    const bool ringVanilla = GameInteractor_Should(VB_OBJ_MURE3_DROP_COLLECTIBLE, true, ring, (s32)0);
+    memset(&RANDO_SAVE_CHECKS[ringRupee], 0, sizeof(RandoSaveCheck));
+    MHAA_ASSERT(ringVanilla, "(n) ObjMure3's ring, the table full, did not leave vanilla its own rupee\n");
+
+    const RandoCheckId guay = Id("RC_TERMINA_FIELD_GUAY_RUPEE_DROP_01");
+    MHAA_ASSERT(guay != RC_UNKNOWN && SetState(guay, HostN1), "(n) could not build the Guay rupee's N1\n");
+    EnRuppecrow* crow = (EnRuppecrow*)blocks.Make(ACTOR_EN_RUPPECROW, 0);
+    MHAA_ASSERT(crow != nullptr, "(n) no actor block\n");
+    Place(play, &crow->actor, SCENE_00KEIKOKU, 0, 0);
+    crow->rupeeIndex = 0; // its first rupee
+    const bool guayVanilla = GameInteractor_Should(VB_GUAY_DROP_RUPEE, true, crow);
+    memset(&RANDO_SAVE_CHECKS[guay], 0, sizeof(RandoSaveCheck));
+    MHAA_ASSERT(guayVanilla, "(n) the Guay, the table full, did not leave vanilla its own rupee\n");
+    ClearRecords();
+    printf("[TEST] %s: (n) with the actor table full, CustomItem::Spawn answers nullptr and the ObjMure3 ring and the "
+           "Guay leave vanilla its own rupee\n",
+           kArmRow);
+    return 0;
+}
+
 } // namespace
 
 /**
@@ -759,6 +812,9 @@ extern "C" int MM_HostActorArming_Run(uint8_t ootOrigin, uint16_t ootItemId, int
             }
             if (rc == 0) {
                 rc = GapLegs();
+            }
+            if (rc == 0) {
+                rc = FullTableLegs(blocks, play);
             }
         }
     }

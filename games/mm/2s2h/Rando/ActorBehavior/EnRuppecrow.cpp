@@ -28,6 +28,10 @@ void Rando::ActorBehavior::InitEnRuppecrowBehavior() {
                 MM_Matrix_Scale(30.0f, 30.0f, 30.0f, MTXMODE_APPLY);
                 Rando::DrawItem(Rando::ConvertItem(randoSaveCheck.randoItemId, (RandoCheckId)CUSTOM_ITEM_PARAM), actor);
             });
+        // RSBS: the actor table is full: vanilla drops its own rupee.
+        if (rupee == nullptr) {
+            return;
+        }
 
         // Apply rupee drop heavy gravity
         rupee->actor.gravity = -5.0f;
