@@ -83,11 +83,7 @@ void AddMmDifficultyRows(SohMenu& menu, WidgetPath& path) {
         { 2, "Half Price" },
     };
     static const std::map<int32_t, const char*> bossHealthOptions = {
-        { 0, "1x (Default)" },
-        { 1, "1.25x" },
-        { 2, "1.50x" },
-        { 3, "1.75x" },
-        { 4, "2x" },
+        { 0, "1x (Default)" }, { 1, "1.25x" }, { 2, "1.50x" }, { 3, "1.75x" }, { 4, "2x" },
     };
 
     AddHostedMmBlock(menu, path);
