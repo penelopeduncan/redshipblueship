@@ -1,7 +1,7 @@
 seed=4FF39390
 settingsHash=45C1BE08
 sourceIsRando=1
-placementHash=07BCF862
+placementHash=3385C105
 placedCount=260
 generalPassDeferred=1
 comboSettingsHash=0B8A986D
