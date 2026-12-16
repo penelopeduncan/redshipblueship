@@ -707,6 +707,9 @@ int OoT_VanillaMagicBoundary_RunHeadless(const char* sourceDir);
 // #1755: five small MM options (PictoBoxOnCUp, AlwaysShowShrineFeathers, DashAfterRoll, AlwaysFindRockSirloin,
 // FishermanJumpingGame). Display-free and ROM-free; body in games/mm/2s2h/mm_small_options_1755_test.cpp.
 int MM_SmallOptions1755_RunHeadless(void);
+// #1927 (tracker #1755): MM Curiosity Shop Refills (2Ship upstream PR 1465/1518/1523/1752) and Ammo Buyback Seahorse.
+// Display-free and ROM-free; body in games/mm/2s2h/mm_curiosity_shop_refills_1755_test.cpp.
+int MM_CuriosityShopRefills1755_RunHeadless(void);
 // #1884 (tracker #1755): Treasure Chest Shop maze enhancement (Off, Full Height, Tiered; 2Ship upstream PR 1830).
 // Display-free and ROM-free; body in games/mm/2s2h/mm_treasure_chest_shop_maze_test.cpp.
 int MM_TreasureChestShopMaze1755_RunHeadless(void);
@@ -2313,6 +2316,16 @@ static TestResult Test_MMSmallOptions1755(void) {
         return TEST_FAIL;
     }
     return MM_SmallOptions1755_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// #1927 (tracker #1755): MM Curiosity Shop Refills + Ammo Buyback Seahorse (display-free shared Context bring-up).
+static TestResult Test_MMCuriosityShopRefills1755(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return MM_CuriosityShopRefills1755_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
 // #1884 (tracker #1755): Treasure Chest Shop maze enhancement (display-free shared Context bring-up).
@@ -12883,6 +12896,10 @@ const TestDescriptor gTests[] = {
     // #1755: five small MM options (display-free and ROM-free; restores gSaveContext, CVars, play state, hooks).
     { "mm-small-options-1755", "MM five small enhancement options (2Ship #1558/#1594/#1905/#1938/#1944/#1947)",
       Test_MMSmallOptions1755 },
+    // #1927 (tracker #1755): MM Curiosity Shop Refills + Ammo Buyback Seahorse (display-free, ROM-free).
+    { "mm-curiosity-shop-refills-1755",
+      "MM Curiosity Shop Refills and Ammo Buyback Seahorse sale (2Ship upstream PR 1465/1518/1523/1752)",
+      Test_MMCuriosityShopRefills1755 },
     // #1884 (tracker #1755): Treasure Chest Shop maze enhancement (display-free, ROM-free; restores state).
     { "mm-treasure-chest-shop-maze-1755",
       "MM Treasure Chest Shop maze: Off, Full Height and Tiered (2Ship upstream PR 1830)",
