@@ -3746,6 +3746,15 @@ typedef enum {
     // #### `args`
     // - `*EnTakaraMan`
     VB_TAKARA_MAN_SET_FINAL_ROOM_TEXT,
+
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // #### `args`
+    // - `*EnPeehat`
+    // - `*PlayState`
+    VB_PEEHAT_SPAWN_LARVAS,
 } GIVanillaBehavior;
 
 #endif
