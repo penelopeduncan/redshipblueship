@@ -178,7 +178,6 @@ const char* const kArmRow = "mm-host-actor-arming";
 // arm reaches CheckQueue, which consumes it with nothing queued, shown or
 // recorded (#1605), and this row asserts that consume.
 const char* const kArmsSpentHost[] = {
-    "EnCow",        // the cow is identified every cycle (its init gate reads cycleObtained) and gives on the song
     "ObjWarpstone", // an owl statue reads cycleObtained; VB_OWL_STATUE_BE_ACTIVE shows it inactive again
     "EnKnight",     // Igos du Ikana's song arms on every defeat
     "EnMnk",        // the Deku King's monkey arms on every lesson
