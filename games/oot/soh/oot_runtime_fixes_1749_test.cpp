@@ -51,6 +51,12 @@
  *            when the one-point cutscene is skipped (with the option off they
  *            would start a camera cutscene, which a row without a camera cannot
  *            run; the hook's own cooldownTimer write is the control).
+ *   (h) Bean planting (4122d8079, upstream PR 6473), with Skip Misc
+ *       Interactions on and off: the real func_80B8FE00 (z_obj_bean.c) through
+ *       the real dispatch keeps the soil's 60-frame wait only with the option
+ *       off; from source, OoT_Player_ActionHandler_13 sets Link's 0x50-frame
+ *       planting wait only inside the VB_PLAY_BEAN_PLANTING_CS test (Link's
+ *       action handler cannot run without a ROM).
  *
  * Every global the row writes (gSaveContext, OoT_gPlayState, the TTS banks, the
  * TimeSavers keys, the chime cooldown, the hooks it registered, the Rando
@@ -105,11 +111,14 @@ extern PlayState* OoT_gPlayState;
 #include "src/overlays/actors/ovl_Bg_Jya_Bombchuiwa/z_bg_jya_bombchuiwa.h"
 #include "src/overlays/actors/ovl_Bg_Spot06_Objects/z_bg_spot06_objects.h"
 #include "src/overlays/actors/ovl_Obj_Switch/z_obj_switch.h"
+#include "src/overlays/actors/ovl_Obj_Bean/z_obj_bean.h"
 // z_bg_spot06_objects.c and z_obj_switch.c.
 void BgSpot06Objects_GateWaitToOpen(BgSpot06Objects* thisx, PlayState* play);
 void BgSpot06Objects_GateOpen(BgSpot06Objects* thisx, PlayState* play);
 void ObjSwitch_SetOn(ObjSwitch* thisx, PlayState* play);
 void ObjSwitch_SetOff(ObjSwitch* thisx, PlayState* play);
+// z_obj_bean.c: the soil starts its wait once the bean is in.
+void func_80B8FE00(ObjBean* thisx);
 // z_camera.c: the one-point handler writes it (timesaver_hook_handlers.cpp).
 extern int32_t D_8011D3AC;
 // code_800F7260.c: the sound request ring's write index; one request per sound.
@@ -798,11 +807,49 @@ void Rf1749OnePointLegs(Rf1749Stage& s) {
     CVarClear(kRf1749OnePointKey);
 }
 
+// ---------------------------------------------------------------------------
+// (h) bean planting
+
+std::string Rf1749WithoutSpace(const std::string& text) {
+    std::string out;
+    for (char c : text) {
+        if (!isspace((unsigned char)c)) {
+            out.push_back(c);
+        }
+    }
+    return out;
+}
+
+void Rf1749BeanLegs(Rf1749Stage& s, const std::string& sourceDir) {
+    const char* const miscKey = kRf1749TimeSaverKeys[0];
+    for (int on = 1; on >= 0; on--) {
+        Rf1749ArmSave(s, QUEST_NORMAL);
+        CVarSetInteger(miscKey, on);
+        ObjBean bean;
+        memset(&bean, 0, sizeof(bean));
+        bean.dyna.actor.id = ACTOR_OBJ_BEAN;
+        bean.timer = 7;
+        func_80B8FE00(&bean);
+        const int want = on ? 7 : 60;
+        RF1749_CHECK(bean.timer == want, "(h) Skip Misc Interactions %s: the planted soil waits %d frame(s), want %d",
+                     on ? "on" : "off", (int)bean.timer, want);
+    }
+    CVarClear(miscKey);
+
+    const std::string body = Rf1749WithoutSpace(
+        Rf1749FunctionBody(Rf1749ReadFile(sourceDir + "/games/oot/src/overlays/actors/ovl_player_actor/z_player.c"),
+                           "s32 OoT_Player_ActionHandler_13(Player* this, PlayState* play) {"));
+    RF1749_CHECK(!body.empty(), "(h) cannot find OoT_Player_ActionHandler_13 in z_player.c");
+    RF1749_CHECK(body.find("if(GameInteractor_Should(VB_PLAY_BEAN_PLANTING_CS,true)){this->av2.actionVar2=0x50;}") !=
+                     std::string::npos,
+                 "(h) OoT_Player_ActionHandler_13 sets Link's bean planting wait outside VB_PLAY_BEAN_PLANTING_CS");
+}
+
 } // namespace
 
 extern "C" int OoT_RuntimeFixes1749_RunHeadless(const char* sourceDir) {
     printf("[TEST] oot-runtime-fixes-1749: spoken names, Infinite Ammo bombchus, chime cooldown, time-saver hooks, "
-           "credits blue warp, item categories, one-point timers (#1749)\n");
+           "credits blue warp, item categories, one-point timers, bean planting (#1749)\n");
     sRf1749Failures = 0;
     if (sourceDir == nullptr || sourceDir[0] == '\0') {
         printf("[TEST] FAIL (oot-runtime-fixes-1749): no source directory\n");
@@ -863,6 +910,7 @@ extern "C" int OoT_RuntimeFixes1749_RunHeadless(const char* sourceDir) {
     Rf1749BlueWarpLegs();
     Rf1749CategoryLegs(sourceDir);
     Rf1749OnePointLegs(stage);
+    Rf1749BeanLegs(stage, sourceDir);
 
     // Teardown, on pass or fail. The keys and the save go back first, so a
     // restoring registrar pass sees the conditions the boot pass saw.

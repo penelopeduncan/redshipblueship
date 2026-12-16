@@ -3841,6 +3841,17 @@ typedef enum {
     // #### `args`
     // - `*BgSpot06Objects`
     VB_BG_SPOT06_OBJECTS_GATE_SKIP,
+
+    // [RSBS #1749] Appended last so no existing id shifts. Upstream SoH 4122d8079 (upstream PR 6473),
+    // func_80B8FE00 (z_obj_bean.c) and OoT_Player_ActionHandler_13: the waits of a bean planting; upstream places it
+    // after VB_PHANTOM_GANON_DEATH_SCENE.
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // #### `args`
+    // - None
+    VB_PLAY_BEAN_PLANTING_CS,
 } GIVanillaBehavior;
 
 #endif
