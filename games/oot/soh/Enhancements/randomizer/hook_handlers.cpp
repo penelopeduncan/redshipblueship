@@ -3555,7 +3555,7 @@ void RandomizerOnExitGameHandler(int32_t fileNum) {
     // can leave it armed, and OoT's F10 refusal (GameExports_SingleExe.cpp) would
     // then hold on the title screen and the file select. A file saved during the
     // drain is armed again by its load.
-    RandomizerTriforceHuntCreditsResetForLoad();
+    RandomizerTriforceHuntCreditsResetForLoad(); // 39dcc0a73: never onto the title screen
 #endif
 }
 
