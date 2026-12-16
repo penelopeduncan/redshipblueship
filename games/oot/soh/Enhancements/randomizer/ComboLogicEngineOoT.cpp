@@ -191,6 +191,12 @@ namespace {
  *  this, and it is that number a coordinator host buffer must be sized from. The
  *  lock measures it. */
 constexpr int kOoTCheckIdSpace = (int)RC_MAX;
+// #1600 step 6: every id this engine can offer fits one enumeration's host list
+// and the critical-renewables planner's bitset (both RSBS_COMBO_LOGIC_HOST_CAP,
+// combo_logic.h), so the coordinator's refusal on overrun can never fire for a
+// world of this table. A port that outgrows it fails here, at compile time.
+static_assert(kOoTCheckIdSpace <= RSBS_COMBO_LOGIC_HOST_CAP,
+              "OoT's RandomizerCheck id-space must fit RSBS_COMBO_LOGIC_HOST_CAP; raise that constant");
 
 /** The junk an MM-origin placement leaves physically in the OoT host. FIXED, not
  *  drawn: `GetJunkItem()` consumes the fill's RNG stream (`item_pool.cpp:70-77`)
@@ -3314,6 +3320,8 @@ static int OoTComboLogicDealCriticalRenewables(std::vector<RandomizerGet>& remai
     const int planned = Combo_CriticalRenewablesPlanFirstCopies(
         (uint8_t)GAME_OOT, ids.data(), (int)ids.size(), hosts.data(), (int)hosts.size(), renewed, itemIdx.data(),
         hostIdx.data(), (int)remaining.size(), &unhosted);
+    // planned < 0: the plan was refused (logged there); nothing is placed and the
+    // caller fails the remainder.
     for (int k = 0; k < RSBS_CRIT_KIND_CAP; ++k) {
         if ((unhosted & (1u << k)) != 0u) {
             fprintf(stderr,
@@ -3937,8 +3945,9 @@ extern "C" int OoT_ComboLogic_FinishGeneralPass(int writeSpoiler) {
     const int remainingRows = (int)remaining.size();
     // All Locations' critical renewables (OoTMM solve.ts:1101/1149): a pending
     // first copy goes on a renewing host before traps and junk are dealt.
-    OoTComboLogicDealCriticalRenewables(remaining);
-    {
+    // A refused plan (critical_renewables.c logs why) is no world: never a plan cut short.
+    const bool renewablesRefused = OoTComboLogicDealCriticalRenewables(remaining) < 0;
+    if (!renewablesRefused) {
         // RAII: RsbsFinishPairedGeneralPass can throw (the fill's own
         // exceptions), and a flag left set would let a later hint pass read
         // this world's crossings.
@@ -3958,6 +3967,14 @@ extern "C" int OoT_ComboLogic_FinishGeneralPass(int writeSpoiler) {
         if (mine != nullptr && mine != &gSaveContext && mine != OoTComboLogicScratchSave(false)) {
             free(mine); // mirrors Logic::NewSaveContext, as the engine's endQuery does
         }
+    }
+    if (renewablesRefused) {
+        fprintf(stderr, "[OoT/ComboLogic] finish refused: the critical-renewables plan was refused\n");
+        if (languageGuard) {
+            gSaveContext.language = priorLanguage;
+        }
+        fflush(stderr);
+        return 1;
     }
     const int bagRowsTaken = (int)sBagExportRows.size();
     OoT_ComboLogic_SetGeneralPassDeferred(0);

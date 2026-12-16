@@ -204,7 +204,11 @@ void Combo_CriticalRenewablesNote(uint32_t renewed[RSBS_FOREIGN_POOL_ORIGIN_COUN
  *        @p hosts), at most @p cap; the pass deals these first.
  * @param outUnhosted  the kinds with a pending copy and no renewing host left
  *        (bit k = kind k). Never NULL.
- * @return the number of pairs.
+ * @return the number of pairs; or -1, REFUSED and logged, when @p hostCount is
+ *         past RSBS_COMBO_LOGIC_HOST_CAP or a pair would not fit @p cap: a
+ *         list that does not fit is never cut short (#1600 step 6). On a
+ *         refusal @p renewed is as it came, @p outUnhosted is 0, no pair is to
+ *         be dealt and the caller fails its pass.
  */
 int Combo_CriticalRenewablesPlanFirstCopies(uint8_t game, const uint16_t* items, int itemCount, const uint16_t* hosts,
                                             int hostCount, uint32_t renewed[RSBS_FOREIGN_POOL_ORIGIN_COUNT],
