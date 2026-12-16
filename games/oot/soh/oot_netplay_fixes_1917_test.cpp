@@ -171,11 +171,12 @@ int RunLegs() {
         CrowdControl::Instance = instanceA.get();
         Nf1917RunRegistrars(kCrowdControlKey, "CrowdControl.cpp");
 
-        const nlohmann::json takeChuPayload = { { "id", 1 },
-                                                { "type", 0 },
-                                                { "code", "take_bombchus" },
-                                                { "viewer", "rsbs" },
-                                                { "parameters", nlohmann::json::array({ 10 }) } };
+        nlohmann::json takeChuPayload;
+        takeChuPayload["id"] = 1;
+        takeChuPayload["type"] = 0;
+        takeChuPayload["code"] = "take_bombchus";
+        takeChuPayload["viewer"] = "rsbs";
+        takeChuPayload["parameters"] = nlohmann::json::array({ 10 });
         instanceA->OnIncomingJson(takeChuPayload);
         NF1917_ASSERT(static_cast<int>(AMMO(ITEM_BOMBCHU)) == 3,
                       "NF1: OnIncomingJson ran effect on the calling thread instead of queueing");
@@ -203,9 +204,11 @@ int RunLegs() {
         CrowdControl::Instance = instanceB.get();
         Nf1917RunRegistrars(kCrowdControlKey, "CrowdControl.cpp");
 
-        const nlohmann::json oneHitKoPayload = {
-            { "id", 2 }, { "type", 0 }, { "code", "one_hit_ko" }, { "viewer", "rsbs" }
-        };
+        nlohmann::json oneHitKoPayload;
+        oneHitKoPayload["id"] = 2;
+        oneHitKoPayload["type"] = 0;
+        oneHitKoPayload["code"] = "one_hit_ko";
+        oneHitKoPayload["viewer"] = "rsbs";
         instanceB->OnIncomingJson(oneHitKoPayload);
         GameInteractor_ExecuteOnGameFrameUpdate();
         NF1917_ASSERT(GameInteractor::State::OneHitKOActive, "NF4: OneHitKO timed effect was not applied");
@@ -214,14 +217,11 @@ int RunLegs() {
         // Clear isEnabled before Disable() so Network::Disable() does not join an unstarted thread.
         instanceB->isEnabled = false;
         instanceB->Disable();
-        NF1917_ASSERT(GameInteractor::State::OneHitKOActive,
-                      "NF4: OneHitKO was removed while gameplay was paused");
-        NF1917_ASSERT(instanceB->NeedsFrameUpdate(),
-                      "NF4: NeedsFrameUpdate returned false while removal was pending");
+        NF1917_ASSERT(GameInteractor::State::OneHitKOActive, "NF4: OneHitKO was removed while gameplay was paused");
+        NF1917_ASSERT(instanceB->NeedsFrameUpdate(), "NF4: NeedsFrameUpdate returned false while removal was pending");
 
         GameInteractor_ExecuteOnGameFrameUpdate();
-        NF1917_ASSERT(GameInteractor::State::OneHitKOActive,
-                      "NF4: OneHitKO did not stay active during paused retry");
+        NF1917_ASSERT(GameInteractor::State::OneHitKOActive, "NF4: OneHitKO did not stay active during paused retry");
 
         sPlayState.pauseCtx.state = 0;
         GameInteractor_ExecuteOnGameFrameUpdate();
@@ -268,20 +268,21 @@ int RunLegs() {
     // NF6: Version requests and OnConnected enqueue a ResponseType::Version packet immediately.
     {
         auto cap = std::make_unique<Nf1917Capture>();
-        const nlohmann::json versionReq = { { "id", 7 }, { "type", 252 } };
+        nlohmann::json versionReq;
+        versionReq["id"] = 7;
+        versionReq["type"] = 252;
         cap->OnIncomingJson(versionReq);
         cap->ProcessOutgoingPackets();
         NF1917_ASSERT(cap->sent.size() == 1, "NF6(i): Version request did not enqueue one outgoing packet");
         NF1917_ASSERT(cap->sent[0].at("id").get<int>() == 7, "NF6(i): Version response id mismatch");
         NF1917_ASSERT(cap->sent[0].at("type").get<int>() == 252, "NF6(i): Version response type mismatch");
-        const std::string expectedVersion = std::to_string(OoT_gBuildVersionMajor) + "." +
-                                            std::to_string(OoT_gBuildVersionMinor) + "." +
-                                            std::to_string(OoT_gBuildVersionPatch);
+        std::string expectedVersion = std::to_string(OoT_gBuildVersionMajor);
+        expectedVersion += "." + std::to_string(OoT_gBuildVersionMinor);
+        expectedVersion += "." + std::to_string(OoT_gBuildVersionPatch);
+        const std::string expectedTeam(reinterpret_cast<const char*>(OoT_gBuildTeam));
         NF1917_ASSERT(cap->sent[0].at("version").get<std::string>() == expectedVersion,
                       "NF6(i): Version string mismatch");
-        NF1917_ASSERT(cap->sent[0].at("team").get<std::string>() ==
-                          std::string(reinterpret_cast<const char*>(OoT_gBuildTeam)),
-                      "NF6(i): Team string mismatch");
+        NF1917_ASSERT(cap->sent[0].at("team").get<std::string>() == expectedTeam, "NF6(i): Team string mismatch");
         NF1917_ASSERT(cap->sent[0].at("commit").get<std::string>() == std::string(OoT_gGitCommitHash),
                       "NF6(i): Commit string mismatch");
 
