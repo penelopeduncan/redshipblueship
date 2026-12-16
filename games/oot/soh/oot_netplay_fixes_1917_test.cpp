@@ -353,7 +353,28 @@ int RunAnchorUpstreamBoundsLegs() {
     NF1917_ASSERT(gSaveContext.sceneFlags[5].chest == 0,
                   "NF8(f): UPDATE_TEAM_STATE with an empty sceneFlags list did not apply zero-padded scene flags");
 
-    return RunAnchorGlobalFlagLegs(*anchor);
+    if (RunAnchorGlobalFlagLegs(*anchor) != 0) {
+        return 1;
+    }
+
+    // NF11: GIVE_ITEM with a randomizer item id past Rando::StaticData's item table is dropped before anything is
+    // written, and before clients[clientId] adds an entry for its sender. (The last valid id, RG_MAX - 1, is a
+    // silver rupee, whose grant needs a generated seed, so that side is not driven here.)
+    {
+        constexpr uint32_t kGiverId = 0x4E31;
+        for (int getItemId : { static_cast<int>(RG_MAX), -1 }) {
+            Nf1917SetupFakeSaveLoaded();
+            Nf1917SnapshotSave();
+            Nf1917Deliver(*anchor, nlohmann::json{ { "type", Anchor::GIVE_ITEM },
+                                                   { "clientId", kGiverId },
+                                                   { "modId", MOD_RANDOMIZER },
+                                                   { "getItemId", getItemId } });
+            NF1917_ASSERT(Nf1917SaveUnchanged() && !anchor->clients.contains(kGiverId),
+                          "NF11: GIVE_ITEM with a randomizer getItemId past RG_MAX changed the save or added a client");
+        }
+    }
+
+    return 0;
 }
 
 struct Nf1917GlobalFlagRow {
