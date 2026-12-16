@@ -565,6 +565,8 @@ bool Derive(const SaveContext* src, const RowDef& def, ComboItemRow* out) {
             if (def.item == (uint8_t)ITEM_BOMBCHU) {
                 // Upstream 0b3ebd584: Progressive Bombchu Bags grow the bombchus' capacity, so the row
                 // counts like a bag (SoH's maxCapacity 50) at the capacity OoT enforces.
+                // RSBS divergence: at level 0 with Bombchus held (transient; Bombchus.cpp's clamp empties
+                // them) max is 0, so the view prints the amount where SoH's currentCapacity > 0 guard prints none.
                 out->capacityMax = (int)def.data;
             }
             if (out->have) {

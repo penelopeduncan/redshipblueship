@@ -564,7 +564,9 @@ ItemTrackerNumbers GetItemCurrentAndMax(ItemTrackerItem item) {
             uint8_t capacity = 0;
 
             if (INV_CONTENT(ITEM_BOMBCHU) == ITEM_BOMBCHU) {
-                if (bombchuBag.Is(RO_BOMBCHU_BAG_PROGRESSIVE)) {
+                // RSBS: this tree's RAND_GET_OPTION (SeedContext.h) returns the value (.Get()), not the Option,
+                // so upstream 0b3ebd584's bombchuBag.Is(...) is a plain comparison here.
+                if (bombchuBag == RO_BOMBCHU_BAG_PROGRESSIVE) {
                     capacity = OTRGlobals::Instance->gRandoContext->GetBombchuCapacity();
                 } else {
                     capacity = 50;
