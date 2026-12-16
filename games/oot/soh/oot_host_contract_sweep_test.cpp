@@ -90,6 +90,7 @@
 #include "shared_items.h"
 #include "tests/test_named_items.h"
 
+#include "SaveManager.h"
 #include "soh/OTRGlobals.h"
 #include "soh/cvar_prefixes.h"
 #include "soh/Enhancements/enhancementTypes.h"
@@ -1186,6 +1187,14 @@ extern "C" int OoT_HostContractSweep_Run(const char* sourceDir) {
         std::printf("[TEST] FAIL (oot-host-contract-sweep): Rando::Context::GetInstance() is not OTRGlobals' context, "
                     "so the handlers and this row would read different worlds\n");
         return 1;
+    }
+    // The drain's foreign branch persists the tracker through SaveManager
+    // (SaveSection returns at once for the sentinel slot 0xFF).
+    if (GameInteractor::Instance == nullptr) {
+        GameInteractor::Instance = new GameInteractor();
+    }
+    if (SaveManager::Instance == nullptr) {
+        SaveManager::Instance = new SaveManager(); // kept alive, like every other *::Instance singleton
     }
     const WorldAside world(ctx);
 
