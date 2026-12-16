@@ -6,8 +6,9 @@
  * 2Ship draws the row in its own menu (the excluded BenMenu.cpp), so in the single exe nothing wrote the key, and its
  * provider, Equipment/RemoteBombchu.cpp, was held out of the link by a fence in Camera/FreeLook.cpp. W6-CAM-GYRO links
  * it (games/mm/CMakeLists.txt) and lifts the fence. The row sits right after SoH's Prevent Bombchus Forcing
- * First-Person, its nearest relative; SoH has no twin, so it keeps 2Ship's label and its tooltip ends "Majora's Mask
- * only." The rest of the lane's rows (gyro aiming, the free-look pitch limits, the debug camera and the speed
+ * First-Person, its nearest relative. SoH now has its own Remote Bombchu row (#1965: the first row in Explosives,
+ * gEnhancements.RemoteBombchu); the two rows stay separate CVars, so this one keeps 2Ship's label and its tooltip
+ * ends "Majora's Mask only." The rest of the lane's rows (gyro aiming, the free-look pitch limits, the debug camera and the speed
  * modifiers) sit in SoH's Bindings window beside their relatives (SohInputEditorWindow.cpp, DrawMmCameraRows).
  */
 
