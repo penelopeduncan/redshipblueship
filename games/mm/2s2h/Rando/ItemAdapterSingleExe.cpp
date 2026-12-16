@@ -513,6 +513,11 @@ bool MMItemDerive(const SaveContext* src, const MMItemRowDef& def, ComboItemRow*
                 if (def.kind == MMRK_SLOT_FIXED && def.item == (uint8_t)ITEM_POWDER_KEG) {
                     // #1755: Extra Powder Kegs carries three, so the count is full (green) at 3, as the HUD's is.
                     out->max = (int)MM_ExtraPowderKegs_Capacity();
+                    if (out->count > out->max) {
+                        // Switched off with more than one held: the HUD's vanilla `ammo == 1` draws that count white,
+                        // so the row shows the count alone (no ceiling), which the view draws white too.
+                        out->max = 0;
+                    }
                 }
             }
             // #1143: SoH's maxCapacity, the largest bag. A fixed cap never grows (0), and bombchus

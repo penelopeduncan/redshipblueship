@@ -22,6 +22,15 @@ extern const char* D_801C0B20[28];
 // it).
 #define PERSISTENT_BUNNY_HOOD gSaveContext.save.shipSaveInfo.rando.persistentBunnyHood
 
+#ifdef RSBS_SINGLE_EXECUTABLE
+#include "context.h"
+// The row is hosted on SoH's menu, so the option can be switched off while Ocarina of Time runs. MM's live
+// gSaveContext is then not the file's: the frozen MM half is, and MM resumes from it. Switching the option off clears
+// the hood there too, as upstream clears it in the open file. Only a switch from on to off does, so the registrar's
+// first run at boot leaves a loaded file's hood alone, as upstream's does.
+static bool sPersistentHoodWasEnabled = false;
+#endif
+
 static void UpdatePersistentMasksState() {
     static Vtx* persistentMasksVtx;
     static HOOK_ID beforePageDrawHook = 0;
@@ -37,8 +46,20 @@ static void UpdatePersistentMasksState() {
 
     if (!CVAR) {
         PERSISTENT_BUNNY_HOOD = false;
+#ifdef RSBS_SINGLE_EXECUTABLE
+        if (sPersistentHoodWasEnabled && Context_GetCurrentGame() != GAME_MM) {
+            SaveContext* frozen = static_cast<SaveContext*>(Context_GetFrozenMMSaveContextForWrite());
+            if (frozen != NULL) {
+                frozen->save.shipSaveInfo.rando.persistentBunnyHood = false;
+            }
+        }
+        sPersistentHoodWasEnabled = false;
+#endif
         return;
     }
+#ifdef RSBS_SINGLE_EXECUTABLE
+    sPersistentHoodWasEnabled = true;
+#endif
 
     // If the mask is equipped, unequip it
     if (gSaveContext.save.equippedMask == PLAYER_MASK_BUNNY) {

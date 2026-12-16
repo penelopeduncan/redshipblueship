@@ -1,11 +1,11 @@
 /**
  * @file mm_small_options_1755_test.cpp
- * ROM-free, display-free lock for #1755: five small Majora's Mask options backported from 2Ship.
+ * ROM-free, display-free lock for #1755: seven small Majora's Mask options backported from 2Ship.
  * CTest label "redship", row MMSmallOptions1755 in CMake/SingleExecutable.cmake,
  * dispatch "mm-small-options-1755" in src/common/test_runner.cpp.
  *
  * Legs (driving production registrars solely through CVarSetInteger / CVarClear + ShipInit::Init; nothing defined by
- * any of the five TUs is named here so link-elision gates stay honest):
+ * any of the seven TUs is named here so link-elision gates stay honest):
  *   1. PictoBoxOnCUp (2Ship #1558): off preserves vanilla; on + null MM_gPlayState cancels VB_FIRST_PERSON_CAMERA
  *      without touching play state; on with ITEM_PICTOGRAPH_BOX owned (and QUEST_PICTOGRAPH clear) sets
  *      PLAYER_UNKAA5_2; without Picto Box (or with QUEST_PICTOGRAPH set) sets PLAYER_UNKAA5_1.
@@ -26,12 +26,14 @@
  *      (MM_Combo_CaptureSaveToUnifiedSlot); file B, which owns the hood but never wore it, reads it off at the
  *      option's next update (2Ship runs it at every scene init); switching the option off and on in B leaves B off; A
  *      loaded back from the .redsave (RsbsSave_Load, MM's half of it) reads it on. Red while the state was one
- *      process-wide CVar: B read A's hood, and the off/on in B cleared A's.
+ *      process-wide CVar: B read A's hood, and the off/on in B cleared A's. Switched off while Ocarina of Time runs,
+ *      the option clears the hood in MM's frozen half (code 79).
  *   7. Extra Powder Kegs (2Ship upstream PR 1600), through MM's real give (MM_Item_Give), ammo change
  *      (MM_Inventory_ChangeAmmo) and buy check (MsgEvent_CheckHasPowderKeg): off, one keg at most; on, gives add up to
  *      three, the cap is three, a keg can be bought below three only, the count is full (green) at three and not at
  *      one, the combo item tracker's keg row counts to three, and the Goron's limit line says three unless another
- *      hook already replaced it; switched off again with three held, the next keg used leaves one.
+ *      hook already replaced it; switched off again with three held, the next keg used leaves one, and until then the
+ *      tracker's row shows the 3 alone (white, as the HUD draws it), never a full 3 of 1.
  */
 
 #include "global.h"
@@ -570,6 +572,23 @@ int RunLegs(ScopedStateRestore& guard) {
 
         DriveKey(kPersistentHoodKey, 0);
         SO1755_ASSERT(!hoodOn(), 69, "the option off left the hood worn");
+
+        // Switched off while Ocarina of Time runs (the row is on SoH's menu), the option clears the hood in MM's frozen
+        // half, the file's MM half from then on (MM resumes from it and the commit writes it), as upstream clears it
+        // in the open file.
+        DriveKey(kPersistentHoodKey, 1);
+        gSaveContext.save.shipSaveInfo.rando.persistentBunnyHood = 1;
+        Context_FreezeState(GAME_MM, 0, &gSaveContext, sizeof(SaveContext));
+        SaveContext* const frozenHalf = static_cast<SaveContext*>(Context_GetFrozenMMSaveContextForWrite());
+        SO1755_ASSERT(frozenHalf != nullptr && frozenHalf->save.shipSaveInfo.rando.persistentBunnyHood == 1, 79,
+                      "the frozen MM half did not hold file A's worn hood");
+        const GameId savedGame = gCurrentGame;
+        gCurrentGame = GAME_OOT;
+        DriveKey(kPersistentHoodKey, 0);
+        gCurrentGame = savedGame;
+        SO1755_ASSERT(frozenHalf->save.shipSaveInfo.rando.persistentBunnyHood == 0, 79,
+                      "the option switched off while Ocarina of Time ran left the hood on in MM's frozen half");
+        Context_ClearFrozenState(GAME_MM);
         printf("[TEST] mm-small-options-1755: leg 6 (Persistent Bunny Hood per file) passed\n");
     }
 
@@ -683,8 +702,9 @@ int RunLegs(ScopedStateRestore& guard) {
         DriveKey(kExtraKegsKey, 0);
         SO1755_ASSERT(kegRefused() && !atCapacity(), 78,
                       "Extra Powder Kegs off again: three held must refuse another and not read as vanilla's full one");
-        SO1755_ASSERT(trackerKeg(&count, &max) && count == 3 && max == 1, 78,
-                      "Extra Powder Kegs off again: the tracker's keg row must read 3 of 1");
+        SO1755_ASSERT(trackerKeg(&count, &max) && count == 3 && max == 0, 78,
+                      "Extra Powder Kegs off again: the tracker's keg row must read a white 3 alone (no ceiling), as "
+                      "the HUD draws it, never a full 3 of 1");
         MM_Inventory_ChangeAmmo(ITEM_POWDER_KEG, -1);
         SO1755_ASSERT(AMMO(ITEM_POWDER_KEG) == 1, 78, "Extra Powder Kegs off again: using one of three must leave one");
         printf("[TEST] mm-small-options-1755: leg 7 (Extra Powder Kegs) passed\n");
