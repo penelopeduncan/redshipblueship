@@ -38,6 +38,16 @@ extern std::array<std::string, RC_MAX> CheckNames;
 RandoStaticCheck GetCheckFromFlag(FlagType flagType, s32 flag, s16 sceneId = SCENE_MAX);
 RandoCheckId GetCheckIdFromName(const char* name);
 void PopulateCheckNames();
+#ifdef RSBS_SINGLE_EXECUTABLE
+// #1754: a name a check had before 2Ship renamed it (835a61a60, upstream PR 1613:
+// DINALFOS -> DINOLFOS), so a file written before the rename (a spoiler) loads.
+// GetCheckIdFromName also answers these.
+struct LegacyCheckName {
+    const char* name;
+    RandoCheckId randoCheckId;
+};
+extern const std::array<LegacyCheckName, 1> LegacyCheckNames;
+#endif
 
 struct RandoStaticItem {
     RandoItemId randoItemId;

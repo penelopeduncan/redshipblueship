@@ -126,8 +126,9 @@ std::string PairedInputSeedString() {
  *  RO_GENERIC_NO), the Song of Soaring and Bank Reward hints (#1754,
  *  RO_GENERIC_OFF), Shuffle Child's Wallet (#1702 C3, RO_GENERIC_OFF), the
  *  Transformation Mask hints (#1754, RO_GENERIC_OFF), the Tycoon's Wallet
- *  (#1702 C4, RO_GENERIC_OFF) and Start With Child's Wallet (#1900,
- *  RO_GENERIC_OFF) at 0, theirs. */
+ *  (#1702 C4, RO_GENERIC_OFF), Start With Child's Wallet (#1900,
+ *  RO_GENERIC_OFF) and the Moon Gossip Stones hints (#1754, RO_GENERIC_OFF) at
+ *  0, theirs. */
 static bool IsAppendedOption(RandoOptionId randoOptionId) {
     return randoOptionId == RO_SHUFFLE_TREE_DROPS || randoOptionId == RO_SHOP_PRICES ||
            randoOptionId == RO_TINGLE_PRICES || randoOptionId == RO_PLACEMENT_BOSS_KEYS ||
@@ -141,7 +142,8 @@ static bool IsAppendedOption(RandoOptionId randoOptionId) {
            randoOptionId == RO_HOOKSHOT_ANYWHERE || randoOptionId == RO_SHUFFLE_OCARINA ||
            randoOptionId == RO_HINTS_SONG_OF_SOARING || randoOptionId == RO_HINTS_BANK_SIGN ||
            randoOptionId == RO_SHUFFLE_CHILD_WALLET || randoOptionId == RO_HINTS_TRANSFORMATIONS ||
-           randoOptionId == RO_SHUFFLE_TYCOON_WALLET || randoOptionId == RO_STARTING_CHILD_WALLET;
+           randoOptionId == RO_SHUFFLE_TYCOON_WALLET || randoOptionId == RO_STARTING_CHILD_WALLET ||
+           randoOptionId == RO_HINTS_MOON_GOSSIP_STONES;
 }
 
 /** #1403/#1548: whether 0 in an appended option's persisted slot means "not yet

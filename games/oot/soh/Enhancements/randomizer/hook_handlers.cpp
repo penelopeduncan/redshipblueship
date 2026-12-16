@@ -847,7 +847,10 @@ void RandomizerOnItemReceiveHandler(GetItemEntry receivedItemEntry) {
         randomizerQueuedItemEntry = GET_ITEM_NONE;
     }
 
-    if (receivedItemEntry.modIndex == MOD_NONE && receivedItemEntry.itemId == ITEM_SONG_EPONA) {
+    // SoH d74cf3376 (upstream PR 7597, #1917): the song frees Epona only under Skip Epona Race; under Don't Skip
+    // the race does. OoT_ReconcileEponaObtained (GameExports_SingleExe.cpp) asks the same option (#1351).
+    if (RAND_GET_OPTION(RSK_SKIP_EPONA_RACE) && receivedItemEntry.modIndex == MOD_NONE &&
+        receivedItemEntry.itemId == ITEM_SONG_EPONA) {
         OoT_Flags_SetEventChkInf(EVENTCHKINF_EPONA_OBTAINED);
     }
 

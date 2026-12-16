@@ -5705,6 +5705,7 @@ static void OoT_AwardSharedItem(const SharedItem* item, void* ctx) {
 //
 // Since #1327 (SoH 29b9b4a5a) Skip Epona Race no longer sets
 // EVENTCHKINF_EPONA_OBTAINED at creation. OoT's item-receive handler sets it
+// under Skip Epona Race (#1917, SoH d74cf3376: never under Don't Skip)
 // when Epona's Song is given for a QUEUED CHECK (hook_handlers.cpp,
 // RandomizerOnItemReceiveHandler, which returns first when none is queued). The
 // song also reaches OoT with no check queued: the Shared Epona's Song apply
