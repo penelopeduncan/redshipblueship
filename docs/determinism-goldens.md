@@ -1296,6 +1296,69 @@ to be beatable.
 The residual: the new option raises `RSK_MAX`, which every save records, so a
 build from before this change refuses a file that this build has written.
 
+2026-12-15: logic corrections, the Thieves' Hideout as a hint area and Hint
+Clarity for item hints (issues #1749 and #1746), still version 8, in the same
+unreleased window. Ship of Harkinian `efc4086c6` (upstream PR 6445) moves three
+region rules under Visible Collision (the Fire Temple Master Quest box cage, the
+Shadow Temple Master Quest Gold Skulltula after the wind, and the Stone Umbrella's
+way back to the lower huge pit); its crate hunks are inert here. `490e13616`
+(upstream PR 7051) stops an Ice Trap Percent of 0 drawing a roll per junk slot, so
+every world with junk room draws differently from that point of the fill on: the
+default settings move. `5a8c6d036` (upstream PR 7025) gives the Thieves' Hideout
+its own hint area (`RA_THIEVES_HIDEOUT`, `COMBO_AREA_OOT_THIEVES_HIDEOUT` = 36,
+layout revision 8, no byte moved), so hints naming its checks name it. `ca38dba19`
+(upstream PR 6477) names an item hint, a merchant's offer and a Skulltula house
+reward by the item's hint text, which Hint Clarity governs; the default (Clear)
+changes the text only, never a draw. `719bb87ed`, `1a46d2ec9` and `69ef35d25` are
+text. Ship of Harkinian `404ec05fc` (upstream PR 7044) gives every ice trap trick
+name an article of its own, with the later article corrections of `94f950f8d` and
+`64df9cb8e`, so this commit also changes hint text in the same re-pin: at Clear an
+item hint, a merchant who speaks in sentences and the Skulltula house name a
+disguised trap with its own article ("an Ordon Shield", "One Ruby"), never the
+disguise's, and no draw moves.
+
+A world a released generator (7 or earlier) stamped keeps the hideout's checks in
+Gerudo's Fortress and every item text it had: `Combo_ResidentWorldIsW8DefaultText`
+gates the combo-level area map and the item texts on the resident world's stamp.
+Area names are now written in English (the hint record of a save and the spoiler),
+and the old French name of Gerudo's Fortress, "le Repaire des Voleurs" (now the
+hideout's French name), is read back as Gerudo's Fortress. A released French file
+therefore names that place "la Forteresse Gerudo": the same place, a new spelling.
+The text fixes (Malon's Obstacle Course line, "Hyrule Field", the Spirit Temple
+sun fairies) are read from the hint table when the text is shown, so they reach
+released files too. Hint Clarity does not reach a Majora's Mask item hosted on an
+OoT check: its hint names it exactly, in English, at every clarity, as before
+(epic #575, decision 3).
+
+All 14 golden files were regenerated. No identity field moves in any of them
+(`seed`, `settingsHash`, `comboSettingsHash`, `mmFinalSeed`, `bagSeed`), and
+neither do the number of bag rows, the starting items or Majora's Mask's prices.
+`seed-digest-armed-caps` moves in `placementHash` alone. In the other 12 seed
+digests `placementHash`, the first field the missing rolls reach, moves with
+`mmPlacementHash`, `ootFinalPlacementHash`, `coordinatorDigest`, the crossings and
+the hints; the leftover counts move in all of them but `seed-digest-new-options`.
+`paired-attempt-digest` holds no `placementHash` and moves in its placement,
+crossing and hint fields. What is drawn after the item pool moves where a golden
+turns it on: the entrance table in `seed-digest-entrances`, and Ocarina of Time's
+prices in `seed-digest-shopsanity` (114 checks have a price above 0, 113 before).
+The Linux build of PR #1954 produced the same 14 worlds as the Windows build the
+files were regenerated with.
+
+`RandoStaticHintOrder`'s hand pin `kStaticHintTextDigest` moved in the same
+re-pin (`2E5688A6` to `B456D406`, still 17 hints). `GoldenSeedsRoundBudget`,
+which reads its pins from the goldens, and `CreationHeavyProfileBudget` pass as
+they were. Two rows took the next seed whose world has what they test:
+`ComboSingleBag`'s solo world (leg D2b) went from `RSBSH3BSOLOWORLD` to
+`RSBSH3BSOLOWORLD2`, because the first seed's new world draws no junk hint, and
+`ComboWarpTravelRounds` went from `RSBSXW9TRAVEL5` to `RSBSXW9TRAVEL6`, because
+seed 5's new world gives no raw Soaring fact. `ComboSingleBag`'s leg G keeps its
+seed.
+
+The residual: a world made by an earlier build of generator 8 has the same
+identity as the one this build makes from the same seed, and can differ from it.
+A file this build writes may hold area 36, which a build from before this change
+does not know.
+
 ## Comparing two binaries by hand: never read a file a bare `--test` did not write
 
 The golden rows answer one question: does *this* binary still produce the pinned

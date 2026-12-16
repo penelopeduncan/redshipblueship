@@ -289,13 +289,13 @@ bool WhCheckRecord() {
     Combo_WothRecord_Clear(&edge);
     WH_ASSERT(!Combo_WothRecord_Present(&edge) && Combo_WothRecord_Count(&edge, O) == 0,
               "C: an all-zero record does not read ABSENT");
-    WH_ASSERT(Combo_WothRecord_Add(&edge, ComboArea{ O, (uint8_t)COMBO_AREA_OOT_GANONS_CASTLE }) &&
+    WH_ASSERT(Combo_WothRecord_Add(&edge, ComboArea{ O, (uint8_t)COMBO_AREA_OOT_THIEVES_HIDEOUT }) &&
                   Combo_WothRecord_Add(&edge, ComboArea{ M, (uint8_t)COMBO_AREA_MM_GORON_RACETRACK }),
               "C: the last area of a half has no bit");
-    WH_ASSERT(!Combo_WothRecord_Has(&edge, ComboArea{ O, (uint8_t)COMBO_AREA_OOT_GANONS_CASTLE }),
+    WH_ASSERT(!Combo_WothRecord_Has(&edge, ComboArea{ O, (uint8_t)COMBO_AREA_OOT_THIEVES_HIDEOUT }),
               "C: an ABSENT record (no PRESENT tag) still answers");
     Combo_WothRecord_MarkPresent(&edge);
-    WH_ASSERT(Combo_WothRecord_Has(&edge, ComboArea{ O, (uint8_t)COMBO_AREA_OOT_GANONS_CASTLE }) &&
+    WH_ASSERT(Combo_WothRecord_Has(&edge, ComboArea{ O, (uint8_t)COMBO_AREA_OOT_THIEVES_HIDEOUT }) &&
                   Combo_WothRecord_Has(&edge, ComboArea{ M, (uint8_t)COMBO_AREA_MM_GORON_RACETRACK }),
               "C: the last area of a half does not read back");
     WH_ASSERT(!Combo_WothRecord_Add(&edge, ComboArea{ O, (uint8_t)COMBO_AREA_NONE }) &&

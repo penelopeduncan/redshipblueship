@@ -2455,6 +2455,63 @@ void RunTowerBarrierAndHideoutLegs(const std::shared_ptr<Rando::Context>& randoC
     ResetLogic();
 }
 
+// ---- SoH efc4086c6 (upstream PR 6445), #1749: the Visible Collision hunks that move logic, VW ----
+// The crate hunks (Deku Tree MQ lobby, Fire Temple MQ maze chests, Water Temple MQ key area) and the Ice Cavern pot
+// are inert here (CanBreakCrates() is constant true; the pot's room is adult-only), so only these three have legs.
+void RunVisibleCollisionW8Legs(const std::shared_ptr<Rando::Context>& randoCtx) {
+    const uint8_t savedVisible = randoCtx->GetTrickOption(RT_VISIBLE_COLLISION).Get();
+
+    // VW1/VW2: the Fire Temple MQ maze box cage opens from the upper maze with a bow under Visible Collision.
+    randoCtx->GetTrickOption(RT_VISIBLE_COLLISION).Set(0);
+    ResetLogic();
+    Give(RG_PROGRESSIVE_BOW);
+    Eb2bAdultExit("VW1 Fire Temple MQ upper maze to the box cage, adult with a bow, Visible Collision off",
+                  RR_FIRE_TEMPLE_MQ_UPPER_LIZALFOS_MAZE, RR_FIRE_TEMPLE_MQ_MAZE_BOX_CAGE, false,
+                  "a bow alone opens the box cage without the trick");
+    randoCtx->GetTrickOption(RT_VISIBLE_COLLISION).Set(1);
+    Eb2bAdultExit("VW2 Fire Temple MQ upper maze to the box cage, adult with a bow, Visible Collision on",
+                  RR_FIRE_TEMPLE_MQ_UPPER_LIZALFOS_MAZE, RR_FIRE_TEMPLE_MQ_MAZE_BOX_CAGE, true,
+                  "the bow through the cage's visible collision does not open it (upstream PR 6445)");
+
+    // VW3/VW4: the Shadow Temple MQ Gold Skulltula after the wind, with a sword and no explosives.
+    randoCtx->GetTrickOption(RT_VISIBLE_COLLISION).Set(0);
+    ResetLogic();
+    Give(RG_MASTER_SWORD);
+    ExpectAt("VW3 Shadow Temple MQ Gold Skulltula after the wind, adult with a sword, Visible Collision off",
+             RR_SHADOW_TEMPLE_MQ_B4_GIBDO_ROOM, RC_SHADOW_TEMPLE_MQ_GS_AFTER_WIND, true, false,
+             "the token is in logic with no explosives and without the trick");
+    randoCtx->GetTrickOption(RT_VISIBLE_COLLISION).Set(1);
+    ExpectAt("VW4 Shadow Temple MQ Gold Skulltula after the wind, adult with a sword, Visible Collision on",
+             RR_SHADOW_TEMPLE_MQ_B4_GIBDO_ROOM, RC_SHADOW_TEMPLE_MQ_GS_AFTER_WIND, true, true,
+             "the token through the visible collision is out of logic (upstream PR 6445)");
+
+    // VW5/VW6: the Stone Umbrella's way back down to the lower huge pit is the trick.
+    randoCtx->GetTrickOption(RT_VISIBLE_COLLISION).Set(0);
+    ResetLogic();
+    ExpectExit("VW5 Shadow Temple Stone Umbrella to the lower huge pit, Visible Collision off",
+               RR_SHADOW_TEMPLE_STONE_UMBRELLA, RR_SHADOW_TEMPLE_LOWER_HUGE_PIT, true, false,
+               "the umbrella's back edge is open without the trick");
+    randoCtx->GetTrickOption(RT_VISIBLE_COLLISION).Set(1);
+    ExpectExit("VW6 Shadow Temple Stone Umbrella to the lower huge pit, Visible Collision on",
+               RR_SHADOW_TEMPLE_STONE_UMBRELLA, RR_SHADOW_TEMPLE_LOWER_HUGE_PIT, true, true,
+               "the umbrella's back edge is shut with the trick");
+
+    randoCtx->GetTrickOption(RT_VISIBLE_COLLISION).Set(savedVisible);
+    ResetLogic();
+}
+
+// ---- SoH 5a8c6d036 (upstream PR 7025), #1749: the Thieves' Hideout's checks are its own area, HA ----
+void RunHideoutAreaLegs() {
+    const std::set<RandomizerArea> hideoutAreas = RegionTable(RR_TH_1_TORCH_CELL)->GetAllAreas();
+    const std::set<RandomizerArea> fortressAreas = RegionTable(RR_GF_OUTSKIRTS)->GetAllAreas();
+    ExpectFlag("HA1 a Thieves' Hideout region is in the Thieves' Hideout",
+               hideoutAreas == std::set<RandomizerArea>{ RA_THIEVES_HIDEOUT }, true,
+               "the hideout's regions are still in Gerudo's Fortress (SCENE_THIEVES_HIDEOUT shares the case)");
+    ExpectFlag("HA2 a Gerudo's Fortress region stays in Gerudo's Fortress",
+               fortressAreas == std::set<RandomizerArea>{ RA_GERUDO_FORTRESS }, true,
+               "the fortress's own regions moved");
+}
+
 // ---- SoH 139381a0e (#6336) and 88099e6eb (#6487): the Fire Trial split, FT ---
 void FtsGiveLongshot() {
     Give(RG_PROGRESSIVE_HOOKSHOT);
@@ -4041,6 +4098,32 @@ void RunSpoilerNameLegs(const std::shared_ptr<Rando::Context>& randoCtx) {
                        trialHint.GetHintedTrials() == std::vector<TrialKey>{ kTrial },
                    true, "the known trial did not load");
         SnExpectTablesUntouched("SN9d names inside a hint add no name", sizes);
+
+        // SN13 (#1749, SoH 5a8c6d036): the Thieves' Hideout reads by its written English name; Gerudo's Fortress
+        // keeps its English name and both French ones (the old "le Repaire des Voleurs" a French file before the
+        // split wrote, and the new "la Forteresse Gerudo"); the hideout's bare name (the trick list's) is no area.
+        const auto readsAs = [&](const char* name, RandomizerArea area) {
+            nlohmann::json doc;
+            doc["areas"] = nlohmann::json::array({ name });
+            const Rando::Hint hint(kStone, doc);
+            return hint.IsEnabled() && !hint.HasUnknownName() &&
+                   hint.GetHintedAreas() == std::vector<RandomizerArea>{ area };
+        };
+        ExpectFlag("SN13a \"the Thieves' Hideout\" reads as the hideout",
+                   readsAs("the Thieves' Hideout", RA_THIEVES_HIDEOUT), true,
+                   "the hideout's English name does not read back");
+        ExpectFlag("SN13b \"le Repaire des Voleurs\" reads as Gerudo's Fortress",
+                   readsAs("le Repaire des Voleurs", RA_GERUDO_FORTRESS), true,
+                   "a French file's fortress (its name before the split) no longer reads as the fortress");
+        ExpectFlag("SN13c \"la Forteresse Gerudo\" reads as Gerudo's Fortress",
+                   readsAs("la Forteresse Gerudo", RA_GERUDO_FORTRESS), true,
+                   "the fortress's new French name does not read back");
+        ExpectFlag("SN13d \"Gerudo's Fortress\" reads as Gerudo's Fortress",
+                   readsAs("Gerudo's Fortress", RA_GERUDO_FORTRESS), true,
+                   "the fortress's English name does not read back");
+        nlohmann::json bare;
+        bare["areas"] = nlohmann::json::array({ "Thieves' Hideout" });
+        expectDisabled("SN13e the hideout's bare name is no area", Rando::Hint(kStone, bare));
     }
 
     // ---- SN12: a hint that met an unknown name is the "enabled": false hint (Hint::MarkUnknownName) ----
@@ -6164,6 +6247,9 @@ extern "C" int OoT_LogicGates_RunHeadless(void) {
     RunSohLogicBatchLegs(randoCtx);
     // ---- GT, SH, TH: #1917's Ship of Harkinian rows (380197938, f44583b7c, 0c9609066) ----
     RunTowerBarrierAndHideoutLegs(randoCtx);
+    // ---- VW, HA: #1749's Ship of Harkinian rows (efc4086c6, 5a8c6d036) ----------
+    RunVisibleCollisionW8Legs(randoCtx);
+    RunHideoutAreaLegs();
     // ---- FT: the Fire Trial split by door (139381a0e, 88099e6eb) -------------
     RunFireTrialSplitLegs(randoCtx);
     // ---- EB: eca767dcb overhaul batch 1 (#1647 stage 3) ----------------------

@@ -49,6 +49,7 @@
  * Included at FILE SCOPE by test_runner.cpp (compiled as C++).
  */
 
+#include "../combo_area.h"         // COMBO_AREA_OOT_END: the area count the layout revision follows (#1749)
 #include "../combo_tracker_view.h" // Combo_TrackerFreezeAvailability: the fixture's capture
 #include "../context.h"
 #include "../crossing_store.h"
@@ -122,6 +123,16 @@ TestResult Test_SaveLayoutPins(void) {
     if (RSBS_SAVE_LAYOUT_REVISION < 7u) {
         printf("[TEST] FAIL: RSBS_SAVE_LAYOUT_REVISION is %u, want 7 or later (#1839 appended a record)\n",
                (unsigned)RSBS_SAVE_LAYOUT_REVISION);
+        failures++;
+    }
+    // #1749: the appended OoT area (COMBO_AREA_OOT_THIEVES_HIDEOUT, 36) can sit in the
+    // Way of the Hero, warp song and shared host records, and the watermark stamps no
+    // area maximum, so the revision must rise. Catches it left at 7 (an older build
+    // would read area 36 as a broken warp record instead of refusing the file).
+    if (RSBS_SAVE_LAYOUT_REVISION < 8u || COMBO_AREA_OOT_END - 1 != 36) {
+        printf("[TEST] FAIL: RSBS_SAVE_LAYOUT_REVISION is %u with %d OoT areas, want 8 or later with 36 (#1749 "
+               "appended an area)\n",
+               (unsigned)RSBS_SAVE_LAYOUT_REVISION, (int)(COMBO_AREA_OOT_END - 1));
         failures++;
     }
     // Tiers 2 and 3: the games' own TUs.

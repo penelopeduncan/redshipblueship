@@ -1357,6 +1357,9 @@ TestResult Test_SharedWarpSongsMerge(void) {
               "Combo_SharedItemDisplayName(item->originGame, item->id)" },
             { &hint, "const HintText Hint::GetItemHintText(uint8_t slot, bool mysterious) const {",
               "Combo_SharedItemDisplayName((uint8_t)GAME_OOT, shownId)" },
+            // #1746: the item hint text a world this generator made reads (item hints, merchants, Skulltula house).
+            { &hint, "HintText PlacedItemHintText(RandomizerCheck rc, RandomizerGet shown) {",
+              "Combo_SharedItemDisplayName((uint8_t)GAME_OOT, (uint16_t)shown)" },
             { &spoiler, "static void WriteLocation(",
               "Combo_SharedItemDisplayName((uint8_t)GAME_OOT, (uint16_t)itemLocation->GetPlacedRandomizerGet())" },
             { &ootTracker, "static std::string PlacedItemTrackerName(",

@@ -3747,7 +3747,7 @@ typedef enum {
     // - `*EnTakaraMan`
     VB_TAKARA_MAN_SET_FINAL_ROOM_TEXT,
 
-    // [RSBS] placed at the end (SoH 0e5083931, upstream PR 6708, inserts the hookshot ids after VB_DRAW_AMMO_COUNT
+    // [RSBS] placed near the end (SoH 0e5083931, upstream PR 6708, inserts the hookshot ids after VB_DRAW_AMMO_COUNT
     // and the limb-draw ids after VB_PLAYER_ARROW_MAGIC_CONSUMPTION).
     // #### `args`
     // - `Player*` player
@@ -3770,7 +3770,7 @@ typedef enum {
     // - `PlayState*` play
     VB_PLAYER_OVERRIDE_LIMB_DRAW_PAUSE,
 
-    // [RSBS] placed at the end (SoH cb215ede8, upstream PR 6780, inserts VB_PLAYER_DRAW_BOTTLE after
+    // [RSBS] placed near the end (SoH cb215ede8, upstream PR 6780, inserts VB_PLAYER_DRAW_BOTTLE after
     // VB_PLAYER_ARROW_MAGIC_CONSUMPTION and VB_PLAYER_UPDATE_BOTTLE_HELD after VB_PLAYER_OVERRIDE_LIMB_DRAW_PAUSE).
     // #### `args`
     // - `void*` player (Player*)
@@ -3781,6 +3781,23 @@ typedef enum {
     // - `*Player`
     // - `*PlayState`
     VB_PLAYER_UPDATE_BOTTLE_HELD,
+
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // #### `args`
+    // - `*EnBomBowlMan`
+    // - `s16*` (prize to show, an `ExItemType`)
+    VB_SET_BOMBCHU_BOWLING_PRIZE,
+
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // #### `args`
+    // - `*EnBomBowlMan`
+    VB_SET_BOMBCHU_BOWLING_PRIZE_SELECT,
 } GIVanillaBehavior;
 
 #endif

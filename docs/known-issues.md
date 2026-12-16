@@ -52,17 +52,20 @@ Everything below passed the automated gates. None of it has been checked by a pe
   different spoiler playthrough and give different Way of the Hero and foolish hints than before.
 - Each game's top wallet in the shared wallet (issues #1932, #1933, #1936). Nobody has played a paired file with
   Ocarina of Time's Include Tycoon Wallet on, Majora's Mask's off and a starting wallet, or with Infinite Upgrades;
-  tests cover the pool, the pickups and the tracker rows. In such a world every wallet is now kept and each game's
-  logic counts only its own, so Ocarina of Time's logic no longer counts a Tycoon's Wallet that can only be found in
-  Majora's Mask. An Ocarina of Time wallet found in Termina after the shared wallet has reached Ocarina of Time's own
-  top goes to Ocarina of Time instead of raising the wallet: its infinite wallet under Infinite Upgrades, else a blue
-  rupee. A Majora's Mask wallet found in Hyrule still raises the shared wallet up to the higher of the two games'
-  tops, and past that goes to Majora's Mask, which gives its usual junk. With the presets (Ocarina of Time's Tycoon's
-  Wallet on, Majora's Mask's off) the placements do not change, but both games' tracker wallet rows now show 999 as
-  the ceiling, and a wallet from the other game found once the shared wallet holds 999 now goes to its own game
-  instead of being absorbed. Known limits:
-  - A file created by an older build with Ocarina of Time's Tycoon's Wallet on and a starting wallet keeps its old
-    pool, so its logic can still count a Tycoon's Wallet that only Majora's Mask holds; play it as before.
+  tests cover the pool, the pickups and the tracker rows. In such a world (for Infinite Upgrades: set to Progressive,
+  or to Condensed Progressive with Ocarina of Time's Plentiful item pool) every wallet is now kept and each game's
+  logic counts only its own, so Ocarina of Time's logic no longer counts a Majora's Mask wallet as a step to its own
+  largest wallet. An Ocarina of Time wallet found in Termina after the shared wallet has reached Ocarina of Time's own
+  top goes to Ocarina of Time instead of raising the wallet: its Child's Wallet if it still waits for it, else its
+  infinite wallet under Infinite Upgrades, else a blue rupee. A further one can give the infinite wallet a second
+  time, which does nothing. A Majora's Mask wallet found in Hyrule now raises the shared wallet only up to the higher
+  of the two games' tops (before, up to 999 in any file), and past that goes to Majora's Mask, which gives its usual
+  junk. With the presets (Ocarina of Time's Tycoon's Wallet on, Majora's Mask's off) the placements do not change, but
+  both games' tracker wallet rows now show 999 as the ceiling, and a wallet from the other game found once the shared
+  wallet holds 999 now goes to its own game instead of being absorbed. Known limits:
+  - A file created by an older build with Ocarina of Time's Tycoon's Wallet or Infinite Upgrades keeps its old pool,
+    so its logic can still count a Majora's Mask wallet as a step to Ocarina of Time's largest wallet; play it as
+    before. The new pickup rules and tracker numbers apply to it.
   - A wallet found in the other game before this change may already have raised the shared wallet past the largest one
     the file's settings allow (up to 999); that stays.
 - Majora's Mask's Shuffle Child's Wallet (issue #1702). Nobody has played a file with it on; tests cover the gate, the
@@ -87,8 +90,8 @@ Everything below passed the automated gates. None of it has been checked by a pe
   capacity, the gate, the give, the shelves, the birth, the Bomb Bag and the bag found in Termina, and one
   randomizer-tier test generates two such worlds (Progressive at Balanced; a started Single bag at Minimal). Known
   limits:
-  - Bombchus in the shared count before the bag is found stay there and appear, with the bag's fill on top, once it
-    is.
+  - Bombchus in the shared count before the bag is found stay there. Once it is found they are added as far as it has
+    room, at the latest the next time you switch games. The rest top the bag up at each arrival.
   - A second or third Progressive Bombchu Bag found in Majora's Mask raises Majora's Mask's capacity only after the
     next visit to Ocarina of Time.
   - Infinite Bombchus from Infinite Upgrades apply in Ocarina of Time only.
@@ -106,8 +109,36 @@ Everything below passed the automated gates. None of it has been checked by a pe
     (5 with Ocarina of Time's, 8 with Majora's Mask's or both, issue #1938). With neither on, under a Plentiful item
     pool the three wallets stay shared and the Plentiful game's spares are added (4 or 6 in all). A spare counts only
     while the shared wallet is below the largest one the file's settings allow. After that a spare of Ocarina of
-    Time's gives a blue rupee (its infinite wallet under Infinite Upgrades), and one of Majora's Mask's gives junk.
+    Time's gives a blue rupee, and one of Majora's Mask's gives junk.
+  - With Ocarina of Time's Infinite Upgrades set to Progressive, or set to Condensed Progressive together with Ocarina
+    of Time's Plentiful item pool, Ocarina of Time's pool holds an extra Progressive Wallet for its infinite wallet,
+    so the pair keeps every wallet whatever the point above says, and each game's logic counts only its own.
   - A build from before this change refuses a file created with the row on.
+- Majora's Mask's Include Tycoon Wallet (issue #1702). It has not been checked in a running game. Known limits:
+  - In a paired file with Ocarina of Time's Include Tycoon Wallet off, both games' wallet upgrades are all kept in the
+    pools rather than trimmed, and each game's logic counts only its own.
+- Majora's Mask's Transformation Mask Hints (issue #1754). Nobody has read the sign in a running game; a test runs
+  its text over test records. A mask placed in Ocarina of Time is still named by its Ocarina of Time area after you
+  have collected it, where a mask placed in Majora's Mask reads "Link's pocket".
+- Majora's Mask's Better Owl Warp Menu (issue #1754). Nobody has used it in a running game. Its tests move the cursor
+  without a running game; they do not cover the pause menu's map with Pause Owl Warp or its page-turn arrows.
+- Disable Kokiri Fade (issue #1753), carried over from Ship of Harkinian. Nobody has checked the fades in a running
+  game, and no test covers Saria. Two limits:
+  - Lowering Increase Actor Draw Distance to 1x hides the row and turns it off, but by the code the Kokiri children,
+    Mido and Saria keep not fading until the option is applied again: restart the game, apply an Enhancements preset,
+    or raise the slider and tick and untick the row. This has not been checked in a running game.
+  - Ticking it while Mido or Saria has faded out shows them again, but by the code they cannot be targeted until it is
+    turned off again or you leave and re-enter the area. This has not been checked in a running game.
+- Hide quests in File Select (issue #1747), carried over from Ship of Harkinian. Nobody has used the quest menu with
+  quests hidden, and no test drives the skip to the one quest left visible.
+- Ocarina of Time's save states on Ship of Harkinian's newer code (issue #1752). A test saves and restores part of the
+  data directly; no test makes or loads a state with F5 and F7 in a running game.
+- First-person custom equipment (issue #1750). It can only be seen with a mod pack that has those models, and no test
+  loads one.
+- Ivan the Fairy's actor (issue #1751), carried over from Ship of Harkinian. Until Ivan has first appeared since the
+  game started, his actor is not in the game's actor list. If the Actor Viewer's spawn panel (with Advanced mode off)
+  is opened before then, it later shows a plain params field for Ivan instead of his Controller Port choice until the
+  game is restarted. This comes from reading the code; nobody has checked it in a running game.
 - Shorter grass check names (issue #1746). An Ocarina of Time spoiler log written by an older version no longer loads
   (the Plandomizer shows "Invalid Spoiler Log Format"), and a saved hint that names a renamed check loads disabled.
   Both were accepted with the change. Tests check the names; nobody has loaded an old spoiler log or save in a running
@@ -420,9 +451,10 @@ game's pool.
   and 2 Double Defense; the bag keeps 44, 6 and 1 (pieces and containers OoT 14 + 4, MM 30 + 2;
   the Double Defense from either game), and the bar stops at 20 hearts (PR [#744](https://github.com/penelopeduncan/redshipblueship/pull/744)). That is 42 trimmed heart and
   double-defense rows. Capacity families whose top tier is the same in both games (magic,
-  quiver, bomb bag, and the wallet when both games' top wallets match) are trimmed to the
-  shared maximum the same way; with them, 51 rows (OoT 22, MM 29) become filler in their
-  home game. Families whose top tiers differ keep every copy and cost a known dead pickup:
+  quiver, bomb bag, and the wallet when both games' top wallets match and Ocarina of Time's
+  Infinite Upgrades adds no wallet) are trimmed to the shared maximum the same way; with
+  them, 51 rows (OoT 22, MM 29) become filler in their home game. Families whose top tiers
+  differ keep every copy and cost a known dead pickup:
   the hookshot (OoT 2, MM 1) always. ~~And the ocarina when the frozen rules arm it.~~ The
   ocarina is never armed since [#879](https://github.com/penelopeduncan/redshipblueship/issues/879)
   (PR [#889](https://github.com/penelopeduncan/redshipblueship/pull/889) retired the effect), so each game keeps its
@@ -1963,8 +1995,8 @@ arrival or file load (read in code, #770). ~~A sun switch lit by a Light Arrow u
 Sunlight Arrows enhancement stays on after a departure, and an F10 between an age change and
 its scene reload freezes the old `linkAge`~~ — RESOLVED (#807): the departure now turns that
 sun switch off and applies the pending age with its equipment swap, as those teardowns do. State cleared only by destroy
-hooks is not retired either: a remote bombchu's camera focus and the entrance-randomizer Epona
-state (PRs [#751](https://github.com/penelopeduncan/redshipblueship/pull/751), [#767](https://github.com/penelopeduncan/redshipblueship/pull/767)).
+hooks is not retired either: Majora's Mask's remote Bombchu camera focus (OoT's is cleared, #1921)
+and the entrance-randomizer Epona state (PRs [#751](https://github.com/penelopeduncan/redshipblueship/pull/751), [#767](https://github.com/penelopeduncan/redshipblueship/pull/767)).
 
 ---
 

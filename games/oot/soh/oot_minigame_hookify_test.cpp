@@ -104,8 +104,8 @@ struct SiteExpect {
     int count;
 };
 const SiteExpect kSites[] = {
-    { "BombchuBowling.cpp", "*", 3 },
-    { "BombchuBowling.cpp", kBowlCustomize, 3 },
+    { "BombchuBowling.cpp", "*", 4 },
+    { "BombchuBowling.cpp", kBowlCustomize, 4 },
     { "BombchuBowling.cpp", kBowlSmall, 1 },
     { "BombchuBowling.cpp", kBowlBig, 1 },
     { "BombchuBowling.cpp", kBowlAmmo, 1 },
@@ -256,7 +256,7 @@ int RunLegs(void) {
     for (const auto& entry : ShipInit::GetAll()["*"]) {
         rowSites += IsRowSite(entry) ? 1 : 0;
     }
-    MGH_ASSERT(rowSites == 10, "the three hook files do not register exactly ten boot registrars");
+    MGH_ASSERT(rowSites == 11, "the three hook files do not register exactly eleven boot registrars");
 
     // (off, before) every master option off.
     MGH_ASSERT(CheckOffLeg("(off, before)") == 0, "(off, before): an answer is not vanilla");

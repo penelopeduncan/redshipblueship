@@ -58,6 +58,9 @@ void BuildMerchantMessage(CustomMessage& msg, RandomizerCheck rc, bool mysteriou
     RandomizerGet rgid =
         displayedOverride != RG_NONE ? displayedOverride : ctx->GetItemLocation(rc)->GetPlacedRandomizerGet();
     uint16_t price = ctx->GetItemLocation(rc)->GetPrice();
+#ifdef RSBS_SINGLE_EXECUTABLE
+    const RandomizerGet shownRg = rgid; // before an ice trap becomes the item it looks like (#1746)
+#endif
     CustomMessage itemName;
     std::string color = Rando::StaticData::RetrieveItem(static_cast<RandomizerGet>(rgid)).GetColor();
     if (mysterious) {
@@ -80,6 +83,19 @@ void BuildMerchantMessage(CustomMessage& msg, RandomizerCheck rc, bool mysteriou
         }
 #endif
     }
+#ifdef RSBS_SINGLE_EXECUTABLE
+    // #1746 (SoH ca38dba19, upstream PR 6477, with develop's article rule): in a world this generator made, a
+    // merchant who speaks in sentences (everyone but a shop shelf) names the item by its hint text, which brings
+    // its own article and follows Hint Clarity, and a mysterious item gets an article; a shelf keeps the bare name.
+    // A world a released generator made keeps the names above.
+    if (Combo_ResidentWorldIsW8DefaultText() && !Rando::StaticData::GetLocation(rc)->IsShop()) {
+        if (mysterious) {
+            itemName = CustomMessage("a ", "einen ", "un ") + itemName;
+        } else {
+            itemName = Rando::PlacedItemHintText(rc, shownRg).GetHintMessage();
+        }
+    }
+#endif
     msg.Replace("[[color]]", color);
     msg.InsertNames({ itemName, CustomMessage(std::to_string(price)) });
 }
@@ -108,8 +124,17 @@ static bool BuildForeignHostMessage(CustomMessage& msg, RandomizerCheck rc) {
             foreignName != nullptr ? Combo_SharedItemDisplayName(presented.originGame, presented.id) : nullptr) {
         foreignName = shared;
     }
+    const std::string named = foreignName != nullptr ? foreignName : "Majora's Mask item";
+    std::string namedEnglish = named;
+    // #1746: in a world this generator made, a merchant who speaks in sentences gives the item its article, as
+    // BuildMerchantMessage's hint text does for an OoT item; a shop shelf keeps the bare name. The article is
+    // English, so only the English text gets it: German and French keep the bare English name, as before.
+    if (Combo_ResidentWorldIsW8DefaultText() && !Rando::StaticData::GetLocation(rc)->IsShop()) {
+        const char* article = foreignName != nullptr ? Combo_DescribeItemArticle(presented) : "a ";
+        namedEnglish = std::string(article != nullptr ? article : "") + named;
+    }
     msg.Replace("[[color]]", "%g");
-    msg.InsertNames({ CustomMessage(std::string(foreignName != nullptr ? foreignName : "Majora's Mask item")),
+    msg.InsertNames({ CustomMessage(namedEnglish, named, named),
                       CustomMessage(std::to_string(MerchantRandoContext()->GetItemLocation(rc)->GetPrice())) });
     return true;
 }
@@ -240,7 +265,33 @@ void BuildCarpetGuyFailToBuyMessage(uint16_t* textId, bool* loadFromMessageTable
 static CustomMessage BuildScrubOfferMessage(RandomizerCheck rc) {
     uint16_t price = RAND_GET_ITEM(rc)->GetPrice();
     CustomMessage msg;
-    if (price == 0) {
+#ifdef RSBS_SINGLE_EXECUTABLE
+    // #1746: in a world this generator made the name brings its own article (BuildMerchantMessage), so the offer
+    // has none (upstream PR 6477's templates); a world a released generator made keeps "a [[1]]".
+    const bool w8 = Combo_ResidentWorldIsW8DefaultText();
+#else
+    const bool w8 = false;
+#endif
+    if (w8 && price == 0) {
+        msg = CustomMessage("\x12\x38\x82"
+                            "All right! You win! In return for sparing me, I will give you [[color]][[1]]%w!&Please, "
+                            "take it!\x07\x10\xA3",
+                            "\x12\x38\x82"
+                            "In Ordnung! Du gewinnst! Im Austausch dafür, dass Du mich verschont hast, werde ich Dir "
+                            "[[color]][[1]]%w geben!\x07\x10\xA3",
+                            "\x12\x38\x82"
+                            "J'me rends! Laisse-moi partir et en échange, je te donne [[color]][[1]]%w! Vas-y "
+                            "prends le!\x07\x10\xA3");
+    } else if (w8) {
+        msg = CustomMessage(
+            "\x12\x38\x82"
+            "All right! You win! In return for sparing me, I will sell you [[color]][[1]]%w! %y[[2]] Rupees%w it "
+            "is!\x07\x10\xA3",
+            "\x12\x38\x82"
+            "Ich gebe auf! Ich verkaufe Dir [[color]][[1]]%w für %y[[2]] Rubine%w!\x07\x10\xA3",
+            "\x12\x38\x82"
+            "J'abandonne! Tu veux bien m'acheter [[color]][[1]]%w? Ça fera %y[[2]] Rubis%w!\x07\x10\xA3");
+    } else if (price == 0) {
         msg = CustomMessage("\x12\x38\x82"
                             "All right! You win! In return for sparing me, I will give you a [[color]][[1]]%w!&Please, "
                             "take it!\x07\x10\xA3",
