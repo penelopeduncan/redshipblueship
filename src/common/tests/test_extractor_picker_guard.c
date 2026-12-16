@@ -356,6 +356,9 @@ void EpgCheckOotStaleArchiveRemoval(void) {
     }
 
     const std::string norm = EpgNormalizeCode(runExtract);
+    // Every deletion goes through the helper, whose list is locked above.
+    EPG_CHECK(EpgCountOccurrences(norm, "std::filesystem::remove") == 0,
+              "%s: RunExtract deletes a file outside RemoveArchiveAcrossAppDirs\n", relPath);
     EPG_CHECK(EpgCountOccurrences(norm, "std::filesystem::remove(\"oot.o2r\")") == 0,
               "%s: RunExtract still calls std::filesystem::remove(\"oot.o2r\")\n", relPath);
     EPG_CHECK(EpgCountOccurrences(norm, "std::filesystem::remove(\"oot-mq.o2r\")") == 0,
