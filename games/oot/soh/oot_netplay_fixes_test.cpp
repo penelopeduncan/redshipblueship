@@ -22,6 +22,11 @@
  *   (e) Anchor::OnIncomingJson: PLAYER_UPDATEs from one sender coalesce into
  *       one pending update (not the unbounded queue), and
  *       ProcessIncomingPacketQueue applies the newest one.
+ *   (f) OoT_Actor_Delete looks the ActorDB entry up AFTER the actor's destroy
+ *       ran (Ship of Harkinian 178471bf2, #1749): a DummyPlayer deleted as
+ *       ACTOR_EN_OE2, with no OnActorDestroy hook registered, is debited from
+ *       ACTOR_PLAYER's numLoaded by DummyPlayer_Destroy's own id restore, and
+ *       ACTOR_EN_OE2's count is left alone.
  */
 
 #ifdef RSBS_SINGLE_EXECUTABLE
@@ -30,6 +35,7 @@
 #include <libultraship/libultraship.h>
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/ObjectExtension/ObjectExtension.h"
+#include "soh/ActorDB.h"
 #include <nlohmann/json.hpp>
 
 extern "C" {
@@ -168,6 +174,106 @@ int NetplayRunGreatFairyLeg(PlayState* play) {
     OoT_gPlayState = prevPlayState;
     memcpy(&gSaveContext, savedSave, sizeof(SaveContext));
     free(savedSave);
+    return failed;
+}
+
+// Sets one GameInteractor hook table aside for a leg and puts it back afterwards.
+template <typename H> struct NetplayHooksAside {
+    decltype(GameInteractor::RegisteredGameHooks<H>::functions) functions;
+    decltype(GameInteractor::RegisteredGameHooks<H>::functionsForID) forId;
+    decltype(GameInteractor::RegisteredGameHooks<H>::functionsForPtr) forPtr;
+    decltype(GameInteractor::RegisteredGameHooks<H>::functionsForFilter) filters;
+    NetplayHooksAside() {
+        Swap();
+    }
+    ~NetplayHooksAside() {
+        Swap();
+    }
+    void Swap() {
+        functions.swap(GameInteractor::RegisteredGameHooks<H>::functions);
+        forId.swap(GameInteractor::RegisteredGameHooks<H>::functionsForID);
+        forPtr.swap(GameInteractor::RegisteredGameHooks<H>::functionsForPtr);
+        filters.swap(GameInteractor::RegisteredGameHooks<H>::functionsForFilter);
+    }
+};
+
+// (f): one DummyPlayer through the real OoT_Actor_Delete. Before 178471bf2 the entry was looked up before
+// OoT_Actor_Destroy, so without Anchor's OnActorDestroy id restore the ACTOR_EN_OE2 entry was debited and
+// ACTOR_PLAYER's leaked, which is what DummyPlayer_Destroy's own restore exists to prevent.
+int NetplayRunActorDeleteLeg() {
+    if (GameInteractor::Instance == nullptr) {
+        GameInteractor::Instance = new GameInteractor();
+    }
+    bool ownsActorDB = false;
+    if (ActorDB::Instance == nullptr) {
+        ActorDB::Instance = new ActorDB();
+        ownsActorDB = true;
+    }
+    bool ownsArena = false;
+    std::vector<uint8_t> arenaBuf;
+    if (!ZeldaArena_IsInitalized()) {
+        arenaBuf.assign(64 * 1024, 0);
+        OoT_ZeldaArena_Init(arenaBuf.data(), arenaBuf.size());
+        ownsArena = true;
+    }
+    GameInfo* const prevGameInfo = gGameInfo;
+    std::unique_ptr<GameInfo> gameInfo = std::make_unique<GameInfo>();
+    gGameInfo = gameInfo.get();
+    std::unique_ptr<PlayState> play = std::make_unique<PlayState>();
+    PlayState* const prevPlayState = OoT_gPlayState;
+    OoT_gPlayState = play.get();
+    Audio_ResetSounds();
+
+    ActorDBEntry* const playerEntry = &ActorDB::Instance->RetrieveEntry(ACTOR_PLAYER).entry;
+    ActorDBEntry* const oe2Entry = &ActorDB::Instance->RetrieveEntry(ACTOR_EN_OE2).entry;
+    const s32 playerLoaded = playerEntry->numLoaded;
+    const s32 oe2Loaded = oe2Entry->numLoaded;
+    // Two clients each, so neither count reaches zero and no overlay reset runs.
+    playerEntry->numLoaded = playerLoaded + 2;
+    oe2Entry->numLoaded = oe2Loaded + 2;
+
+    Actor* actor = static_cast<Actor*>(ZELDA_ARENA_MALLOC_DEBUG(sizeof(Actor)));
+    int failed = 0;
+    if (actor == nullptr) {
+        printf("[TEST] FAIL (oot-netplay-fixes): could not allocate the DummyPlayer actor in the Zelda arena\n");
+        failed = 1;
+    } else {
+        memset(actor, 0, sizeof(Actor));
+        actor->id = ACTOR_EN_OE2;
+        actor->category = ACTORCAT_NPC;
+        actor->room = -1;
+        actor->destroy = DummyPlayer_Destroy;
+        play->actorCtx.actorLists[ACTORCAT_NPC].head = actor;
+        play->actorCtx.actorLists[ACTORCAT_NPC].length = 1;
+        play->actorCtx.total = 1;
+        {
+            NetplayHooksAside<GameInteractor::OnActorDestroy> destroyAside;
+            OoT_Actor_Delete(&play->actorCtx, actor, play.get());
+        }
+        if (play->actorCtx.actorLists[ACTORCAT_NPC].head != nullptr) {
+            printf("[TEST] FAIL (oot-netplay-fixes): OoT_Actor_Delete left the DummyPlayer in its category\n");
+            failed = 1;
+        } else if (playerEntry->numLoaded != playerLoaded + 1 || oe2Entry->numLoaded != oe2Loaded + 2) {
+            printf("[TEST] FAIL (oot-netplay-fixes): deleting a DummyPlayer debited ACTOR_PLAYER %d -> %d and "
+                   "ACTOR_EN_OE2 %d -> %d; want ACTOR_PLAYER only, as DummyPlayer_Destroy restores the id before the "
+                   "ActorDB lookup\n",
+                   (int)(playerLoaded + 2), (int)playerEntry->numLoaded, (int)(oe2Loaded + 2),
+                   (int)oe2Entry->numLoaded);
+            failed = 1;
+        }
+    }
+
+    playerEntry->numLoaded = playerLoaded;
+    oe2Entry->numLoaded = oe2Loaded;
+    OoT_gPlayState = prevPlayState;
+    gGameInfo = prevGameInfo;
+    if (ownsArena) {
+        OoT_ZeldaArena_Cleanup();
+    }
+    if (ownsActorDB) {
+        delete ActorDB::Instance;
+        ActorDB::Instance = nullptr;
+    }
     return failed;
 }
 
@@ -359,8 +465,14 @@ extern "C" int OoT_NetplayFixes_RunHeadless(void) {
     NETPLAY_ASSERT(AnchorNetplayFixesTestAccess::PendingPlayerUpdateCount(*anchor) == 0,
                    "ProcessIncomingPacketQueue left a pending PLAYER_UPDATE behind");
 
+    // ---- (f) OoT_Actor_Delete debits the id DummyPlayer_Destroy restores ----
+    if (NetplayRunActorDeleteLeg() != 0) {
+        return 1;
+    }
+
     printf("[TEST] PASS: oot-netplay-fixes - PlayerUpdate partial/full payload, DummyPlayer unk_862 clamp, null "
-           "PlayState paused check, rando Great Fairy VB, and PLAYER_UPDATE coalescing\n");
+           "PlayState paused check, rando Great Fairy VB, PLAYER_UPDATE coalescing, and DummyPlayer delete "
+           "ActorDB debit\n");
     return 0;
 }
 
