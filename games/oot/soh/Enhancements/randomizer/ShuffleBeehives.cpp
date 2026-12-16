@@ -9,6 +9,14 @@ extern PlayState* OoT_gPlayState;
 }
 
 extern void EnItem00_DrawRandomizedItem(EnItem00* enItem00, PlayState* play);
+// ForeignModelHostOoT.cpp (#1600 step 7): a world pickup hosting an MM item;
+// nothing hosts one outside the single executable.
+#ifdef RSBS_SINGLE_EXECUTABLE
+extern "C" void OoT_WorldPickup_ArmDrop(EnItem00* item00, uint16_t rc);
+#else
+static inline void OoT_WorldPickup_ArmDrop(EnItem00*, uint16_t) {
+}
+#endif
 
 void ObjComb_RandomizerChooseItemDrop(ObjComb* objComb, PlayState* play) {
     s16 params = objComb->actor.params & 0x1F;
@@ -21,6 +29,7 @@ void ObjComb_RandomizerChooseItemDrop(ObjComb* objComb, PlayState* play) {
         item00->itemEntry =
             OTRGlobals::Instance->gRandomizer->GetItemFromKnownCheck(beehiveIdentity->randomizerCheck, GI_NONE);
         item00->actor.draw = (ActorFunc)EnItem00_DrawRandomizedItem;
+        OoT_WorldPickup_ArmDrop(item00, (uint16_t)beehiveIdentity->randomizerCheck); // #1600 step 7
         return;
     }
 

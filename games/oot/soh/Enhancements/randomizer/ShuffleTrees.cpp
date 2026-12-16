@@ -36,6 +36,14 @@ static Gfx* D_80B3BF70[] = {
 };
 
 extern void EnItem00_DrawRandomizedItem(EnItem00* enItem00, PlayState* play);
+// ForeignModelHostOoT.cpp (#1600 step 7): a world pickup hosting an MM item;
+// nothing hosts one outside the single executable.
+#ifdef RSBS_SINGLE_EXECUTABLE
+extern "C" void OoT_WorldPickup_ArmDrop(EnItem00* item00, uint16_t rc);
+#else
+static inline void OoT_WorldPickup_ArmDrop(EnItem00*, uint16_t) {
+}
+#endif
 
 uint8_t EnWood02_RandomizerHoldsItem(EnWood02* treeActor, PlayState* play) {
     // Don't pull randomized item if tree isn't randomized or is already checked
@@ -116,6 +124,7 @@ void EnWood02_RandomizerSpawnCollectible(EnWood02* treeActor, PlayState* play) {
     item00->randoInf = treeIdentity->randomizerInf;
     item00->itemEntry = Rando::Context::GetInstance()->GetFinalGIEntry(treeIdentity->randomizerCheck, true, GI_NONE);
     item00->actor.draw = (ActorFunc)EnItem00_DrawRandomizedItem;
+    OoT_WorldPickup_ArmDrop(item00, (uint16_t)treeIdentity->randomizerCheck); // #1600 step 7
     item00->actor.velocity.y = 0.0f;
     item00->actor.world.pos.y += 120.0f;
     item00->actor.speedXZ = 2.0f;
@@ -189,6 +198,7 @@ void RegisterShuffleTrees() {
             item00->itemEntry =
                 Rando::Context::GetInstance()->GetFinalGIEntry(treeIdentity->randomizerCheck, true, GI_NONE);
             item00->actor.draw = (ActorFunc)EnItem00_DrawRandomizedItem;
+            OoT_WorldPickup_ArmDrop(item00, (uint16_t)treeIdentity->randomizerCheck); // #1600 step 7
             treeIdentity->randomizerCheck = RC_UNKNOWN_CHECK;
             treeActor->unk_14C = -0x15;
         }

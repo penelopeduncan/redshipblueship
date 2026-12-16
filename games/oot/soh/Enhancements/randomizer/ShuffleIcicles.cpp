@@ -25,6 +25,17 @@ struct StalactiteDropped {};
 static ObjectExtension::Register<StalactiteDropped> StalactiteDroppedRegister;
 
 extern void EnItem00_DrawRandomizedItem(EnItem00* enItem00, PlayState* play);
+// ForeignModelHostOoT.cpp (#1600 step 7): a world pickup hosting an MM item;
+// nothing hosts one outside the single executable.
+#ifdef RSBS_SINGLE_EXECUTABLE
+extern "C" void OoT_WorldPickup_ArmDrop(EnItem00* item00, uint16_t rc);
+extern "C" void OoT_WorldPickup_NoteHost(const void* actor, uint16_t rc);
+#else
+static inline void OoT_WorldPickup_ArmDrop(EnItem00*, uint16_t) {
+}
+static inline void OoT_WorldPickup_NoteHost(const void*, uint16_t) {
+}
+#endif
 
 extern "C" void DrawItemHalo(Actor* icicleActor) {
     // If the regrowing stalactite has already dropped, return
@@ -95,6 +106,7 @@ void BgIceTurara_RandomizerSpawnCollectible(void* actor) {
     item00->randoInf = icicleIdentity->randomizerInf;
     item00->itemEntry = Rando::Context::GetInstance()->GetFinalGIEntry(icicleIdentity->randomizerCheck, true, GI_NONE);
     item00->actor.draw = (ActorFunc)EnItem00_DrawRandomizedItem;
+    OoT_WorldPickup_ArmDrop(item00, (uint16_t)icicleIdentity->randomizerCheck); // #1600 step 7
     item00->actor.velocity.y = 8.0f;
     item00->actor.speedXZ = 2.0f;
     item00->actor.world.rot.y = static_cast<int16_t>(OoT_Rand_CenteredFloat(65536.0f));
@@ -109,6 +121,7 @@ void RegisterShuffleIcicles() {
 
         auto icicleIdentity = OTRGlobals::Instance->gRandomizer->IdentifyIcicle(
             gPlayState->sceneNum, (s16)actor->world.pos.x, (s16)actor->world.pos.z);
+        OoT_WorldPickup_NoteHost(actor, (uint16_t)icicleIdentity.randomizerCheck); // #1600 step 7
         ObjectExtension::GetInstance().Set<CheckIdentity>(actor, std::move(icicleIdentity));
     });
 

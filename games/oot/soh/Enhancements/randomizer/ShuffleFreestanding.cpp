@@ -8,6 +8,14 @@ extern PlayState* OoT_gPlayState;
 }
 
 extern void EnItem00_DrawRandomizedItem(EnItem00* enItem00, PlayState* play);
+// ForeignModelHostOoT.cpp (#1600 step 7): a world pickup hosting an MM item;
+// nothing hosts one outside the single executable.
+#ifdef RSBS_SINGLE_EXECUTABLE
+extern "C" void OoT_WorldPickup_ArmDrop(EnItem00* item00, uint16_t rc);
+#else
+static inline void OoT_WorldPickup_ArmDrop(EnItem00*, uint16_t) {
+}
+#endif
 
 void RegisterShuffleFreestanding() {
     bool shouldRegister = IS_RANDO && RAND_GET_OPTION(RSK_SHUFFLE_FREESTANDING);
@@ -42,6 +50,7 @@ void RegisterShuffleFreestanding() {
         item00->itemEntry = Rando::Context::GetInstance()->GetFinalGIEntry(randomizerCheck, true);
         item00->actor.params = ITEM00_SOH_DUMMY;
         item00->actor.draw = (ActorFunc)EnItem00_DrawRandomizedItem;
+        OoT_WorldPickup_ArmDrop(item00, (uint16_t)randomizerCheck); // #1600 step 7
 
         *should = false;
     });

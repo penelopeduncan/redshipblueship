@@ -21,6 +21,17 @@ extern PlayState* OoT_gPlayState;
 }
 
 extern void EnItem00_DrawRandomizedItem(EnItem00* enItem00, PlayState* play);
+// ForeignModelHostOoT.cpp (#1600 step 7): a world pickup hosting an MM item;
+// nothing hosts one outside the single executable.
+#ifdef RSBS_SINGLE_EXECUTABLE
+extern "C" void OoT_WorldPickup_ArmDrop(EnItem00* item00, uint16_t rc);
+extern "C" void OoT_WorldPickup_NoteHost(const void* actor, uint16_t rc);
+#else
+static inline void OoT_WorldPickup_ArmDrop(EnItem00*, uint16_t) {
+}
+static inline void OoT_WorldPickup_NoteHost(const void*, uint16_t) {
+}
+#endif
 
 uint8_t BgIceShelter_RandomizerHoldsItem(Actor* actor) {
     const auto redIceIdentity = ObjectExtension::GetInstance().Get<CheckIdentity>(actor);
@@ -110,6 +121,7 @@ void BgIceShelter_RandomizerSpawnCollectible(Actor* actor) {
         item00->itemEntry =
             Rando::Context::GetInstance()->GetFinalGIEntry(redIceIdentity->randomizerCheck, true, GI_NONE);
         item00->actor.draw = (ActorFunc)EnItem00_DrawRandomizedItem;
+        OoT_WorldPickup_ArmDrop(item00, (uint16_t)redIceIdentity->randomizerCheck); // #1600 step 7
         item00->actor.velocity.y = 8.0f;
         // In general, spawn in place, but for checks with objects blocking, spawn out toward player
         if ((redIceIdentity->randomizerCheck >= RC_ICE_CAVERN_HEART_PIECE_ROOM_FREESTANDING_RED_ICE &&
@@ -142,6 +154,7 @@ void RegisterShuffleRedIce() {
 
         auto redIceIdentity = OTRGlobals::Instance->gRandomizer->IdentifyRedIce(
             gPlayState->sceneNum, (s16)actor->world.pos.x, (s16)actor->world.pos.z);
+        OoT_WorldPickup_NoteHost(actor, (uint16_t)redIceIdentity.randomizerCheck); // #1600 step 7
         ObjectExtension::GetInstance().Set<CheckIdentity>(actor, std::move(redIceIdentity));
 
         if (*should) {

@@ -24,6 +24,17 @@ extern PlayState* OoT_gPlayState;
 }
 
 extern void EnItem00_DrawRandomizedItem(EnItem00* enItem00, PlayState* play);
+// ForeignModelHostOoT.cpp (#1600 step 7): a world pickup hosting an MM item;
+// nothing hosts one outside the single executable.
+#ifdef RSBS_SINGLE_EXECUTABLE
+extern "C" void OoT_WorldPickup_ArmDrop(EnItem00* item00, uint16_t rc);
+extern "C" void OoT_WorldPickup_NoteHost(const void* actor, uint16_t rc);
+#else
+static inline void OoT_WorldPickup_ArmDrop(EnItem00*, uint16_t) {
+}
+static inline void OoT_WorldPickup_NoteHost(const void*, uint16_t) {
+}
+#endif
 
 static void Sparkles(PlayState* play, Actor* actor, bool boulder, CheckIdentity rockIdentity) {
     GraphicsContext* __gfxCtx = play->state.gfxCtx;
@@ -154,6 +165,7 @@ void Rock_RandomizerSpawnCollectible(Actor* actor, CheckIdentity rockIdentity, P
     item00->randoInf = rockIdentity.randomizerInf;
     item00->itemEntry = Rando::Context::GetInstance()->GetFinalGIEntry(rockIdentity.randomizerCheck, true, GI_NONE);
     item00->actor.draw = (ActorFunc)EnItem00_DrawRandomizedItem;
+    OoT_WorldPickup_ArmDrop(item00, (uint16_t)rockIdentity.randomizerCheck); // #1600 step 7
     item00->actor.velocity.y = 9.0f;
     item00->actor.speedXZ = 2.0f;
     item00->actor.world.rot.y = OoT_Rand_CenteredFloat(65536.0f);
@@ -223,6 +235,7 @@ void EnIshi_RandomizerInit(void* actorRef) {
     }
 
     if (Rock_RandomizerHoldsItem(rockIdentity, OoT_gPlayState, actor->params & 1) && rockActor->actor.draw != nullptr) {
+        OoT_WorldPickup_NoteHost(actor, (uint16_t)rockIdentity.randomizerCheck); // #1600 step 7
         ObjectExtension::GetInstance().Set<CheckIdentity>(actor, std::move(rockIdentity));
         rockActor->actor.draw = EnIshi_RandomizerDraw;
     }
@@ -241,6 +254,7 @@ void ObjBombiwa_RandomizerInit(void* actorRef) {
                     (s16)actor->world.pos.z);
     }
     if (Rock_RandomizerHoldsItem(rockIdentity, OoT_gPlayState, true) && rockActor->actor.draw != nullptr) {
+        OoT_WorldPickup_NoteHost(actor, (uint16_t)rockIdentity.randomizerCheck); // #1600 step 7
         ObjectExtension::GetInstance().Set<CheckIdentity>(actor, std::move(rockIdentity));
         rockActor->actor.draw = ObjBombiwa_RandomizerDraw;
     }
@@ -259,6 +273,7 @@ void ObjHamishi_RandomizerInit(void* actorRef) {
                     (s16)actor->world.pos.z);
     }
     if (Rock_RandomizerHoldsItem(rockIdentity, OoT_gPlayState, true) && rockActor->actor.draw != nullptr) {
+        OoT_WorldPickup_NoteHost(actor, (uint16_t)rockIdentity.randomizerCheck); // #1600 step 7
         ObjectExtension::GetInstance().Set<CheckIdentity>(actor, std::move(rockIdentity));
         rockActor->actor.draw = ObjHamishi_RandomizerDraw;
     }
