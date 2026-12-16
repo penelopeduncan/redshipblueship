@@ -54,7 +54,12 @@
  *      by EN_DNS), its four merchants, and EN_BOX chests that are no shop,
  *      scrub, merchant, chest-game row or shop-scene row, in the chest-game room
  *      only its reward; MM's Tingle maps, cycle chests (RCTYPE_CHEST with
- *      FLAG_CYCL_SCENE_CHEST) and shops. All 23 song checks refuse. Run with the
+ *      FLAG_CYCL_SCENE_CHEST) and shops; and since #1600 step 7 both games'
+ *      world pickups, from lists of this file's own (OoT: twenty-three types,
+ *      the fish outside the pond, and a key, map, compass, heart piece or boss
+ *      heart on EN_ITEM00 or ITEM_B_HEART, but not Dampe's paid tour; MM:
+ *      fifteen types and the collectible hearts but the two scrub sales). All 23
+ *      song checks refuse. Run with the
  *      override cleared under a held context at Anywhere (production, the switch
  *      unarmed), and with the override 0 under a held context at Song Locations.
  *      Red on any host-acceptance change with the switch off.
@@ -112,6 +117,7 @@ int OoT_ComboLogic_TestEnsureLocationTable(void);
 int OoT_ComboLogic_TestSongCheckIndex(uint16_t rc);
 int OoT_ComboLogic_TestHostAcceptsForeign(uint16_t rc);
 int OoT_ComboLogic_TestHostFacts(uint16_t hostCheck, int* outFacts);
+int OoT_ComboLogic_TestHostShape(uint16_t hostCheck, const char** outTypeName, int* outPickupActor, int* outPondScene);
 const char* OoT_ComboLogic_TestCheckName(uint16_t hostCheck);
 int OoT_ComboLogic_TestHoldSongContext(int songs, int skipChildZelda);
 void OoT_ComboLogic_TestReleaseSongContext(void);
@@ -121,6 +127,7 @@ int MM_Rando_Foreign_TestCheckIdMax(void);
 int MM_Rando_Foreign_TestIsForeignHostClass(uint16_t randoCheckId);
 int MM_Rando_Foreign_TestCheckClass(uint16_t randoCheckId, int* outIsChestType, int* outHasChestFlag);
 int MM_Rando_Foreign_TestCheckShopClass(uint16_t randoCheckId, int* outIsShop, int* outIsTingleShop);
+int MM_Rando_Foreign_TestCheckTypeAndFlag(uint16_t randoCheckId, const char** outTypeName, int* outCollectibleFlag);
 int MM_Rando_Foreign_TestSongCheckIndex(uint16_t randoCheckId);
 int MM_Rando_Foreign_TestIsSongRow(uint16_t randoCheckId);
 const char* MM_Rando_Foreign_TestCheckRowName(uint16_t randoCheckId);
@@ -764,6 +771,75 @@ int SctMMBaseAnswer(int isChest, int hasChestFlag, int isShop, int isTingle) {
     return (isTingle || (isChest && hasChestFlag) || isShop) ? 1 : 0;
 }
 
+/** Is `typeName` one of `list` (a NULL-terminated list of type spellings)? */
+bool SctTypeIn(const char* typeName, const char* const* list) {
+    for (; typeName != NULL && *list != NULL; list++) {
+        if (strcmp(typeName, *list) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** #1600 step 7's OoT world pickups, from this file's own lists. */
+int SctOoTWorldAnswer(const char* typeName, int pickupActor, int pondScene, const char* name) {
+    static const char* const kWorld[] = {
+        "RCTYPE_SKULL_TOKEN",    "RCTYPE_COW",
+        "RCTYPE_GF_KEY",         "RCTYPE_POT",
+        "RCTYPE_CRATE",          "RCTYPE_NLCRATE",
+        "RCTYPE_SMALL_CRATE",    "RCTYPE_TREE",
+        "RCTYPE_NLTREE",         "RCTYPE_BUSH",
+        "RCTYPE_BEEHIVE",        "RCTYPE_FREESTANDING",
+        "RCTYPE_FOUNTAIN_FAIRY", "RCTYPE_STONE_FAIRY",
+        "RCTYPE_BEAN_FAIRY",     "RCTYPE_SONG_FAIRY",
+        "RCTYPE_GRASS",          "RCTYPE_BUTTERFLY_FAIRY",
+        "RCTYPE_WONDER_ITEM",    "RCTYPE_ICICLE",
+        "RCTYPE_RED_ICE",        "RCTYPE_ROCK",
+        "RCTYPE_BOULDER",        NULL,
+    };
+    static const char* const kCollectible[] = {
+        "RCTYPE_STANDARD",
+        "RCTYPE_MAP",
+        "RCTYPE_COMPASS",
+        "RCTYPE_SMALL_KEY",
+        "RCTYPE_BOSS_KEY",
+        "RCTYPE_GANON_BOSS_KEY",
+        "RCTYPE_BOSS_HEART_OR_OTHER_REWARD",
+        NULL,
+    };
+    if (name != NULL && strcmp(name, "Dampe Gravedigging Tour") == 0) {
+        return 0; // a paid minigame until step 8
+    }
+    if (SctTypeIn(typeName, kWorld)) {
+        return 1;
+    }
+    if (typeName != NULL && strcmp(typeName, "RCTYPE_FISH") == 0) {
+        return pondScene ? 0 : 1;
+    }
+    return SctTypeIn(typeName, kCollectible) && pickupActor != 0 ? 1 : 0;
+}
+
+/** #1600 step 7's MM world pickups, from this file's own lists. */
+int SctMMWorldAnswer(const char* typeName, int collectibleFlag, const char* name) {
+    static const char* const kWorld[] = {
+        "RCTYPE_BARREL",      "RCTYPE_BEEHIVE",      "RCTYPE_BUTTERFLY",   "RCTYPE_COW",
+        "RCTYPE_CRATE",       "RCTYPE_FREESTANDING", "RCTYPE_FROG",        "RCTYPE_GRASS",
+        "RCTYPE_OWL",         "RCTYPE_POT",          "RCTYPE_SKULL_TOKEN", "RCTYPE_SNOWBALL",
+        "RCTYPE_STRAY_FAIRY", "RCTYPE_TREE",         "RCTYPE_WONDER_ITEM", NULL,
+    };
+    if (SctTypeIn(typeName, kWorld)) {
+        return 1;
+    }
+    if (typeName == NULL || strcmp(typeName, "RCTYPE_HEART") != 0 || !collectibleFlag) {
+        return 0;
+    }
+    // The business scrubs' two heart pieces are priced before the give (step 8).
+    return name != NULL && (strcmp(name, "RC_IKANA_CANYON_SCRUB_PIECE_OF_HEART") == 0 ||
+                            strcmp(name, "RC_ZORA_HALL_SCRUB_PIECE_OF_HEART") == 0)
+               ? 0
+               : 1;
+}
+
 void SctCheckBaseTables(int forced) {
     Combo_SongHostsForceForTest(forced);
     // The switch off two ways (#1542 S3): production (override cleared) under a
@@ -772,6 +848,7 @@ void SctCheckBaseTables(int forced) {
                   forced < 0 ? (int)RSBS_OOT_SONGS_ANYWHERE : (int)RSBS_OOT_SONGS_SONG_LOCATIONS, 0) == 0,
               "(f) no Rando context could be held\n");
     int ootAccepted = 0;
+    int ootWorld = 0;
     int ootMerchants = 0;
     int ootMismatch = 0;
     const int rcMax = OoT_ComboLogic_TestCheckIdSpace();
@@ -783,14 +860,20 @@ void SctCheckBaseTables(int forced) {
             continue;
         }
         const char* name = OoT_ComboLogic_TestCheckName((uint16_t)rc);
-        const int want = SctOoTBaseAnswer(facts, name);
+        const char* typeName = NULL;
+        int pickupActor = 0;
+        int pondScene = 0;
+        SCT_CHECK(OoT_ComboLogic_TestHostShape((uint16_t)rc, &typeName, &pickupActor, &pondScene) == 1,
+                  "(f) OoT check %d has facts but no shape\n", rc);
+        const int want = SctOoTBaseAnswer(facts, name) || SctOoTWorldAnswer(typeName, pickupActor, pondScene, name);
+        ootWorld += SctOoTWorldAnswer(typeName, pickupActor, pondScene, name);
         const int got = OoT_ComboLogic_TestHostAcceptsForeign((uint16_t)rc);
         ootAccepted += got;
         ootMerchants += facts[0] == 3 ? 1 : 0;
         if (got != want) {
             ootMismatch++;
             printf("[TEST] FAIL (song-check-tables): (f) override %d: OoT '%s' (check %d) answers %d, the base "
-                   "rule %d\n",
+                   "rule plus step 7's world list %d\n",
                    forced, name != NULL ? name : "?", rc, got, want);
         }
     }
@@ -801,6 +884,7 @@ void SctCheckBaseTables(int forced) {
     SCT_CHECK(ootAccepted > 0, "(f) no OoT row is accepted, so the comparison proves nothing\n");
 
     int mmAccepted = 0;
+    int mmWorld = 0;
     int mmMismatch = 0;
     const int idMax = MM_Rando_Foreign_TestCheckIdMax();
     for (int id = 1; id < idMax; id++) {
@@ -814,12 +898,19 @@ void SctCheckBaseTables(int forced) {
             continue;
         }
         (void)MM_Rando_Foreign_TestCheckShopClass((uint16_t)id, &isShop, &isTingle);
-        const int want = SctMMBaseAnswer(isChest, hasChestFlag, isShop, isTingle);
+        const char* typeName = NULL;
+        int collectibleFlag = 0;
+        SCT_CHECK(MM_Rando_Foreign_TestCheckTypeAndFlag((uint16_t)id, &typeName, &collectibleFlag) == 1,
+                  "(f) MM check %d has a class but no type\n", id);
+        const char* rowName = MM_Rando_Foreign_TestCheckRowName((uint16_t)id);
+        const int world = SctMMWorldAnswer(typeName, collectibleFlag, rowName);
+        const int want = SctMMBaseAnswer(isChest, hasChestFlag, isShop, isTingle) || world;
+        mmWorld += world;
         mmAccepted += got;
         if (got != want) {
             mmMismatch++;
             printf("[TEST] FAIL (song-check-tables): (f) override %d: MM %s (check %d) answers %d, the base rule "
-                   "%d\n",
+                   "plus step 7's world list %d\n",
                    forced, MM_Rando_Foreign_TestCheckRowName((uint16_t)id), id, got, want);
         }
     }
@@ -833,9 +924,13 @@ void SctCheckBaseTables(int forced) {
                                                       : MM_Rando_Foreign_TestIsForeignHostClass(sSctHost[i]);
         SCT_CHECK(got == 0, "(f) override %d: song check %d accepts a foreign item with the switch off\n", forced, i);
     }
-    printf("[TEST] song-check-tables: (f) override %d: %d OoT and %d MM rows accepted, %d and %d against the base "
-           "rule\n",
-           forced, ootAccepted, mmAccepted, ootMismatch, mmMismatch);
+    // Step 7's lists, counted from the location tables by a script: 2616 OoT and
+    // 2313 MM world pickups.
+    SCT_CHECK(ootWorld == 2616 && mmWorld == 2313,
+              "(f) the world lists name %d OoT and %d MM rows, expected 2616 and 2313\n", ootWorld, mmWorld);
+    printf("[TEST] song-check-tables: (f) override %d: %d OoT and %d MM rows accepted (%d and %d world pickups), %d "
+           "and %d against the base rule plus step 7's world list\n",
+           forced, ootAccepted, mmAccepted, ootWorld, mmWorld, ootMismatch, mmMismatch);
     Combo_SongHostsForceForTest(-1);
     OoT_ComboLogic_TestReleaseSongContext();
 }
