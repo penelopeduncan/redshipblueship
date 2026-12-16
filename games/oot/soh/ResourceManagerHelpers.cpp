@@ -746,6 +746,18 @@ extern "C" Vtx* ResourceMgr_LoadVtxByName(char* path) {
     return (Vtx*)ResourceGetDataByName(path);
 }
 
+// Included here rather than at the top, beside the one use, to stay clear of other changes to the include block.
+#include "resource/type/AudioSequence.h"
+#include <cstddef>
+
+// RSBS (#1743, #1467 item 1): the resource object is a SOH::Sequence (the one factory for both games) read as
+// SequenceData, and this returns it by value to Majora's Mask's audio code too (games/mm/src/audio/lib/load.c,
+// seqplayer.c), so the fonts width must agree everywhere. This pins OoT's SequenceData to SOH::Sequence; CTest
+// AudioFontIds pins MM's SequenceData to OoT's.
+static_assert(sizeof(SequenceData) == sizeof(SOH::Sequence) &&
+                  offsetof(SequenceData, fonts) == offsetof(SOH::Sequence, fonts),
+              "SequenceData and SOH::Sequence must share one layout (16-bit fonts)");
+
 extern "C" SequenceData ResourceMgr_LoadSeqByName(const char* path) {
     SequenceData* sequence = (SequenceData*)ResourceGetDataByName(path);
     return *sequence;

@@ -132,6 +132,66 @@ size_t OoT_AudioLoad_PermanentCacheCapacity(void) {
     return ARRAY_COUNT(gAudioContext.permanentCache);
 }
 
+// RSBS (#1743, SoH 9308ba794): sound font ids are 16-bit. The helpers below are pure so CTest AudioFontIds can pin
+// them ROM-free; MM mirrors each one in games/mm/src/audio/lib/load.c.
+
+// True when fontId names a slot of a font map of mapSize entries. FONT_ID_NONE is never a slot. SoH bounds only the
+// load status (IsFontLoadComplete); every read of fontMap[fontId] is bounded with this, because a custom sequence can
+// now name any id up to 0xFFFE instead of one cut to 8 bits.
+s32 OoT_AudioLoad_FontIdInMapFor(s32 fontId, size_t mapSize) {
+    return fontId >= 0 && fontId != FONT_ID_NONE && (size_t)fontId < mapSize;
+}
+
+// The id AudioLoad_Init gives the custom font at customIndex (0-based) after gameFontCount game fonts.
+s32 OoT_AudioLoad_CustomFontId(s32 gameFontCount, s32 customIndex) {
+    return gameFontCount + customIndex;
+}
+
+// SoH 9308ba794: a streamed sequence carries its font's CRC64 one byte per font element, so rebuild it element by
+// element (a memcpy of the now 16-bit array would read the zero high bytes).
+uint64_t OoT_AudioLoad_StreamedFontCrc(const uint16_t* fonts) {
+    uint8_t crcBytes[sizeof(uint64_t)];
+    uint64_t crc;
+
+    for (size_t b = 0; b < sizeof(crcBytes); b++) {
+        crcBytes[b] = (uint8_t)fonts[b];
+    }
+    memcpy(&crc, crcBytes, sizeof(crc));
+    return crc;
+}
+
+// Stores id the way a sequence's font reaches a note: SequenceData.fonts -> defaultFont -> SequenceChannel.fontId ->
+// NotePlaybackState.fontId. Returns what arrives, so a field narrowed back to 8 bits shows.
+u32 OoT_AudioLoad_FontIdStoreProbe(u32 id) {
+    SequenceData data;
+    SequencePlayer player;
+    SequenceChannel channel;
+    NotePlaybackState playback;
+
+    memset(&data, 0, sizeof(data));
+    memset(&player, 0, sizeof(player));
+    memset(&channel, 0, sizeof(channel));
+    memset(&playback, 0, sizeof(playback));
+    data.fonts[0] = (uint16_t)id;
+    player.defaultFont = data.fonts[0];
+    channel.fontId = player.defaultFont;
+    playback.fontId = channel.fontId;
+    return playback.fontId;
+}
+
+u32 OoT_AudioLoad_FontIdNone(void) {
+    return FONT_ID_NONE;
+}
+
+// SequenceData crosses to MM by value (ResourceMgr_LoadSeqByName); the test compares this layout with MM's.
+size_t OoT_AudioLoad_SequenceDataFontsLayout(size_t* outOffset, size_t* outSize) {
+    static SequenceData sLayoutProbe;
+
+    *outOffset = (size_t)((const char*)&sLayoutProbe.fonts[0] - (const char*)&sLayoutProbe);
+    *outSize = sizeof(sLayoutProbe.fonts);
+    return sizeof(SequenceData);
+}
+
 // A map of authentic sequence IDs to their cache policies, for use with sequence swapping.
 u8 OoT_seqCachePolicyMap[MAX_AUTHENTIC_SEQID];
 size_t fontMapSize;
@@ -344,7 +404,7 @@ void OoT_AudioLoad_InitSampleDmaBuffers(s32 arg0) {
 }
 
 s32 OoT_AudioLoad_IsFontLoadComplete(s32 fontId) {
-    if (fontId == 0xFF) {
+    if (fontId == FONT_ID_NONE) {
         return true;
     }
     // Resolve indirection (identity for FONT_TABLE today, but kept for parity with other tables).
@@ -381,7 +441,7 @@ s32 OoT_AudioLoad_IsSampleLoadComplete(s32 sampleBankId) {
 }
 
 void OoT_AudioLoad_SetFontLoadStatus(s32 fontId, s32 status) {
-    if ((fontId != 0xFF) && ((size_t)fontId < fontMapSize) && (gAudioContext.fontLoadStatus[fontId] != 5)) {
+    if ((fontId != FONT_ID_NONE) && ((size_t)fontId < fontMapSize) && (gAudioContext.fontLoadStatus[fontId] != 5)) {
         gAudioContext.fontLoadStatus[fontId] = status;
     }
 }
@@ -439,7 +499,7 @@ SoundFontData* OoT_AudioLoad_SyncLoadSeqFonts(s32 seqId, u32* outDefaultFontId) 
         return NULL;
     }
 
-    fontId = 0xFF;
+    fontId = FONT_ID_NONE;
     index = ((u16*)gAudioContext.sequenceFontTable)[seqId];
     numFonts = gAudioContext.sequenceFontTable[index++];
 
@@ -534,7 +594,7 @@ void OoT_AudioLoad_AsyncLoadFont(s32 fontId, s32 arg1, s32 retData, OSMesgQueue*
     OoT_AudioLoad_AsyncLoad(FONT_TABLE, fontId, 0, retData, retQueue);
 }
 
-u8* OoT_AudioLoad_GetFontsForSequence(s32 seqId, u32* outNumFonts) {
+u16* OoT_AudioLoad_GetFontsForSequence(s32 seqId, u32* outNumFonts) {
     s32 index;
 
     // Check for NA_BGM_DISABLED and account for seqId that are stripped with `& 0xFF` by the caller
@@ -629,7 +689,7 @@ s32 OoT_AudioLoad_SyncInitSeqPlayerInternal(s32 playerIdx, s32 seqId, s32 arg2) 
 
     AudioSeq_SequencePlayerDisable(seqPlayer);
 
-    fontId = 0xFF;
+    fontId = FONT_ID_NONE;
 
     // seqId is the resolved 16-bit id from func_800F9280(). Reject ids with no loaded sequence;
     // sequenceMapSize already includes SEQUENCE_MAP_SLACK (0xF) slots (custom ids skip the reserved 129-135 range).
@@ -732,6 +792,11 @@ SoundFontData* OoT_AudioLoad_SyncLoadFont(u32 fontId) {
     s32 didAllocate;
     RelocInfo relocInfo;
     s32 realFontId = OoT_AudioLoad_GetRealTableIndex(FONT_TABLE, fontId);
+
+    // RSBS (#1743): not in SoH. A 16-bit id from a custom sequence can lie past fontMap; refuse it (silent notes).
+    if (!OoT_AudioLoad_FontIdInMapFor((s32)fontId, fontMapSize)) {
+        return NULL;
+    }
 
     if (gAudioContext.fontLoadStatus[realFontId] == 1) {
         return NULL;
@@ -1478,7 +1543,7 @@ void OoT_AudioLoad_Init(void* heap, size_t heapSize) {
     int customFontStart = fntListSize;
     for (int i = customFontStart; i < customFntListSize + fntListSize; i++) {
         SoundFont* sf = ResourceMgr_LoadAudioSoundFontByName(customFntList[i - customFontStart]);
-        sf->fntIndex = i;
+        sf->fntIndex = OoT_AudioLoad_CustomFontId(customFontStart, i - customFontStart);
         fontMap[i] = strdup(customFntList[i - customFontStart]);
     }
     for (int i = 0; i < customFntListSize; i++) {
@@ -1505,9 +1570,8 @@ void OoT_AudioLoad_Init(void* heap, size_t heapSize) {
         bool isStreamed = sDat->numFonts == -1;
 
         if (sDat->numFonts == -1) {
-            uint64_t crc;
+            uint64_t crc = OoT_AudioLoad_StreamedFontCrc(sDat->fonts);
 
-            memcpy(&crc, sDat->fonts, sizeof(uint64_t));
             const char* res = ResourceGetNameByCrc(crc);
             if (res == NULL) {
                 // Passing a null buffer and length of 0 to snprintf will return the required numbers of characters the
@@ -1524,6 +1588,10 @@ void OoT_AudioLoad_Init(void* heap, size_t heapSize) {
                 continue;
             }
             SoundFont* sf = ResourceMgr_LoadAudioSoundFontByName(res);
+            if (sf->fntIndex >= FONT_ID_NONE) {
+                LUSLOG_ERROR("Font limit (0xFFFF) exceeded; sequence \"%s\" skipped.", customSeqList[j]);
+                continue;
+            }
             memset(&sDat->fonts[0], 0, sizeof(sDat->fonts));
             sDat->fonts[0] = sf->fntIndex;
             sDat->numFonts = 1;
