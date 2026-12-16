@@ -57,7 +57,7 @@
  *     and the shopkeeper's give marks his check collected before it sets his
  *     flag, so the flag handler queues nothing (live, and read from source);
  *   - the unshuffled bean salesman: his give is native and sets no RandomizerInf
- *     (the real VB hook), so nothing ever arms his check;
+ *     (the real VB hook, and read from source), so nothing ever arms his check;
  *   - the pond fish: the host predicate refuses all of them, and the pond only
  *     advances on a native receive (fishsanity.cpp's OnItemReceive hook), which
  *     a show-only give never dispatches (live, with a probe hook, and read from
@@ -1020,7 +1020,7 @@ void LegChestGame(Rando::Context& ctx, const SharedItem& item, const ComboContex
               "C: the shopkeeper's offer marks his check collected, then sets his flag, then gives (source)\n");
 }
 
-void LegBeanSalesman(Rando::Context& ctx, const ComboContext& paired) {
+void LegBeanSalesman(Rando::Context& ctx, const ComboContext& paired, const char* sourceDir) {
     std::memcpy(&gComboCtx, &paired, sizeof(ComboContext));
     Combo_Crossings_Clear();
     ctx.GetOption(RSK_SKIP_PLANTING_BEANS).Set(RO_GENERIC_OFF);
@@ -1033,6 +1033,25 @@ void LegBeanSalesman(Rando::Context& ctx, const ComboContext& paired) {
                 off, beansOnly, OoT_ComboLogic_TestHostAcceptsForeign((uint16_t)kBeanSalesman));
     HCS_CHECK(off == -2, "C: unshuffled, the bean salesman's give is native and sets no RandomizerInf (%d)\n", off);
     HCS_CHECK(beansOnly == 1, "C: control: shuffled, his sale charges and sets his flag (%d)\n", beansOnly);
+
+    // His give's one flag write sits in the shuffled branch, before the native
+    // fall-through's Skip Planting Beans branch.
+    const std::string handlers = ReadSource(sourceDir, "games/oot/soh/Enhancements/randomizer/hook_handlers.cpp");
+    const size_t block = handlers.find("case VB_GIVE_ITEM_FROM_MAGIC_BEAN_SALESMAN: {");
+    const size_t blockEnd = block == std::string::npos ? std::string::npos : handlers.find("case VB_", block + 1);
+    const std::string give = blockEnd == std::string::npos ? std::string() : handlers.substr(block, blockEnd - block);
+    const char* const flagWrite = "Flags_SetRandomizerInf(RAND_INF_MERCHANTS_MAGIC_BEAN_SALESMAN)";
+    const size_t shuffled = give.find("RO_SHUFFLE_MERCHANTS_BEANS_ONLY");
+    const size_t flag = give.find(flagWrite);
+    const size_t secondFlag = flag == std::string::npos ? std::string::npos : give.find(flagWrite, flag + 1);
+    const size_t native = give.find("} else if (RAND_GET_OPTION(RSK_SKIP_PLANTING_BEANS))");
+    const bool onlyShuffled = shuffled != std::string::npos && flag != std::string::npos &&
+                              native != std::string::npos && shuffled < flag && flag < native &&
+                              secondFlag == std::string::npos;
+    std::printf("[TEST] C: hook_handlers.cpp's bean salesman give sets his flag only when he is shuffled %d\n",
+                onlyShuffled ? 1 : 0);
+    HCS_CHECK(onlyShuffled, "C: the bean salesman's give sets his RandomizerInf once, in the shuffled branch "
+                            "(source)\n");
 }
 
 void LegPondFish(Rando::Context& ctx, const SharedItem& item, const ComboContext& paired, const char* sourceDir) {
@@ -1092,7 +1111,7 @@ void LegExceptions(Rando::Context& ctx, const SharedItem& item, const ComboConte
     LegTextbox(ctx, item, paired);
     LegCreationGives(ctx, item, paired, sourceDir);
     LegChestGame(ctx, item, paired, sourceDir);
-    LegBeanSalesman(ctx, paired);
+    LegBeanSalesman(ctx, paired, sourceDir);
     LegPondFish(ctx, item, paired, sourceDir);
 }
 
