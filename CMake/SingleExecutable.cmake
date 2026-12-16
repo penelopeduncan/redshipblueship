@@ -2456,6 +2456,13 @@ if(BUILD_TESTING)
     # Display-free and ROM-free.
     redship_add_test(NAME OoTQolOptions1747 COMMAND redship --test oot-qol-options-1747)
 
+    # #1917 (SoH 1a8528752, upstream PR 7261): PauseWarp.cpp registrar runs out of
+    # ShipInit's map under PauseWarp, verifies TEXT_CANNOT_PLAY_OCARINA_MSG avoids
+    # Song of Soaring's ids and builds its English text, L/Z arrow cursor guard,
+    # delayed retry on air/missing item-button read, and OnSceneInit retry clear.
+    # Display-free and ROM-free.
+    redship_add_test(NAME OoTPauseWarp1917 COMMAND redship --test oot-pause-warp-1917)
+
     # #1921 (upstream PR 6136, upstream PR 7108): RemoteBombchu.cpp ShipInit
     # registration under "*" and gEnhancements.RemoteBombchu, key gating of
     # OnActorInit/OnActorUpdate/OnActorDestroy for ACTOR_EN_BOM_CHU, unconditional

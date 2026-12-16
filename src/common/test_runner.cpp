@@ -2380,6 +2380,19 @@ static TestResult Test_OoTQolOptions1747(void) {
     return OoT_QolOptions1747_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// #1917 (SoH 1a8528752, upstream PR 7261): Pause Warp L/Z and ocarina checks. Body in
+// games/oot/soh/oot_pause_warp_1917_test.cpp; return 0 on pass. Display-free shared Context bring-up (writes/clears
+// PauseWarp in memory only).
+extern "C" int OoT_PauseWarp1917_RunHeadless(void);
+static TestResult Test_OoTPauseWarp1917(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_PauseWarp1917_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // #1921 (upstream PR 6136, upstream PR 7108): Remote Bombchu registration, key gating, unconditional OnPlayDestroy,
 // StartControl reached and the no-free-sub-camera case, the departure reset, the option-off path with either game
 // running, and the teardown stop with no Player. Body in games/oot/soh/oot_remote_bombchu_test.cpp; return 0 on pass.
@@ -13098,6 +13111,12 @@ const TestDescriptor gTests[] = {
       "Goron Pot spin, heat haze, Saria's gesture, dropping throw-only actors, roll chaining and roll steering follow "
       "their options and are vanilla with them off (SoH #6138, #6663, #6569, #7023, #6604)",
       Test_OoTQolOptions1747 },
+    // #1917 (SoH 1a8528752, upstream PR 7261): display-free and ROM-free; restores PauseWarp (cleared, never stored,
+    // when unset), registrar state, gSaveContext, OoT_gPlayState, gGameInfo and the current game.
+    { "oot-pause-warp-1917",
+      "Pause Warp ignores L/Z arrows, builds cannot-play text off Soaring ids, waits for grounded item-button read, "
+      "and drops retry on scene init (SoH 1a8528752, upstream PR 7261)",
+      Test_OoTPauseWarp1917 },
     // #1921 (upstream PR 6136, upstream PR 7108): display-free and ROM-free; restores gEnhancements.RemoteBombchu
     // (cleared, never stored, when unset), registrar state, the control state, OoT_gPlayState, gGameInfo and the
     // current game.
