@@ -335,10 +335,9 @@ void EpgCheckOotStaleArchiveRemoval(void) {
             EPG_CHECK(helperNorm.find(needle) != std::string::npos, "%s: RemoveArchiveAcrossAppDirs missing %s\n",
                       relPath, needle);
         }
-        EPG_CHECK(
-            EpgInOrder(helperNorm,
-                       { helperNeedles[0], helperNeedles[1], helperNeedles[2], helperNeedles[3], helperNeedles[4] }),
-            "%s: RemoveArchiveAcrossAppDirs steps out of order\n", relPath);
+        EPG_CHECK(EpgInOrder(helperNorm, { helperNeedles[0], helperNeedles[1], helperNeedles[2], helperNeedles[3],
+                                           helperNeedles[4] }),
+                  "%s: RemoveArchiveAcrossAppDirs steps out of order\n", relPath);
     }
 
     const std::string runExtract = EpgFunctionBody(src, "void OTRGlobals::RunExtract(int argc, char* argv[])");
@@ -364,9 +363,8 @@ void EpgCheckOotStaleArchiveRemoval(void) {
         EPG_CHECK(norm.find(needle) != std::string::npos, "%s: RunExtract shouldRegen branch missing %s\n", relPath,
                   needle);
     }
-    EPG_CHECK(
-        EpgInOrder(norm, { regenNeedles[0], regenNeedles[1], regenNeedles[2], regenNeedles[3], regenNeedles[4] }),
-        "%s: RunExtract shouldRegen branch steps out of order\n", relPath);
+    EPG_CHECK(EpgInOrder(norm, { regenNeedles[0], regenNeedles[1], regenNeedles[2], regenNeedles[3], regenNeedles[4] }),
+              "%s: RunExtract shouldRegen branch steps out of order\n", relPath);
 
     const char* absInstall =
         "std::string installPath = std::filesystem::absolute(Ship::Context::GetAppBundlePath()).string();";
