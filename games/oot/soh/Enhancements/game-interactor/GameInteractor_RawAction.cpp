@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "GameInteractor.h"
 #include <libultraship/bridge.h>
 #include <math.h>
@@ -414,7 +415,8 @@ void GameInteractor::RawAction::EmulateRandomButtonPress(uint32_t chancePercenta
 }
 
 void GameInteractor::RawAction::AddOrTakeAmmo(int16_t amount, int16_t item) {
-    OoT_Inventory_ChangeAmmo(item, amount);
+    // Don't take more than the player has, negative counts crash when drawn
+    OoT_Inventory_ChangeAmmo(item, std::max<int16_t>(amount, -AMMO(item)));
 }
 
 void GameInteractor::RawAction::SetRandomWind(bool active) {
