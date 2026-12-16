@@ -950,8 +950,9 @@ inline constexpr DistinctPair kMustStayDistinct[] = {
       "SoH's own aiming inversion and sensitivity; MM's switch gates a separate right-stick inversion and "
       "sensitivity set (P3) and MM's move-while-aiming. Merging would make one switch mean two things." },
     { "P3 move while aiming", RSBS_CVAR_MM_CAMERA_FP_MOVE_IN_FIRST_PERSON, "gSettings.MoveInFirstPerson",
-      "Same bool, different gating: SoH reads its key on its own, while MM moves Link only while its right-stick "
-      "aiming switch is also on, and never on Epona, the swamp boat or in the archery games." },
+      "Same bool, different gating: each game moves Link only while its own right-stick aiming switch is also on "
+      "(SoH since upstream PR 6104, #1753), and those two switches are held apart (P3 right-stick aiming switch); MM "
+      "also never moves Link on Epona, the swamp boat or in the archery games." },
     { "P7 shield aim inversion", "gEnhancements.Equipment.InvertShieldY", "gSettings.Controls.InvertShieldAimingYAxis",
       "Different namespace AND different axis coverage: OoT has X+Y, MM has Y only. Merging loses OoT's "
       "X axis." },
