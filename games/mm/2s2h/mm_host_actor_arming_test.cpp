@@ -58,6 +58,13 @@
  *       item took its place and gave nothing), and the Piece of Heart does not
  *       spawn at all: the reset cleared its flag, so it would be given in every
  *       cycle.
+ *   (o) ONCE PER FILE (#1600 step 7): the world actors vanilla gives once per
+ *       file, whose flags the three-day reset clears, driven through their real
+ *       OnActorInit hook on a side block whose update and draw are set first, so
+ *       a kill (both NULL) shows: fresh (N1) each keeps its custom draw; spent
+ *       (F2) it spawns nothing, as EnItem00 already does for a heart piece (red
+ *       before: the hook dressed it again, and touching it gave nothing).
+ *       ItemBHeart (a boss's heart container).
  *   (a) THE ARMING HOOKS that arm a check without an identification gate of
  *       this list, each driven once: EnCow (identify, then
  *       VB_GIVE_ITEM_FROM_COW), ObjWarpstone (VB_OWL_STATUE_ACTIVATE),
@@ -138,9 +145,13 @@ extern "C" {
 #include "overlays/actors/ovl_Obj_Mure2/z_obj_mure2.h"
 #include "overlays/actors/ovl_Obj_Mure3/z_obj_mure3.h"
 #include "overlays/actors/ovl_En_Ruppecrow/z_en_ruppecrow.h"
+#include "overlays/actors/ovl_Item_B_Heart/z_item_b_heart.h"
 void MM_ObjMure_CulledState(ObjMure*, PlayState*);
 void MM_ObjMure_ActiveState(ObjMure*, PlayState*);
 }
+
+// The custom draws the once-per-file hooks set (Rando/ActorBehavior).
+void ItemBHeart_DrawCustom(Actor* thisx, PlayState* play);
 
 // Rando/MiscBehavior/OnCycleSave.cpp: the three-day reset's scratch copy, which
 // BeforeEndOfCycleSave overwrites; restored on the way out.
@@ -181,7 +192,8 @@ const SpentHostGap kSpentHostGaps[] = {
 constexpr size_t kActorBlock = 0x1000;
 static_assert(sizeof(EnCow) <= kActorBlock && sizeof(EnKusa2) <= kActorBlock && sizeof(ObjMure) <= kActorBlock &&
                   sizeof(ObjMure2) <= kActorBlock && sizeof(ObjMure3) <= kActorBlock &&
-                  sizeof(EnItem00) <= kActorBlock && sizeof(EnRuppecrow) <= kActorBlock,
+                  sizeof(EnItem00) <= kActorBlock && sizeof(EnRuppecrow) <= kActorBlock &&
+                  sizeof(ItemBHeart) <= kActorBlock,
               "a side actor block is too small");
 
 #define MHAA_ASSERT(cond, ...)                                     \
@@ -774,6 +786,59 @@ int FullTableLegs(Blocks& blocks, PlayState* play) {
     return 0;
 }
 
+// ---- (o) -------------------------------------------------------------------
+
+/** A side block of `id` placed in `sceneId`, its update and draw set (so a kill
+ *  shows), through its real OnActorInit hook. */
+Actor* InitSide(Blocks& blocks, PlayState* play, s16 id, s16 params, s16 sceneId) {
+    Actor* a = blocks.Make(id, params);
+    if (a == nullptr) {
+        return nullptr;
+    }
+    Place(play, a, sceneId, 0, 0);
+    a->update = NeverCalled;
+    a->draw = NeverCalled;
+    RunInit(a);
+    return a;
+}
+
+bool Killed(const Actor* a) {
+    return a->update == nullptr && a->draw == nullptr;
+}
+
+/** One once-per-file actor: fresh (N1) it keeps `customDraw`; spent (F2) it is killed. */
+int OnceLeg(Blocks& blocks, PlayState* play, const char* name, RandoCheckId id, s16 actorId, s16 params, s16 sceneId,
+            ActorFunc customDraw) {
+    MHAA_ASSERT(id > RC_UNKNOWN && id < RC_MAX, "(o) %s: its check is not in the table\n", name);
+    for (const HostState s : { HostN1, HostF2 }) {
+        MHAA_ASSERT(SetState(id, s), "(o) %s: could not build state %s\n", name, kStateNames[s]);
+        Actor* a = InitSide(blocks, play, actorId, params, sceneId);
+        MHAA_ASSERT(a != nullptr, "(o) %s: no actor block\n", name);
+        const bool killed = Killed(a);
+        const bool custom = a->draw == customDraw;
+        memset(&RANDO_SAVE_CHECKS[id], 0, sizeof(RandoSaveCheck));
+        MHAA_ASSERT(killed == (s == HostF2), "(o) %s: in state %s killed=%d%s\n", name, kStateNames[s], killed ? 1 : 0,
+                    s == HostF2 ? " (a spent host must spawn nothing: vanilla gives it once per file)" : "");
+        MHAA_ASSERT(killed || custom, "(o) %s: in state %s the custom draw is not set\n", name, kStateNames[s]);
+    }
+    ClearRecords();
+    printf("[TEST] %s: (o) %s keeps its custom draw fresh and spawns nothing when spent\n", kArmRow, name);
+    return 0;
+}
+
+int OncePerFileLegs(Blocks& blocks, PlayState* play) {
+    const RandoCheckId heart = Id("RC_WOODFALL_TEMPLE_BOSS_CONTAINER");
+    MHAA_ASSERT(Rando::StaticData::GetCheckFromFlag(FLAG_CYCL_SCENE_COLLECTIBLE, 0x1F, SCENE_MITURIN_BS).randoCheckId ==
+                        heart &&
+                    heart != RC_UNKNOWN,
+                "(o) Odolwa's heart container is not collectible flag 0x1F of his lair\n");
+    if (OnceLeg(blocks, play, "ItemBHeart (Odolwa's heart container)", heart, ACTOR_ITEM_B_HEART, 0, SCENE_MITURIN_BS,
+                ItemBHeart_DrawCustom) != 0) {
+        return 1;
+    }
+    return 0;
+}
+
 } // namespace
 
 /**
@@ -806,6 +871,9 @@ extern "C" int MM_HostActorArming_Run(uint8_t ootOrigin, uint16_t ootItemId, int
             }
             if (rc == 0) {
                 rc = Item00Legs(blocks, play);
+            }
+            if (rc == 0) {
+                rc = OncePerFileLegs(blocks, play);
             }
             if (rc == 0) {
                 rc = ArmLegs(blocks, play);

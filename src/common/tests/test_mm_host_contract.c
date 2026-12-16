@@ -31,9 +31,10 @@
  *      step 5 asks it next to `cycleObtained`: kMhcGates gives each file's
  *      count of calls (ObjTsubo, ObjKibako, ObjTaru, ObjSnowball, ObjGrass five,
  *      ObjTree two, ObjComb two, EnButte, EnItem00 two, EnTakaraya, WonderItems
- *      five, EnRuppecrow, EnGamelupy), and every call sits within a few lines
- *      of a `cycleObtained` read (EnTakaraya's: of the check id's range test,
- *      as it gates the swap to the rando's action). Red when a gate
+ *      five, EnRuppecrow, EnGamelupy; since step 7 ItemBHeart), and every
+ *      call sits within a few lines of a `cycleObtained` read (EnTakaraya's: of
+ *      the check id's range test, as it gates the swap to the rando's action;
+ *      ItemBHeart's: of its save check's read). Red when a gate
  *      is reverted or a new copy of one is added without the helper.
  *  Then the runtime legs in games/mm/2s2h/mm_host_actor_arming_test.cpp
  *  (MM_HostActorArming_Run), told whether (r) passed: its spawn-gate legs run
@@ -226,6 +227,8 @@ const MhcGateFile kMhcGates[] = {
     { "games/mm/2s2h/Rando/ActorBehavior/WonderItems.cpp", 5, "cycleObtained" },
     { "games/mm/2s2h/Rando/ActorBehavior/EnRuppecrow.cpp", 1, "cycleObtained" },
     { "games/mm/2s2h/Rando/ActorBehavior/EnGamelupy.cpp", 1, "cycleObtained" },
+    // #1600 step 7: the world actors vanilla gives once per file (spent: spawns nothing).
+    { "games/mm/2s2h/Rando/ActorBehavior/ItemBHeart.cpp", 1, "RANDO_SAVE_CHECKS" },
 };
 
 /** (r); the number of failures. */

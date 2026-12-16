@@ -46,6 +46,12 @@ void Rando::ActorBehavior::InitItemBHeartBehavior() {
 
         auto randoSaveCheck = RANDO_SAVE_CHECKS[randoStaticCheck.randoCheckId];
 
+        // #1600: a spent foreign host spawns nothing (vanilla gives it once per file).
+        if (Rando::ActorBehavior::IsSpentForeignHost(randoStaticCheck.randoCheckId)) {
+            MM_Actor_Kill(actor);
+            return;
+        }
+
         actor->draw = ItemBHeart_DrawCustom;
         actor->update = ItemBHeart_UpdateCustom;
     });
