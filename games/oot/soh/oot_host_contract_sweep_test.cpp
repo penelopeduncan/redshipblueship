@@ -63,6 +63,12 @@
  *     a show-only give never dispatches (live, with a probe hook, and read from
  *     source).
  *
+ * LEG D, THE COUNTS. Literal counts per flag class: the table's checks with
+ * every dungeon vanilla and with every dungeon Master Quest, the checks leg B
+ * drove through the drain in each, the table's total, and the checks no flag
+ * arms (by type), so a check added, removed or reclassed upstream turns the
+ * row red until someone looks at it.
+ *
  * Red before: the row did not exist. Every leg reads the real tables and the
  * real resolvers, so a table edit that breaks the contract turns it red.
  */
@@ -666,6 +672,84 @@ void LegDrain(Rando::Context& ctx, const SharedItem& item, const ComboContext& p
               out->failed.size(), expected.size());
 }
 
+// ---- leg D: the counts ----------------------------------------------------------
+
+// The table's checks per flag class (FlagClass order: chest, collectible,
+// EventChkInf, Gold Skulltula, InfTable, ItemGetInf, RandomizerInf, none,
+// other), [0] every dungeon vanilla, [1] every dungeon Master Quest.
+const int kPerConfig[2][FC_COUNT] = {
+    { 169, 35, 37, 100, 4, 19, 1965, 60, 0 }, // 2389 checks
+    { 159, 38, 37, 100, 4, 19, 2266, 60, 0 }, // 2683 checks
+};
+// Leg B's drive: [0] the checks of both quests and of vanilla, every dungeon
+// vanilla; [1] the Master Quest checks, every dungeon Master Quest. 3310 in all.
+const int kSwept[2][FC_COUNT] = {
+    { 169, 35, 37, 100, 4, 19, 1965, 0, 0 }, // 2329
+    { 126, 7, 0, 44, 0, 0, 804, 0, 0 },      // 981
+};
+constexpr int kTableChecks = 3371; // every quest
+constexpr int kSweptChecks = 3310;
+// The checks no flag arms (SPOILER_CHK_NONE), by type: 61.
+const TypeCount kUnarmed[] = {
+    { RCTYPE_GOSSIP_STONE, 40 },  // hints, not items
+    { RCTYPE_STATIC_HINT, 19 },   // the same (two are one Master Quest and one vanilla Sheik hint)
+    { RCTYPE_DUNGEON_REWARD, 1 }, // RC_GANON: the end of the game
+    { RCTYPE_STANDARD, 1 },       // RC_TRIFORCE_COMPLETED: the triforce hunt's goal
+};
+
+void LegCounts(const SweepResult& sweep) {
+    int perConfig[2][FC_COUNT] = {};
+    int total = 0;
+    int unarmed[sizeof(kUnarmed) / sizeof(kUnarmed[0])] = {};
+    int unarmedOther = 0;
+    int none = 0;
+    for (int rc = 0; rc < (int)RC_MAX; rc++) {
+        const Rando::Location* loc = RealLocation(rc);
+        if (loc == nullptr) {
+            continue;
+        }
+        total++;
+        const FlagClass fc = ClassOf(*loc);
+        for (int pass = 0; pass < 2; pass++) {
+            if (InConfig(*loc, pass == 1)) {
+                perConfig[pass][fc]++;
+            }
+        }
+        if (fc == FC_NONE) {
+            none++;
+            bool listed = false;
+            for (size_t t = 0; t < sizeof(kUnarmed) / sizeof(kUnarmed[0]); t++) {
+                if (kUnarmed[t].type == loc->GetRCType()) {
+                    unarmed[t]++;
+                    listed = true;
+                }
+            }
+            unarmedOther += listed ? 0 : 1;
+        }
+    }
+    int swept = 0;
+    for (int fc = 0; fc < FC_COUNT; fc++) {
+        std::printf("[TEST] D: %-14s vanilla %4d (swept %4d), Master Quest %4d (swept %4d)\n", kClassNames[fc],
+                    perConfig[0][fc], sweep.checks[0][fc], perConfig[1][fc], sweep.checks[1][fc]);
+        for (int pass = 0; pass < 2; pass++) {
+            swept += sweep.checks[pass][fc];
+            HCS_CHECK(perConfig[pass][fc] == kPerConfig[pass][fc], "D: %s dungeons, %s: %d checks, expected %d\n",
+                      pass == 1 ? "MQ" : "vanilla", kClassNames[fc], perConfig[pass][fc], kPerConfig[pass][fc]);
+            HCS_CHECK(sweep.checks[pass][fc] == kSwept[pass][fc], "D: %s pass, %s: %d swept, expected %d\n",
+                      pass == 1 ? "MQ" : "vanilla", kClassNames[fc], sweep.checks[pass][fc], kSwept[pass][fc]);
+        }
+    }
+    std::printf("[TEST] D: %d checks in the table, %d driven through the drain, %d armed by no flag\n", total, swept,
+                none);
+    HCS_CHECK(total == kTableChecks, "D: %d checks in the table, expected %d\n", total, kTableChecks);
+    HCS_CHECK(swept == kSweptChecks, "D: %d checks swept, expected %d\n", swept, kSweptChecks);
+    for (size_t t = 0; t < sizeof(kUnarmed) / sizeof(kUnarmed[0]); t++) {
+        HCS_CHECK(unarmed[t] == kUnarmed[t].count, "D: type %d: %d checks armed by no flag, expected %d\n",
+                  (int)kUnarmed[t].type, unarmed[t], kUnarmed[t].count);
+    }
+    HCS_CHECK(unarmedOther == 0, "D: %d checks of another type are armed by no flag\n", unarmedOther);
+}
+
 // ---- leg C: the known exceptions ----------------------------------------------
 
 /*
@@ -1136,6 +1220,7 @@ extern "C" int OoT_HostContractSweep_Run(const char* sourceDir) {
         SweepResult sweep;
         LegDrain(ctx, lens, *paired, &sweep);
         LegExceptions(ctx, lens, *paired, sourceDir);
+        LegCounts(sweep);
 
         // The show-only entry the last check armed is spent, as its give point
         // would spend it, so no armed entry outlives the row (the slot is free,
