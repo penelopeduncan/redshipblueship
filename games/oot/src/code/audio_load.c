@@ -594,7 +594,9 @@ void OoT_AudioLoad_AsyncLoadFont(s32 fontId, s32 arg1, s32 retData, OSMesgQueue*
     OoT_AudioLoad_AsyncLoad(FONT_TABLE, fontId, 0, retData, retQueue);
 }
 
-u16* OoT_AudioLoad_GetFontsForSequence(s32 seqId, u32* outNumFonts) {
+// RSBS (#1973): the caller passes the buffer, as in Majora's Mask (MM_AudioLoad_GetFontsForSequence). Upstream
+// returned sDat.fonts, an array inside this function's own local, so the pointer was dead when the caller read it.
+u16* OoT_AudioLoad_GetFontsForSequence(s32 seqId, u32* outNumFonts, u16* buff) {
     s32 index;
 
     // Check for NA_BGM_DISABLED and account for seqId that are stripped with `& 0xFF` by the caller
@@ -603,15 +605,17 @@ u16* OoT_AudioLoad_GetFontsForSequence(s32 seqId, u32* outNumFonts) {
     }
 
     u16 newSeqId = AudioEditor_GetReplacementSeq(seqId);
-    if (newSeqId > sequenceMapSize || !sequenceMap[newSeqId]) {
+    if (newSeqId >= sequenceMapSize || !sequenceMap[newSeqId]) {
         return NULL;
     }
     SequenceData sDat = ResourceMgr_LoadSeqByName(sequenceMap[newSeqId]);
 
+    *outNumFonts = sDat.numFonts;
     if (sDat.numFonts == 0)
         return NULL;
 
-    return sDat.fonts;
+    memcpy(buff, sDat.fonts, sizeof(sDat.fonts));
+    return buff;
 }
 
 void OoT_AudioLoad_DiscardSeqFonts(s32 seqId) {

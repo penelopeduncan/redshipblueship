@@ -4835,6 +4835,10 @@ void func_800F5C2C(void) {
 }
 
 void OoT_Audio_PlayFanfare(u16 seqId) {
+    // RSBS (#1973): one buffer per lookup, as Majora's Mask's Audio_PlayFanfare has, so both fonts are alive at the
+    // comparison below (the N64 game read both from the sequence font table).
+    u16 curFontBuff[16];
+    u16 requestedFontBuff[16];
     u16 curSeqId;
     u32 outNumFonts;
     u16* curFontId;
@@ -4846,8 +4850,8 @@ void OoT_Audio_PlayFanfare(u16 seqId) {
     // Sometimes the game will add 0x900 to a requested fanfare ID
     // The `& 0xFF` here is to strip off this 0x900 and get the original fanfare ID
     // when getting the sound font data for the sequence
-    curFontId = func_800E5E84(curSeqId & 0xFF, &outNumFonts);
-    requestedFontId = func_800E5E84(seqId & 0xFF, &outNumFonts);
+    curFontId = func_800E5E84(curSeqId & 0xFF, &outNumFonts, curFontBuff);
+    requestedFontId = func_800E5E84(seqId & 0xFF, &outNumFonts, requestedFontBuff);
 
     if (!curFontId || !requestedFontId) {
         // disable BGM, we're about to null deref!

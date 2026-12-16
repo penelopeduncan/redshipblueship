@@ -25,6 +25,11 @@
  *      through MM's by-value GetFontsForSequence; a streamed XML sequence's eight FontIdx rebuild its CRC.
  *   L6 (resources) a binary V2 sequence with numFonts 0xFFFFFFFF (2Ship's CRC form) reads its four words into
  *      fonts[0..7] byte by byte, and a plain binary sequence still reads one byte per font.
+ *   L10 (resources, #1973) Ocarina of Time's GetFontsForSequence, through func_800E5E84 (the wrapper
+ *      OoT_Audio_PlayFanfare calls twice before it compares the two first fonts), copies into the caller's buffer:
+ *      two sequences with different first fonts come back different with both lookups alive, the same sequence
+ *      comes back equal, outNumFonts is written, and an id equal to sequenceMapSize gives NULL. Upstream returned
+ *      the fonts array of a local, so both lookups pointed into a dead frame and outNumFonts was never written.
  */
 
 #include <zip.h>
@@ -64,8 +69,13 @@ int32_t MM_AudioHeap_PermanentIndexFits(int32_t index, int32_t capacity);
 uint16_t* MM_AudioLoad_GetFontsForSequence(int32_t seqId, uint32_t* outNumFonts, uint16_t* buff);
 extern char** gSequenceMap;
 extern size_t gSequenceMapSize;
+// games/oot/src/code/code_800E4FE0.c (calls OoT_AudioLoad_GetFontsForSequence) and audio_load.c
+uint16_t* func_800E5E84(int32_t seqId, uint32_t* outNumFonts, uint16_t* buff);
+extern char** sequenceMap;
+extern size_t sequenceMapSize;
 // games/oot/soh/oot_audio_font_ids_test.cpp
 int OoT_AudioFontIdsTest_RegisterSequenceFactories(void);
+void OoT_AudioFontIdsTest_UseCollection(int install);
 }
 
 namespace {
@@ -254,6 +264,57 @@ uint32_t AfiMmFonts(int32_t slot, uint16_t* buf) {
     return numFonts;
 }
 
+// One OoT lookup into a buffer filled with a value no leg expects, so a lookup that does not copy shows.
+uint16_t* AfiOotFonts(int32_t seqId, uint32_t* numFonts, uint16_t* buf) {
+    *numFonts = 0xA5A5A5A5u;
+    for (int i = 0; i < 16; i++) {
+        buf[i] = 0xAAAA;
+    }
+    return func_800E5E84(seqId, numFonts, buf);
+}
+
+// L10 (#1973). Uses the plain XML sequence (fonts 300, 7) as id 0 and the plain binary one (fonts 5, 9) as id 1:
+// neither id is in the Audio Editor's collection, so the lookup's replacement step leaves both alone. Puts back
+// sequenceMap, sequenceMapSize and AudioCollection::Instance.
+void AfiRunOotFontLookupLegs(void) {
+    char** const savedMap = sequenceMap;
+    const size_t savedMapSize = sequenceMapSize;
+    OoT_AudioFontIdsTest_UseCollection(1);
+    char* mapSlots[2] = { (char*)kAfiPlainXml, (char*)kAfiPlainBin };
+    sequenceMap = mapSlots;
+    sequenceMapSize = 2;
+
+    uint16_t bufA[16];
+    uint16_t bufB[16];
+    uint32_t numA = 0;
+    uint32_t numB = 0;
+
+    // Both lookups alive at once, as OoT_Audio_PlayFanfare holds them.
+    uint16_t* a = AfiOotFonts(0, &numA, bufA);
+    uint16_t* b = AfiOotFonts(1, &numB, bufB);
+    AfiExpect(a == bufA && b == bufB, "L10", "OoT's GetFontsForSequence does not return the caller's buffer");
+    AfiExpect(bufA[0] == 300 && bufA[1] == 7 && bufB[0] == 5 && bufB[1] == 9, "L10",
+              "OoT's GetFontsForSequence does not copy 300, 7 and 5, 9 into the caller's buffers");
+    AfiExpect(a == bufA && b == bufB && a[0] != b[0], "L10",
+              "two sequences with different first fonts do not come back different");
+    AfiExpect(numA == 2 && numB == 2, "L10", "OoT's GetFontsForSequence does not write outNumFonts");
+
+    // The same sequence twice.
+    a = AfiOotFonts(0, &numA, bufA);
+    b = AfiOotFonts(0, &numB, bufB);
+    AfiExpect(a == bufA && b == bufB && a[0] == 300 && b[0] == 300, "L10",
+              "the same sequence looked up twice does not come back equal");
+
+    // An id equal to the map's size: slot 1 still holds a real sequence, so a lookup that reads it returns fonts.
+    sequenceMapSize = 1;
+    a = AfiOotFonts(1, &numA, bufA);
+    AfiExpect(a == nullptr, "L10", "an id equal to sequenceMapSize is looked up past the map");
+
+    sequenceMap = savedMap;
+    sequenceMapSize = savedMapSize;
+    OoT_AudioFontIdsTest_UseCollection(0);
+}
+
 // Returns 0 on pass. The caller has done the display-free shared bring-up.
 int AfiRunResourceLegs(void) {
     auto ctx = Ship::Context::GetInstance();
@@ -347,6 +408,8 @@ int AfiRunResourceLegs(void) {
         n = AfiMmFonts(3, buf);
         AfiExpect(n == 2 && buf[0] == 5 && buf[1] == 9 && buf[2] == 0, "L6",
                   "the plain binary sequence does not read one byte per font");
+
+        AfiRunOotFontLookupLegs();
     } else {
         sAfiFailures++;
     }
