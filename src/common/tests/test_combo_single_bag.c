@@ -2547,8 +2547,8 @@ TestResult ComboSingleBag_Run(void) {
 
     // A2's verdict (swept above, before the worlds of legs B-G).
     CSB_ASSERT(hostRuleViolations == 0,
-               "OoT's foreign-host predicate rejects a plain shop shelf, a Business Scrub, a merchant or the chest "
-               "game's reward, or accepts a chest-game room chest or other non-chest location");
+               "OoT's foreign-host predicate rejects a plain shop shelf, a Business Scrub, a merchant, the chest "
+               "game's reward or a world pickup, or accepts a chest-game room chest or other non-chest location");
     CSB_ASSERT(hostRuleCounts[0] > 0 && hostRuleCounts[1] > 0 && hostRuleCounts[2] > 0 && hostRuleCounts[3] > 0 &&
                    hostRuleCounts[4] > 0 && hostRuleCounts[5] > 0 && hostRuleCounts[7] > 0,
                "a category of the host-rule sweep is empty, so it proves nothing about that category");

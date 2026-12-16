@@ -4529,6 +4529,54 @@ extern "C" void OoT_ComboLogic_TestSetWritingSingleBagSpoiler(int on) {
     sWritingSingleBagSpoiler = on != 0;
 }
 
+/** The sweep's own world-pickup shape (#1600 step 7), restated from the type lists, not asked of the engine. */
+static bool OoTSweepWorldShape(RandomizerCheck rc, const Rando::Location& loc) {
+    // Dampe's paid tour, the pond's loach, the creation gives and the end of the game.
+    if (rc == RC_GRAVEYARD_DAMPE_GRAVEDIGGING_TOUR || rc == RC_LH_HYRULE_LOACH || rc == RC_LINKS_POCKET ||
+        rc == RC_HC_ZELDAS_LETTER || rc == RC_HC_MALON_EGG || rc == RC_TOT_MASTER_SWORD || rc == RC_GANON ||
+        rc == RC_TRIFORCE_COMPLETED) {
+        return false;
+    }
+    switch (loc.GetRCType()) {
+        case RCTYPE_SKULL_TOKEN:
+        case RCTYPE_COW:
+        case RCTYPE_GF_KEY:
+        case RCTYPE_POT:
+        case RCTYPE_CRATE:
+        case RCTYPE_NLCRATE:
+        case RCTYPE_SMALL_CRATE:
+        case RCTYPE_TREE:
+        case RCTYPE_NLTREE:
+        case RCTYPE_BUSH:
+        case RCTYPE_BEEHIVE:
+        case RCTYPE_FREESTANDING:
+        case RCTYPE_FOUNTAIN_FAIRY:
+        case RCTYPE_STONE_FAIRY:
+        case RCTYPE_BEAN_FAIRY:
+        case RCTYPE_SONG_FAIRY:
+        case RCTYPE_GRASS:
+        case RCTYPE_BUTTERFLY_FAIRY:
+        case RCTYPE_WONDER_ITEM:
+        case RCTYPE_ICICLE:
+        case RCTYPE_RED_ICE:
+        case RCTYPE_ROCK:
+        case RCTYPE_BOULDER:
+            return true;
+        case RCTYPE_FISH:
+            return loc.GetScene() != SCENE_FISHING_POND;
+        case RCTYPE_STANDARD:
+        case RCTYPE_MAP:
+        case RCTYPE_COMPASS:
+        case RCTYPE_SMALL_KEY:
+        case RCTYPE_BOSS_KEY:
+        case RCTYPE_GANON_BOSS_KEY:
+        case RCTYPE_BOSS_HEART_OR_OTHER_REWARD:
+            return loc.GetActorID() == ACTOR_EN_ITEM00 || loc.GetActorID() == ACTOR_ITEM_B_HEART;
+        default:
+            return false;
+    }
+}
+
 /**
  * TEST BRIDGE (combo-single-bag; PR #743 review): sweep EVERY OoT location through
  * the ABI-5 foreign-host predicate, by category, from facts the predicate does not
@@ -4568,6 +4616,15 @@ extern "C" void OoT_ComboLogic_TestSetWritingSingleBagSpoiler(int on) {
  * of [0], scrubs of [1] or merchants of [2]; the chests among them are the
  * non-vacuity half of [3]-[5] (the caller asserts more rows are accepted than
  * [0], [1], [2] and [7] hold).
+ * The world pickups (#1600 step 7), restated here by shape rather than asked of
+ * the engine (OoTSweepWorldShape): the 23 world types, a fish outside the
+ * fishing pond, and a collectible-family row (STANDARD, map, compass, small,
+ * boss or Ganon's boss key, boss heart) on ACTOR_EN_ITEM00 or ACTOR_ITEM_B_HEART,
+ * less Dampe's digging tour, the loach and the creation and end-of-game rows.
+ * Each must be ACCEPTED, at least one must be seen, and they are left out of
+ * [4], [5] and [6] (a pot "Near Bazaar", the wonder spot in the Kokiri Shop): those
+ * describe the other host classes, and [6]'s chest count stays a chest count. No
+ * slot counts them: the caller's array holds 8.
  *
  * @param outCounts 8 ints: the rows seen per category.
  * @return the number of rows the predicate answered against its category.
@@ -4577,6 +4634,7 @@ extern "C" int OoT_ComboLogic_TestSweepForeignHostRule(int* outCounts) {
         outCounts[i] = 0;
     }
     int violations = 0;
+    int worldRows = 0;
     // #1542: the categories below are production's. A song-host override left set
     // by an earlier row would move the song checks, so it is a violation. Since
     // S3 the twelve song checks are their own category (not counted): each must
@@ -4613,6 +4671,17 @@ extern "C" int OoT_ComboLogic_TestSweepForeignHostRule(int* outCounts) {
                         "frozen songs value %u says %s (#1542)\n",
                         name.c_str(), c, accepted ? "accepted" : "REJECTED", (unsigned)OoT_Combo_FrozenShuffleSongs(),
                         want ? "accepted" : "rejected");
+                violations++;
+            }
+            continue;
+        }
+        if (OoTSweepWorldShape(rc, *loc)) {
+            worldRows++;
+            if (!accepted) {
+                fprintf(stderr,
+                        "[OoT/ComboLogic] host-rule sweep: world pickup '%s' (check %d, type %d, actor %d) is "
+                        "REJECTED; every world pickup must be accepted (#1600 step 7)\n",
+                        name.c_str(), c, (int)type, (int)loc->GetActorID());
                 violations++;
             }
             continue;
@@ -4691,6 +4760,11 @@ extern "C" int OoT_ComboLogic_TestSweepForeignHostRule(int* outCounts) {
                 violations++;
             }
         }
+    }
+    if (worldRows == 0) {
+        fprintf(stderr, "[OoT/ComboLogic] host-rule sweep: no world pickup was seen, so the world rule proves "
+                        "nothing (#1600 step 7)\n");
+        violations++;
     }
     return violations;
 }

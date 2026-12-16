@@ -281,8 +281,8 @@ int SongGuardQueueLegs(SharedItem item) {
     RANDO_SAVE_CHECKS[song].eligible = false;
 
     // (g5) non-song, non-chest class (freestanding): CheckQueue's consume is not
-    // keyed on a class (#1600). Do not ask IsForeignHostClass: freestanding rows
-    // open later in #1600.
+    // keyed on a class (#1600). Do not ask IsForeignHostClass: the leg is about
+    // the consume, not the class (freestanding rows host since #1600 step 7).
     const RandoCheckId freestanding = SongGuardFirstOfType(RCTYPE_FREESTANDING);
     SHG_ASSERT(freestanding != RC_UNKNOWN, "(g5) MM has no freestanding check row");
     SHG_ASSERT(MM_Rando_Foreign_TestSongCheckIndex((uint16_t)freestanding) < 0,
