@@ -1244,6 +1244,11 @@ extern "C" int MM_VolumeLiveApply_RunHeadless(void);
 // object_custom_equip.h via RSBS_SOURCE_DIR.
 #include "tests/test_oot_custom_equipment_fps.c"
 
+// SoH d097e0f60 (#1917) text-to-speech scene names of Ganon's Castle. FILE
+// SCOPE (compiled as C++): reads the three scenes_*.json banks through
+// RSBS_SOURCE_DIR.
+#include "tests/test_oot_tts_scene_names.c"
+
 // #987 ArchiveManager::AddArchive de-duplication lock. FILE SCOPE (compiled as
 // C++): the ROM-free row drives the C++-linkage ArchiveManager over two
 // temporary O2R zips.
@@ -2175,6 +2180,19 @@ static TestResult Test_OoTLakeHyliaMinimap(void) {
     return OoT_LakeHyliaMinimap_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// SoH 7b7b799fa (#1749): the randomizer's Lake Hylia water switch moves the water 10x faster. Body in
+// games/oot/soh/oot_upstream_small_fixes_test.cpp; return 0 on pass. The display-free shared bring-up, because the row
+// runs actor code that logs and dispatches the flag hooks.
+extern "C" int OoT_LakeHyliaWaterSpeed_RunHeadless(void);
+static TestResult Test_OoTLakeHyliaWaterSpeed(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_LakeHyliaWaterSpeed_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // SoH a089fa60b (#1747): Hover Fishing restores the NTSC 1.0 cast. Body in
 // games/oot/soh/oot_upstream_small_fixes_test.cpp; return 0 on pass. The display-free shared bring-up, because the row
 // writes and clears the HoverFishing CVar.
@@ -2194,6 +2212,51 @@ static TestResult Test_OoTHoverFishing(void) {
 extern "C" int OoT_GuMtxIdent_RunHeadless(void);
 static TestResult Test_OoTGuMtxIdent(void) {
     return OoT_GuMtxIdent_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// SoH 5494a81eb (#1749): Market Sneak replaces only the Market Entrance night guard's text. Body in
+// games/oot/soh/oot_upstream_small_fixes_test.cpp; return 0 on pass. The display-free shared bring-up, because the row
+// writes and clears the MarketSneak CVar.
+extern "C" int OoT_MarketSneakScene_RunHeadless(void);
+static TestResult Test_OoTMarketSneakScene(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_MarketSneakScene_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// SoH 37db03481 (#1749): the injected Gold Skulltula count says "1 token". Body in
+// games/oot/soh/oot_upstream_small_fixes_test.cpp; return 0 on pass. The display-free shared bring-up, because the row
+// writes and clears the item-count CVars.
+extern "C" int OoT_SkulltulaTokenCount_RunHeadless(void);
+static TestResult Test_OoTSkulltulaTokenCount(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_SkulltulaTokenCount_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// SoH 25eb09180, 3be7eff02, 38e12a33c (#1749): Arrow Cycle's rewrite and magic check. Body in
+// games/oot/soh/oot_upstream_small_fixes_test.cpp; return 0 on pass. The display-free shared bring-up, because the row
+// writes and clears the BowArrowCycle and TimelessEquipment CVars.
+extern "C" int OoT_ArrowCycleMagic_RunHeadless(void);
+static TestResult Test_OoTArrowCycleMagic(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_ArrowCycleMagic_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// SoH d097e0f60 (#1917): the screen reader's Ganon's Castle scene names. Body in
+// src/common/tests/test_oot_tts_scene_names.c; display-free and ROM-free source read, no Context needed.
+static TestResult Test_OoTTtsSceneNames(void) {
+    return OoTTtsSceneNames_Run();
 }
 
 // #1737 (SoH 2af5d2112): Reworked Targeting answers the two Z-target vanilla behaviours only while its setting is on.
@@ -12809,6 +12872,11 @@ const TestDescriptor gTests[] = {
       "In a randomizer file Lake Hylia's minimap shows the lowered-water map exactly when the raised-water flag is "
       "clear; vanilla files still follow the Water Medallion (SoH 847e3cd32)",
       Test_OoTLakeHyliaMinimap },
+    // SoH 7b7b799fa: display-free and ROM-free; restores the quest id and eventChkInf, sets the flag hooks aside.
+    { "oot-lake-hylia-water-speed",
+      "In a randomizer file the water switch lowers and raises Lake Hylia's water in about 100 frames, not about "
+      "690; a vanilla file's rise keeps its pace (SoH 7b7b799fa)",
+      Test_OoTLakeHyliaWaterSpeed },
     // SoH a089fa60b: display-free and ROM-free; clears the HoverFishing CVar and re-runs the registrar.
     { "oot-hover-fishing",
       "With Hover Fishing off the fishing cast checks and the stop are vanilla; on, the cast keeps Link's speed "
@@ -12819,6 +12887,29 @@ const TestDescriptor gTests[] = {
       "guMtxIdent writes a fixed-point identity matrix (not float bit patterns) and guMtxF2L/guMtxL2F round-trip "
       "S15.16 values (SoH c642e8c4d)",
       Test_OoTGuMtxIdent },
+    // SoH 5494a81eb: display-free and ROM-free; restores the CVar (cleared, never stored), the hooks and the play
+    // state.
+    { "oot-market-sneak-scene",
+      "With Market Sneak on, only the Market Entrance night guard's text becomes the walk offer; other guards, no play "
+      "state or the option off keep the vanilla text (SoH 5494a81eb)",
+      Test_OoTMarketSneakScene },
+    // SoH 37db03481: display-free and ROM-free; restores both CVars, the hooks and the save fields it writes.
+    { "oot-skulltula-token-count",
+      "The injected Gold Skulltula count reads \"1 token\" and \"2 tokens\" (French \"symbole\" and \"symboles\"); "
+      "the option off keeps the vanilla text (SoH 37db03481)",
+      Test_OoTSkulltulaTokenCount },
+    // SoH 25eb09180, 3be7eff02, 38e12a33c: display-free and ROM-free; restores both CVars, the hooks and the save
+    // fields.
+    { "oot-arrow-cycle-magic",
+      "Arrow Cycle needs adult Link (or Timeless Equipment) outside minigames and the Shooting Gallery, skips magic "
+      "arrows the magic cannot pay for, and keeps the vanilla draw check when short of magic (SoH 25eb09180, "
+      "3be7eff02, 38e12a33c)",
+      Test_OoTArrowCycleMagic },
+    // SoH d097e0f60: display-free and ROM-free source read of the scene banks.
+    { "oot-tts-scene-names",
+      "The screen reader's scene bank names Ganon's Castle's grounds (100) and interior (13) in English, and the "
+      "grounds in French and German (SoH d097e0f60)",
+      Test_OoTTtsSceneNames },
     // #1737: display-free and ROM-free; restores the two CVars (cleared, never stored, when they were unset), the
     // hooks, the fake play state and the current game.
     { "oot-camera-targeting-options",
