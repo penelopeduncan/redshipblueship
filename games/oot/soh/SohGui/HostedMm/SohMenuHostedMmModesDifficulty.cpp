@@ -82,8 +82,23 @@ void AddMmDifficultyRows(SohMenu& menu, WidgetPath& path) {
         { 1, "Full Price" },
         { 2, "Half Price" },
     };
+    static const std::map<int32_t, const char*> bossHealthOptions = {
+        { 0, "1x (Default)" },
+        { 1, "1.25x" },
+        { 2, "1.50x" },
+        { 3, "1.75x" },
+        { 4, "2x" },
+    };
 
     AddHostedMmBlock(menu, path);
+    // 2Ship upstream PR 1735: Boss Health Multiplier.
+    AddHostedMmWidget(menu, path, kHostedMmBlockLabel, "Boss Health Multiplier", WIDGET_CVAR_COMBOBOX)
+        .CVar(RSBS_CVAR_MM_DIFFICULTY_BOSS_HEALTH_MULTIPLIER)
+        .Options(ComboboxOptions()
+                     .ComboMap(bossHealthOptions)
+                     .DefaultIndex(0)
+                     .Tooltip("Multiply the health of all bosses. Requires a Scene Reload to take effect. "
+                              "Majora's Mask only."));
     AddHostedMmWidget(menu, path, kHostedMmBlockLabel, "Jinxed Timer: %d seconds", WIDGET_CVAR_SLIDER_INT)
         .CVar(RSBS_CVAR_MM_DIFFICULTY_JINXED_TIMER)
         .Options(IntSliderOptions()
