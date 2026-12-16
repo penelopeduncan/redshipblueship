@@ -805,7 +805,9 @@ static std::string FreeStoneHintText(GossipHintTarget randoCheckId) {
 
 // #1754: the Moon stone's text at talk time (the OnOpenText[0x20D4] hook below
 // calls it in both builds; a directive is ill-formed inside its COND_ID_HOOK
-// argument). The #else is upstream's expression.
+// argument). The #else is upstream's lookup (FindItemPlacement) named through
+// this tree's ReplaceLocation, the scene name, with "at" before it, because
+// upstream's GetLocationNameForHint is not in this tree.
 static std::string MoonMaskHintText(EnGs* enGs) {
 #ifdef RSBS_SINGLE_EXECUTABLE
     // #1475: the hint tracker's read record: this stone's textbox is opening.

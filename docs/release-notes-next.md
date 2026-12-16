@@ -15,16 +15,16 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   generator"), so generate the seed again. Thirteen changes move worlds only with a setting that is not the default: the
   carpet salesman's rule below (Shuffle Jabber Nuts on); Majora's Mask's Song of Soaring Hint or Bank Reward Hint in a
   paired file; an excluded Master Quest check with MQ Dungeon Setting on Selection Only; Plentiful item pools together
-  with one of the Shared rules listed under Cross-game randomizer below; Ocarina of Time starting with an item that
-  one of its Shared rules shares; Majora's Mask's own Sun's Song or Saria's Song row ticked in a paired file while
-  that song's Shared rule is off; Majora's Mask's new Shuffle Child's Wallet, or Ocarina of Time's Shuffle Child's
-  Wallet in a paired file; Majora's Mask's new Transformation Mask Hints or Moon Gossip Stone Hints in a paired file; Majora's Mask's new Include
-  Tycoon Wallet; the new Shared Child's Wallet row; Shared Bombchu on together with Ocarina of Time's Bombchu Bag;
-  and, in a paired file, some combinations of Ocarina of Time's Include Tycoon Wallet or Infinite Upgrades with a
-  bigger starting wallet or with its Plentiful item pool. A fourteenth change moves every new paired world made with
-  the default settings: the new Shared Bomb Bags and Shared Bombchu rows are off by default (next point). With both
-  rows ticked, the default pinned test seed gives the world it gave before those rows existed. The save format is
-  still 6, but see the point after next before you save an older file in this version.
+  with one of the Shared rules listed under Cross-game randomizer below; Ocarina of Time starting with an item that one
+  of its Shared rules shares; Majora's Mask's own Sun's Song or Saria's Song row ticked in a paired file while that
+  song's Shared rule is off; Majora's Mask's new Shuffle Child's Wallet, or Ocarina of Time's Shuffle Child's Wallet in
+  a paired file; Majora's Mask's new Transformation Mask Hints in a paired file; Majora's Mask's new Moon Gossip Stone
+  Hints in a paired file; Majora's Mask's new Include Tycoon Wallet; the new Shared Child's Wallet row; Shared Bombchu
+  on together with Ocarina of Time's Bombchu Bag; and, in a paired file, some combinations of Ocarina of Time's Include
+  Tycoon Wallet or Infinite Upgrades with a bigger starting wallet or with its Plentiful item pool. A fourteenth change
+  moves every new paired world made with the default settings: the new Shared Bomb Bags and Shared Bombchu rows are off
+  by default (next point). With both rows ticked, the default pinned test seed gives the world it gave before those rows
+  existed. The save format is still 6, but see the point after next before you save an older file in this version.
 - **New paired files no longer share bombs by default** (issue #1702). Two new rows, Shared Bomb Bags and Shared
   Bombchu, decide whether the two games share their Bomb Bags, bombs and bombchus, and both are off by default, as in
   OoTMM. Every paired file before this version shared all three, and a file created before this version keeps sharing
