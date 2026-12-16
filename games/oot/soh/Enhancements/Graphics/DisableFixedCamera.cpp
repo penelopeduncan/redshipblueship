@@ -103,6 +103,9 @@ static void RegisterDisableFixedCamera() {
 
     COND_HOOK(OnCameraState, disableFixedCamEnabled,
               [](PlayState* play) { DisableFixedCamera_CheckCameraState(play); });
+    // [RSBS #1930] sShopCamera holds raw play/player/target pointers. Forget it on every scene spawn (new PlayState,
+    // save load, return from Majora's Mask) so a restore only ever copies this PlayState's camera.
+    COND_HOOK(OnSceneInit, disableFixedCamEnabled, [](int16_t) { sShopCamera = {}; });
 
     if (!disableFixedCamEnabled) {
         DisableFixedCamera_RestoreAllCameraData();

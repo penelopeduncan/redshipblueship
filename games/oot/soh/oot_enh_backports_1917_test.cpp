@@ -11,8 +11,11 @@
  * WHAT IT DRIVES. ShipInit registrars for OneHitGoldSkulltulas.cpp,
  * Disable2DBackgrounds.cpp, and DisableFixedCamera.cpp; StreamedMusic set/query;
  * Scene_CommandLightSettingsList numLightSettings; AfterSceneCommands and
- * OnPlayDrawBegin hooks; OnCameraState shop camera save/restore/clear; and
- * OnActorInit One-Hit Gold Skulltulas + CVarClear unregistration.
+ * OnPlayDrawBegin hooks; OnCameraState shop camera save/restore/clear and the
+ * [RSBS #1930] OnSceneInit clear; and OnActorInit One-Hit Gold Skulltulas +
+ * CVarClear unregistration. Every hook type a leg registers or dispatches is set
+ * aside (maps, pending unregisters and hook data) and the registrars are re-run
+ * with the CVars cleared before the live maps come back.
  *
  * WHAT ONLY A PERSON IN-GAME CAN CHECK. AudioLoad_Init / OoT_Audio_SplitBgmChannels
  * call sites and live streamed music across enemy crossfade; 2D scene skybox/fog/
@@ -94,23 +97,54 @@ void Eb1917RunRegistrars(const char* key, const char* filename) {
 }
 
 template <typename H> struct Eb1917HooksAside {
-    decltype(GameInteractor::RegisteredGameHooks<H>::functions) functions;
-    decltype(GameInteractor::RegisteredGameHooks<H>::functionsForID) functionsForID;
-    decltype(GameInteractor::RegisteredGameHooks<H>::functionsForPtr) functionsForPtr;
-    decltype(GameInteractor::RegisteredGameHooks<H>::functionsForFilter) functionsForFilter;
+    using Registered = GameInteractor::RegisteredGameHooks<H>;
+    using Pending = GameInteractor::HooksToUnregister<H>;
+    decltype(Registered::functions) functions;
+    decltype(Registered::functionsForID) functionsForID;
+    decltype(Registered::functionsForPtr) functionsForPtr;
+    decltype(Registered::functionsForFilter) functionsForFilter;
+    decltype(Registered::hookData) hookData;
+    decltype(Pending::hooks) pending;
+    decltype(Pending::hooksForID) pendingForID;
+    decltype(Pending::hooksForPtr) pendingForPtr;
+    decltype(Pending::hooksForFilter) pendingForFilter;
+
+    void Swap() {
+        functions.swap(Registered::functions);
+        functionsForID.swap(Registered::functionsForID);
+        functionsForPtr.swap(Registered::functionsForPtr);
+        functionsForFilter.swap(Registered::functionsForFilter);
+        hookData.swap(Registered::hookData);
+        // A dispatch clears the general pending list, so live pending unregisters are set aside too.
+        pending.swap(Pending::hooks);
+        pendingForID.swap(Pending::hooksForID);
+        pendingForPtr.swap(Pending::hooksForPtr);
+        pendingForFilter.swap(Pending::hooksForFilter);
+    }
 
     Eb1917HooksAside() {
-        functions.swap(GameInteractor::RegisteredGameHooks<H>::functions);
-        functionsForID.swap(GameInteractor::RegisteredGameHooks<H>::functionsForID);
-        functionsForPtr.swap(GameInteractor::RegisteredGameHooks<H>::functionsForPtr);
-        functionsForFilter.swap(GameInteractor::RegisteredGameHooks<H>::functionsForFilter);
+        Swap();
     }
 
     ~Eb1917HooksAside() {
-        functions.swap(GameInteractor::RegisteredGameHooks<H>::functions);
-        functionsForID.swap(GameInteractor::RegisteredGameHooks<H>::functionsForID);
-        functionsForPtr.swap(GameInteractor::RegisteredGameHooks<H>::functionsForPtr);
-        functionsForFilter.swap(GameInteractor::RegisteredGameHooks<H>::functionsForFilter);
+        Swap();
+    }
+};
+
+void Eb1917ClearPacketCvarsAndRerun() {
+    CVarClear(kEb1917OneHitGsKey);
+    CVarClear(kEb1917Disable2dKey);
+    CVarClear(kEb1917DisableFixedCamKey);
+    Eb1917RunRegistrars("*", "OneHitGoldSkulltulas.cpp");
+    Eb1917RunRegistrars("*", "Disable2DBackgrounds.cpp");
+    Eb1917RunRegistrars("*", "DisableFixedCamera.cpp");
+}
+
+// Declared after the Eb1917HooksAside guards, so it runs first: the registrars unregister into the set-aside maps,
+// which are then dropped, and no hook id registered by a leg reaches the live maps or their pending lists.
+struct Eb1917LegHookCleanup {
+    ~Eb1917LegHookCleanup() {
+        Eb1917ClearPacketCvarsAndRerun();
     }
 };
 
@@ -137,12 +171,7 @@ struct Eb1917RuntimeStateGuard {
 
     ~Eb1917RuntimeStateGuard() {
         SOH_StreamedMusic_SetStreamed(0xFEFE, false);
-        CVarClear(kEb1917OneHitGsKey);
-        CVarClear(kEb1917Disable2dKey);
-        CVarClear(kEb1917DisableFixedCamKey);
-        Eb1917RunRegistrars("*", "OneHitGoldSkulltulas.cpp");
-        Eb1917RunRegistrars("*", "Disable2DBackgrounds.cpp");
-        Eb1917RunRegistrars("*", "DisableFixedCamera.cpp");
+        Eb1917ClearPacketCvarsAndRerun();
         DisableFixedCamera_CheckCameraState(&sEb1917PlayState);
         gSaveContext = *savedSave;
         OoT_gPlayState = prevPlayState;
@@ -170,6 +199,9 @@ int Eb1917RunLegs() {
     Eb1917HooksAside<GameInteractor::OnPlayDrawBegin> playDrawBeginGuard;
     Eb1917HooksAside<GameInteractor::OnPlayDrawAfterSkyboxFilters> afterSkyboxGuard;
     Eb1917HooksAside<GameInteractor::OnCameraState> cameraStateGuard;
+    Eb1917HooksAside<GameInteractor::OnSceneInit> sceneInitGuard;
+    Eb1917HooksAside<GameInteractor::OnVanillaBehavior> vanillaBehaviorGuard;
+    Eb1917LegHookCleanup legHookCleanup;
 
     // (r) Registrars for OneHitGoldSkulltulas.cpp, Disable2DBackgrounds.cpp, and DisableFixedCamera.cpp.
     EB1917_ASSERT(Eb1917CountRegistrars(kEb1917OneHitGsKey, "OneHitGoldSkulltulas.cpp") == 1,
@@ -219,7 +251,29 @@ int Eb1917RunLegs() {
     gSaveContext.dayTime = 0x3000;
     sEb1917PlayState.envCtx.timeIncrement = 0;
 
+    // B1: every child market / Temple of Time exterior scene forces clear weather (mode 0); Back Alley (also in
+    // skyboxSceneControlList) is the control and keeps its weather.
+    static const SceneID kEb1917ClearWeatherScenes[] = {
+        SCENE_TEMPLE_OF_TIME_EXTERIOR_DAY,   SCENE_MARKET_DAY,   SCENE_MARKET_ENTRANCE_DAY,
+        SCENE_TEMPLE_OF_TIME_EXTERIOR_NIGHT, SCENE_MARKET_NIGHT, SCENE_MARKET_ENTRANCE_NIGHT,
+    };
+    for (const SceneID scene : kEb1917ClearWeatherScenes) {
+        OoT_gWeatherMode = 4;
+        gSaveContext.retainWeatherMode = 0;
+        GameInteractor_ExecuteAfterSceneCommands(static_cast<int16_t>(scene));
+        if (OoT_gWeatherMode != 0 || gSaveContext.retainWeatherMode != 1) {
+            printf("[TEST] (oot-enh-backports-1917) B1: scene 0x%X weather %d retain %d\n", static_cast<int>(scene),
+                   static_cast<int>(OoT_gWeatherMode), static_cast<int>(gSaveContext.retainWeatherMode));
+        }
+        EB1917_ASSERT(OoT_gWeatherMode == 0 && gSaveContext.retainWeatherMode == 1,
+                      "B1: a listed child market / Temple of Time scene did not force weather mode 0");
+    }
+    OoT_gWeatherMode = 4;
+    GameInteractor_ExecuteAfterSceneCommands(static_cast<int16_t>(SCENE_BACK_ALLEY_DAY));
+    EB1917_ASSERT(OoT_gWeatherMode == 4, "B1: SCENE_BACK_ALLEY_DAY changed the weather mode");
+
     // B1 & B2: AfterSceneCommands in SCENE_MARKET_DAY.
+    gSaveContext.retainWeatherMode = 0;
     OoT_gWeatherMode = 4;
     sEb1917PlayState.skyboxId = static_cast<u8>(SKYBOX_NONE);
     GameInteractor_ExecuteAfterSceneCommands(static_cast<int16_t>(SCENE_MARKET_DAY));
@@ -278,6 +332,29 @@ int Eb1917RunLegs() {
     Eb1917InitShopCamScratch(SCENE_KOKIRI_FOREST);
     GameInteractor_ExecuteOnCameraState(&sEb1917PlayState);
 
+    // F1: each new shop scene gets the free camera (unk_1242B cleared), with a non-listed frame before each.
+    static const SceneID kEb1917Shops[] = {
+        SCENE_GORON_SHOP,
+        SCENE_ZORA_SHOP,
+        SCENE_POTION_SHOP_KAKARIKO,
+        SCENE_POTION_SHOP_MARKET,
+        SCENE_BOMBCHU_SHOP,
+        SCENE_HAPPY_MASK_SHOP,
+        SCENE_BAZAAR,
+    };
+    for (const SceneID shop : kEb1917Shops) {
+        Eb1917InitShopCamScratch(SCENE_KOKIRI_FOREST);
+        GameInteractor_ExecuteOnCameraState(&sEb1917PlayState);
+        Eb1917InitShopCamScratch(shop);
+        sEb1917PlayState.mainCamera.prevSetting = static_cast<s16>(CAM_SET_NORMAL0);
+        sEb1917PlayState.unk_1242B = 7;
+        GameInteractor_ExecuteOnCameraState(&sEb1917PlayState);
+        if (sEb1917PlayState.unk_1242B != 0) {
+            printf("[TEST] (oot-enh-backports-1917) F1: shop scene 0x%X\n", static_cast<int>(shop));
+        }
+        EB1917_ASSERT(sEb1917PlayState.unk_1242B == 0, "F1: unk_1242B was not cleared in a listed shop scene");
+    }
+
     // F1 (Step 2): listed shop scene saves sShopCamera and clears unk_1242B.
     Eb1917InitShopCamScratch(SCENE_KOKIRI_SHOP);
     sEb1917PlayState.mainCamera.prevSetting = static_cast<s16>(CAM_SET_NORMAL0);
@@ -294,6 +371,20 @@ int Eb1917RunLegs() {
     EB1917_ASSERT(sEb1917PlayState.mainCamera.fov == 60.0f, "F2: saved shop camera fov was not restored");
     EB1917_ASSERT(sEb1917PlayState.mainCamera.prevSetting == static_cast<s16>(CAM_SET_NORMAL0),
                   "F2: saved shop camera prevSetting was not restored");
+
+    // F4 [RSBS #1930]: a scene spawn (new PlayState, save load, return from Majora's Mask) forgets the saved camera,
+    // so a later shelf-browsing exit never copies another PlayState's play/player pointers back.
+    Eb1917InitShopCamScratch(SCENE_KOKIRI_SHOP);
+    sEb1917PlayState.mainCamera.prevSetting = static_cast<s16>(CAM_SET_NORMAL0);
+    sEb1917PlayState.mainCamera.fov = 60.0f;
+    GameInteractor_ExecuteOnCameraState(&sEb1917PlayState);
+    GameInteractor_ExecuteOnSceneInit(static_cast<int16_t>(SCENE_KOKIRI_SHOP));
+    Eb1917InitShopCamScratch(SCENE_KOKIRI_SHOP);
+    sEb1917PlayState.mainCamera.prevSetting = static_cast<s16>(CAM_SET_PIVOT_SHOP_BROWSING);
+    sEb1917PlayState.mainCamera.fov = 50.0f;
+    GameInteractor_ExecuteOnCameraState(&sEb1917PlayState);
+    EB1917_ASSERT(sEb1917PlayState.mainCamera.fov == 50.0f,
+                  "F4: a camera saved before OnSceneInit was restored after it");
 
     // F3 (Steps 4 and 5): leaving the list clears sShopCamera.
     Eb1917InitShopCamScratch(SCENE_KOKIRI_FOREST);
