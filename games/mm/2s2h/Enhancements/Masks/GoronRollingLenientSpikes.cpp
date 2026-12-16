@@ -17,7 +17,8 @@
  *
  * ORDER-INDEPENDENT. Goron Rolling Ignores Magic answers the same two VBs. Both of these hooks only RELAX their
  * verdict (the charge may step, the spikes may stay), and they honour Ignores Magic's key, so either registration
- * order gives the same answer; Ignores Magic's charge hook relaxes too since this change (it assigned before).
+ * order gives the same answer; Ignores Magic's charge hook relaxes too since this change (it assigned before). They
+ * honour Goron Rolling Spikes Require Shield's key the same way: with it on, neither relaxes while R is released.
  */
 
 #include <libultraship/bridge/consolevariablebridge.h>
@@ -48,6 +49,15 @@ bool GoronRollIgnoresMagic() {
     return CVarGetInteger(kIgnoresMagicCVar, 0) != 0;
 }
 
+// Goron Rolling Spikes Require Shield's key (2Ship upstream PR 1818, read by Goron Rolling Ignores Magic's hooks):
+// with it on, the charge steps and the spikes stay out only while R is held, so these relaxations wait for R too.
+constexpr const char* kRequireShieldCVar = "gEnhancements.Masks.GoronRollingSpikesRequireShield";
+
+bool GoronRollShieldAllows() {
+    return (CVarGetInteger(kRequireShieldCVar, 0) == 0) ||
+           ((sPlayerControlInput != NULL) && CHECK_BTN_ALL(sPlayerControlInput->cur.button, BTN_R));
+}
+
 } // namespace
 
 void RegisterGoronRollingLenientSpikes() {
@@ -57,7 +67,7 @@ void RegisterGoronRollingLenientSpikes() {
         Player* player = GET_PLAYER(MM_gPlayState);
         const bool magicOk = GoronRollIgnoresMagic() || ((gSaveContext.magicState == MAGIC_STATE_IDLE) &&
                                                          (gSaveContext.save.saveInfo.playerData.magic >= 2));
-        if (magicOk && (player->av2.actionVar2 >= kLenientChargeMinRollSpeed)) {
+        if (magicOk && (player->av2.actionVar2 >= kLenientChargeMinRollSpeed) && GoronRollShieldAllows()) {
             *should = true;
         }
     });
@@ -70,7 +80,7 @@ void RegisterGoronRollingLenientSpikes() {
         const bool disableSpikes = (player->stateFlags3 & PLAYER_STATE3_80000) &&
                                    (!CHECK_BTN_ALL(sPlayerControlInput->cur.button, BTN_A) || outOfMagic ||
                                     ((player->av1.actionVar1 == 4) && (player->unk_B08 < kLenientSpikesKeepSpeed)));
-        if (!disableSpikes) {
+        if (!disableSpikes && GoronRollShieldAllows()) {
             *should = false;
         }
     });

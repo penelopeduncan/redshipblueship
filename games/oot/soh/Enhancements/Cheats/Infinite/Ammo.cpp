@@ -26,7 +26,14 @@ void OnGameFrameUpdateInfiniteAmmo() {
     AMMO(ITEM_BOW) = CUR_CAPACITY(UPG_QUIVER);
     AMMO(ITEM_SLINGSHOT) = CUR_CAPACITY(UPG_BULLET_BAG);
     if (INV_CONTENT(ITEM_BOMBCHU) != ITEM_NONE) {
-        AMMO(ITEM_BOMBCHU) = 50;
+        int chuCapacity = 50;
+        // [RSBS] Upstream reads OTRGlobals::Instance->gRandoContext, the same object as
+        // Rando::Context::GetInstance() (OTRGlobals.cpp), which RAND_GET_OPTION already uses here and which a
+        // ROM-free row can reach. Our RAND_GET_OPTION ends in .Get(), so the option is compared, as Bombchus.cpp does.
+        if (IS_RANDO && RAND_GET_OPTION(RSK_BOMBCHU_BAG) == RO_BOMBCHU_BAG_PROGRESSIVE) {
+            chuCapacity = Rando::Context::GetInstance()->GetBombchuCapacity();
+        }
+        AMMO(ITEM_BOMBCHU) = chuCapacity;
     }
 }
 

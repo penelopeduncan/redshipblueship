@@ -24,6 +24,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 #include <memory>
 #include <set>
 #include <string>
@@ -37,10 +38,11 @@
 #include "soh/Enhancements/randomizer/entrance.h"
 #include "soh/Enhancements/randomizer/3drando/fill.hpp"
 
-#include "combo_area.h"  // src/common: the shared vocabulary and the registrar
-#include "combo_logic.h" // src/common: the coordinator's placements (#575 H5a)
-#include "combo_woth.h"  // src/common: the pair's Way of the Hero (#1439)
-#include "game.h"        // src/common: GAME_OOT
+#include "combo_area.h"    // src/common: the shared vocabulary and the registrar
+#include "combo_logic.h"   // src/common: the coordinator's placements (#575 H5a)
+#include "combo_woth.h"    // src/common: the pair's Way of the Hero (#1439)
+#include "foreign_items.h" // src/common: Combo_ResidentWorldIsW8DefaultText (#1749)
+#include "game.h"          // src/common: GAME_OOT
 
 namespace {
 
@@ -49,7 +51,8 @@ struct OoTAreaPair {
     uint8_t area;
 };
 
-// RandomizerArea -> the OoT half. Every OoT area, in RandomizerArea order.
+// RandomizerArea -> the OoT half. Every OoT area, in RandomizerArea order; RA_THIEVES_HIDEOUT,
+// appended after RA_TERMINA (SoH 5a8c6d036, #1749), takes the OoT half's last value.
 const OoTAreaPair kOoTAreaPairs[] = {
     { RA_LINKS_POCKET, COMBO_AREA_POCKET },
     { RA_KOKIRI_FOREST, COMBO_AREA_OOT_KOKIRI_FOREST },
@@ -87,13 +90,25 @@ const OoTAreaPair kOoTAreaPairs[] = {
     { RA_ICE_CAVERN, COMBO_AREA_OOT_ICE_CAVERN },
     { RA_GERUDO_TRAINING_GROUND, COMBO_AREA_OOT_GERUDO_TRAINING_GROUND },
     { RA_GANONS_CASTLE, COMBO_AREA_OOT_GANONS_CASTLE },
+    { RA_THIEVES_HIDEOUT, COMBO_AREA_OOT_THIEVES_HIDEOUT },
 };
 
-static_assert(RA_GANONS_CASTLE - RA_KOKIRI_FOREST + 1 == COMBO_AREA_OOT_END - 1,
-              "the OoT half mirrors RA_KOKIRI_FOREST..RA_GANONS_CASTLE one to one");
+// Every OoT area has a pair (RA_LINKS_POCKET's is the pocket, not an area of the half), and the hideout is the
+// half's last value, appended so every area a released file stored keeps its number (#1749).
+static_assert(static_cast<int>(std::size(kOoTAreaPairs)) - 1 == COMBO_AREA_OOT_END - 1,
+              "the OoT half mirrors RA_KOKIRI_FOREST..RA_GANONS_CASTLE and RA_THIEVES_HIDEOUT one to one");
+static_assert(RA_GANONS_CASTLE - RA_KOKIRI_FOREST + 1 == COMBO_AREA_OOT_THIEVES_HIDEOUT - 1 &&
+                  COMBO_AREA_OOT_THIEVES_HIDEOUT == COMBO_AREA_OOT_END - 1,
+              "RA_KOKIRI_FOREST..RA_GANONS_CASTLE keep their values and the hideout is the OoT half's last area");
 
 /** RA_NONE, RA_TERMINA and anything unlisted map to no OoT area. */
 uint8_t OoTComboAreaOf(RandomizerArea ra) {
+    // #1749: a file a released generator (7 or earlier) made had no Thieves' Hideout area; its checks were in
+    // Gerudo's Fortress, as its frozen records (Way of the Hero, warp songs, shared hosts) and its stones say.
+    // Every combo-level reader of an OoT area comes through here, so the file keeps saying so.
+    if (ra == RA_THIEVES_HIDEOUT && !Combo_ResidentWorldIsW8DefaultText()) {
+        return COMBO_AREA_OOT_GERUDO_FORTRESS;
+    }
     for (const OoTAreaPair& p : kOoTAreaPairs) {
         if (p.ra == ra) {
             return p.area;
@@ -368,10 +383,24 @@ extern "C" int OoT_HintArea_TestInitStaticData(void) {
     return 0;
 }
 
-/** The RandomizerArea range the OoT half mirrors. */
+/** The RandomizerArea range the OoT half mirrors before the appended hideout (RA_KOKIRI_FOREST..
+ *  RA_GANONS_CASTLE); OoT_HintArea_TestAreaCount / OoT_HintArea_TestAreaAt list every mapped area. */
 extern "C" void OoT_HintArea_TestAreaRange(int* outFirst, int* outLast) {
     *outFirst = (int)RA_KOKIRI_FOREST;
     *outLast = (int)RA_GANONS_CASTLE;
+}
+
+/** #1749: how many RandomizerAreas map into the OoT half (every pair but Link's Pocket). */
+extern "C" int OoT_HintArea_TestAreaCount(void) {
+    return (int)std::size(kOoTAreaPairs) - 1;
+}
+
+/** #1749: the `i`-th RandomizerArea of the OoT half (0-based, RandomizerArea order), or -1. */
+extern "C" int OoT_HintArea_TestAreaAt(int i) {
+    if (i < 0 || i >= OoT_HintArea_TestAreaCount()) {
+        return -1;
+    }
+    return (int)kOoTAreaPairs[i + 1].ra;
 }
 
 /** One RandomizerArea: the adapter's area for it, and OoT's own English clear

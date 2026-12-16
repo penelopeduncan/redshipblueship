@@ -78,7 +78,8 @@ struct AnchorNetplayFixesTestAccess {
     }
 };
 
-// timesaver_hook_handlers.cpp: registered on every file load by the TimeSavers init.
+// timesaver_hook_handlers.cpp: registered by the TimeSavers ShipInit registrar (on boot, and again when IS_RANDO or
+// one of its TimeSavers keys changes).
 void TimeSaverOnVanillaBehaviorHandler(GIVanillaBehavior id, bool* should, va_list originalArgs);
 
 namespace {

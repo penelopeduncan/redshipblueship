@@ -27,4 +27,20 @@ extern std::vector<RandomizerGet> GetMinVanillaShopItems(int total_replaced);
 extern uint16_t GetRandomPrice(Rando::Location* loc, PriceSettingsStruct priceSettings);
 extern uint16_t GetCheapBalancedPrice();
 extern int GetShopsanityReplaceAmount();
-extern Text GetIceTrapName(uint16_t id);
+namespace Rando {
+namespace Traps {
+/// @brief A fake item name for an ice trap, with the article to use when it appears in a sentence (SoH 404ec05fc).
+/// An empty article slot means the name takes none in that language: read the slots raw, never through GetFrench()
+/// or GetGerman(), which answer English for an empty slot.
+struct TrickName {
+    Text name;
+    Text article;
+};
+} // namespace Traps
+} // namespace Rando
+
+extern Rando::Traps::TrickName GetIceTrapName(uint16_t id);
+// RSBS: the table's names for a trap looking like `id` (no draw; empty when it has none).
+extern const std::vector<Rando::Traps::TrickName>& GetIceTrapNames(uint16_t id);
+// RSBS: the article of a stored trick name with no stored article, looked up in the table; false when not found.
+extern bool GetIceTrapArticle(uint16_t id, const Text& name, Text* article);

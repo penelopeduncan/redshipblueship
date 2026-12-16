@@ -33,6 +33,18 @@ extern "C" bool OoT_StoneMaskOoTOn(void);
 // #1169 XW4 (SongOfSoaringOoT.cpp): how many separate Songs of Soaring (OoT) the
 // frozen world pools (1 under songSoaringOot alone, 0 otherwise).
 extern "C" int OoT_SongOfSoaringOoTPooledCopies(void);
+// TEST BRIDGE (490e13616, #1749): how many Ice Trap Percent rolls the last GenerateItemPool drew, and the
+// junkToAdd it drew them for. Written only by GenerateItemPool; read by OoT_ItemPool_TestIceTrapRolls.
+static uint32_t sRsbsIceTrapPercentRolls = 0;
+static uint32_t sRsbsIceTrapPercentJunk = 0;
+extern "C" void OoT_ItemPool_TestIceTrapRolls(uint32_t* outRolls, uint32_t* outJunkToAdd) {
+    if (outRolls != nullptr) {
+        *outRolls = sRsbsIceTrapPercentRolls;
+    }
+    if (outJunkToAdd != nullptr) {
+        *outJunkToAdd = sRsbsIceTrapPercentJunk;
+    }
+}
 #endif
 // [RSBS #1736] Upstream PR 6949 starts this list empty and fills it in GenerateItemPool. It starts here with
 // the base thirteen instead, so a GetJunkItem() that runs before any pool was generated never indexes an empty
@@ -216,6 +228,8 @@ void GenerateItemPool() {
     ctx->possibleIceTrapModels.clear();
 #ifdef RSBS_SINGLE_EXECUTABLE
     gRsbsComboPlentifulAdded.clear();
+    sRsbsIceTrapPercentRolls = 0;
+    sRsbsIceTrapPercentJunk = 0;
 #endif
     int reservedSlots = 0;
     BuildJunkPoolItems();
@@ -1210,12 +1224,18 @@ void GenerateItemPool() {
     }
 
     size_t junkToAdd = locCount - itemPool.size();
+#ifdef RSBS_SINGLE_EXECUTABLE
+    sRsbsIceTrapPercentJunk = static_cast<uint32_t>(junkToAdd);
+#endif
     iceTrapstoAdd = 0;
     if (junkToAdd > 0) {
         if (ctx->GetOption(RSK_ICE_TRAP_PERCENT).Is(100)) {
             iceTrapstoAdd = junkToAdd;
-        } else if (ctx->GetOption(RSK_ICE_TRAP_PERCENT).Get() >= 0) {
+        } else if (ctx->GetOption(RSK_ICE_TRAP_PERCENT).Get() > 0) {
             for (size_t count = 0; count < junkToAdd; count++) {
+#ifdef RSBS_SINGLE_EXECUTABLE
+                sRsbsIceTrapPercentRolls++;
+#endif
                 if (Random(0, 101) < ctx->GetOption(RSK_ICE_TRAP_PERCENT).Get()) {
                     iceTrapstoAdd++;
                 }
