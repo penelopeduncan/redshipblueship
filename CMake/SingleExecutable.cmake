@@ -4021,6 +4021,15 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
         LABEL rando
         TIMEOUT 300
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1931: upstream PR 7512 (LinkDefaultNameCursor registration, hook, and
+    # FileChoose_ConfigModeUpdate dispatch) and upstream PR 7574 (Greg and
+    # Fishing Pole Misc-window fallback in UpdateVectors()). Same
+    # TrackerReachabilityBringUp as OoTItemTrackerGatedSections: rando tier.
+    # games/oot/soh/oot_tracker_name_entry_1917_test.cpp.
+    redship_add_test(NAME OoTTrackerNameEntry1917 COMMAND redship --test oot-tracker-name-entry-1917
+        LABEL rando
+        TIMEOUT 300
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     redship_add_test(NAME MMLogicGates COMMAND redship --test mm-logic-gates
         LABEL rando
         TIMEOUT 300

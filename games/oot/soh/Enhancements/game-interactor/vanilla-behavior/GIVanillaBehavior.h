@@ -3737,6 +3737,15 @@ typedef enum {
     // - `*EnMs`
     VB_MAGIC_BEAN_SALESMAN_TAKE_MONEY,
 
+    // Fires once after the file name keyboard has been initialized.
+    // #### `result`
+    // ```c
+    // true (unused)
+    // ```
+    // #### `args`
+    // - `*FileChooseContext`
+    VB_FILE_SELECT_NAME_ENTRY_READY,
+
     // [RSBS #1749] Appended last so no existing id shifts. Upstream SoH 015b5d68a (upstream PR 7595),
     // z_en_takara_man.c func_80B1778C: whether the shopkeeper switches to his final ("Real Gambler") text.
     // #### `result`
