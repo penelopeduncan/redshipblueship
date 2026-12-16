@@ -5544,6 +5544,14 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # ROM-free, generates nothing (games/mm/2s2h/mm_host_contract_sweep_test.cpp,
     # src/common/tests/test_mm_host_contract.c).
     redship_add_test(NAME MmHostContractSweep COMMAND redship --test mm-host-contract-sweep)
+    # #1600 step 5, delivered means spent: a foreign host that delivered its
+    # crossing is never offered again by a respawn gate (pots, crates, barrels,
+    # snowballs, grass, trees, hives, butterflies, freestanding items, the Treasure
+    # Chest Shop), read from source first; then the real hooks on side actors in six
+    # states, native checks exactly as before, and the cow, owl, fairy and song
+    # arming hooks. ROM-free, generates nothing
+    # (games/mm/2s2h/mm_host_actor_arming_test.cpp, src/common/tests/test_mm_host_contract.c).
+    redship_add_test(NAME MmHostActorArming COMMAND redship --test mm-host-actor-arming)
 
     # ========================================================================
     # Integration tests (requires display - use Xvfb in CI)

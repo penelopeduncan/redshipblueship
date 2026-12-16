@@ -73,7 +73,8 @@ void Rando::ActorBehavior::InitEnItem00Behavior() {
             RandoCheckId randoCheckId = static_cast<RandoCheckId>(it->second + i);
             auto randoStaticCheck = Rando::StaticData::Checks[randoCheckId];
             auto randoSaveCheck = RANDO_SAVE_CHECKS[randoStaticCheck.randoCheckId];
-            if (randoSaveCheck.shuffled && !randoSaveCheck.cycleObtained) {
+            if (randoSaveCheck.shuffled && !randoSaveCheck.cycleObtained &&
+                !Rando::ActorBehavior::IsSpentForeignHost(randoCheckId)) {
                 ObjMure3* objMure3 = (ObjMure3*)actor;
                 Vec3f spawnPos;
                 spawnPos.y = objMure3->actor.world.pos.y;
@@ -117,7 +118,8 @@ void Rando::ActorBehavior::InitEnItem00Behavior() {
 
         auto randoSaveCheck = RANDO_SAVE_CHECKS[randoStaticCheck.randoCheckId];
 
-        if (!randoSaveCheck.shuffled || randoSaveCheck.cycleObtained) {
+        if (!randoSaveCheck.shuffled || randoSaveCheck.cycleObtained ||
+            Rando::ActorBehavior::IsSpentForeignHost(randoStaticCheck.randoCheckId)) {
             return;
         }
 

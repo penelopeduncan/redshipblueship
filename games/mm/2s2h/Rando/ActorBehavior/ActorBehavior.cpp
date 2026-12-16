@@ -1,6 +1,9 @@
 #include "ActorBehavior.h"
 #include <libultraship/bridge/consolevariablebridge.h>
 #include "2s2h/ObjectExtension/ObjectExtension.h"
+#ifdef RSBS_SINGLE_EXECUTABLE
+#include "2s2h/Rando/Foreign.h"
+#endif
 
 extern "C" {
 #include "variables.h"
@@ -39,6 +42,14 @@ RandoCheckId Rando::ActorBehavior::GetObjectRandoCheckId(void* object) {
 
 void Rando::ActorBehavior::SetObjectRandoCheckId(const void* object, RandoCheckId rc) {
     ObjectExtension::GetInstance().Set<ActorRandoCheckId>(object, ActorRandoCheckId{ rc });
+}
+
+bool Rando::ActorBehavior::IsSpentForeignHost(RandoCheckId rc) {
+#ifdef RSBS_SINGLE_EXECUTABLE
+    return Rando::Foreign::IsDeliveredForeignHost(rc);
+#else
+    return false;
+#endif
 }
 
 // Entry point for the module, run once on game boot

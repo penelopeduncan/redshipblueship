@@ -15,7 +15,8 @@ void func_80ADF520_modified(EnTakaraya* enTakaraya, PlayState* play) {
         if (MM_Flags_GetTreasure(play, enTakaraya->actor.params)) {
             MM_Flags_SetSwitch(play, enTakaraya->formSwitchFlag);
             play->actorCtx.sceneFlags.chest &= ~TAKARAYA_GET_TREASURE_FLAG(&enTakaraya->actor);
-        } else if (RANDO_SAVE_CHECKS[ENTAKARAYA_RC].cycleObtained) {
+        } else if (RANDO_SAVE_CHECKS[ENTAKARAYA_RC].cycleObtained ||
+                   Rando::ActorBehavior::IsSpentForeignHost((RandoCheckId)ENTAKARAYA_RC)) {
             enTakaraya->timer = 10;
             gSaveContext.timerStates[TIMER_ID_MINIGAME_2] = TIMER_STATE_6;
             func_80ADF608(enTakaraya, play);

@@ -11820,6 +11820,20 @@ TestResult Test_MmHostContractSweep(void) {
     return MmHostContractSweep_Run();
 }
 
+// #1600 step 5: delivered means spent, MM's respawn gates and arming hooks.
+TestResult Test_MmHostActorArming(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    if (OoT_InitSharedContextSubsystems() != 0) {
+        printf("[TEST] FAIL: shared bring-up reported failure\n");
+        return TEST_FAIL;
+    }
+    return MmHostActorArming_Run();
+}
+
 // ============================================================================
 // Test registry
 // ============================================================================
@@ -14548,6 +14562,11 @@ const TestDescriptor gTests[] = {
       "Every Majora's Mask check is a flag, pot, actor or direct-give host; every flagless type has an arming site; "
       "every flag and pot check holding an Ocarina of Time item delivers one crossing and consumes a re-arm (#1600)",
       Test_MmHostContractSweep },
+    { "mm-host-actor-arming",
+      "A Majora's Mask check that delivered its Ocarina of Time item is never offered again by a pot, crate, barrel, "
+      "snowball, grass, tree, hive, butterfly, freestanding item or the Treasure Chest Shop; native checks are "
+      "unchanged (#1600)",
+      Test_MmHostActorArming },
     { nullptr, nullptr, nullptr } // Sentinel
 };
 

@@ -199,14 +199,15 @@ void IdentifyTreeAndSpawnItem(Actor* actor) {
     if (randoCheckId == RC_TERMINA_FIELD_MAN_IN_THE_TREE_RUPEE_01) {
         RandoCheckId otherRandoCheckId = RC_TERMINA_FIELD_MAN_IN_THE_TREE_RUPEE_02;
 
-        if (RANDO_SAVE_CHECKS[otherRandoCheckId].shuffled && !RANDO_SAVE_CHECKS[otherRandoCheckId].cycleObtained) {
+        if (RANDO_SAVE_CHECKS[otherRandoCheckId].shuffled && !RANDO_SAVE_CHECKS[otherRandoCheckId].cycleObtained &&
+            !Rando::ActorBehavior::IsSpentForeignHost(otherRandoCheckId)) {
             Rando::ActorBehavior::SetObjectRandoCheckId(actor, otherRandoCheckId);
             TrackSpawnedItem(otherRandoCheckId, SpawnTreeDrop(actor));
         }
     }
 
     if (randoCheckId == RC_UNKNOWN || !RANDO_SAVE_CHECKS[randoCheckId].shuffled ||
-        RANDO_SAVE_CHECKS[randoCheckId].cycleObtained) {
+        RANDO_SAVE_CHECKS[randoCheckId].cycleObtained || Rando::ActorBehavior::IsSpentForeignHost(randoCheckId)) {
         return;
     }
 

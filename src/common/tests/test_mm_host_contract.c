@@ -20,6 +20,22 @@
  *         flagless check is added with no arming code, or its arming moves to a
  *         file the table does not name).
  *
+ * ============================================================================
+ * mm-host-actor-arming (CTest MmHostActorArming, redship tier, ROM-free,
+ * generates nothing)
+ * ============================================================================
+ *
+ *  (r) FROM SOURCE, FIRST: Rando::ActorBehavior::IsSpentForeignHost answers
+ *      Rando::Foreign::IsDeliveredForeignHost, and each respawn gate of #1600
+ *      step 5 asks it next to `cycleObtained`: kMhcGates gives each file's
+ *      count of calls (ObjTsubo, ObjKibako, ObjTaru, ObjSnowball, ObjGrass five,
+ *      ObjTree two, ObjComb two, EnButte, EnItem00 two, EnTakaraya), and every
+ *      call sits within a few lines of a `cycleObtained` read. Red when a gate
+ *      is reverted or a new copy of one is added without the helper.
+ *  Then the runtime legs in games/mm/2s2h/mm_host_actor_arming_test.cpp
+ *  (MM_HostActorArming_Run), told whether (r) passed: its spawn-gate legs run
+ *  only then, as a reverted spawn gate would spawn into a stand-in play state.
+ *
  * Linkage note: #included into test_runner.cpp at FILE SCOPE (compiled as C++),
  * like its neighbours; every symbol under test is C-linkage. Helpers carry the
  * Mhc prefix because every included test file shares one translation unit.
@@ -45,6 +61,8 @@ int MM_HostContractSweep_ArmingSite(int i, const char** typeName, const char** a
                                     const char** hook, int* namesEachCheck);
 int MM_HostContractSweep_ActorCheckCount(void);
 int MM_HostContractSweep_ActorCheck(int i, const char** typeName, const char** checkName);
+// games/mm/2s2h/mm_host_actor_arming_test.cpp.
+int MM_HostActorArming_Run(uint8_t ootOrigin, uint16_t ootItemId, int gatesInSource);
 }
 
 namespace {
@@ -165,7 +183,78 @@ void MhcCheckArmingTable() {
 #endif
 }
 
+// (r) Each respawn gate's file and its count of IsSpentForeignHost calls.
+struct MhcGateFile {
+    const char* file;
+    int calls;
+};
+const MhcGateFile kMhcGates[] = {
+    { "games/mm/2s2h/Rando/ActorBehavior/ObjTsubo.cpp", 1 }, { "games/mm/2s2h/Rando/ActorBehavior/ObjKibako.cpp", 1 },
+    { "games/mm/2s2h/Rando/ActorBehavior/ObjTaru.cpp", 1 },  { "games/mm/2s2h/Rando/ActorBehavior/ObjSnowball.cpp", 1 },
+    { "games/mm/2s2h/Rando/ActorBehavior/ObjGrass.cpp", 5 }, { "games/mm/2s2h/Rando/ActorBehavior/ObjTree.cpp", 2 },
+    { "games/mm/2s2h/Rando/ActorBehavior/ObjComb.cpp", 2 },  { "games/mm/2s2h/Rando/ActorBehavior/EnButte.cpp", 1 },
+    { "games/mm/2s2h/Rando/ActorBehavior/EnItem00.cpp", 2 }, { "games/mm/2s2h/Rando/ActorBehavior/EnTakaraya.cpp", 1 },
+};
+
+/** (r); the number of failures. */
+int MhcCheckGatesInSource() {
+    int failures = 0;
+#ifndef RSBS_SOURCE_DIR
+    printf("[TEST] FAIL (mm-host-actor-arming): (r) RSBS_SOURCE_DIR is not defined, so no gate can be read\n");
+    failures++;
+#else
+    const char* const call = "Rando::ActorBehavior::IsSpentForeignHost(";
+    const std::string helperFile = MhcReadSource("games/mm/2s2h/Rando/ActorBehavior/ActorBehavior.cpp");
+    const size_t def = helperFile.find("bool Rando::ActorBehavior::IsSpentForeignHost(RandoCheckId rc) {");
+    const size_t end = def == std::string::npos ? def : helperFile.find("\n}\n", def);
+    const std::string body =
+        def == std::string::npos || end == std::string::npos ? std::string() : helperFile.substr(def, end - def);
+    if (body.find("return Rando::Foreign::IsDeliveredForeignHost(rc);") == std::string::npos) {
+        printf("[TEST] FAIL (mm-host-actor-arming): (r) IsSpentForeignHost (ActorBehavior.cpp) does not answer "
+               "Rando::Foreign::IsDeliveredForeignHost(rc)\n");
+        failures++;
+    }
+    for (const MhcGateFile& gate : kMhcGates) {
+        const std::string text = MhcReadSource(gate.file);
+        int calls = 0;
+        int unpaired = 0;
+        for (size_t at = text.find(call); at != std::string::npos; at = text.find(call, at + 1)) {
+            calls++;
+            const size_t from = at > 240 ? at - 240 : 0;
+            if (text.substr(from, at - from).find("cycleObtained") == std::string::npos) {
+                unpaired++;
+            }
+        }
+        if (text.empty() || calls != gate.calls || unpaired != 0) {
+            printf("[TEST] FAIL (mm-host-actor-arming): (r) %s asks IsSpentForeignHost %d time(s) (%d away from a "
+                   "cycleObtained read), expected %d, each beside cycleObtained: a respawn gate lost the "
+                   "delivered-means-spent rule\n",
+                   gate.file, calls, unpaired, gate.calls);
+            failures++;
+        }
+    }
+#endif
+    return failures;
+}
+
 } // namespace
+
+TestResult MmHostActorArming_Run(void) {
+    SharedItem hammer;
+    if (!TestNamedItem((uint8_t)GAME_OOT, "Megaton Hammer", &hammer)) {
+        printf("[TEST] FAIL (mm-host-actor-arming): OoT has no item named \"Megaton Hammer\"\n");
+        return TEST_FAIL;
+    }
+    const int sourceFailures = MhcCheckGatesInSource();
+    const int rc = MM_HostActorArming_Run(hammer.originGame, hammer.id, sourceFailures == 0 ? 1 : 0);
+    if (rc != 0 || sourceFailures != 0) {
+        printf("[TEST] FAIL (mm-host-actor-arming): %d source failure(s), runtime legs %s\n", sourceFailures,
+               rc == 0 ? "passed" : "failed");
+        return TEST_FAIL;
+    }
+    printf("[TEST] PASS: mm-host-actor-arming (source)\n");
+    return TEST_PASS;
+}
 
 TestResult MmHostContractSweep_Run(void) {
     SharedItem hammer;
