@@ -24,10 +24,14 @@ extern void EnItem00_DrawRandomizedItem(EnItem00* enItem00, PlayState* play);
 #ifdef RSBS_SINGLE_EXECUTABLE
 extern "C" void OoT_WorldPickup_ArmDrop(EnItem00* item00, uint16_t rc);
 extern "C" void OoT_WorldPickup_NoteHost(const void* actor, uint16_t rc);
+extern "C" int OoT_WorldPickup_CsmcCategory(const void* actor, int category);
 #else
 static inline void OoT_WorldPickup_ArmDrop(EnItem00*, uint16_t) {
 }
 static inline void OoT_WorldPickup_NoteHost(const void*, uint16_t) {
+}
+static inline int OoT_WorldPickup_CsmcCategory(const void*, int category) {
+    return category;
 }
 #endif
 
@@ -53,6 +57,7 @@ extern "C" void ObjKibako2_RandomizerDraw(Actor* thisx, PlayState* play) {
     GetItemEntry crateItem =
         Rando::Context::GetInstance()->GetFinalGIEntry(crateIdentity->randomizerCheck, true, GI_NONE);
     getItemCategory = Randomizer_AdjustItemCategory(crateItem);
+    getItemCategory = (GetItemCategory)OoT_WorldPickup_CsmcCategory(thisx, getItemCategory); // #1600 step 7
 
     // Change texture
     switch (getItemCategory) {
@@ -103,6 +108,7 @@ extern "C" void ObjKibako_RandomizerDraw(Actor* thisx, PlayState* play) {
     GetItemEntry smallCrateItem =
         Rando::Context::GetInstance()->GetFinalGIEntry(crateIdentity->randomizerCheck, true, GI_NONE);
     getItemCategory = Randomizer_AdjustItemCategory(smallCrateItem);
+    getItemCategory = (GetItemCategory)OoT_WorldPickup_CsmcCategory(thisx, getItemCategory); // #1600 step 7
 
     // Change texture
     switch (getItemCategory) {

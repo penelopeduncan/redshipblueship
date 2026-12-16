@@ -26,10 +26,14 @@ extern void EnItem00_DrawRandomizedItem(EnItem00* enItem00, PlayState* play);
 #ifdef RSBS_SINGLE_EXECUTABLE
 extern "C" void OoT_WorldPickup_ArmDrop(EnItem00* item00, uint16_t rc);
 extern "C" void OoT_WorldPickup_NoteHost(const void* actor, uint16_t rc);
+extern "C" int OoT_WorldPickup_CsmcCategory(const void* actor, int category);
 #else
 static inline void OoT_WorldPickup_ArmDrop(EnItem00*, uint16_t) {
 }
 static inline void OoT_WorldPickup_NoteHost(const void*, uint16_t) {
+}
+static inline int OoT_WorldPickup_CsmcCategory(const void*, int category) {
+    return category;
 }
 #endif
 
@@ -98,6 +102,7 @@ void BgIceShelter_RandomizerDrawSetup(void* actor) {
     GetItemEntry redIceItem =
         Rando::Context::GetInstance()->GetFinalGIEntry(redIceIdentity->randomizerCheck, true, GI_NONE);
     getItemCategory = Randomizer_AdjustItemCategory(redIceItem);
+    getItemCategory = (GetItemCategory)OoT_WorldPickup_CsmcCategory(redIceActor, getItemCategory); // #1600 step 7
 
     if (isNotCMC) {
         getItemCategory = ITEM_CATEGORY_MAJOR;

@@ -19,10 +19,14 @@ extern void EnItem00_DrawRandomizedItem(EnItem00* enItem00, PlayState* play);
 #ifdef RSBS_SINGLE_EXECUTABLE
 extern "C" void OoT_WorldPickup_ArmDrop(EnItem00* item00, uint16_t rc);
 extern "C" void OoT_WorldPickup_NoteHost(const void* actor, uint16_t rc);
+extern "C" int OoT_WorldPickup_CsmcCategory(const void* actor, int category);
 #else
 static inline void OoT_WorldPickup_ArmDrop(EnItem00*, uint16_t) {
 }
 static inline void OoT_WorldPickup_NoteHost(const void*, uint16_t) {
+}
+static inline int OoT_WorldPickup_CsmcCategory(const void*, int category) {
+    return category;
 }
 #endif
 
@@ -44,6 +48,7 @@ extern "C" void ObjTsubo_RandomizerDraw(Actor* thisx, PlayState* play) {
             auto itemEntry =
                 Rando::Context::GetInstance()->GetFinalGIEntry(potIdentity->randomizerCheck, true, GI_NONE);
             GetItemCategory getItemCategory = Randomizer_AdjustItemCategory(itemEntry);
+            getItemCategory = (GetItemCategory)OoT_WorldPickup_CsmcCategory(thisx, getItemCategory); // #1600 step 7
 
             switch (getItemCategory) {
                 case ITEM_CATEGORY_LESSER:
