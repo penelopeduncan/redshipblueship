@@ -45,11 +45,11 @@ Everything below passed the automated gates. None of it has been checked by a pe
 - Three Ship of Harkinian generation changes (issue #1736) were tested without a running game only. With a Bombchu Bag
   setting other than None, Bombchus packs are now junk (with Bombchu Drops on they can fill any junk spot): in a new
   world they stay in Ocarina of Time and never cross into Majora's Mask, and one found before the bag gives a blue
-  rupee, as before. In a file made before this change, an Ocarina of Time Bombchus pack placed in Majora's Mask, or
-  one sent by netplay, that arrives before Ocarina of Time's Bombchu Bag also gives a blue rupee now, unless it goes
-  to a shared Bombchu count. The new Swordless Epona Items option (Randomizer > Logic/Access, off by default) has not
-  been played: nobody has ridden Epona without a sword with it on. The spoiler log of a world made without Majora's
-  Mask can list a shorter or different playthrough than before; the world and its hints are the same.
+  rupee, as before. In a file made before this change, an Ocarina of Time Bombchus pack placed in Majora's Mask, or one
+  sent by netplay, that arrives before Ocarina of Time's Bombchu Bag also gives a blue rupee now, unless it goes to a
+  shared Bombchu count. The new Swordless Epona Items option (Randomizer > Logic/Access, off by default) has not been
+  played: nobody has ridden Epona without a sword with it on. The spoiler log of a world made without Majora's Mask can
+  list more or other items in its playthrough than before; the world and its hints are the same.
 - Each game's top wallet in the shared wallet (issues #1932, #1933, #1936). Nobody has played a paired file with
   Ocarina of Time's Include Tycoon Wallet on, Majora's Mask's off and a starting wallet, or with Infinite Upgrades;
   tests cover the pool, the pickups and the tracker rows. In such a world (for Infinite Upgrades: set to Progressive,
@@ -135,18 +135,19 @@ Everything below passed the automated gates. None of it has been checked by a pe
   data directly; no test makes or loads a state with F5 and F7 in a running game.
 - Custom models for Ocarina of Time (issue #1750): the rewritten drawing of custom equipment, its first-person, tunic
   and bottle models, and adult Link's masks. They can only be seen with a mod pack that has those models, and no test
-  loads one. Without a pack, nobody has watched Link finish a full bottle of Lon Lon Milk. Turning mods off with the TAB
-  key instead of the menu may leave some models of a pack in place until Enable Mods is clicked in the menu; this comes
-  from reading the code.
+  loads one. Without a pack, nobody has watched Link finish a full bottle of Lon Lon Milk. Turning mods off or on with
+  the TAB key, instead of with Enable Mods under Settings > OoT Mods, may leave some models of a pack in place, or not
+  show them, until Enable Mods is clicked there; this comes from reading the code.
 - Enemy Randomizer's new room rules and Enemies Walk over Voidout Pits (issue #1748). Tests ask the rules directly; no
-  run has an enemy over a real pit. If a Peahat dies before the enemies it released, such an enemy writes into memory
-  the game has already freed when it dies (issue #1974).
+  run has an enemy over a real pit. With Enemy Randomizer on, if a Peahat dies before the enemies it released, each of
+  them writes into memory the game has already freed when it dies, which can upset the game or crash it (issue #1974).
 - These were tested without a running game only: Remote Bombchu (issue #1747), Pause Warp's new rules, One-Hit Gold
   Skulltulas, the shop camera and the Market's weather and sky, streamed music through a battle, Crowd Control's queue
   and the name entry's END cursor (issue #1917), Bombchu Bowling's First Prize (issue #1753), Majora's Mask's Boss
   Health Multiplier, Goron Spikes Require Shield and Curiosity Shop Refills (issue #1755), stray fairies with MM No
   Random Drops (issue #1917) and the removal of outdated archives (issue #1732). Nothing tests the health bar of a boss
-  with extra health, the "swordless" fix of Ask to Equip New Items or the Ganon fix of Skip Boss Introductions.
+  with extra health, the sword fix of Ask to Equip New Items, the Ganon fix of Skip Boss Introductions or the lighter
+  ice of Twinrova, the Freezards and frozen enemies.
 - Majora's Mask's Curiosity Shop: choosing to buy a refill without an empty bottle does nothing, with no sound and no
   message (issue #1755). In a paired file, Gold Dust and Chateau Romani are never offered when their bottle was placed
   in Ocarina of Time.
