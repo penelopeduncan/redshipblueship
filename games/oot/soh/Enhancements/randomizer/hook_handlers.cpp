@@ -530,6 +530,22 @@ static std::string Item00ToastItemName(uint16_t rgid, const std::string& name) {
     const char* shared = Combo_SharedItemDisplayName((uint8_t)GAME_OOT, rgid);
     return shared != nullptr ? std::string(shared) : name;
 }
+#endif
+
+// #1949: the item table's name for `rgid` in `language`, through Text's getter,
+// so a missing translation reads as the English name and never "TranslateThis".
+static std::string Item00ToastRandoItemName(uint16_t rgid, uint8_t language) {
+    return Rando::StaticData::RetrieveItem((RandomizerGet)rgid).GetName().GetForLanguage(language);
+}
+
+#ifdef RSBS_SINGLE_EXECUTABLE
+// TEST BRIDGE (rando-one-off-obtainability, #1949): the name the pickup toast
+// prints for `rgid` in `language`, written to `out`.
+extern "C" void OoT_Rando_TestItem00ToastRandoItemName(uint16_t rgid, uint8_t language, char* out, size_t cap) {
+    if (out != nullptr && cap > 0) {
+        snprintf(out, cap, "%s", Item00ToastRandoItemName(rgid, language).c_str());
+    }
+}
 
 // #1222: the toast for a pickup the drain HOLDS because every shared row is full
 // (OoT_Rando_Foreign_HoldPickup); MM's twin says "cross to Hyrule".
@@ -1785,24 +1801,18 @@ void RandomizerOnVanillaBehaviorHandler(GIVanillaBehavior id, bool* should, va_l
                     switch (gSaveContext.language) {
                         case LANGUAGE_FRA:
                             message = "Vous obtenez: ";
-                            itemName = Rando::StaticData::RetrieveItem((RandomizerGet)item00->itemEntry.getItemId)
-                                           .GetName()
-                                           .french;
                             break;
                         case LANGUAGE_GER:
                             message = "Du erhältst: ";
-                            itemName = Rando::StaticData::RetrieveItem((RandomizerGet)item00->itemEntry.getItemId)
-                                           .GetName()
-                                           .german;
                             break;
                         case LANGUAGE_ENG:
                         default:
                             message = "You found ";
-                            itemName = Rando::StaticData::RetrieveItem((RandomizerGet)item00->itemEntry.getItemId)
-                                           .GetName()
-                                           .english;
                             break;
                     }
+                    // RSBS #1949: through the getter, which falls back to English where a translation is missing (the
+                    // raw .french / .german members printed "TranslateThis" for the silver rupee items).
+                    itemName = Item00ToastRandoItemName((uint16_t)item00->itemEntry.getItemId, gSaveContext.language);
 #ifdef RSBS_SINGLE_EXECUTABLE
                     itemName = Item00ToastItemName((uint16_t)item00->itemEntry.getItemId, itemName); // #1698
 #endif
