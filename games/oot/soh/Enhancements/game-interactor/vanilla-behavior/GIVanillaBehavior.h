@@ -3830,6 +3830,15 @@ typedef enum {
     // #### `args`
     // - `*Actor`
     VB_AFTER_ACTOR_UPDATE_BGCHECKINFO,
+
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // #### `args`
+    // - `PlayerMask currentMask`
+    // - `*PlayState play`
+    VB_DRAW_PLAYER_MASK,
 } GIVanillaBehavior;
 
 #endif
