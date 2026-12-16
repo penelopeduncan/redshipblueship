@@ -139,18 +139,19 @@ Everything below passed the automated gates. None of it has been checked by a pe
   the TAB key, instead of with Enable Mods under Settings > OoT Mods, may leave some models of a pack in place, or not
   show them, until Enable Mods is clicked there; this comes from reading the code.
 - Enemy Randomizer's new room rules and Enemies Walk over Voidout Pits (issue #1748). Tests ask the rules directly; no
-  run has an enemy over a real pit. With Enemy Randomizer on, if a Peahat dies before the enemies it released, each of
-  them writes into memory the game has already freed when it dies, which can upset the game or crash it (issue #1974).
+  run has an enemy over a real pit.
 - These were tested without a running game only: Remote Bombchu (issue #1747), Pause Warp's new rules, One-Hit Gold
   Skulltulas, the shop camera and the Market's weather and sky, streamed music through a battle, Crowd Control's queue
   and the name entry's END cursor (issue #1917), Bombchu Bowling's First Prize (issue #1753), Majora's Mask's Boss
   Health Multiplier, Goron Spikes Require Shield and Curiosity Shop Refills (issue #1755), stray fairies with MM No
-  Random Drops (issue #1917) and the removal of outdated archives (issue #1732). Nothing tests the health bar of a boss
-  with extra health, the sword fix of Ask to Equip New Items, the Ganon fix of Skip Boss Introductions or the lighter
-  ice of Twinrova, the Freezards and frozen enemies.
-- Majora's Mask's Curiosity Shop: choosing to buy a refill without an empty bottle does nothing, with no sound and no
-  message (issue #1755). In a paired file, Gold Dust and Chateau Romani are never offered when their bottle was placed
-  in Ocarina of Time.
+  Random Drops (issue #1917), the removal of outdated archives (issue #1732), the Curiosity Shop's answer when you have
+  no empty bottle (issue #1755), the Hint Tracker's search of hint text (issue #1937), Ocarina of Time's Bombchus in the
+  Item Tracker and Link Sword Scale at 1.0x (issue #1749), and Anchor's checks of numbers from other players (issue
+  #1917). Nothing tests the health bar of a boss with extra health, the sword fix of Ask to Equip New Items, the Ganon
+  fix of Skip Boss Introductions, the lighter ice of Twinrova, the Freezards and frozen enemies, or the sound the
+  Curiosity Shop plays when you have no empty bottle.
+- Majora's Mask's Curiosity Shop Refills (issue #1755): in a paired file, Gold Dust and Chateau Romani are never offered
+  when their bottle was placed in Ocarina of Time.
 - Ivan the Fairy's actor (issue #1751), carried over from Ship of Harkinian. Until Ivan has first appeared since the
   game started, his actor is not in the game's actor list. If the Actor Viewer's spawn panel (with Advanced mode off)
   is opened before then, it later shows a plain params field for Ivan instead of his Controller Port choice until the
@@ -817,7 +818,7 @@ names. (Refreshed 2026-11-09 at `bc09231c`, the code of `v0.5.0-alpha` plus PRs 
 - [#1417](https://github.com/penelopeduncan/redshipblueship/issues/1417) to [#1419](https://github.com/penelopeduncan/redshipblueship/issues/1419) (parked): 2Ship2Harkinian mechanics and Ship of Harkinian quality-of-life rows and shuffles that the backport review set aside. Nothing scheduled.
 - [#1452](https://github.com/penelopeduncan/redshipblueship/issues/1452): what the Gerudo, Skull and Spooky Masks in Majora's Mask still lack: their display in a borrowed spot ([#1500](https://github.com/penelopeduncan/redshipblueship/issues/1500)), Item Tracker rows, their model when Ocarina of Time draws one that crossed (a stand-in), being taken off at some respawns, and some of the logic credit OoTMM gives them (the logic asks for more, never less).
 - [#1453](https://github.com/penelopeduncan/redshipblueship/issues/1453): in Majora's Mask's logic a night-only gate also lets the day half of a region through. With the Spooky Mask (MM) rule on (off by default), a day-only check past a Gibdo could be counted as reachable at night. Not seen in play.
-- [#1467](https://github.com/penelopeduncan/redshipblueship/issues/1467): a very large Majora's Mask custom music pack can run out of sound font slots (its music goes silent, no crash), and some of Majora's Mask's file writers are not yet crash-safe.
+- [#1467](https://github.com/penelopeduncan/redshipblueship/issues/1467): some of Majora's Mask's file writers are not yet crash-safe. ~~A very large Majora's Mask custom music pack can run out of sound font slots (its music goes silent, no crash).~~ Fixed by PR [#1971](https://github.com/penelopeduncan/redshipblueship/pull/1971) ([#1743](https://github.com/penelopeduncan/redshipblueship/issues/1743)) in both games: sound fonts are now numbered far past 255, and Majora's Mask makes room for every sound font and track it finds; nobody has listened to a pack that large yet. What stays, as in Ship of Harkinian and 2Ship2Harkinian (`docs/CUSTOM_MUSIC.md`): a streamed track whose sound font would get number 65535 or higher is left out, with a line in the log; a sound font numbered 32768 or higher is never found in the audio caches and plays silent; and Ocarina of Time keeps at most 512 sound fonts and tracks loaded in one session, past which a custom sound font played for the first time is silent until you restart.
 - [#1475](https://github.com/penelopeduncan/redshipblueship/issues/1475): one Hint Tracker for both games. ~~Today the Hint Tracker window lists Ocarina of Time's hints only; Majora's Mask's hints are recorded (PR [#1480](https://github.com/penelopeduncan/redshipblueship/pull/1480)) but not shown.~~ Resolved by PR [#1528](https://github.com/penelopeduncan/redshipblueship/pull/1528): the window has an Ocarina of Time pane and a Majora's Mask pane and works in either game.
 - [#1479](https://github.com/penelopeduncan/redshipblueship/issues/1479) (cosmetic): the "Restored from file" toast shortens rule names to "..." in the default 640x480 window, and a long list is cut short.
 - [#1481](https://github.com/penelopeduncan/redshipblueship/issues/1481): a Progressive Time found in Ocarina of Time is shown as "Progressive Time" with the Day 1 clock; OoTMM names the half-day it grants.

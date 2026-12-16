@@ -166,6 +166,13 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
 - **Small text fixes** (issue #1749), from Ship of Harkinian. A hint says "Hyrule Field" where it said "Hyrle Field";
   the two sun fairies of the Spirit Temple have hint texts of their own; and Malon's question before the Obstacle Course
   has no empty line any more.
+- **French and German notifications name silver rupees** (issue #1949). In a randomizer file, an item given without its
+  get-item animation shows a notification such as "Vous obtenez: ..." or "Du erhältst: ...". The 22 silver rupee items
+  of Shuffle Silver Rupees have no French or German name, and in those two languages the notification read "Vous
+  obtenez: TranslateThis" or "Du erhältst: TranslateThis". It now gives their English name, for example "Shadow Silver:
+  Blades". Silver rupees come without the animation only with Skip Get Item Animations (Randomizer > General) on All
+  Items; on Junk Items, the default, they show it. A test checks the notification's name for all 22 in both languages;
+  nobody has seen it in a running game.
 - **Merchants, the Treasure Chest Game and ice traps** (issues #1749, #1917), from Ship of Harkinian.
   - The bean salesman's last Magic Bean now costs the 99 rupees his text names; before, he asked for 100. His German and
     French Yes/No boxes for it work now.
@@ -178,9 +185,31 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
     whose reward is an ice trap now offers the item it pretends to be; before, he named the Ice Trap.
   - With Skip Get Item Animations on Junk Items (the default), a second bottle, and a Bombchu Bag found when you already
     have Bombchus, now skip the animation too.
+  - The Boomerang, the Lens of Truth, the Megaton Hammer, the Fire, Ice and Light Arrows, Din's Fire, Farore's Wind and
+    Nayru's Love (with Roc's Feather off) counted as yours as soon as anything at all sat in their place among Link's
+    items. That happens when something else is put there, for example a bottle placed in Din's Fire's spot with the Save
+    Editor (Dev Tools > Save Editor). A shop shelf under Shop Shuffle then refused to sell you Din's Fire, and other
+    checks holding it gave a Blue Rupee. Now only the item itself in its spot counts. With something else in the
+    ocarina's or the hookshot's spot, a Progressive Ocarina or Progressive Hookshot now gives the Fairy Ocarina or the
+    Hookshot, where a check gave a Blue Rupee and a shop refused it. A test checks every one of these items without a
+    running game; nobody has tried it in play.
 - **Lake Hylia's water switch works faster** (issue #1749), from Ship of Harkinian. In a randomizer file, the water now
   rises and falls about seven times as fast when adult Link uses the switch: in about 5 seconds instead of about 35. The
   water's rise after the Water Temple keeps its usual speed.
+- **Triforce Hunt: the credits wait for the items still to come** (issue #1749), from Ship of Harkinian. With Triforce
+  Hunt on Win (Randomizer > Logic/Access, under Win Condition; Off by default), the piece that completes the hunt no
+  longer starts the credits at once. When several checks are collected at the same moment, their items are given one
+  after another; the game now gives every item still waiting behind the last piece, then saves, shows "Game autosaved"
+  and goes to the credits. In `v0.5.3-alpha` it saved and went to the credits straight after the last piece, so the
+  items still waiting were never given and the autosave was written without them. Gameplay Stats now records the end of
+  the hunt at that later moment. If the file is saved during that wait and loaded later, the credits play right after it
+  loads.
+  - In a paired file whose goal is Triforce Hunt (Randomizer > Cross-Game), the same holds when the piece that completes
+    the hunt is found in Ocarina of Time. Until the last waiting item has been given, the Happy Mask Shop door puts Link
+    back outside and F10 does nothing, so you cannot leave for Majora's Mask before the credits. This does not hold back
+    leaving Majora's Mask.
+  - Tests drive the wait, the save and the refusals without a running game; nobody has finished a hunt with this version
+    yet.
 - **Eight trick names reworded** (issue #1746), from Ship of Harkinian. On Randomizer > Tricks/Glitches, seven tricks
   now say "Jumpslash" where they said "Jump Slash" (Kakariko Tower GS with Jumpslash, for example), and "Dodongo's
   Cavern Dodongo without Bombchus" is now "Dodongo's Cavern Dodongo with Only Bombchus". Several tooltips say
@@ -551,6 +580,25 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   Session API on every system. On Linux and macOS the list now holds SDL and Null only. On Windows it is unchanged. If
   you chose Windows Audio Session API on Linux or macOS in an earlier version, the game has had no sound since then. The
   box now shows SDL although sound is still off: choose SDL in the list, then restart the game as the setting asks.
+- **Large music packs keep their own instruments in both games** (issues #1743, #1467), from Ship of Harkinian and
+  2Ship. A custom track can bring its own sound font, the set of instruments it plays with; a streamed (recorded) track
+  always names one. Each game numbers these custom sound fonts after its own. In `v0.5.3-alpha` a sound font's number
+  could not go past 255: 255 meant "no instruments", and the numbers after it started again from 0. Ocarina of Time has
+  38 sound fonts of its own, so a track using the 218th custom sound font played silent, and tracks using a later one
+  played with the wrong instruments: first those of one of the game's own sound fonts, further on those of another
+  custom sound font. Majora's Mask has 41, so there it went wrong from the 215th, and it counts the sound fonts of the
+  packs Ocarina of Time loads from the `mods` folder as well as those in `mods/mm`. Both games now number custom sound
+  fonts far past that, and Majora's Mask makes room for every sound font and track it finds. A smaller pack sounds as
+  before. One limit remains in Ocarina of Time: in one session it keeps at most 512 sound fonts and tracks loaded, and
+  past that a custom sound font played for the first time is silent until you restart RedShipBlueShip. Tests check the
+  numbering and the reading of the files without a running game; nobody has listened to a pack this large yet.
+- **Ocarina of Time: a fanfare that cuts into another one stops it first** (issue #1973). When a fanfare starts while
+  another fanfare is still playing, Ocarina of Time compares the first sound font, the set of instruments, of the two.
+  If they differ, it now stops the old fanfare and starts the new one a few frames later, as the original game does. If
+  they are the same, the new fanfare takes over at once, as before. In `v0.5.3-alpha` this comparison was broken and
+  usually found the two the same, so the new fanfare took over at once. The comparison uses the fanfares the Audio
+  Editor has put in place of the originals. Majora's Mask already worked this way. A test checks the lookup without a
+  running game; nobody has listened to it in play.
 - **Menu search: rows with the same name no longer share an ID** (issue #1733). Skip Child Stealth, Blue Fire Arrows and
   Sunlight Arrows each exist twice, as an enhancement and as a randomizer option. In search results the two rows of a
   pair had the same internal ID; each row now has its own. A side effect: searching for "randomizer" lists every
@@ -772,6 +820,15 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   - With a custom music pack that uses streamed (recorded) tracks, the background music no longer goes silent for good
     once an enemy has come near and the battle music has faded in, or once you have come near Saria's Song in the Lost
     Woods.
+  - Link Sword Scale (Enhancements > Cosmetics Editor, Silly tab; 1.0x by default): once the slider had been moved,
+    setting it back to 1.0x by hand left the sword shifted along Link's hand. Now 1.0x draws the sword as normal. At
+    other sizes the sword sits in a different place than before: above 1.0x it is shifted less, and below 1.0x it is
+    shifted the other way. Its Reset button already put the sword right.
+  - In the Audio Editor (Enhancements > Audio Editor), Ocarina of Time's Randomize All and Randomize All Groups buttons,
+    and Automatically Randomize All Music and Sound Effects on On New Scene or On File Load, now shuffle differently
+    each time. Before, they started from the same point every time RedShipBlueShip started, so each session went through
+    the same shuffles, and after a seeded pass (On File Load (Seeded) or On Rando Gen Only) they went on from that seed.
+    The seeded choices are unchanged, and Manual stays the default.
 - **Ocarina of Time: Blue Fire Arrows, the extra reticles, Text Speed and Better Owl work through hooks** (issue
   #1753), from Ship of Harkinian. These options should work as before; nobody has played with them yet. Two
   differences: with Blue Fire Arrows on, an ice-arrow hit now melts red ice even when the arrow itself is gone in the
@@ -818,8 +875,8 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
 - **Ocarina of Time: One-Hit Gold Skulltulas** (issue #1917), from Ship of Harkinian. A new checkbox on Enhancements >
   Skips & Speed-ups, under Misc; off by default. With it on, any attack kills a Gold Skulltula in one hit. One that is
   already there when you tick it needs its usual hits until the area loads again. Nobody has played with it yet.
-- **Ocarina of Time: shops and the Market without pre-rendered backgrounds** (issue #1917), from Ship of Harkinian.
-  Nobody has looked at these in a running game.
+- **Ocarina of Time: shops and the Market without pre-rendered backgrounds** (issues #1749, #1917), from Ship of
+  Harkinian. Nobody has looked at these in a running game.
   - With Disable 2D Pre-Rendered Scenes on (Enhancements > Graphics; off by default), the Bombchu Shop loses its flat
     background too, as the other shops did.
   - With the same option, the Market of Link's childhood, its entrance and the outside of the Temple of Time always have
@@ -828,6 +885,9 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   - With Disable Fixed Camera on as well, the free camera works in eight shops where it did not: the Kokiri, Goron and
     Zora Shops, the Potion Shops in Kakariko and the Market, the Bombchu Shop, the Happy Mask Shop and the Bazaar. After
     you have browsed the shelves it goes back to where it was.
+  - With Disable Fixed Camera on as well, the free camera now also stays when you talk to the person on the balcony
+    above the Bombchu Bowling Alley, in the Market of Link's childhood by day. Before, the camera switched to a fixed
+    view there.
 - **Ocarina of Time: Crowd Control effects wait their turn** (issue #1917), from Ship of Harkinian. Nobody has tried a
   live Crowd Control session with these changes.
   - An effect now starts on the next frame of Ocarina of Time, not in the middle of one. In a paired file, an effect
@@ -839,6 +899,14 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   - A request without a viewer's name, or for an effect the game does not know, is ignored. Before, an unknown effect
     started a Cucco storm.
   - The game now tells Crowd Control its version. It is Ship of Harkinian's version, not this project's.
+- **Ocarina of Time: Anchor ignores numbers that point at nothing** (issue #1917), from Ship of Harkinian. In online
+  play through Anchor (Network > Anchor), a number from another player's game that points at nothing, such as a check, a
+  flag, a scene, a room, an entrance, a sound or a randomizer item, is now ignored. Before, such a number could change
+  the wrong part of your save or crash the game. A player update with such a number is dropped as a whole, and a
+  teleport to a room the area does not have puts Link in the room he enters by. This build checks more of these numbers
+  than Ship of Harkinian does. The Anchor page is greyed out in this build ("Paired Worlds Not Supported Yet"), so this
+  matters only if your settings already had Anchor switched on, which still connects when the game starts. Nobody has
+  played online with this.
 - **Majora's Mask: Boss Health Multiplier, Goron Spikes Require Shield and Curiosity Shop Refills** (issue #1755), from
   2Ship. Three more options that act in Majora's Mask only, sit in the Majora's Mask block of the page named, and change
   nothing until you set them. The first start of RedShipBlueShip imports your 2Ship settings, these three options among
@@ -854,10 +922,11 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   - **Curiosity Shop Refills** (Enhancements > Difficulty; off by default). The free spots on the Curiosity Shop's shelf
     offer up to three refills for an empty bottle: a Seahorse for 100 Rupees, Gold Dust for 200 and Chateau Romani for
     200. Gold Dust and Chateau Romani appear once you have got their bottles. A refill is not offered while you still
-    carry that item in a bottle. The Seahorse appears once you have the Ocarina, the Zora Mask, the Pictograph Box and a
-    way to Great Bay (Epona's Song, or the Song of Soaring with an Owl Statue there); with Shuffle Swim in a randomizer
-    file it also needs Swim. A refill does not take the place of the third day's special item. In a paired file, Gold
-    Dust and Chateau Romani are not offered when their bottle was placed in Ocarina of Time.
+    carry that item in a bottle, and without an empty bottle the shopkeeper refuses it with the error sound. The
+    Seahorse appears once you have the Ocarina, the Zora Mask, the Pictograph Box and a way to Great Bay (Epona's Song,
+    or the Song of Soaring with an Owl Statue there); with Shuffle Swim in a randomizer file it also needs Swim. A
+    refill does not take the place of the third day's special item. In a paired file, Gold Dust and Chateau Romani are
+    not offered when their bottle was placed in Ocarina of Time.
   - With Ammo Buyback Options on Full Price or Half Price, the Curiosity Shop also buys a bottled Seahorse, for 50 or 25
     Rupees, and gives the bottle back. Switching games with F10 in the middle of any sale under Ammo Buyback Options no
     longer leaves B and C-Up blocked when you come back.
@@ -865,11 +934,24 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   (Enhancements > Difficulty, under Drops; off by default), the stray fairies in pots and the like did not come out, so
   those in Woodfall Temple and Great Bay Temple could not all be found. Now they do. Every other drop is blocked as
   before. Nobody has broken such a pot in a running game.
+- **Hint Tracker: the search box finds the words of a hint you have read** (issue #1937), from Ship of Harkinian. The
+  search box of the Hint Tracker (Randomizer > Hint Tracker) now also looks at the text of a hint you have read wherever
+  the window shows that text: in both games' panes, in the Locations view and in the Journal. Before, it looked only at
+  a hint's name and the name of its group. In the Journal, a Way of the Hero or Foolish hint shown as a line of area
+  names is still found by those names only. It never looks at the text of a hint you have not read, so a search cannot
+  give one away. Nobody has tried it in a running game.
 - **Outdated game archives are removed from every folder** (issue #1732), from Ship of Harkinian. When `oot.o2r` or
   `oot-mq.o2r` was made by an incompatible version, the game now deletes both files from its data folder and its install
   folder as well as from the folder it was started in, and you extract them again. If it cannot delete one, it asks you
   to delete them yourself and closes. Before, it told you to extract the game again even when the old file was still
   there. Nobody has started this version with a real outdated archive.
+- **Item Tracker: Ocarina of Time's Bombchus count like a bag** (issue #1749), from Ship of Harkinian. Ocarina of Time's
+  Bombchus now follow Ammo/Capacity Tracking (Randomizer > Item Tracker, under Item Tracker Settings; Current Capacity
+  by default) as the bomb bag does. With Bombchu Bag on Progressive Bags, their capacity is the size of your bag: 20, 30
+  or 50. With any other Bombchu Bag setting, and in a file without the randomizer, it is 50. So by default the Bombchus
+  cell now shows how many Bombchus Link can carry, where it showed how many he held. Current Ammo and Current Ammo /
+  Current Capacity show the number held. Majora's Mask's Bombchus cell still shows how many Link holds. Nobody has
+  looked at it in a running game.
 
 ### Build and tests
 
