@@ -1,6 +1,6 @@
 /**
  * @file oot_runtime_fixes_1749_test.cpp
- * ROM-free, display-free lock for six small Ocarina of Time runtime fixes taken
+ * ROM-free, display-free lock for seven small Ocarina of Time runtime fixes taken
  * from Ship of Harkinian for #1749. CTest label "redship", row
  * OoTRuntimeFixes1749 in CMake/SingleExecutable.cmake, dispatch
  * "oot-runtime-fixes-1749" in src/common/test_runner.cpp. Generates nothing.
@@ -42,6 +42,9 @@
  *       Cheats page, built through AddMenuEnhancements, has the "Multiplier:"
  *       slider on gCheats.SpeedModifier.Value starting above 0 and below 100%
  *       (1%), up to 500%, default 100%.
+ *   (h) Fishing record (256ab0163, upstream PR 6523): from source, Fishing_Init's
+ *       no-record branch, child and adult, takes Customize Fishing's minimum
+ *       (Fishing_GetMinimumRequiredScore) before the vanilla 6 or 7 lbs length.
  *
  * Every global the row writes (gSaveContext, OoT_gPlayState, the TTS banks, the
  * TimeSavers keys, the chime cooldown, the hooks it registered, the Rando
@@ -685,6 +688,20 @@ void Rf1749CategoryLegs(const std::string& sourceDir) {
                  (int)Randomizer_AdjustItemCategory(key), (int)ITEM_CATEGORY_JUNK);
 }
 
+// `text` with every // comment cut to the end of its line, so a call that is
+// commented out does not count as present.
+std::string Rf1749StripLineComments(const std::string& text) {
+    std::string out;
+    std::istringstream lines(text);
+    std::string line;
+    while (std::getline(lines, line)) {
+        const size_t slashes = line.find("//");
+        out += (slashes == std::string::npos) ? line : line.substr(0, slashes);
+        out += "\n";
+    }
+    return out;
+}
+
 // ---------------------------------------------------------------------------
 // (g) speed modifier below 100%
 
@@ -732,11 +749,53 @@ void Rf1749SpeedModifierLegs() {
                  opts->max * 100.0f, opts->defaultValue * 100.0f);
 }
 
+// ---------------------------------------------------------------------------
+// (h) fishing record with a lowered minimum
+
+void Rf1749FishingLegs(const std::string& sourceDir) {
+    const std::string file = "games/oot/src/overlays/actors/ovl_Fishing/z_fishing.c";
+    const std::string body = Rf1749StripLineComments(Rf1749FunctionBody(
+        Rf1749ReadFile(sourceDir + "/" + file), "void Fishing_Init(Actor* thisx, PlayState* play2) {"));
+    if (body.empty()) {
+        Rf1749Fail("(h) cannot find Fishing_Init in %s", file.c_str());
+        return;
+    }
+    struct Age {
+        const char* name;
+        const char* record;   // the branch that keeps a caught record
+        const char* fallback; // the vanilla no-record length
+        const char* pounds;
+    };
+    const Age ages[] = {
+        { "child", "sFishingRecordLength = HIGH_SCORE(HS_FISHING) & HS_FISH_LENGTH_CHILD;",
+          "sFishingRecordLength = 40.0f;", "6" },
+        { "adult", "sFishingRecordLength = (HIGH_SCORE(HS_FISHING) & HS_FISH_LENGTH_ADULT) >> 0x18;",
+          "sFishingRecordLength = 45.0f;", "7" },
+    };
+    for (const Age& age : ages) {
+        const size_t record = body.find(age.record);
+        const size_t fallback = (record == std::string::npos) ? std::string::npos : body.find(age.fallback, record);
+        if (record == std::string::npos || fallback == std::string::npos) {
+            Rf1749Fail("(h) Fishing_Init has no %s record branch followed by the vanilla %s lbs length", age.name,
+                       age.pounds);
+            continue;
+        }
+        // 256ab0163: with no record caught, Customize Fishing's minimum weight is the length the owner quotes, so
+        // he no longer names the vanilla 6 or 7 lbs when the option lowers the bar.
+        const std::string between = body.substr(record, fallback - record);
+        RF1749_CHECK(between.find("CVarGetInteger(CVAR_ENHANCEMENT(\"CustomizeFishing\"), 0)") != std::string::npos &&
+                         between.find("sFishingRecordLength = Fishing_GetMinimumRequiredScore();") != std::string::npos,
+                     "(h) with no %s record Fishing_Init sets the vanilla %s lbs length even under Customize Fishing; "
+                     "the owner should quote the minimum weight",
+                     age.name, age.pounds);
+    }
+}
+
 } // namespace
 
 extern "C" int OoT_RuntimeFixes1749_RunHeadless(const char* sourceDir) {
     printf("[TEST] oot-runtime-fixes-1749: spoken names, Infinite Ammo bombchus, chime cooldown, time-saver hooks, "
-           "credits blue warp, item categories, speed below 100%% (#1749)\n");
+           "credits blue warp, item categories, speed below 100%%, fishing minimum (#1749)\n");
     sRf1749Failures = 0;
     if (sourceDir == nullptr || sourceDir[0] == '\0') {
         printf("[TEST] FAIL (oot-runtime-fixes-1749): no source directory\n");
@@ -794,6 +853,7 @@ extern "C" int OoT_RuntimeFixes1749_RunHeadless(const char* sourceDir) {
     Rf1749BlueWarpLegs();
     Rf1749CategoryLegs(sourceDir);
     Rf1749SpeedModifierLegs();
+    Rf1749FishingLegs(sourceDir);
 
     // Teardown, on pass or fail. The keys and the save go back first, so a
     // restoring registrar pass sees the conditions the boot pass saw.
