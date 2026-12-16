@@ -85,18 +85,39 @@ void Nf1917RunRegistrars(const char* key, const char* filename) {
     }
 }
 
+// Sets aside every registry and pending-unregister list of hook type H, so test registrations, deferred
+// unregistrations and hook-debugger entries never reach the process's real hooks.
 template <typename H> struct Nf1917HooksAside {
-    decltype(GameInteractor::RegisteredGameHooks<H>::functions) functions;
-    decltype(GameInteractor::RegisteredGameHooks<H>::functionsForFilter) filters;
+    using Reg = GameInteractor::RegisteredGameHooks<H>;
+    using Pending = GameInteractor::HooksToUnregister<H>;
+    decltype(Reg::functions) functions;
+    decltype(Reg::functionsForID) forId;
+    decltype(Reg::functionsForPtr) forPtr;
+    decltype(Reg::functionsForFilter) filters;
+    decltype(Reg::hookData) hookData;
+    decltype(Pending::hooks) pendingHooks;
+    decltype(Pending::hooksForID) pendingForId;
+    decltype(Pending::hooksForPtr) pendingForPtr;
+    decltype(Pending::hooksForFilter) pendingForFilter;
+
+    void Swap() {
+        functions.swap(Reg::functions);
+        forId.swap(Reg::functionsForID);
+        forPtr.swap(Reg::functionsForPtr);
+        filters.swap(Reg::functionsForFilter);
+        hookData.swap(Reg::hookData);
+        pendingHooks.swap(Pending::hooks);
+        pendingForId.swap(Pending::hooksForID);
+        pendingForPtr.swap(Pending::hooksForPtr);
+        pendingForFilter.swap(Pending::hooksForFilter);
+    }
 
     Nf1917HooksAside() {
-        functions.swap(GameInteractor::RegisteredGameHooks<H>::functions);
-        filters.swap(GameInteractor::RegisteredGameHooks<H>::functionsForFilter);
+        Swap();
     }
 
     ~Nf1917HooksAside() {
-        functions.swap(GameInteractor::RegisteredGameHooks<H>::functions);
-        filters.swap(GameInteractor::RegisteredGameHooks<H>::functionsForFilter);
+        Swap();
     }
 };
 
@@ -150,9 +171,6 @@ class Nf1917Capture : public CrowdControl {
 };
 
 int RunLegs() {
-    Nf1917HooksAside<GameInteractor::OnGameFrameUpdate> frameUpdateGuard;
-    Nf1917HooksAside<GameInteractor::OnItemReceive> itemReceiveGuard;
-
     // NF0: CrowdControl.cpp boot ("*") and key registrars are each linked once.
     NF1917_ASSERT(Nf1917CountRegistrars("*", "CrowdControl.cpp") == 1,
                   "NF0: CrowdControl.cpp boot registrar is not in ShipInit's '*' map once");
@@ -222,6 +240,7 @@ int RunLegs() {
 
         GameInteractor_ExecuteOnGameFrameUpdate();
         NF1917_ASSERT(GameInteractor::State::OneHitKOActive, "NF4: OneHitKO did not stay active during paused retry");
+        NF1917_ASSERT(instanceB->NeedsFrameUpdate(), "NF4: NeedsFrameUpdate returned false after a paused retry");
 
         sPlayState.pauseCtx.state = 0;
         GameInteractor_ExecuteOnGameFrameUpdate();
@@ -294,20 +313,88 @@ int RunLegs() {
         NF1917_ASSERT(cap->sent[0].at("type").get<int>() == 252, "NF6(ii): OnConnected version type is not 252");
     }
 
+    // NF7: while Majora's Mask is the active game a queued payload waits and runs after the return, and Disable()
+    // with no OoT play state (as after OoT_Graph_ResetRunFrameContext on suspend) keeps the removal pending.
+    {
+        auto instanceC = std::make_unique<CrowdControl>();
+        instanceC->isEnabled = true;
+        CrowdControl::Instance = instanceC.get();
+        Nf1917RunRegistrars(kCrowdControlKey, "CrowdControl.cpp");
+
+        AMMO(ITEM_BOMBCHU) = 3;
+        Context_SetCurrentGame(GAME_MM);
+        nlohmann::json takeChuPayload;
+        takeChuPayload["id"] = 3;
+        takeChuPayload["type"] = 0;
+        takeChuPayload["code"] = "take_bombchus";
+        takeChuPayload["viewer"] = "rsbs";
+        takeChuPayload["parameters"] = nlohmann::json::array({ 2 });
+        instanceC->OnIncomingJson(takeChuPayload);
+        GameInteractor_ExecuteOnGameFrameUpdate();
+        NF1917_ASSERT(static_cast<int>(AMMO(ITEM_BOMBCHU)) == 3,
+                      "NF7(a): queued take_bombchus ran while Majora's Mask was the active game");
+        Context_SetCurrentGame(GAME_OOT);
+        GameInteractor_ExecuteOnGameFrameUpdate();
+        NF1917_ASSERT(static_cast<int>(AMMO(ITEM_BOMBCHU)) == 1,
+                      "NF7(a): queued take_bombchus did not run on the first OoT frame after the return");
+
+        nlohmann::json oneHitKoPayload;
+        oneHitKoPayload["id"] = 4;
+        oneHitKoPayload["type"] = 0;
+        oneHitKoPayload["code"] = "one_hit_ko";
+        oneHitKoPayload["viewer"] = "rsbs";
+        instanceC->OnIncomingJson(oneHitKoPayload);
+        GameInteractor_ExecuteOnGameFrameUpdate();
+        NF1917_ASSERT(GameInteractor::State::OneHitKOActive, "NF7(b): OneHitKO timed effect was not applied");
+
+        OoT_gPlayState = nullptr;
+        Context_SetCurrentGame(GAME_MM);
+        instanceC->isEnabled = false;
+        instanceC->Disable();
+        NF1917_ASSERT(GameInteractor::State::OneHitKOActive, "NF7(b): OneHitKO was removed with no OoT play state");
+        NF1917_ASSERT(instanceC->NeedsFrameUpdate(), "NF7(b): NeedsFrameUpdate returned false with removal pending");
+        GameInteractor_ExecuteOnGameFrameUpdate();
+        NF1917_ASSERT(GameInteractor::State::OneHitKOActive, "NF7(b): OneHitKO was removed while MM was active");
+        NF1917_ASSERT(instanceC->NeedsFrameUpdate(), "NF7(b): pending removal was dropped while MM was active");
+
+        Context_SetCurrentGame(GAME_OOT);
+        OoT_gPlayState = &sPlayState;
+        GameInteractor_ExecuteOnGameFrameUpdate();
+        NF1917_ASSERT(!GameInteractor::State::OneHitKOActive,
+                      "NF7(b): pending OneHitKO removal did not run on the first OoT frame after the return");
+        NF1917_ASSERT(!instanceC->NeedsFrameUpdate(), "NF7(b): NeedsFrameUpdate stayed true after the removal");
+
+        CrowdControl::Instance = nullptr;
+        Nf1917RunRegistrars(kCrowdControlKey, "CrowdControl.cpp");
+    }
+
     return 0;
 }
 
 } // namespace
 
 extern "C" int OoT_NetplayFixes1917_RunHeadless(void) {
-    if (CVarGetInteger(kCrowdControlKey, 0) != 0 || CVarGetInteger(CVAR_CHEAT("InfiniteAmmo"), 0) != 0) {
-        printf("[TEST] FAIL (oot-netplay-fixes-1917): CrowdControl or InfiniteAmmo is set at entry\n");
+    // Disable() runs every registrar under the Crowd Control key, DarkLinkFixes.cpp's too, so its other keys must be
+    // off as well: a registrar re-run while the hooks are set aside would orphan a live registration.
+    if (CVarGetInteger(kCrowdControlKey, 0) != 0 || CVarGetInteger(CVAR_CHEAT("InfiniteAmmo"), 0) != 0 ||
+        CVarGetInteger(CVAR_ENHANCEMENT("RandomizedEnemies"), 0) != 0 ||
+        CVarGetInteger(CVAR_REMOTE_SAIL("Enabled"), 0) != 0 ||
+        (CrowdControl::Instance != nullptr && CrowdControl::Instance->NeedsFrameUpdate())) {
+        printf("[TEST] FAIL (oot-netplay-fixes-1917): CrowdControl, InfiniteAmmo, RandomizedEnemies or Sail is set, "
+               "or Crowd Control still needs frame updates, at entry\n");
         return 1;
     }
 
     if (GameInteractor::Instance == nullptr) {
         GameInteractor::Instance = new GameInteractor();
     }
+    // Bring the key's registrars in line with the cleared CVars in the real registry, so each static hook id
+    // is 0 before the hooks are set aside; nothing the test registers can then outlive it.
+    ShipInit::Init(kCrowdControlKey);
+    // Declared before the guard so the guard's registrar re-run also lands in the set-aside maps.
+    Nf1917HooksAside<GameInteractor::OnGameFrameUpdate> frameUpdateAside;
+    Nf1917HooksAside<GameInteractor::OnItemReceive> itemReceiveAside;
+    Nf1917HooksAside<GameInteractor::OnVanillaBehavior> vanillaBehaviorAside;
     Nf1917RuntimeStateGuard guard;
     Context_SetCurrentGame(GAME_OOT);
 
