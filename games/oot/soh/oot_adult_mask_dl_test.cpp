@@ -11,9 +11,10 @@
  * THE LEGS.
  *   (R) Registrar present under "*" and "gSettings.AltAssets".
  *   (1) Hook count tracks gSettings.AltAssets (cleared default on -> 1, 0 -> 0, 1 -> 1).
- *   (3) Adult, no mod, key 1: masks 1..8 stay true (vanilla fallback).
+ *   (3) Adult, no mod, key 1: masks 1..8 stay true (vanilla fallback). This leg asks the ResourceManager, which
+ *       deadlocks with no archive mounted, so Test_OoTAdultMaskDl SKIPs the row when soh.o2r is not resolvable.
  *   (H) Eight gLinkAdult* arrays match their __OTR__objects/object_link_boy/ paths.
- *   (V) VB_DRAW_PLAYER_MASK is appended after VB_HAKA_HUTA_SPAWN_REDEAD.
+ *   (V) VB_DRAW_PLAYER_MASK is appended after VB_TAKARA_MAN_SET_FINAL_ROOM_TEXT (the enum's tail on this base).
  *   (S) Source text of z_player.c OoT_Player_DrawGameplay keeps Invisible Link + VB_DRAW_PLAYER_MASK + HideBunnyHood.
  */
 
@@ -88,7 +89,8 @@ void AdmRunSitesUnder(const char* key) {
 size_t AdmHookCount() {
     GameInteractor_Should(VB_DRAW_PLAYER_MASK, true, static_cast<int>(PLAYER_MASK_NONE), &sAdmPlay);
     const auto& hooks = GameInteractor::RegisteredGameHooks<GameInteractor::OnVanillaBehavior>::functionsForID;
-    return hooks[VB_DRAW_PLAYER_MASK].size();
+    const auto it = hooks.find(VB_DRAW_PLAYER_MASK);
+    return it == hooks.end() ? 0 : it->second.size();
 }
 
 std::string AdmReadSource(const char* sourceDir, const char* relPath) {
@@ -176,9 +178,10 @@ int AdmRunLegs(const char* sourceDir) {
                    asset.actual);
     }
 
-    // (V) VB_DRAW_PLAYER_MASK is appended after VB_HAKA_HUTA_SPAWN_REDEAD.
-    ADM_ASSERT(static_cast<int>(VB_DRAW_PLAYER_MASK) > static_cast<int>(VB_HAKA_HUTA_SPAWN_REDEAD),
-               "(V): VB_DRAW_PLAYER_MASK must follow VB_HAKA_HUTA_SPAWN_REDEAD");
+    // (V) VB_DRAW_PLAYER_MASK is appended after the enum's tail on this base. '>' rather than "is last": other
+    // backports append after the same id.
+    ADM_ASSERT(static_cast<int>(VB_DRAW_PLAYER_MASK) > static_cast<int>(VB_TAKARA_MAN_SET_FINAL_ROOM_TEXT),
+               "(V): VB_DRAW_PLAYER_MASK must follow VB_TAKARA_MAN_SET_FINAL_ROOM_TEXT");
 
     // (S) Source check: locks the text of OoT_Player_DrawGameplay's dispatch site in z_player.c.
     const std::string src = AdmReadSource(sourceDir, "games/oot/src/overlays/actors/ovl_player_actor/z_player.c");
@@ -223,16 +226,26 @@ extern "C" int OoT_AdultMaskDl_RunHeadless(const char* sourceDir) {
 
     const int savedAltAssets = CVarGetInteger(kAdmAltAssetsKey, kAdmUnset);
     const s32 savedLinkAge = gSaveContext.linkAge;
+    const size_t savedHookCount = AdmHookCount();
 
     const int rc = AdmRunLegs(sourceDir);
 
+    gSaveContext.linkAge = savedLinkAge;
+    // Re-run the site with the key off when no hook was armed before the row (a `--test all` process where
+    // ShipInit::InitAll never ran), so the row leaves the hook as it found it.
+    if (savedHookCount == 0) {
+        CVarSetInteger(kAdmAltAssetsKey, 0);
+    } else if (savedAltAssets == kAdmUnset) {
+        CVarClear(kAdmAltAssetsKey);
+    } else {
+        CVarSetInteger(kAdmAltAssetsKey, savedAltAssets);
+    }
+    AdmRunSitesUnder(kAdmAltAssetsKey);
     if (savedAltAssets == kAdmUnset) {
         CVarClear(kAdmAltAssetsKey);
     } else {
         CVarSetInteger(kAdmAltAssetsKey, savedAltAssets);
     }
-    gSaveContext.linkAge = savedLinkAge;
-    AdmRunSitesUnder(kAdmAltAssetsKey);
     Context_SetCurrentGame(prevGame);
 
     if (rc == 0) {

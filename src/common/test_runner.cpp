@@ -2059,6 +2059,10 @@ static TestResult Test_OoTItemsTextHookify(void) {
 // Backport #1923 (SoH 228f9fece, upstream PR 6642): adult mask display lists for mods
 // (AgeDependentMasks.cpp, object_link_boy.h, GIVanillaBehavior.h, z_player.c). Body in
 // games/oot/soh/oot_adult_mask_dl_test.cpp; return 0 on pass.
+//
+// SKIP (not FAIL) when soh.o2r is unresolvable, the same policy as mm-text-mods: with no archive mounted at the
+// bring-up libultraship pauses the resource thread pool, so leg 3's ResourceGetIsCustomByName would never return and
+// the netplay-relay job's archive-less control run of this label would burn the row's timeout (and AllTests').
 extern "C" int OoT_AdultMaskDl_RunHeadless(const char* sourceDir);
 static TestResult Test_OoTAdultMaskDl(void) {
 #ifndef RSBS_SOURCE_DIR
@@ -2066,7 +2070,18 @@ static TestResult Test_OoTAdultMaskDl(void) {
     return TEST_FAIL;
 #else
     auto ctx = CreateHarnessStyleContext();
-    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    const std::string sohArchive = Ship::Context::LocateFileAcrossAppDirs("soh.o2r");
+    if (!std::filesystem::exists(sohArchive)) {
+        printf("[TEST] SKIP: no soh.o2r resolvable (tried '%s'): the archive-less redship control run keeps this row "
+               "skipped by design (#562)\n",
+               sohArchive.c_str());
+        return TEST_SKIP;
+    }
+    if (OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
         printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
         return TEST_FAIL;
     }
