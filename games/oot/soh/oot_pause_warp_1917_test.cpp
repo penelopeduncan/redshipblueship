@@ -25,6 +25,13 @@
  *        playback (5 refused frames total; never triggers the ROM-dependent 6th).
  *   PW6: OnSceneInit(0) clears the pending retry so a grounded frame with VB
  *        fired no longer starts playback.
+ *   PW7: A on Minuet arms the retry: five refused frames open nothing and the
+ *        sixth opens the custom "Can't play" box (msgMode TEXT_START). A scratch
+ *        polyOpa buffer lets OoT_Message_OpenText write its display list.
+ *
+ * PW4-PW6 can go red only by a crash: a started warp reaches
+ * OoT_Message_StartTextbox for a table message, which needs the ROM's message
+ * table and, in their zeroed PlayState, writes through a NULL gfxCtx.
  */
 
 #ifdef RSBS_SINGLE_EXECUTABLE
@@ -76,6 +83,8 @@ PlayState sPw1917Play;
 Player sPw1917Player;
 GameInfo sPw1917GameInfo;
 SaveContext sPw1917SavedCtx;
+GraphicsContext sPw1917GfxCtx;
+Gfx sPw1917GfxBuf[256]; // OoT_Message_OpenText invalidates 120 font textures
 
 GameInteractor::OnKaleidoUpdate::fn sPw1917KaleidoHook;
 GameInteractor::OnGameFrameUpdate::fn sPw1917FrameHook;
@@ -316,6 +325,45 @@ void Pw1917RunLegs(void) {
     PW1917_CHECK(sPw1917Play.msgCtx.lastPlayedSong == kPw1917SentinelSong && sPw1917Player.csAction == 0,
                  "PW6: OnSceneInit did not drop pending retry (lastPlayedSong=0x%X, csAction=%u)",
                  sPw1917Play.msgCtx.lastPlayedSong, sPw1917Player.csAction);
+
+    // PW7: A on a song arms the retry; with no frame able to play, the sixth opens the "Can't play" box.
+    Pw1917ResetState();
+    memset(&sPw1917GfxCtx, 0, sizeof(sPw1917GfxCtx));
+    sPw1917GfxCtx.polyOpa.size = sizeof(sPw1917GfxBuf);
+    sPw1917GfxCtx.polyOpa.bufp = sPw1917GfxBuf;
+    sPw1917GfxCtx.polyOpa.p = sPw1917GfxBuf;
+    sPw1917GfxCtx.polyOpa.d = sPw1917GfxBuf + ARRAY_COUNT(sPw1917GfxBuf);
+    sPw1917Play.state.gfxCtx = &sPw1917GfxCtx;
+    sPw1917Play.pauseCtx.state = 6;
+    sPw1917Play.pauseCtx.pageIndex = PAUSE_QUEST;
+    sPw1917Play.pauseCtx.cursorPoint[PAUSE_QUEST] = QUEST_SONG_MINUET;
+    sPw1917Play.state.input[0].press.button = BTN_A;
+    sPw1917KaleidoHook();
+    PW1917_CHECK(sPw1917Play.pauseCtx.state == 0x12, "PW7: expected pauseCtx.state == 0x12, got 0x%X",
+                 sPw1917Play.pauseCtx.state);
+    sPw1917Play.state.input[0].press.button = 0;
+    sPw1917Play.pauseCtx.state = 0;
+    sPw1917Player.actor.bgCheckFlags = 0;
+    for (int i = 0; i < 5; i++) {
+        ++sPw1917Play.gameplayFrames;
+        sPw1917FrameHook();
+        PW1917_CHECK(sPw1917Play.msgCtx.msgMode == MSGMODE_NONE, "PW7(frame %d): msgMode became %d early", i + 1,
+                     sPw1917Play.msgCtx.msgMode);
+    }
+    ++sPw1917Play.gameplayFrames;
+    sPw1917FrameHook();
+    PW1917_CHECK(sPw1917Play.msgCtx.msgMode == MSGMODE_TEXT_START,
+                 "PW7: retry not armed: 6th refused frame left msgMode %d, expected MSGMODE_TEXT_START",
+                 sPw1917Play.msgCtx.msgMode);
+    PW1917_CHECK(sPw1917Play.msgCtx.textId == TEXT_CANNOT_PLAY_OCARINA_MSG, "PW7: textId 0x%X, expected 0x%X",
+                 sPw1917Play.msgCtx.textId, static_cast<unsigned>(TEXT_CANNOT_PLAY_OCARINA_MSG));
+    PW1917_CHECK(sPw1917Play.msgCtx.lastPlayedSong == kPw1917SentinelSong && sPw1917Player.csAction == 0,
+                 "PW7: refused retry started playback (lastPlayedSong=0x%X, csAction=%u)",
+                 sPw1917Play.msgCtx.lastPlayedSong, sPw1917Player.csAction);
+    // One closed-box frame lets PauseWarp_FadeCannotPlay drop its active flag before cleanup.
+    sPw1917Play.msgCtx.msgMode = MSGMODE_NONE;
+    ++sPw1917Play.gameplayFrames;
+    sPw1917FrameHook();
 }
 
 } // namespace
