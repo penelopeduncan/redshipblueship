@@ -190,8 +190,7 @@ void RbcLegKeyGating(void) {
     RbcResetState();
     RbcSetKey(false);
     RBC_CHECK(RbcIdHookCount<GameInteractor::OnActorInit>(ACTOR_EN_BOM_CHU) == (size_t)0,
-              "(a) off: OnActorInit count=%zu, want 0",
-              RbcIdHookCount<GameInteractor::OnActorInit>(ACTOR_EN_BOM_CHU));
+              "(a) off: OnActorInit count=%zu, want 0", RbcIdHookCount<GameInteractor::OnActorInit>(ACTOR_EN_BOM_CHU));
     RBC_CHECK(RbcIdHookCount<GameInteractor::OnActorUpdate>(ACTOR_EN_BOM_CHU) == (size_t)0,
               "(a) off: OnActorUpdate count=%zu, want 0",
               RbcIdHookCount<GameInteractor::OnActorUpdate>(ACTOR_EN_BOM_CHU));
@@ -201,8 +200,7 @@ void RbcLegKeyGating(void) {
 
     RbcSetKey(true);
     RBC_CHECK(RbcIdHookCount<GameInteractor::OnActorInit>(ACTOR_EN_BOM_CHU) == (size_t)1,
-              "(a) on: OnActorInit count=%zu, want 1",
-              RbcIdHookCount<GameInteractor::OnActorInit>(ACTOR_EN_BOM_CHU));
+              "(a) on: OnActorInit count=%zu, want 1", RbcIdHookCount<GameInteractor::OnActorInit>(ACTOR_EN_BOM_CHU));
     RBC_CHECK(RbcIdHookCount<GameInteractor::OnActorUpdate>(ACTOR_EN_BOM_CHU) == (size_t)1,
               "(a) on: OnActorUpdate count=%zu, want 1",
               RbcIdHookCount<GameInteractor::OnActorUpdate>(ACTOR_EN_BOM_CHU));
@@ -263,8 +261,8 @@ void RbcLegNoFreeSubCamera(void) {
     GameInteractor_ExecuteOnActorUpdate(&sRbcChu);
 
     RBC_CHECK(sRbcPlayer.unk_6AD == 2, "(g) unk_6AD=%u, want 2", (unsigned)sRbcPlayer.unk_6AD);
-    RBC_CHECK((sRbcPlayer.stateFlags1 & PLAYER_STATE1_INPUT_DISABLED) == 0,
-              "(g) INPUT_DISABLED set (stateFlags1=0x%X)", (unsigned)sRbcPlayer.stateFlags1);
+    RBC_CHECK((sRbcPlayer.stateFlags1 & PLAYER_STATE1_INPUT_DISABLED) == 0, "(g) INPUT_DISABLED set (stateFlags1=0x%X)",
+              (unsigned)sRbcPlayer.stateFlags1);
     RBC_CHECK(sRbcPlay.activeCamera == 0, "(g) activeCamera=%d, want 0", (int)sRbcPlay.activeCamera);
     RBC_CHECK(sRbcPlay.mainCamera.status == 0, "(g) mainCamera.status=%d, want 0", (int)sRbcPlay.mainCamera.status);
     RBC_CHECK(sRbcPlay.cameraPtrs[0] == &sRbcPlay.mainCamera, "(g) cameraPtrs[0] changed");
