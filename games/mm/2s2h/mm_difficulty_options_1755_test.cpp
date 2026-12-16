@@ -303,8 +303,7 @@ int DopRunGoronLegs(const DopRollProbe& p) {
         DopSettledCountForId<GameInteractor::ShouldVanillaBehavior>(VB_GORON_ROLL_INCREASE_SPIKE_LEVEL);
     const size_t baseDisable =
         DopSettledCountForId<GameInteractor::ShouldVanillaBehavior>(VB_GORON_ROLL_DISABLE_SPIKE_MODE);
-    const size_t baseConsume =
-        DopSettledCountForId<GameInteractor::ShouldVanillaBehavior>(VB_GORON_ROLL_CONSUME_MAGIC);
+    const size_t baseConsume = DopSettledCountForId<GameInteractor::ShouldVanillaBehavior>(VB_GORON_ROLL_CONSUME_MAGIC);
 
     // G1: Arm.
     DopDriveKey(kDopRequireShieldKey, 1);
@@ -312,8 +311,7 @@ int DopRunGoronLegs(const DopRollProbe& p) {
         DopSettledCountForId<GameInteractor::ShouldVanillaBehavior>(VB_GORON_ROLL_INCREASE_SPIKE_LEVEL);
     const size_t curDisable =
         DopSettledCountForId<GameInteractor::ShouldVanillaBehavior>(VB_GORON_ROLL_DISABLE_SPIKE_MODE);
-    const size_t curConsume =
-        DopSettledCountForId<GameInteractor::ShouldVanillaBehavior>(VB_GORON_ROLL_CONSUME_MAGIC);
+    const size_t curConsume = DopSettledCountForId<GameInteractor::ShouldVanillaBehavior>(VB_GORON_ROLL_CONSUME_MAGIC);
     DOP_ASSERT(curIncrease == baseIncrease + 1, 21, "G1: VB_GORON_ROLL_INCREASE_SPIKE_LEVEL did not arm");
     DOP_ASSERT(curDisable == baseDisable + 1, 21, "G1: VB_GORON_ROLL_DISABLE_SPIKE_MODE did not arm");
     DOP_ASSERT(curConsume == baseConsume, 21, "G1: VB_GORON_ROLL_CONSUME_MAGIC changed when only RequireShield armed");
