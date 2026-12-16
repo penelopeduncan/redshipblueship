@@ -2090,7 +2090,7 @@ if(BUILD_TESTING)
     redship_add_test(NAME PresetsSkipNonJson COMMAND redship --test presets-skip-non-json)
     # #1842 (backport #1733): ConfigVersion migrations on presets and dropped
     # configs (upstream PR 7312) and custom preset DeletePreset (upstream PR
-    # 5994). Checks GetConfigVersion, GetLatestConfigVersion == 12,
+    # 5994). Checks GetConfigVersion, GetLatestConfigVersion == 13,
     # RunVersionUpdatesFrom (v11 SkipChildZelda -> StartingZeldasLetter +
     # ShuffleWeirdEgg), the nine shipped built-in preset stamps, DeletePreset
     # via its seam, and source call sites. Display-free and ROM-free.
@@ -5020,6 +5020,19 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     redship_add_test(NAME OoTSwordlessEponaItems COMMAND redship --test oot-swordless-epona-items
         LABEL rando
         TIMEOUT 300
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #1749 lane w8-names (SoH 92a1d260d, upstream PR 6213): Link's Pocket Reward
+    # Type's option and menu state, nine real generations (the default folds no new
+    # line; Stone and Medallion put one in Link's Pocket under End of Dungeons on
+    # three seeds each, Stone under Any Dungeon with Link's Pocket on Dungeon Reward,
+    # and Stone where the draw never reads it folds nothing), the load aliases of
+    # the lane's renames (Sleeping Waterfall, All Grass/Bushes, the grotto stone and
+    # fairy names, six French item names) and the Hell Mode preset. Nine
+    # generations, so a longer timeout than oot-chest-game-shuffle's two. Same
+    # bring-up as the row above. games/oot/soh/oot_links_pocket_reward_test.cpp.
+    redship_add_test(NAME OoTLinksPocketReward COMMAND redship --test oot-links-pocket-reward
+        LABEL rando
+        TIMEOUT 1200
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
     # #1364 / #1530: Shuffle Treasure Chest Game (SoH 6706b49d1) ships off and
     # enabled; default generation folds none of the lines it added (the default

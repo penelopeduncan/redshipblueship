@@ -7,9 +7,9 @@
  *
  * Legs:
  *   1. SOH::GetConfigVersion parses uint ConfigVersion or returns the default.
- *   2. SOH::GetLatestConfigVersion() == 12 (GetVersionUpdaters list).
+ *   2. SOH::GetLatestConfigVersion() == 13 (GetVersionUpdaters list).
  *   3. SOH::RunVersionUpdatesFrom runs updaters > fromVersion only (11 -> runs
- *      only version 12; 10 -> version 11 retires SkipChildZelda/KakarikoGate
+ *      only versions 12 and 13; 10 -> version 11 retires SkipChildZelda/KakarikoGate
  *      into StartingZeldasLetter + RO_WEIRD_EGG_SKIP_TALON), restoring all 4
  *      CVars.
  *   4. All nine shipped built-in presets under games/oot/assets/custom/presets/
@@ -22,9 +22,12 @@
  *      (anyApplied), not only on the Rando Settings block.
  *   7. #1934: the gate's body over the live CVar store. RunVersionUpdatesFrom(3)
  *      leaves a store at the latest version untouched (run only after checking
- *      that the store holds no key a version 4 to 12 step would move or
+ *      that the store holds no key a version 4 to 13 step would move or
  *      clear), and an old Enhancements block's File Select keys move to the
  *      names the options read.
+ *   8. Version 13 (SoH d923dd3a4, upstream PR 7514): Sleeping Waterfall's two
+ *      keys (randomizer setting, time saver) move to Sleepless Waterfall's, and
+ *      a value already under the new name wins (rename-if-absent).
  *
  * #1934 drives no applyPreset: its SetBlock saves the config file the gate tree
  * shares (the config-contamination class), and its ShipInit::InitAll runs every
@@ -129,7 +132,7 @@ std::string PmSliceBetween(const std::string& src, const char* start, const char
     return src.substr(at, close - at);
 }
 
-// The `from` key of every row of the version 4 to 12 tables in ConfigMigrators.h (the tables that
+// The `from` key of every row of the version 4 to 13 tables in ConfigMigrators.h (the tables that
 // RunVersionUpdatesFrom(3) walks), read from the source text: the header defines those tables, so no second TU may
 // include it. Each row opens `{ MigrationAction::<Action>, "<from>"`.
 std::vector<std::string> PmMigrationFromKeysV4On(const std::string& migratorsSrc) {
@@ -177,10 +180,10 @@ extern "C" int Soh_PresetMigrations_RunHeadless(const char* sourceDir) {
         PM_ASSERT(false, "leg 1: unexpected non-std exception");
     }
 
-    // Leg 2: SOH::GetLatestConfigVersion() == 12 (from GetVersionUpdaters, the list InitOTRImpl registers).
+    // Leg 2: SOH::GetLatestConfigVersion() == 13 (from GetVersionUpdaters, the list InitOTRImpl registers).
     const uint32_t latestVersion = SOH::GetLatestConfigVersion();
-    PM_ASSERT(latestVersion == 12,
-              "leg 2: expected GetLatestConfigVersion() == 12 (matching GetVersionUpdaters registered by InitOTRImpl), "
+    PM_ASSERT(latestVersion == 13,
+              "leg 2: expected GetLatestConfigVersion() == 13 (matching GetVersionUpdaters registered by InitOTRImpl), "
               "got %u",
               latestVersion);
 
@@ -383,12 +386,16 @@ extern "C" int Soh_PresetMigrations_RunHeadless(const char* sourceDir) {
             "gEnhancements.TimeFlowFileSelect",
             "gEnhancements.FileSelect.MoreInfo",
             "gEnhancements.FileSelect.TimeFlow",
+            "gEnhancements.TimeSavers.SleepingWaterfall",
+            "gEnhancements.TimeSavers.SleeplessWaterfall",
+            "gRandoSettings.SleepingWaterfall",
+            "gRandoSettings.SleeplessWaterfall",
         };
         ScopedCvarBackup cvarBackup(backupKeys);
 
-        // (a) RunVersionUpdatesFrom(3) walks the version 4 to 12 steps over the whole store, and the backup above
+        // (a) RunVersionUpdatesFrom(3) walks the version 4 to 13 steps over the whole store, and the backup above
         //     restores only the keys it names. So the call runs only when the store holds no other key a step can
-        //     move or clear (the `from` key of any row of the version 4 to 12 tables in ConfigMigrators.h, or an MM
+        //     move or clear (the `from` key of any row of the version 4 to 13 tables in ConfigMigrators.h, or an MM
         //     float volume key of RSBS::kConvergedKeys, which version 7 converts); otherwise the leg fails without
         //     running it, rather than change a key it cannot put back.
         bool pmStoreAtLatest = false;
@@ -398,9 +405,10 @@ extern "C" int Soh_PresetMigrations_RunHeadless(const char* sourceDir) {
                                                  : PmReadSource(sourceDir, "games/oot/soh/config/ConfigMigrators.h");
             std::vector<std::string> stepKeys = PmMigrationFromKeysV4On(migratorsSrc);
             const size_t tableRows = stepKeys.size();
-            // 67 rows today (version 4: 2, 6: 9, 7: 3, 8: 23, 9: 27, 10: 1, 12: 2); fewer means the parse broke.
+            // 69 rows today (version 4: 2, 6: 9, 7: 3, 8: 23, 9: 27, 10: 1, 12: 2, 13: 2); fewer than 67 means the
+            // parse broke.
             PM_ASSERT(tableRows >= 67,
-                      "leg 7a (#1934): expected at least 67 rows in the version 4 to 12 tables of ConfigMigrators.h, "
+                      "leg 7a (#1934): expected at least 67 rows in the version 4 to 13 tables of ConfigMigrators.h, "
                       "read %zu",
                       tableRows);
             pmStoreAtLatest = (tableRows >= 67);
@@ -436,6 +444,8 @@ extern "C" int Soh_PresetMigrations_RunHeadless(const char* sourceDir) {
             "gRandoSettings.KakarikoGate",
             "gEnhancements.FileSelectMoreInfo",
             "gEnhancements.TimeFlowFileSelect",
+            "gEnhancements.TimeSavers.SleepingWaterfall",
+            "gRandoSettings.SleepingWaterfall",
         };
         for (const char* key : legacyKeys) {
             CVarClear(key);
@@ -445,17 +455,19 @@ extern "C" int Soh_PresetMigrations_RunHeadless(const char* sourceDir) {
             int32_t value;
         };
         const PmLiveProbe probes[] = {
-            { "gAudioEditor.SeqNameNotification", 1 },           // v4 rename target
-            { "gRandoSettings.LogicRules", RO_LOGIC_NO_LOGIC },  // v5 resets only the retired value 2
-            { "gCheats.SpeedModifier.Value", 3 },                // v6 rename target
-            { "gSettings.Volume.Master", 42 },                   // v7 float-to-percent target
-            { "gEnhancements.FastChests", 1 },                   // v8 rename target
-            { "gEnhancements.DisableDrawDistance", 4 },          // v9 rename target
-            { "gSettings.DisableFirstPersonAutoCenterView", 1 }, // v10 rename target
-            { "gRandoSettings.StartingZeldasLetter", 0 },        // v11 sets it only from SkipChildZelda
-            { "gRandoSettings.ShuffleWeirdEgg", 0 },             // v11 sets it only from SkipChildZelda
-            { "gEnhancements.FileSelect.MoreInfo", 0 },          // v12 rename target (player turned it off)
-            { "gEnhancements.FileSelect.TimeFlow", 1 },          // v12 rename target
+            { "gAudioEditor.SeqNameNotification", 1 },            // v4 rename target
+            { "gRandoSettings.LogicRules", RO_LOGIC_NO_LOGIC },   // v5 resets only the retired value 2
+            { "gCheats.SpeedModifier.Value", 3 },                 // v6 rename target
+            { "gSettings.Volume.Master", 42 },                    // v7 float-to-percent target
+            { "gEnhancements.FastChests", 1 },                    // v8 rename target
+            { "gEnhancements.DisableDrawDistance", 4 },           // v9 rename target
+            { "gSettings.DisableFirstPersonAutoCenterView", 1 },  // v10 rename target
+            { "gRandoSettings.StartingZeldasLetter", 0 },         // v11 sets it only from SkipChildZelda
+            { "gRandoSettings.ShuffleWeirdEgg", 0 },              // v11 sets it only from SkipChildZelda
+            { "gEnhancements.FileSelect.MoreInfo", 0 },           // v12 rename target (player turned it off)
+            { "gEnhancements.FileSelect.TimeFlow", 1 },           // v12 rename target
+            { "gRandoSettings.SleeplessWaterfall", 1 },           // v13 rename target
+            { "gEnhancements.TimeSavers.SleeplessWaterfall", 2 }, // v13 rename target
         };
         for (const PmLiveProbe& probe : probes) {
             CVarSetInteger(probe.key, probe.value);
@@ -494,6 +506,41 @@ extern "C" int Soh_PresetMigrations_RunHeadless(const char* sourceDir) {
         PM_ASSERT(CVarGet("gEnhancements.FileSelectMoreInfo") == nullptr &&
                       CVarGet("gEnhancements.TimeFlowFileSelect") == nullptr,
                   "leg 7b (#1934): the old File Select keys must be gone");
+    }
+
+    // Leg 8: version 13 (SoH d923dd3a4, upstream PR 7514), Sleeping Waterfall -> Sleepless Waterfall, rename-if-absent.
+    {
+        const char* const oldRando = "gRandoSettings.SleepingWaterfall";
+        const char* const newRando = "gRandoSettings.SleeplessWaterfall";
+        const char* const oldTimeSaver = "gEnhancements.TimeSavers.SleepingWaterfall";
+        const char* const newTimeSaver = "gEnhancements.TimeSavers.SleeplessWaterfall";
+        ScopedCvarBackup cvarBackup({ oldRando, newRando, oldTimeSaver, newTimeSaver });
+
+        // (a) Only the old keys: both values move to the new names and the old keys are gone.
+        CVarClear(newRando);
+        CVarClear(newTimeSaver);
+        CVarSetInteger(oldRando, 1);
+        CVarSetInteger(oldTimeSaver, 2);
+        SOH::RunVersionUpdatesFrom(12);
+        PM_ASSERT(CVarGet(newRando) != nullptr && CVarGetInteger(newRando, 0) == 1,
+                  "leg 8a: RunVersionUpdatesFrom(12) must move gRandoSettings.SleepingWaterfall = 1 to %s", newRando);
+        PM_ASSERT(CVarGet(newTimeSaver) != nullptr && CVarGetInteger(newTimeSaver, 0) == 2,
+                  "leg 8a: RunVersionUpdatesFrom(12) must move the time saver's 2 to %s", newTimeSaver);
+        PM_ASSERT(CVarGet(oldRando) == nullptr && CVarGet(oldTimeSaver) == nullptr,
+                  "leg 8a: RunVersionUpdatesFrom(12) must clear both Sleeping Waterfall keys");
+
+        // (b) Both spellings: the value already under the new name wins, and the old key is cleared anyway.
+        CVarSetInteger(oldRando, 1);
+        CVarSetInteger(newRando, 0);
+        SOH::RunVersionUpdatesFrom(12);
+        PM_ASSERT(CVarGet(newRando) != nullptr && CVarGetInteger(newRando, 1) == 0,
+                  "leg 8b: a live %s = 0 must survive an old gRandoSettings.SleepingWaterfall = 1", newRando);
+        PM_ASSERT(CVarGet(oldRando) == nullptr, "leg 8b: the old key must be cleared even when the new one wins");
+
+        // (c) From the latest version nothing runs: an old key is left where it is.
+        CVarSetInteger(oldRando, 1);
+        SOH::RunVersionUpdatesFrom(13);
+        PM_ASSERT(CVarGet(oldRando) != nullptr, "leg 8c: RunVersionUpdatesFrom(13) must not run version 13");
     }
 
     printf("[TEST] oot-preset-migrations: %s (%d failure(s))\n", failures == 0 ? "PASS" : "FAIL", failures);

@@ -230,7 +230,8 @@ int CountFoldLines(Rando::Context& world, bool grannyFolds) {
                     continue;
                 }
                 // #1647: the fold leaves out the three Bunny Hood tricks, Voidout Collection
-                // (SoH e86e0ff69) and the GTG MQ lava room (SoH eca767dcb) while they are off.
+                // (SoH e86e0ff69) and the GTG MQ lava room (SoH eca767dcb) while they are off; so are
+                // the Dodongo's Cavern Alcove GS (SoH c76d17552) and Gerudo Valley bridge (SoH 178471bf2).
                 if ((trick->GetKey() == RT_HW_BUNNY_CROSSING &&
                      world.GetTrickOption(RT_HW_BUNNY_CROSSING).Get() == 0) ||
                     (trick->GetKey() == RT_WATER_HIGH_EMBLEM_JUMP &&
@@ -239,7 +240,10 @@ int CountFoldLines(Rando::Context& world, bool grannyFolds) {
                      world.GetTrickOption(RT_DC_EYES_BUNNYHOVERS).Get() == 0) ||
                     (trick->GetKey() == RT_VOIDOUT_COLLECTION &&
                      world.GetTrickOption(RT_VOIDOUT_COLLECTION).Get() == 0) ||
-                    (trick->GetKey() == RT_GTG_MQ_LAVA_ROOM && world.GetTrickOption(RT_GTG_MQ_LAVA_ROOM).Get() == 0)) {
+                    (trick->GetKey() == RT_GTG_MQ_LAVA_ROOM && world.GetTrickOption(RT_GTG_MQ_LAVA_ROOM).Get() == 0) ||
+                    (trick->GetKey() == RT_DC_ALCOVE_GS && world.GetTrickOption(RT_DC_ALCOVE_GS).Get() == 0) ||
+                    (trick->GetKey() == RT_GV_HOOKSHOT_BRIDGE &&
+                     world.GetTrickOption(RT_GV_HOOKSHOT_BRIDGE).Get() == 0)) {
                     continue;
                 }
             } else if (!excludes) {
@@ -257,6 +261,13 @@ int CountFoldLines(Rando::Context& world, bool grannyFolds) {
                 }
                 // #1736: Swordless Epona Items never folds (it changes no world).
                 if (option->GetKey() == RSK_SWORDLESS_EPONA_ITEMS) {
+                    continue;
+                }
+                // SoH 92a1d260d: Link's Pocket Reward Type folds nothing at its default, nor where it cannot act.
+                if (option->GetKey() == RSK_LINKS_POCKET_REWARD &&
+                    (world.GetOption(RSK_LINKS_POCKET_REWARD).Is(RO_LINKS_POCKET_REWARD) ||
+                     !Rando::Settings::LinksPocketRewardActs(world.GetOption(RSK_SHUFFLE_DUNGEON_REWARDS).Get(),
+                                                             world.GetOption(RSK_LINKS_POCKET).Get()))) {
                     continue;
                 }
             }

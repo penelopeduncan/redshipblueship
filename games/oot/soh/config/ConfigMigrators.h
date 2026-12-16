@@ -1744,4 +1744,15 @@ std::vector<Migration> version12Migrations = {
     { MigrationAction::Rename, "gEnhancements.FileSelectMoreInfo", "gEnhancements.FileSelect.MoreInfo" },
     { MigrationAction::Rename, "gEnhancements.TimeFlowFileSelect", "gEnhancements.FileSelect.TimeFlow" },
 };
+
+/**
+ * RSBS version 13 — SoH d923dd3a4 (upstream PR 7514; upstream's ConfigVersion 8): Sleeping Waterfall becomes
+ * Sleepless Waterfall, for the time saver and the randomizer setting. Rename-if-absent: a value already under the
+ * new name wins.
+ */
+std::vector<Migration> version13Migrations = {
+    { MigrationAction::RenameIfAbsent, "gEnhancements.TimeSavers.SleepingWaterfall",
+      "gEnhancements.TimeSavers.SleeplessWaterfall" },
+    { MigrationAction::RenameIfAbsent, "gRandoSettings.SleepingWaterfall", "gRandoSettings.SleeplessWaterfall" },
+};
 } // namespace SOH

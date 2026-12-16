@@ -5420,6 +5420,12 @@ typedef enum {
     // [RSBS #1647] SoH eca767dcb's Gerudo Training Ground MQ lava room without fire (upstream sits it
     // after RT_GTG_MQ_WITHOUT_HOOKSHOT), appended: trick options are saved by index.
     RT_GTG_MQ_LAVA_ROOM,
+    // [RSBS] SoH c76d17552's Dodongo's Cavern Alcove GS from below with the Longshot (upstream sits it
+    // after RT_DC_VINES_GS), appended: trick options are saved by index.
+    RT_DC_ALCOVE_GS,
+    // [RSBS] SoH 178471bf2's Gerudo Valley bridge with only the Hookshot (upstream sits it among the
+    // Gerudo Valley tricks), appended: trick options are saved by index.
+    RT_GV_HOOKSHOT_BRIDGE,
     RT_MAX
 } RandomizerTrick;
 
@@ -7611,7 +7617,7 @@ typedef enum {
     RSK_KAK_GATE,
     RSK_DOOR_OF_TIME,
     RSK_ZORAS_FOUNTAIN,
-    RSK_SLEEPING_WATERFALL,
+    RSK_SLEEPLESS_WATERFALL,
     RSK_JABU_OPEN,
     RSK_STARTING_AGE,
     RSK_SELECTED_STARTING_AGE,
@@ -7915,6 +7921,10 @@ typedef enum {
     // RSK_SHUFFLE_MASTER_SWORD), appended after RSK_MASKS_AS_ADULT (286): a world saved before
     // it reads the missing entry as 0, Off, today's behaviour.
     RSK_SWORDLESS_EPONA_ITEMS,
+    // [RSBS] SoH 92a1d260d's Link's Pocket Reward Type (upstream PR 6213 sits it after
+    // RSK_LINKS_POCKET), appended after RSK_SWORDLESS_EPONA_ITEMS (287): a world saved before
+    // it reads the missing entry as 0, Dungeon Reward, today's behaviour.
+    RSK_LINKS_POCKET_REWARD,
     RSK_MAX
 } RandomizerSettingKey;
 
@@ -7965,11 +7975,11 @@ typedef enum {
     RO_ZF_OPEN,
 } RandoOptionZorasFountain;
 
-// Sleeping Waterfall settings (closed, open)
+// Sleepless Waterfall settings (closed, open)
 typedef enum {
     RO_WATERFALL_CLOSED,
     RO_WATERFALL_OPEN,
-} RandoOptionSleepingWaterfall;
+} RandoOptionSleeplessWaterfall;
 
 // Jabu-Jabu settings (closed, open)
 typedef enum {
@@ -8352,6 +8362,13 @@ typedef enum {
     RO_LINKS_POCKET_ANYTHING,
     RO_LINKS_POCKET_NOTHING,
 } RandoOptionLinksPocket;
+
+// Link's Pocket Dungeon Reward Settings (dungeon reward, stone, medallion), SoH 92a1d260d
+typedef enum {
+    RO_LINKS_POCKET_REWARD,
+    RO_LINKS_POCKET_STONE,
+    RO_LINKS_POCKET_MEDALLION,
+} RandoOptionLinksPocketReward;
 
 // Logic (glitchless/no logic)
 typedef enum {
