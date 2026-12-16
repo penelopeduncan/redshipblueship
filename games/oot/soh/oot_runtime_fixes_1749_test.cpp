@@ -50,7 +50,11 @@
  *       (g4) the real ObjSwitch_SetOn and ObjSwitch_SetOff leave no cooldown
  *            when the one-point cutscene is skipped (with the option off they
  *            would start a camera cutscene, which a row without a camera cannot
- *            run; the hook's own cooldownTimer write is the control).
+ *            run; the hook's own cooldownTimer write is the control);
+ *       (g5) with the key never set, a normal file keeps the gate's wait and a
+ *            randomizer file arms the skip on load, through the registrar's
+ *            IS_RANDO key (an [RSBS] departure: upstream keys it on One Point
+ *            only, so a default randomizer file kept the wait).
  *   (h) Bean planting (4122d8079, upstream PR 6473), with Skip Misc
  *       Interactions on and off: the real func_80B8FE00 (z_obj_bean.c) through
  *       the real dispatch keeps the soil's 60-frame wait only with the option
@@ -753,6 +757,29 @@ void Rf1749RunWaterGateRegistrar(void) {
     }
 }
 
+// Runs SkipWaterGateDelay.cpp's registrar as a file load does (ShipInit::Init("IS_RANDO")); returns how many ran.
+int Rf1749RunWaterGateLoadRegistrar(void) {
+    int ran = 0;
+    for (const auto& entry : ShipInit::GetAll()["IS_RANDO"]) {
+        if (Rf1749IsWaterGateSite(entry)) {
+            entry.initFunc();
+            ran++;
+        }
+    }
+    return ran;
+}
+
+// Opens a fresh gate at timer 100 for one frame; true when it rose at once.
+bool Rf1749GateOpensAtOnce(Rf1749Stage& s, int* timer) {
+    BgSpot06Objects gate;
+    memset(&gate, 0, sizeof(gate));
+    gate.dyna.actor.id = ACTOR_BG_SPOT06_OBJECTS;
+    gate.timer = 100;
+    BgSpot06Objects_GateWaitToOpen(&gate, s.play);
+    *timer = gate.timer;
+    return gate.actionFunc == BgSpot06Objects_GateOpen;
+}
+
 void Rf1749OnePointLegs(Rf1749Stage& s) {
     for (int on = 1; on >= 0; on--) {
         Rf1749ArmSave(s, QUEST_NORMAL);
@@ -817,6 +844,26 @@ void Rf1749OnePointLegs(Rf1749Stage& s) {
         }
     }
     CVarClear(kRf1749OnePointKey);
+
+    // (g5) the key never set: a normal file keeps the gate's wait, and loading a
+    // randomizer file arms the skip through the registrar's IS_RANDO key.
+    int timer = 0;
+    Rf1749ArmSave(s, QUEST_NORMAL);
+    Rf1749RunWaterGateRegistrar();
+    bool opened = Rf1749GateOpensAtOnce(s, &timer);
+    RF1749_CHECK(!opened && timer == 99,
+                 "(g5) key unset, normal file: the gate's timer is %d and it %s, want 99 and waits", timer,
+                 opened ? "rises" : "waits");
+    Rf1749ArmSave(s, QUEST_RANDOMIZER);
+    const int ran = Rf1749RunWaterGateLoadRegistrar();
+    RF1749_CHECK(ran == 1, "(g5) %d SkipWaterGateDelay.cpp registrar(s) under IS_RANDO, want 1", ran);
+    opened = Rf1749GateOpensAtOnce(s, &timer);
+    RF1749_CHECK(opened && timer == 0,
+                 "(g5) key unset, randomizer file loaded: the gate's timer is %d and it %s, want 0 and rises", timer,
+                 opened ? "rises" : "waits");
+    // Back to the normal-file state; the teardown re-derives the row's own.
+    Rf1749ArmSave(s, QUEST_NORMAL);
+    Rf1749RunWaterGateRegistrar();
 }
 
 // ---------------------------------------------------------------------------

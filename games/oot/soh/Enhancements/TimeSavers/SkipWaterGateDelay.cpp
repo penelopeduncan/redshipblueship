@@ -15,4 +15,8 @@ static void RegisterSpot06GateSkip() {
                    });
 }
 
-static RegisterShipInitFunc initFunc(RegisterSpot06GateSkip, { CVAR_ENHANCEMENT("TimeSavers.SkipCutscene.OnePoint") });
+// [RSBS #1749] Also keyed on "IS_RANDO" (upstream keys it on the One Point key only), so a file load re-reads
+// the IS_RANDO default as FasterWaterTempleLevelChange.cpp does; otherwise a randomizer file whose player never set
+// the key keeps the gate's wait.
+static RegisterShipInitFunc initFunc(RegisterSpot06GateSkip,
+                                     { CVAR_ENHANCEMENT("TimeSavers.SkipCutscene.OnePoint"), "IS_RANDO" });
