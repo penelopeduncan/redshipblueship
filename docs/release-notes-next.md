@@ -264,31 +264,45 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
 
 - **World pickups can hold the other game's items** (issue #1600), as in OoTMM. Until this version an item of the other
   game could be in a chest, on a shop shelf, with a merchant, on a song check and in a few other places. Now it can also
-  be in almost everything else a shuffle adds to the world. There is no new option: a place takes part when its own
-  shuffle is on and the Crossing Direction lets items into its game.
-  - In both games: pots, grass, crates, trees, beehives, wonder items, freestanding items, Pieces of Heart lying in the
-    open, boss Heart Containers, fairies, butterflies, cows and Gold Skulltula tokens.
-  - In Majora's Mask also barrels, snowballs, owl statues and frogs. In Ocarina of Time also rocks, boulders, bushes,
-    icicles, red ice, small keys lying in the open, the Gerudo Fortress keys and the fish outside the fishing pond.
-  - Still never: silver rupees, the Treasure Chest Game's chests other than its prize, the fishing pond, enemy drops,
-    rewards that a character or a minigame hands over (Ocarina of Time's frogs and Dampé's digging tour included) and
-    dungeon rewards.
-  - With these shuffles on, more items cross between the games than before, and most of them are in pots, grass and the
-    like, because there are many more such places than chests. The same seed and settings give a different world than in
-    an older version, also with the default settings.
-  - The item lies in the world as its own model where your game has one, and as the stand-in the shops show where it
-    does not. Picking it up plays the full get-item scene and names the game it belongs to; Skip Get Item Animations
-    does not shorten it. Items picked up together are shown one after the other.
-  - With Containers Match Contents on (Enhancements), a container or plant that holds an item of the other game is
-    dressed by what that item is, in both games.
+  be in almost everything else a shuffle adds to the world. There is no new option: a place takes part when the Crossing
+  Direction lets items into its game and the place is shuffled.
+  - Always shuffled, so this is new with the default settings too: Pieces of Heart lying in the open and boss Heart
+    Containers in both games, and in Ocarina of Time the small keys lying in the open (unless Small Key Shuffle is
+    Vanilla).
+  - In both games, each with its own shuffle on: pots, grass, crates, trees, beehives, wonder items, freestanding items,
+    butterflies, cows and Gold Skulltula tokens. Where a shuffle covers only the dungeons or only the overworld, only
+    those places take part.
+  - In Majora's Mask also barrels, snowballs, owl statues and frogs, each with its shuffle on, and the stray fairies
+    outside chests when Dungeon Freestanding Fairies is not Vanilla (the Clock Town fairy only with Anywhere).
+  - In Ocarina of Time also rocks, boulders, bushes, icicles, red ice and the fairies of fountains, gossip stones, beans
+    and fairy spots, each with its shuffle on; the Gerudo Fortress keys when Gerudo Fortress Keys is not Vanilla (with
+    Fortress Carpenters on Fast only the first one, on Free none); and the fish in grottos and Zora's Domain when
+    Fishsanity is Shuffle Overworld Fish or Shuffle Both.
+  - Still never: silver rupees, the Treasure Chest Game's chests other than its prize, the fishing pond, the drops that
+    Majora's Mask's Shuffle Enemy Drops adds, rewards that a character or a minigame hands over (Ocarina of Time's frogs
+    and Dampé's digging tour included) and dungeon rewards.
+  - The more of these shuffles are on, the more items cross between the games. With the pot and grass shuffles on, most
+    crossed items are in pots, grass and the like, because there are far more of those than chests. The same seed and
+    settings give a different world than in an older version, also with the default settings.
+  - The item lies in the world as its own model, taken from the game it belongs to. When that model cannot be drawn, you
+    see the same stand-in as in the shops. In Ocarina of Time, Mysterious Shuffle still shows the mystery item, as for
+    every pickup.
+  - Picking it up plays the full get-item scene and names the game it belongs to. In Majora's Mask, Skip Get Item
+    Animations never shortens that. In Ocarina of Time, with Skip Get Item Animations on All Items, no scene plays and a
+    notice names the item instead. Items picked up together come one after the other.
+  - With Containers Match Contents on (Enhancements > Quality of Life), a place that holds an item of the other game is
+    dressed by what that item is: in Ocarina of Time pots, crates, grass, trees, bushes, rocks, boulders, icicles, red
+    ice and wonder items, in Majora's Mask pots, grass, crates and barrels. Beehives, and in Majora's Mask trees and
+    snowballs, have no such look.
   - In Majora's Mask the three-day reset does not bring the other game's item back. The pot, the grass or the cow gives
     its usual thing again, the frog stays away and the owl statue stays active. A Gold Skulltula token, a boss Heart
     Container and a stray fairy that floats free, sits in a box or waits in Clock Town do not appear again. A stray
     fairy held by an enemy or a bubble still appears; catching it restores health and adds nothing to the count.
   - Nobody has played with these places yet. The checks so far are automatic ones.
-- **Majora's Mask: a room full of objects no longer crashes the game when a shuffled item appears** (issue #1600). If
-  the room has no space left, the item does not appear that time. Deku Palace's ring of rupees drops its usual rupees
-  instead.
+- **Majora's Mask: a room full of objects no longer crashes the game when a shuffled item appears** (issue #1600).
+  `v0.5.3-alpha` has this crash for every shuffled item in Majora's Mask, also without the other game's items. Now an
+  item that would drop from a pot, grass, a ring of rupees and the like does not appear that time when the room has no
+  space left. An item handed straight to you comes a moment later, once there is space.
 - **Shared Sun's Song and Shared Saria's Song** (issue #1587). Two new checkboxes, "[Both Games] Shared Sun's Song" and
   "[Both Games] Shared Saria's Song", under Randomizer > Cross-Game > Shared Items, after "[Both Games] Shared Song of
   Time". Both are off by default.
