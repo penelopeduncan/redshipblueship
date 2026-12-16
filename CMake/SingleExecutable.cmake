@@ -5536,6 +5536,17 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # Body in games/oot/soh/oot_savestate_roundtrip_test.cpp.
     redship_add_test(NAME OoTSaveStateRoundtrip COMMAND redship --test oot-savestate-roundtrip)
 
+    # #1600 step 4 (Ocarina of Time): the host contract, swept over every check of
+    # the static location table: rcToRandomizerInf and the arming handlers find
+    # every check back from its own flag, and its findings are literals. ROM-free;
+    # rando tier for the bring-up the flag handlers need (OTRGlobals' randomizer
+    # context answers which dungeons are Master Quest).
+    # games/oot/soh/oot_host_contract_sweep_test.cpp.
+    redship_add_test(NAME OoTHostContractSweep COMMAND redship --test oot-host-contract-sweep
+        LABEL rando
+        TIMEOUT 300
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+
     # ========================================================================
     # Integration tests (requires display - use Xvfb in CI)
     # These tests actually boot the games and verify boot completion
