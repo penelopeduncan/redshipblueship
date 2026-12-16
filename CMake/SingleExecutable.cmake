@@ -5536,6 +5536,12 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # Body in games/oot/soh/oot_savestate_roundtrip_test.cpp.
     redship_add_test(NAME OoTSaveStateRoundtrip COMMAND redship --test oot-savestate-roundtrip)
 
+    # #1600 step 7 (Task B): an Ocarina of Time world pickup hosting a Majora's
+    # Mask item draws that item's model and is dressed by its class, Mysterious
+    # Shuffle still draws the mystery item, and every drop and dressing site
+    # asks. ROM-free; games/oot/soh/oot_world_pickup_draw_test.cpp.
+    redship_add_test(NAME OoTWorldPickupDraw COMMAND redship --test oot-world-pickup-draw)
+
     # ========================================================================
     # Integration tests (requires display - use Xvfb in CI)
     # These tests actually boot the games and verify boot completion

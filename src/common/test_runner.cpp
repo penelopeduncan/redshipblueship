@@ -11801,6 +11801,26 @@ TestResult Test_OoTSaveStateRoundtrip(void) {
     return OoT_SaveStateRoundtrip_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// #1600 step 7 (Task B): an OoT world pickup hosting an MM item draws and is
+// dressed by that item. Display-free shared bring-up because the row reads and
+// writes the Mysterious Shuffle key; the source tree for its source legs. Body
+// in games/oot/soh/oot_world_pickup_draw_test.cpp.
+extern "C" int OoT_WorldPickupDraw_RunHeadless(const char* sourceDir);
+
+static TestResult Test_OoTWorldPickupDraw(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+#ifdef RSBS_SOURCE_DIR
+    const std::string sourceDir = RSBS_SOURCE_DIR;
+#else
+    const std::string sourceDir;
+#endif
+    return OoT_WorldPickupDraw_RunHeadless(sourceDir.c_str()) == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // ============================================================================
 // Test registry
 // ============================================================================
@@ -14525,6 +14545,10 @@ const TestDescriptor gTests[] = {
       "ROM-free: newly wired OoT savestate blocks (Barinade/Bongo/Morpha, OoT_sEffectContext, z_player, AudioOcarina, "
       "and transition actor IDs with live-count clamp) round-trip across Save/Load (#1752, #1735)",
       Test_OoTSaveStateRoundtrip },
+    { "oot-world-pickup-draw",
+      "An Ocarina of Time world pickup hosting a Majora's Mask item draws that item's model and is dressed by its "
+      "class, Mysterious Shuffle still draws the mystery item, and every drop and dressing site asks (#1600)",
+      Test_OoTWorldPickupDraw },
     { nullptr, nullptr, nullptr } // Sentinel
 };
 
