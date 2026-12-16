@@ -45,6 +45,8 @@
 
 extern "C" {
 extern PlayState* OoT_gPlayState;
+// code_800F7260.c: the sound request ring's write cursor (oot_runtime_fixes_1749_test.cpp reads it the same way).
+extern u8 sSoundRequestWriteIndex;
 u8 Return_Item(u8 itemID, ModIndex modId, ItemID returnItem);
 }
 
@@ -63,6 +65,7 @@ const char* const kCrowdControlKey = CVAR_REMOTE_CROWD_CONTROL("Enabled");
 // Zero-initialized scratch structs (static to avoid large stack frames).
 PlayState sPlayState;
 Player sPlayer;
+Player sNf1917Dummy;
 uint16_t sReceivedGetItemId = 0;
 
 bool Nf1917MatchesSite(const ShipInitEntry& entry, const char* filename) {
@@ -372,6 +375,35 @@ int RunAnchorUpstreamBoundsLegs() {
             NF1917_ASSERT(Nf1917SaveUnchanged() && !anchor->clients.contains(kGiverId),
                           "NF11: GIVE_ITEM with a randomizer getItemId past RG_MAX changed the save or added a client");
         }
+    }
+
+    // NF12: PLAYER_SFX with an id outside the seven sound banks queues no sound request; the last bank's does.
+    {
+        constexpr uint32_t kSfxClientId = 0x4E32;
+        Nf1917SetupFakeSaveLoaded();
+        std::memset(&sNf1917Dummy, 0, sizeof(sNf1917Dummy));
+        sNf1917Dummy.actor.id = ACTOR_EN_OE2;
+        AnchorClient& sfxClient = anchor->clients[kSfxClientId];
+        sfxClient.clientId = kSfxClientId;
+        sfxClient.clientVersion = Anchor::clientVersion;
+        sfxClient.player = &sNf1917Dummy;
+        const int banks = ARRAY_COUNT(gSoundBanks);
+        const u8 prevMuted = gSoundBankMuted[banks - 1];
+        gSoundBankMuted[banks - 1] = 0;
+        int queued[3] = {};
+        const int sfxIds[3] = { banks << 12, -1, ((banks - 1) << 12) | 0x0800 };
+        for (int i = 0; i < 3; i++) {
+            const u8 before = sSoundRequestWriteIndex;
+            Nf1917Deliver(
+                *anchor,
+                nlohmann::json{ { "type", Anchor::PLAYER_SFX }, { "clientId", kSfxClientId }, { "sfxId", sfxIds[i] } });
+            queued[i] = (u8)(sSoundRequestWriteIndex - before);
+        }
+        gSoundBankMuted[banks - 1] = prevMuted;
+        anchor->clients.erase(kSfxClientId);
+        NF1917_ASSERT(queued[0] == 0, "NF12: PLAYER_SFX with an id in bank 7 (one past the banks) queued a sound");
+        NF1917_ASSERT(queued[1] == 0, "NF12: PLAYER_SFX with id 0xFFFF queued a sound");
+        NF1917_ASSERT(queued[2] == 1, "NF12: PLAYER_SFX with an id in the last sound bank queued no sound");
     }
 
     return 0;
