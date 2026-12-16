@@ -272,7 +272,7 @@ void Rando::ActorBehavior::InitObjSnowballBehavior() {
         auto it = snowballActorIdMap.find(
             { MM_gPlayState->sceneId, MM_gPlayState->roomCtx.curRoom.num, GetActorListIndex(actor) });
         if (it == snowballActorIdMap.end() || !RANDO_SAVE_CHECKS[it->second].shuffled ||
-            RANDO_SAVE_CHECKS[it->second].cycleObtained) {
+            RANDO_SAVE_CHECKS[it->second].cycleObtained || Rando::ActorBehavior::IsSpentForeignHost(it->second)) {
             return;
         }
 

@@ -149,6 +149,8 @@ extern "C" int MM_HiveGrassShuffleHooks_RunHeadless(void) {
 // src/common: the page's descriptor table, Randomizer > MM Locations, and the
 // combo logic engine vtable (the host-universe legs).
 #include "combo_logic.h"
+#include "context.h"
+#include "foreign_items.h"
 #include "combo_mm_locations_view.h"
 #include "combo_mm_options_view.h"
 
@@ -984,14 +986,39 @@ bool InitDekuRing(Fixtures& fx, PlayState* play) {
     return ring->actor.update != nullptr;
 }
 
+/** Makes @p id a host that delivered its OoT item on an earlier cycle: not obtained this cycle, but
+ *  spent for the file (#1600 step 5). */
+bool ArmSpentHost(RandoCheckId id) {
+    SharedItem item;
+    memset(&item, 0, sizeof(item));
+    item.originGame = (uint8_t)GAME_OOT;
+    item.id = 1;
+    ArmCheck(id, true, false, true);
+    return Combo_SetForeignPlacement((uint16_t)id, item) >= 0 && Rando::ActorBehavior::IsSpentForeignHost(id);
+}
+
+/** The placements of MM's hosts, put back when the leg ends, pass or fail. */
+struct PlacementsRestore {
+    std::vector<unsigned char> saved;
+    PlacementsRestore() : saved(sizeof(gComboCtx.foreignPlacements)) {
+        memcpy(saved.data(), gComboCtx.foreignPlacements, saved.size());
+        Combo_ClearForeignPlacements();
+    }
+    ~PlacementsRestore() {
+        memcpy(gComboCtx.foreignPlacements, saved.data(), saved.size());
+    }
+};
+
 /**
  * Leg 5: a host that removes itself at its Init once a vanilla flag is set keeps its open
  * checks (the rupee rings, the Path to Mountain Village snowballs, Captain Keeta). The
  * providers arm from ActorBehavior::OnFileLoad like the rest of this row; the ring is driven
  * through its REAL Init. The snowball's and Keeta's open branches spawn a custom item and
- * need a real play state (see the file header); their closed branches are driven.
+ * need a real play state (see the file header); their closed branches are driven. A host that
+ * delivered its OoT item on an earlier cycle is spent for the file: it is no open check.
  */
 int RunKeptHostLegs(Fixtures& fx, PlayState* play) {
+    PlacementsRestore placements;
     const RandoCheckId ringBase = Rando::StaticData::GetCheckIdFromName("RC_DEKU_PALACE_FREESTANDING_RUPEE_12");
     const RandoCheckId ringLast = Rando::StaticData::GetCheckIdFromName("RC_DEKU_PALACE_FREESTANDING_RUPEE_18");
     const RandoCheckId pathBall =
@@ -1048,6 +1075,22 @@ int RunKeptHostLegs(Fixtures& fx, PlayState* play) {
                     "removes it",
                     keptAllTaken ? 1 : 0, keptUnshuffled ? 1 : 0);
     }
+    // Only the center rupee's check is not obtained this cycle, and it is a spent OoT host.
+    for (int i = 0; i < 6; i++) {
+        ArmCheck((RandoCheckId)(ringBase + i), true, true, true);
+    }
+    if (!ArmSpentHost(ringLast)) {
+        return Fail(78, "the ring's center rupee could not be made a host that delivered its OoT item");
+    }
+    const bool keptSpent = InitDekuRing(fx, play);
+    Combo_ClearForeignPlacements();
+    for (int i = 0; i <= 6; i++) {
+        ArmCheck((RandoCheckId)(ringBase + i), false, false, false);
+    }
+    if (keptSpent) {
+        return Fail(79, "a rupee ring whose flag is set stood for a check that delivered its OoT item on an earlier "
+                        "cycle: a spent host is not open");
+    }
     // A ring kept with its flag set gives no vanilla rupee for a slot whose shuffled check is
     // taken (vanilla never gives those back); with the flag clear it does, as upstream, and an
     // unshuffled slot keeps its vanilla rupee.
@@ -1094,6 +1137,17 @@ int RunKeptHostLegs(Fixtures& fx, PlayState* play) {
                     "VB_SNOWBALL_ALREADY_BROKEN changed the answer (taken %d, flag clear %d): the flag is "
                     "vanilla's and the snowball stays removed",
                     takenBall ? 1 : 0, flagClear ? 1 : 0);
+    }
+    // A snowball that delivered its OoT item on an earlier cycle drops nothing. A drop would reach
+    // CustomItem::Spawn on this zeroed play state and fault there.
+    if (!ArmSpentHost(pathBall)) {
+        return Fail(78, "the snowball could not be made a host that delivered its OoT item");
+    }
+    const bool spentBall = GameInteractor_Should(VB_SNOWBALL_ALREADY_BROKEN, true, ball);
+    Combo_ClearForeignPlacements();
+    ArmCheck(pathBall, true, false, false);
+    if (!spentBall) {
+        return Fail(75, "VB_SNOWBALL_ALREADY_BROKEN changed the answer for a spent host");
     }
     // The bit is written directly: Flags_SetWeekEventReg would fire the beaten-Keeta drop itself.
     const u8 keetaBit = WEEKEVENTREG_23_04 & 0xFF;
