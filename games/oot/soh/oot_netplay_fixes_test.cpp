@@ -7,10 +7,16 @@
  *   (a) Anchor::HandlePacket_PlayerUpdate: a PLAYER_UPDATE payload missing keys
  *       (e.g. sceneNum, linkAge, jointTable) is handled without throwing and
  *       applies defaults, while a complete payload populates client fields.
+ *   (a2) A PLAYER_UPDATE whose linkAge, boots, shield, tunic or model group
+ *       lies outside the player tables (one past the end, or -1) is dropped
+ *       whole; the last valid value of each is applied (#1917). So is one
+ *       whose sceneNum lies outside 0..SCENE_ID_MAX, the scene names the
+ *       Anchor room window reads; SCENE_ID_MAX itself is applied.
  *   (b) DummyPlayer_Update: a client.unk_862 (draw id + 1) past this tree's
  *       draw table row count (GID_MAXIMUM, GID_MAXIMUM + 1) clamps to
  *       GID_STONE_OF_AGONY instead of indexing past OoT_sDrawItemTable; the
  *       last in-table value (GID_FISHING_POLE) and GID_OCARINA_TIME are kept;
+ *       a negative unk_862 is bounded by its magnitude, as the draw takes ABS;
  *       and client.buttonItem0 populates player->heldItemId.
  *   (c) GameInteractor::IsGameplayPaused (and IsPlayerInControl): a null
  *       OoT_gPlayState (and a PlayState with null GET_PLAYER) returns safely
@@ -22,6 +28,11 @@
  *   (e) Anchor::OnIncomingJson: PLAYER_UPDATEs from one sender coalesce into
  *       one pending update (not the unbounded queue), and
  *       ProcessIncomingPacketQueue applies the newest one.
+ *   (f) OoT_Actor_Delete looks the ActorDB entry up AFTER the actor's destroy
+ *       ran (Ship of Harkinian 178471bf2, #1749): a DummyPlayer deleted as
+ *       ACTOR_EN_OE2, with no OnActorDestroy hook registered, is debited from
+ *       ACTOR_PLAYER's numLoaded by DummyPlayer_Destroy's own id restore, and
+ *       ACTOR_EN_OE2's count is left alone.
  */
 
 #ifdef RSBS_SINGLE_EXECUTABLE
@@ -30,6 +41,7 @@
 #include <libultraship/libultraship.h>
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/ObjectExtension/ObjectExtension.h"
+#include "soh/ActorDB.h"
 #include <nlohmann/json.hpp>
 
 extern "C" {
@@ -171,6 +183,106 @@ int NetplayRunGreatFairyLeg(PlayState* play) {
     return failed;
 }
 
+// Sets one GameInteractor hook table aside for a leg and puts it back afterwards.
+template <typename H> struct NetplayHooksAside {
+    decltype(GameInteractor::RegisteredGameHooks<H>::functions) functions;
+    decltype(GameInteractor::RegisteredGameHooks<H>::functionsForID) forId;
+    decltype(GameInteractor::RegisteredGameHooks<H>::functionsForPtr) forPtr;
+    decltype(GameInteractor::RegisteredGameHooks<H>::functionsForFilter) filters;
+    NetplayHooksAside() {
+        Swap();
+    }
+    ~NetplayHooksAside() {
+        Swap();
+    }
+    void Swap() {
+        functions.swap(GameInteractor::RegisteredGameHooks<H>::functions);
+        forId.swap(GameInteractor::RegisteredGameHooks<H>::functionsForID);
+        forPtr.swap(GameInteractor::RegisteredGameHooks<H>::functionsForPtr);
+        filters.swap(GameInteractor::RegisteredGameHooks<H>::functionsForFilter);
+    }
+};
+
+// (f): one DummyPlayer through the real OoT_Actor_Delete. Before 178471bf2 the entry was looked up before
+// OoT_Actor_Destroy, so without Anchor's OnActorDestroy id restore the ACTOR_EN_OE2 entry was debited and
+// ACTOR_PLAYER's leaked, which is what DummyPlayer_Destroy's own restore exists to prevent.
+int NetplayRunActorDeleteLeg() {
+    if (GameInteractor::Instance == nullptr) {
+        GameInteractor::Instance = new GameInteractor();
+    }
+    bool ownsActorDB = false;
+    if (ActorDB::Instance == nullptr) {
+        ActorDB::Instance = new ActorDB();
+        ownsActorDB = true;
+    }
+    bool ownsArena = false;
+    std::vector<uint8_t> arenaBuf;
+    if (!ZeldaArena_IsInitalized()) {
+        arenaBuf.assign(64 * 1024, 0);
+        OoT_ZeldaArena_Init(arenaBuf.data(), arenaBuf.size());
+        ownsArena = true;
+    }
+    GameInfo* const prevGameInfo = gGameInfo;
+    std::unique_ptr<GameInfo> gameInfo = std::make_unique<GameInfo>();
+    gGameInfo = gameInfo.get();
+    std::unique_ptr<PlayState> play = std::make_unique<PlayState>();
+    PlayState* const prevPlayState = OoT_gPlayState;
+    OoT_gPlayState = play.get();
+    Audio_ResetSounds();
+
+    ActorDBEntry* const playerEntry = &ActorDB::Instance->RetrieveEntry(ACTOR_PLAYER).entry;
+    ActorDBEntry* const oe2Entry = &ActorDB::Instance->RetrieveEntry(ACTOR_EN_OE2).entry;
+    const s32 playerLoaded = playerEntry->numLoaded;
+    const s32 oe2Loaded = oe2Entry->numLoaded;
+    // Two clients each, so neither count reaches zero and no overlay reset runs.
+    playerEntry->numLoaded = playerLoaded + 2;
+    oe2Entry->numLoaded = oe2Loaded + 2;
+
+    Actor* actor = static_cast<Actor*>(ZELDA_ARENA_MALLOC_DEBUG(sizeof(Actor)));
+    int failed = 0;
+    if (actor == nullptr) {
+        printf("[TEST] FAIL (oot-netplay-fixes): could not allocate the DummyPlayer actor in the Zelda arena\n");
+        failed = 1;
+    } else {
+        memset(actor, 0, sizeof(Actor));
+        actor->id = ACTOR_EN_OE2;
+        actor->category = ACTORCAT_NPC;
+        actor->room = -1;
+        actor->destroy = DummyPlayer_Destroy;
+        play->actorCtx.actorLists[ACTORCAT_NPC].head = actor;
+        play->actorCtx.actorLists[ACTORCAT_NPC].length = 1;
+        play->actorCtx.total = 1;
+        {
+            NetplayHooksAside<GameInteractor::OnActorDestroy> destroyAside;
+            OoT_Actor_Delete(&play->actorCtx, actor, play.get());
+        }
+        if (play->actorCtx.actorLists[ACTORCAT_NPC].head != nullptr) {
+            printf("[TEST] FAIL (oot-netplay-fixes): OoT_Actor_Delete left the DummyPlayer in its category\n");
+            failed = 1;
+        } else if (playerEntry->numLoaded != playerLoaded + 1 || oe2Entry->numLoaded != oe2Loaded + 2) {
+            printf("[TEST] FAIL (oot-netplay-fixes): deleting a DummyPlayer debited ACTOR_PLAYER %d -> %d and "
+                   "ACTOR_EN_OE2 %d -> %d; want ACTOR_PLAYER only, as DummyPlayer_Destroy restores the id before the "
+                   "ActorDB lookup\n",
+                   (int)(playerLoaded + 2), (int)playerEntry->numLoaded, (int)(oe2Loaded + 2),
+                   (int)oe2Entry->numLoaded);
+            failed = 1;
+        }
+    }
+
+    playerEntry->numLoaded = playerLoaded;
+    oe2Entry->numLoaded = oe2Loaded;
+    OoT_gPlayState = prevPlayState;
+    gGameInfo = prevGameInfo;
+    if (ownsArena) {
+        OoT_ZeldaArena_Cleanup();
+    }
+    if (ownsActorDB) {
+        delete ActorDB::Instance;
+        ActorDB::Instance = nullptr;
+    }
+    return failed;
+}
+
 } // namespace
 
 extern "C" int OoT_NetplayFixes_RunHeadless(void) {
@@ -231,7 +343,7 @@ extern "C" int OoT_NetplayFixes_RunHeadless(void) {
         { "upperLimbRot", { { "x", 11 }, { "y", 22 }, { "z", 33 } } },
         { "currentBoots", 1 },
         { "currentShield", 2 },
-        { "currentTunic", 3 },
+        { "currentTunic", PLAYER_TUNIC_ZORA },
         { "stateFlags1", 0x12345678u },
         { "stateFlags2", 0x00ABCDEFu },
         { "buttonItem0", 4 },
@@ -267,7 +379,7 @@ extern "C" int OoT_NetplayFixes_RunHeadless(void) {
                    "complete PLAYER_UPDATE did not update prevTransl");
     NETPLAY_ASSERT(client.upperLimbRot.x == 11 && client.upperLimbRot.y == 22 && client.upperLimbRot.z == 33,
                    "complete PLAYER_UPDATE did not update upperLimbRot");
-    NETPLAY_ASSERT(client.currentBoots == 1 && client.currentShield == 2 && client.currentTunic == 3,
+    NETPLAY_ASSERT(client.currentBoots == 1 && client.currentShield == 2 && client.currentTunic == PLAYER_TUNIC_ZORA,
                    "complete PLAYER_UPDATE did not update equips");
     NETPLAY_ASSERT(client.stateFlags1 == 0x12345678u && client.stateFlags2 == 0x00ABCDEFu,
                    "complete PLAYER_UPDATE did not update stateFlags");
@@ -276,6 +388,61 @@ extern "C" int OoT_NetplayFixes_RunHeadless(void) {
                    "complete PLAYER_UPDATE did not update action/model/timer fields");
     NETPLAY_ASSERT(client.unk_862 == (s16)GID_OCARINA_TIME && client.unk_85C == 2.5f && client.actionVar1 == -3,
                    "complete PLAYER_UPDATE did not update draw-id/actionVar1 fields");
+
+    // ---- (a2) PLAYER_UPDATE values that index the dummy player's tables ----
+    // One past the table and -1 drop the whole update (sceneNum stays put); the last valid value is applied.
+    struct PlayerTableKey {
+        const char* key;
+        int pastEnd;
+        int lastValid;
+    };
+    const PlayerTableKey tableKeys[] = {
+        { "linkAge", LINK_AGE_CHILD + 1, LINK_AGE_CHILD },
+        { "currentBoots", PLAYER_BOOTS_MAX, PLAYER_BOOTS_MAX - 1 },
+        { "currentShield", PLAYER_SHIELD_MAX, PLAYER_SHIELD_MAX - 1 },
+        { "currentTunic", PLAYER_TUNIC_MAX, PLAYER_TUNIC_MAX - 1 },
+        { "modelGroup", PLAYER_MODELGROUP_MAX, PLAYER_MODELGROUP_MAX - 1 },
+    };
+    for (const PlayerTableKey& tableKey : tableKeys) {
+        for (int badValue : { tableKey.pastEnd, -1 }) {
+            client.sceneNum = 0x55;
+            AnchorNetplayFixesTestAccess::HandlePlayerUpdate(
+                *anchor, nlohmann::json{ { "clientId", kClientId }, { "sceneNum", 0x66 }, { tableKey.key, badValue } });
+            if (client.sceneNum != 0x55) {
+                printf("[TEST] FAIL (oot-netplay-fixes): PLAYER_UPDATE with %s %d past the player tables was applied\n",
+                       tableKey.key, badValue);
+                return 1;
+            }
+        }
+        AnchorNetplayFixesTestAccess::HandlePlayerUpdate(
+            *anchor,
+            nlohmann::json{ { "clientId", kClientId }, { "sceneNum", 0x66 }, { tableKey.key, tableKey.lastValid } });
+        if (client.sceneNum != 0x66) {
+            printf("[TEST] FAIL (oot-netplay-fixes): PLAYER_UPDATE with the last valid %s (%d) was dropped\n",
+                   tableKey.key, tableKey.lastValid);
+            return 1;
+        }
+    }
+    // A sceneNum outside the scene names (SohUtils::GetSceneName, 0..SCENE_ID_MAX) drops the update too
+    // (entranceIndex stays put); SCENE_ID_MAX, the "no scene" value, is applied.
+    for (int badScene : { (int)SCENE_ID_MAX + 1, -1 }) {
+        client.sceneNum = 0x55;
+        client.entranceIndex = 0x11;
+        AnchorNetplayFixesTestAccess::HandlePlayerUpdate(
+            *anchor, nlohmann::json{ { "clientId", kClientId }, { "sceneNum", badScene }, { "entranceIndex", 0x22 } });
+        if (client.sceneNum != 0x55 || client.entranceIndex != 0x11) {
+            printf("[TEST] FAIL (oot-netplay-fixes): PLAYER_UPDATE with sceneNum %d outside the scene table was "
+                   "applied\n",
+                   badScene);
+            return 1;
+        }
+    }
+    AnchorNetplayFixesTestAccess::HandlePlayerUpdate(
+        *anchor,
+        nlohmann::json{ { "clientId", kClientId }, { "sceneNum", (int)SCENE_ID_MAX }, { "entranceIndex", 0x22 } });
+    NETPLAY_ASSERT(client.sceneNum == (s16)SCENE_ID_MAX && client.entranceIndex == 0x22,
+                   "PLAYER_UPDATE with sceneNum SCENE_ID_MAX was dropped");
+    client.sceneNum = 0x55;
 
     // ---- (b) DummyPlayer_Update unk_862 clamp ----
     play->sceneNum = 0x55;
@@ -307,6 +474,17 @@ extern "C" int OoT_NetplayFixes_RunHeadless(void) {
     DummyPlayer_Update(&player->actor, play.get());
     NETPLAY_ASSERT(player->unk_862 == (s16)GID_FISHING_POLE,
                    "DummyPlayer_Update clamped the last in-table unk_862 (GID_FISHING_POLE, draws row 0x7D)");
+
+    // A negative unk_862 is a get-item not drawn yet; the draw takes ABS(unk_862), so the magnitude is bounded too.
+    client.unk_862 = (s16)(-GID_MAXIMUM);
+    DummyPlayer_Update(&player->actor, play.get());
+    NETPLAY_ASSERT(player->unk_862 == (s16)GID_STONE_OF_AGONY,
+                   "DummyPlayer_Update kept unk_862 == -GID_MAXIMUM, whose ABS draws one row past OoT_sDrawItemTable");
+
+    client.unk_862 = (s16)(-GID_FISHING_POLE);
+    DummyPlayer_Update(&player->actor, play.get());
+    NETPLAY_ASSERT(player->unk_862 == (s16)(-GID_FISHING_POLE),
+                   "DummyPlayer_Update clamped unk_862 == -GID_FISHING_POLE, whose ABS is the last in-table row");
 
     client.unk_862 = (s16)GID_OCARINA_TIME;
     DummyPlayer_Update(&player->actor, play.get());
@@ -359,8 +537,14 @@ extern "C" int OoT_NetplayFixes_RunHeadless(void) {
     NETPLAY_ASSERT(AnchorNetplayFixesTestAccess::PendingPlayerUpdateCount(*anchor) == 0,
                    "ProcessIncomingPacketQueue left a pending PLAYER_UPDATE behind");
 
+    // ---- (f) OoT_Actor_Delete debits the id DummyPlayer_Destroy restores ----
+    if (NetplayRunActorDeleteLeg() != 0) {
+        return 1;
+    }
+
     printf("[TEST] PASS: oot-netplay-fixes - PlayerUpdate partial/full payload, DummyPlayer unk_862 clamp, null "
-           "PlayState paused check, rando Great Fairy VB, and PLAYER_UPDATE coalescing\n");
+           "PlayState paused check, rando Great Fairy VB, PLAYER_UPDATE coalescing, and DummyPlayer delete "
+           "ActorDB debit\n");
     return 0;
 }
 

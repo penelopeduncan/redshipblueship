@@ -689,7 +689,9 @@ const std::string& SohUtils::GetSceneName(int32_t scene) {
     if (scene < 0 || static_cast<size_t>(scene) >= sceneNames.size()) {
         SPDLOG_WARN("Passed invalid scene id to SohUtils::GetSceneName: ({})", scene);
         assert(false);
-        return "";
+        // RSBS: a static, not a "" temporary, which the returned reference would outlive.
+        static const std::string sInvalidSceneName;
+        return sInvalidSceneName;
     }
 
     return sceneNames[scene];

@@ -3861,6 +3861,52 @@ typedef enum {
     // #### `args`
     // - None
     VB_PLAY_BEAN_PLANTING_CS,
+
+    // [RSBS #1753] Appended last so no existing id shifts. Upstream SoH 97fb13cbe (upstream PR 7189), func_8084ABD8:
+    // guards the left stick's share of first-person aiming; upstream places it after VB_PLAY_ZELDAS_LULLABY_CS.
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // Whether the left stick aims in first person. Off when it moves Link instead.
+    // #### `args`
+    // - `*Player`
+    VB_PLAYER_AIM_WITH_LEFT_STICK,
+
+    // [RSBS #1753] Appended last so no existing id shifts. Upstream SoH 97fb13cbe (upstream PR 7189),
+    // Player_Action_8084B1D8; upstream places it after VB_PLAYER_DRAW_BOTTLE.
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // Whether Link's movement direction is set to where he faces in first person.
+    // #### `args`
+    // - `*Player`
+    VB_PLAYER_FIRST_PERSON_ALIGN_YAW,
+
+    // [RSBS #1753] Appended last so no existing id shifts. Upstream SoH 97fb13cbe (upstream PR 7189),
+    // Player_Action_8084B1D8; upstream places it after VB_PLAYER_FIRST_PERSON_ALIGN_YAW.
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // Whether Link slows to a stop in first person. Hooks may set his speed instead.
+    // #### `args`
+    // - `*Player`
+    VB_PLAYER_FIRST_PERSON_DECELERATE,
+
+    // [RSBS #1753] Appended last so no existing id shifts. Upstream SoH bd8a5825f, asked by FirstPerson.cpp's
+    // movement and answered by the Bunny Hood (SpeedModifiers.cpp here, BunnyHood.cpp upstream); upstream places it
+    // after VB_DISABLE_TRADE_ITEM_BUTTON.
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // Movement speed for the "Move in first person" setting, multiplied in place.
+    // #### `args`
+    // - `*Player`
+    // - `f32*` movementSpeed
+    VB_PLAYER_MODIFY_FIRST_PERSON_SPEED,
 } GIVanillaBehavior;
 
 #endif

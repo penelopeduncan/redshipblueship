@@ -81,8 +81,9 @@ void Anchor::RegisterHooks() {
         }
     });
 
-    // RSBS adaptation (SoH #6384): OoT_Actor_Delete reads ActorDB_Retrieve(actor->id) before
-    // OoT_Actor_Destroy runs, so restore ACTOR_PLAYER in OnActorDestroy before that lookup.
+    // RSBS adaptation (SoH #6384): restore ACTOR_PLAYER before OoT_Actor_Delete's ActorDB_Retrieve(actor->id).
+    // That lookup now runs after OoT_Actor_Destroy, as upstream does, so DummyPlayer_Destroy's own restore is
+    // enough; this hook is kept as a belt-and-braces restore.
     // Keep true so a DummyPlayer killed during Anchor::Disable() (after isConnected becomes false)
     // still restores its id.
     COND_ID_HOOK(OnActorDestroy, ACTOR_EN_OE2, true, [](void* actorRef) {

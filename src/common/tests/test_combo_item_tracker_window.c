@@ -140,6 +140,9 @@
 #include <libultraship/bridge/consolevariablebridge.h>
 
 extern "C" int OoT_ItemAdapter_TestAuthorSave(void* buf, size_t size, int variant);
+// Upstream 0b3ebd584's world: Bombchus at a Progressive Bombchu Bag level, and the seed's Bombchu Bag (bit 15).
+extern "C" int OoT_ItemAdapter_TestAuthorBombchus(void* buf, size_t size, int rando, int level, int ammo);
+extern "C" void OoT_ItemAdapter_TestOverrideOptions(int enabled, unsigned bits);
 extern "C" int MM_ItemAdapter_TestAuthorSave(void* buf, size_t size, int variant);
 // #1140's MM world with tokens, fairies, dungeon items and the gated groups (options: test_combo_item_view.c).
 extern "C" int MM_ItemAdapter_TestAuthorTrackerWorld(void* buf, size_t size, int rando, unsigned options);
@@ -1632,7 +1635,7 @@ int CitwLockCountMetrics(void) {
     CITW_ASSERT(CitwCountIs(emptyBow, k, "0", "", Gy, G, false));
     k.itemCountType = kComboItemTrackerCountCapacityOnly;
     CITW_ASSERT(CitwCountIs(emptyBow, k, "40", "", W, G, false));
-    // A static capacity (SoH's bombchus, beans, tokens, hearts) shows the amount in every mode.
+    // A static capacity (SoH's beans, tokens, hearts) shows the amount in every mode.
     ComboItemRow tokens = CitwCountRow(17, 100, 0);
     tokens.countAccent = COMBO_ITEM_ACCENT_RED;
     k.itemCountType = kComboItemTrackerCountCapacityOnly;
@@ -1869,6 +1872,58 @@ int CitwLockWalletPairTop(const ComboItemOps* oot, const ComboItemOps* mm) {
     CITW_ASSERT(ootCap[0] == 500 && mmCap[0] == 500);
     CITW_ASSERT(ootCap[1] == 999 && mmCap[1] == 999);
     CITW_ASSERT(ootCap[2] == 999 && mmCap[2] == 999);
+    return TEST_PASS;
+}
+
+/**
+ * Upstream 0b3ebd584 (#1749): OoT's Bombchus row reads the capacity OoT enforces
+ * (the ammo shim's OoT_BombchuCapacity), not a fixed 50. 13 Bombchus in a
+ * randomizer file under Progressive Bombchu Bags: 20, 30, 50 at levels 1-3 and
+ * 0 at level 0; under any other Bombchu Bag option 50 whatever the level; a
+ * vanilla file 50 even with the option set. The row counts like a bag (SoH's
+ * maxCapacity 50): under SoH's default Current Capacity "20", under Capacity
+ * "20/" then "50", a full bag "50" alone. RED before: the row showed 50 at
+ * every level and, with no capacity ceiling, the amount "13".
+ */
+int CitwLockOoTBombchuCeiling(const ComboItemOps* oot) {
+    constexpr unsigned kProgressive = 1u << 15;
+    static const struct {
+        unsigned options;
+        int rando;
+        int level;
+        int wantMax;
+    } kRows[] = {
+        { kProgressive, 1, 1, 20 }, { kProgressive, 1, 2, 30 }, { kProgressive, 1, 3, 50 },
+        { kProgressive, 1, 0, 0 },  { 0u, 1, 2, 50 },           { kProgressive, 0, 1, 50 },
+    };
+    std::vector<uint8_t> buf((size_t)OOT_SAVE_CONTEXT_SIZE, 0);
+    bool ok = true;
+    for (const auto& c : kRows) {
+        OoT_ItemAdapter_TestOverrideOptions(1, c.options);
+        ComboItemRow r = {};
+        const bool read = OoT_ItemAdapter_TestAuthorBombchus(buf.data(), buf.size(), c.rando, c.level, 13) == 1 &&
+                          CitwAdapterRow(oot, buf.data(), "Bombchus", r);
+        printf("[TEST] combo-item-tracker-window #1749: OoT Bombchus, options %X rando %d level %d: have %d %d/%d of "
+               "%d (expected 13/%d of 50)\n",
+               c.options, c.rando, c.level, (int)r.have, r.count, r.max, r.capacityMax, c.wantMax);
+        ok = ok && read && r.have && r.count == 13 && r.max == c.wantMax && r.capacityMax == 50;
+    }
+    OoT_ItemAdapter_TestOverrideOptions(1, kProgressive);
+    ComboItemRow r = {};
+    ok = ok && OoT_ItemAdapter_TestAuthorBombchus(buf.data(), buf.size(), 1, 1, 13) == 1 &&
+         CitwAdapterRow(oot, buf.data(), "Bombchus", r);
+    ComboItemRow full = {};
+    ok = ok && OoT_ItemAdapter_TestAuthorBombchus(buf.data(), buf.size(), 1, 3, 13) == 1 &&
+         CitwAdapterRow(oot, buf.data(), "Bombchus", full);
+    OoT_ItemAdapter_TestOverrideOptions(0, 0u);
+    CITW_ASSERT(ok);
+    ComboGui::ComboItemTrackerKeys k; // SoH's default: Current Capacity
+    CITW_ASSERT(CitwCountIs(r, k, "20", "", COMBO_UI_TONE_WHITE, COMBO_UI_TONE_GREEN, false));
+    CITW_ASSERT(CitwCountIs(full, k, "50", "", COMBO_UI_TONE_GREEN, COMBO_UI_TONE_GREEN, false));
+    k.itemCountType = ComboGui::kComboItemTrackerCountCapacity;
+    CITW_ASSERT(CitwCountIs(r, k, "20/", "50", COMBO_UI_TONE_WHITE, COMBO_UI_TONE_GREEN, false));
+    k.itemCountType = ComboGui::kComboItemTrackerCountAmmo;
+    CITW_ASSERT(CitwCountIs(r, k, "13/", "20", COMBO_UI_TONE_WHITE, COMBO_UI_TONE_GREEN, false));
     return TEST_PASS;
 }
 
@@ -2577,6 +2632,9 @@ extern "C" int Combo_ItemTrackerWindow_RunHeadless(void) {
     }
     if (overlay == TEST_PASS) {
         overlay = CitwLockWalletPairTop(oot, mm); // #1936
+    }
+    if (overlay == TEST_PASS) {
+        overlay = CitwLockOoTBombchuCeiling(oot); // #1749, upstream 0b3ebd584
     }
 
     // ---- 2-4 ---------------------------------------------------------------
