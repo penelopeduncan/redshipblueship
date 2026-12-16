@@ -3830,6 +3830,17 @@ typedef enum {
     // #### `args`
     // - `*Actor`
     VB_AFTER_ACTOR_UPDATE_BGCHECKINFO,
+
+    // [RSBS #1749] Appended last so no existing id shifts. Upstream SoH 695c05d33 (upstream PR 6461),
+    // BgSpot06Objects_GateWaitToOpen: the Water Temple gate's wait before it rises; upstream places it after
+    // VB_BG_BREAKWALL_BREAK.
+    // #### `result`
+    // ```c
+    // this->timer > 0 && this->timer <= 100
+    // ```
+    // #### `args`
+    // - `*BgSpot06Objects`
+    VB_BG_SPOT06_OBJECTS_GATE_SKIP,
 } GIVanillaBehavior;
 
 #endif

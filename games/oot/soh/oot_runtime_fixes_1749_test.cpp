@@ -38,6 +38,19 @@
  *       Randomizer_AdjustItemCategory and keep no inline bombchu copy, and the
  *       chest keeps a foreign host's category; the helper itself dresses owned
  *       bombchus as lesser and a small key under the Skeleton Key as junk.
+ *   (g) One-point timers (695c05d33, upstream PR 6461), with Skip One Point
+ *       Cutscenes on and off, through the real GameInteractor_Should dispatch:
+ *       (g1) a light switch's VB_PLAY_ONEPOINT_ACTOR_CS zeroes its toggleDelay
+ *            in any scene (SkipTimerDelay.cpp did it only in two Spirit Temple
+ *            rooms, under Skip Misc Interactions);
+ *       (g2) the Spirit Temple sun on the floor jumps its timer to 9;
+ *       (g3) SkipWaterGateDelay.cpp registers under the One Point key, and the
+ *            real BgSpot06Objects_GateWaitToOpen opens the Water Temple gate on
+ *            the first frame (off: the timer counts down from 100);
+ *       (g4) the real ObjSwitch_SetOn and ObjSwitch_SetOff leave no cooldown
+ *            when the one-point cutscene is skipped (with the option off they
+ *            would start a camera cutscene, which a row without a camera cannot
+ *            run; the hook's own cooldownTimer write is the control).
  *
  * Every global the row writes (gSaveContext, OoT_gPlayState, the TTS banks, the
  * TimeSavers keys, the chime cooldown, the hooks it registered, the Rando
@@ -62,6 +75,7 @@
 #include "soh/ShipInit.hpp"
 #include "soh/cvar_prefixes.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
+#include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 #include "soh/Enhancements/randomizer/randomizerTypes.h"
 #include "soh/Enhancements/randomizer/SeedContext.h"
 #include "soh/Enhancements/randomizer/logic.h"
@@ -87,6 +101,17 @@ extern SaveContext gSaveContext;
 extern PlayState* OoT_gPlayState;
 #include "variables.h"
 #include "macros.h"
+#include "src/overlays/actors/ovl_Obj_Lightswitch/z_obj_lightswitch.h"
+#include "src/overlays/actors/ovl_Bg_Jya_Bombchuiwa/z_bg_jya_bombchuiwa.h"
+#include "src/overlays/actors/ovl_Bg_Spot06_Objects/z_bg_spot06_objects.h"
+#include "src/overlays/actors/ovl_Obj_Switch/z_obj_switch.h"
+// z_bg_spot06_objects.c and z_obj_switch.c.
+void BgSpot06Objects_GateWaitToOpen(BgSpot06Objects* thisx, PlayState* play);
+void BgSpot06Objects_GateOpen(BgSpot06Objects* thisx, PlayState* play);
+void ObjSwitch_SetOn(ObjSwitch* thisx, PlayState* play);
+void ObjSwitch_SetOff(ObjSwitch* thisx, PlayState* play);
+// z_camera.c: the one-point handler writes it (timesaver_hook_handlers.cpp).
+extern int32_t D_8011D3AC;
 // code_800F7260.c: the sound request ring's write index; one request per sound.
 extern u8 sSoundRequestWriteIndex;
 // tts.cpp test bridges.
@@ -136,6 +161,7 @@ const char* const kRf1749TimeSaverKeys[] = {
     CVAR_ENHANCEMENT("TimeSavers.SkipCutscene.LearnSong"),
 };
 const char* const kRf1749StoryKey = CVAR_ENHANCEMENT("TimeSavers.SkipCutscene.Story");
+const char* const kRf1749OnePointKey = CVAR_ENHANCEMENT("TimeSavers.SkipCutscene.OnePoint");
 
 std::string Rf1749ReadFile(const std::string& path) {
     std::ifstream in(path, std::ios::binary);
@@ -680,11 +706,103 @@ void Rf1749CategoryLegs(const std::string& sourceDir) {
                  (int)Randomizer_AdjustItemCategory(key), (int)ITEM_CATEGORY_JUNK);
 }
 
+// ---------------------------------------------------------------------------
+// (g) one-point timers
+
+bool Rf1749IsWaterGateSite(const ShipInitEntry& entry) {
+    return Rf1749BaseName(entry.registeredAt.file_name()) == "SkipWaterGateDelay.cpp";
+}
+
+int Rf1749CountWaterGateRegistrars(void) {
+    int found = 0;
+    for (const auto& entry : ShipInit::GetAll()[kRf1749OnePointKey]) {
+        if (Rf1749IsWaterGateSite(entry)) {
+            found++;
+        }
+    }
+    return found;
+}
+
+// Runs SkipWaterGateDelay.cpp's registrar as a change of its key does.
+void Rf1749RunWaterGateRegistrar(void) {
+    for (const auto& entry : ShipInit::GetAll()[kRf1749OnePointKey]) {
+        if (Rf1749IsWaterGateSite(entry)) {
+            entry.initFunc();
+        }
+    }
+}
+
+void Rf1749OnePointLegs(Rf1749Stage& s) {
+    for (int on = 1; on >= 0; on--) {
+        Rf1749ArmSave(s, QUEST_NORMAL);
+        CVarSetInteger(kRf1749OnePointKey, on);
+        const char* const state = on ? "on" : "off";
+
+        // (g1) a light switch outside the Spirit Temple.
+        ObjLightswitch light;
+        memset(&light, 0, sizeof(light));
+        light.actor.id = ACTOR_OBJ_LIGHTSWITCH;
+        light.actor.category = ACTORCAT_SWITCH;
+        light.toggleDelay = 100;
+        bool should = GameInteractor_Should(VB_PLAY_ONEPOINT_ACTOR_CS, true, &light);
+        const int wantDelay = on ? 0 : 100;
+        RF1749_CHECK(light.toggleDelay == wantDelay && should == !on,
+                     "(g1) One Point %s: a light switch's toggleDelay is %d and should %d, want %d and %d", state,
+                     (int)light.toggleDelay, should ? 1 : 0, wantDelay, on ? 0 : 1);
+
+        // (g2) the sun on the floor, hit on this frame.
+        BgJyaBombchuiwa sun;
+        memset(&sun, 0, sizeof(sun));
+        sun.actor.id = ACTOR_BG_JYA_BOMBCHUIWA;
+        sun.actor.category = ACTORCAT_BG;
+        should = GameInteractor_Should(VB_PLAY_ONEPOINT_ACTOR_CS, true, &sun);
+        const int wantTimer = on ? 9 : 0;
+        RF1749_CHECK(sun.timer == wantTimer && should == !on,
+                     "(g2) One Point %s: the sun on the floor's timer is %d and should %d, want %d and %d", state,
+                     (int)sun.timer, should ? 1 : 0, wantTimer, on ? 0 : 1);
+
+        // (g3) the Water Temple gate, one frame after the switch.
+        const int sites = Rf1749CountWaterGateRegistrars();
+        RF1749_CHECK(sites == 1, "(g3) %d SkipWaterGateDelay.cpp registrar(s) under %s, want 1", sites,
+                     kRf1749OnePointKey);
+        Rf1749RunWaterGateRegistrar();
+        BgSpot06Objects gate;
+        memset(&gate, 0, sizeof(gate));
+        gate.dyna.actor.id = ACTOR_BG_SPOT06_OBJECTS;
+        gate.timer = 100;
+        BgSpot06Objects_GateWaitToOpen(&gate, s.play);
+        const bool opened = gate.actionFunc == BgSpot06Objects_GateOpen;
+        RF1749_CHECK(on ? (gate.timer == 0 && opened) : (gate.timer == 99 && !opened),
+                     "(g3) One Point %s: the gate's timer is %d and it %s, want %d and %s", state, (int)gate.timer,
+                     opened ? "rises" : "waits", on ? 0 : 99, on ? "rises" : "waits");
+
+        if (on) {
+            // (g4) a floor switch pressed, then a toggle switch released.
+            ObjSwitch sw;
+            memset(&sw, 0, sizeof(sw));
+            sw.dyna.actor.id = ACTOR_OBJ_SWITCH;
+            sw.dyna.actor.category = ACTORCAT_SWITCH;
+            sw.dyna.actor.params = 5 << 8;
+            sw.cooldownTimer = 7;
+            ObjSwitch_SetOn(&sw, s.play);
+            RF1749_CHECK(sw.cooldownTimer == 0,
+                         "(g4) control: the one-point hook did not run for the switch "
+                         "(cooldownTimer %d), so the cooldown checks prove nothing",
+                         (int)sw.cooldownTimer);
+            RF1749_CHECK(!sw.cooldownOn, "(g4) ObjSwitch_SetOn with the cutscene skipped left a cooldown");
+            sw.dyna.actor.params = (5 << 8) | (1 << 4);
+            ObjSwitch_SetOff(&sw, s.play);
+            RF1749_CHECK(!sw.cooldownOn, "(g4) ObjSwitch_SetOff with the cutscene skipped left a cooldown");
+        }
+    }
+    CVarClear(kRf1749OnePointKey);
+}
+
 } // namespace
 
 extern "C" int OoT_RuntimeFixes1749_RunHeadless(const char* sourceDir) {
     printf("[TEST] oot-runtime-fixes-1749: spoken names, Infinite Ammo bombchus, chime cooldown, time-saver hooks, "
-           "credits blue warp, item categories (#1749)\n");
+           "credits blue warp, item categories, one-point timers (#1749)\n");
     sRf1749Failures = 0;
     if (sourceDir == nullptr || sourceDir[0] == '\0') {
         printf("[TEST] FAIL (oot-runtime-fixes-1749): no source directory\n");
@@ -717,6 +835,9 @@ extern "C" int OoT_RuntimeFixes1749_RunHeadless(const char* sourceDir) {
         hadKey[i] = CVarGet(kRf1749TimeSaverKeys[i]) != nullptr;
         keyValue[i] = hadKey[i] ? CVarGetInteger(kRf1749TimeSaverKeys[i], 0) : 0;
     }
+    const bool hadOnePoint = CVarGet(kRf1749OnePointKey) != nullptr;
+    const int onePointValue = hadOnePoint ? CVarGetInteger(kRf1749OnePointKey, 0) : 0;
+    const int32_t prevCameraCategory = D_8011D3AC;
     u8 prevMuted[7];
     memcpy(prevMuted, gSoundBankMuted, sizeof(prevMuted));
     memset(gSoundBankMuted, 0, sizeof(prevMuted));
@@ -741,6 +862,7 @@ extern "C" int OoT_RuntimeFixes1749_RunHeadless(const char* sourceDir) {
     Rf1749RegistrationLegs(stage);
     Rf1749BlueWarpLegs();
     Rf1749CategoryLegs(sourceDir);
+    Rf1749OnePointLegs(stage);
 
     // Teardown, on pass or fail. The keys and the save go back first, so a
     // restoring registrar pass sees the conditions the boot pass saw.
@@ -751,7 +873,16 @@ extern "C" int OoT_RuntimeFixes1749_RunHeadless(const char* sourceDir) {
             CVarClear(kRf1749TimeSaverKeys[i]);
         }
     }
+    if (hadOnePoint) {
+        CVarSetInteger(kRf1749OnePointKey, onePointValue);
+    } else {
+        CVarClear(kRf1749OnePointKey);
+    }
     memcpy(&gSaveContext, savedSave, sizeof(SaveContext));
+    // The water gate's hook is a per-id one the snapshots do not cover: its
+    // registrar, run under the restored key and save, puts it back as it was.
+    Rf1749RunWaterGateRegistrar();
+    D_8011D3AC = prevCameraCategory;
     Rf1749HookSnapshot beforeRestore;
     beforeRestore.Take();
     if (timeSaversWereLive) {
