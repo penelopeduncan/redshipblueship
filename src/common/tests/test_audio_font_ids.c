@@ -27,9 +27,10 @@
  *      fonts[0..7] byte by byte, and a plain binary sequence still reads one byte per font.
  *   L10 (resources, #1973) Ocarina of Time's GetFontsForSequence, through func_800E5E84 (the wrapper
  *      OoT_Audio_PlayFanfare calls twice before it compares the two first fonts), copies into the caller's buffer:
- *      two sequences with different first fonts come back different with both lookups alive, the same sequence
- *      comes back equal, outNumFonts is written, and an id equal to sequenceMapSize gives NULL. Upstream returned
- *      the fonts array of a local, so both lookups pointed into a dead frame and outNumFonts was never written.
+ *      two sequences with different first fonts keep their own fonts (300, 7 and 5, 9) with both lookups alive, the
+ *      same sequence comes back equal, outNumFonts is written, and an id equal to sequenceMapSize gives NULL.
+ *      Upstream returned the fonts array of a local, so both lookups pointed into a dead frame and outNumFonts was
+ *      never written.
  */
 
 #include <zip.h>
@@ -295,8 +296,6 @@ void AfiRunOotFontLookupLegs(void) {
     AfiExpect(a == bufA && b == bufB, "L10", "OoT's GetFontsForSequence does not return the caller's buffer");
     AfiExpect(bufA[0] == 300 && bufA[1] == 7 && bufB[0] == 5 && bufB[1] == 9, "L10",
               "OoT's GetFontsForSequence does not copy 300, 7 and 5, 9 into the caller's buffers");
-    AfiExpect(a == bufA && b == bufB && a[0] != b[0], "L10",
-              "two sequences with different first fonts do not come back different");
     AfiExpect(numA == 2 && numB == 2, "L10", "OoT's GetFontsForSequence does not write outNumFonts");
 
     // The same sequence twice.
