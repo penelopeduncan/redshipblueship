@@ -14284,9 +14284,9 @@ const TestDescriptor gTests[] = {
       "Ammo holds bombchus at the progressive bag, the time-saver chime counts gameplay frames and resets on scene "
       "init, the blue-warp skip leaves the credits alone, containers share one item category adjustment, skipped one "
       "point cutscenes drop the waits of light switches and the Water Temple gate, planting a bean is quick, a "
-      "randomizer item is given during a cutscene, the speed modifier slider goes below 100%, with no record the fishing owner "
-      "quotes Customize Fishing's minimum, and a dropped config marks the Locations and Tricks pages for a re-read "
-      "(#1749)",
+      "randomizer item is given during a cutscene, the speed modifier slider goes below 100%, with no record the "
+      "fishing owner quotes Customize Fishing's minimum, and a dropped config marks the Locations and Tricks pages for "
+      "a re-read (#1749)",
       Test_OoTRuntimeFixes1749 },
     { "oot-older-save-meta",
       "The file select reads an older OoT save (magicAcquired/doubleMagic, a numeric or absent isMasterQuest, no "
