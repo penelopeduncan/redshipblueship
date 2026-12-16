@@ -2246,6 +2246,18 @@ static TestResult Test_OoTHazardTimerMin(void) {
     return OoT_HazardTimerMin_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// #1929 (slice of #1917; upstream PR 6650, upstream PR 7493, upstream PR 7550):
+// Crowd Control game-thread execution, AddOrTakeAmmo clamp, and Return_Item Giant's Knife.
+extern "C" int OoT_NetplayFixes1917_RunHeadless(void);
+static TestResult Test_OoTNetplayFixes1917(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_NetplayFixes1917_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // #1420 (see the extern decl beside oot-price-range-minimum). The display-free shared bring-up, because leg 1 writes
 // and clears the randomizer's Triforce Hunt and Ganon's Boss Key keys and the [Both Games] goal (in memory only).
 static TestResult Test_OoTTrackerSohFixes(void) {
@@ -12562,6 +12574,12 @@ const TestDescriptor gTests[] = {
     // display, no ROM, no Ship::Context, no connection).
     { "oot-netplay-fixes", "PlayerUpdate defaults, DummyPlayer unk_862 clamp & null PlayState (#1751, #1750)",
       Test_OoTNetplayFixes },
+    // Crowd Control game-thread execution, AddOrTakeAmmo clamp & Giant's Knife
+    // Return_Item (#1929, slice of #1917; upstream PR 6650 / 7493 / 7550):
+    // display-free, ROM-free, connection-free.
+    { "oot-netplay-fixes-1917",
+      "Crowd Control game-thread queue, ammo floor & Giant's Knife Return_Item (#1929)",
+      Test_OoTNetplayFixes1917 },
     // #618 (#516 Phase 3): the ExtensionCache rescan MM's two remaining InitOTR
     // entries depend on. Placed near the END on purpose — it MOUNTS an extra MM
     // archive into the shared ArchiveManager, and resolution is last-added-wins,
