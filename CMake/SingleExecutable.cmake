@@ -5536,6 +5536,15 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # Body in games/oot/soh/oot_savestate_roundtrip_test.cpp.
     redship_add_test(NAME OoTSaveStateRoundtrip COMMAND redship --test oot-savestate-roundtrip)
 
+    # #1600 step 3: Majora's Mask's host contract over every check id. Each row of
+    # the check table is FLAG, POT, ACTOR or GIVE_DIRECT (literal counts); every
+    # flagless type has an arming file and hook (read from source); every FLAG and
+    # POT check holding an OoT item through the real placement store arms through
+    # its real hook, delivers exactly one crossing and consumes a re-arm silently.
+    # ROM-free, generates nothing (games/mm/2s2h/mm_host_contract_sweep_test.cpp,
+    # src/common/tests/test_mm_host_contract.c).
+    redship_add_test(NAME MmHostContractSweep COMMAND redship --test mm-host-contract-sweep)
+
     # ========================================================================
     # Integration tests (requires display - use Xvfb in CI)
     # These tests actually boot the games and verify boot completion

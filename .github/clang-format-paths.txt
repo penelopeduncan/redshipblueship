@@ -442,3 +442,4 @@ games/oot/soh/oot_cutscene_time_test.cpp
 games/oot/soh/oot_bombchu_bowling_first_prize_test.cpp
 games/oot/soh/oot_minigame_hookify_test.cpp
 games/oot/soh/oot_links_pocket_reward_test.cpp
+games/mm/2s2h/mm_host_contract_sweep_test.cpp
