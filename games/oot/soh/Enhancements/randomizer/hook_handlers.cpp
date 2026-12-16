@@ -3550,6 +3550,13 @@ void RandomizerOnExitGameHandler(int32_t fileNum) {
     // When going from a rando save to a vanilla save within the same game instance
     // we need to reset the entrance table back to its vanilla state
     Entrance_ResetEntranceTable();
+#ifdef RSBS_SINGLE_EXECUTABLE
+    // RSBS (39dcc0a73): the warp waits for the queue now, so a quit to the title
+    // can leave it armed, and OoT's F10 refusal (GameExports_SingleExe.cpp) would
+    // then hold on the title screen and the file select. A file saved during the
+    // drain is armed again by its load.
+    RandomizerTriforceHuntCreditsResetForLoad();
+#endif
 }
 
 void RandomizerOnKaleidoscopeUpdateHandler(int16_t inDungeonScene) {

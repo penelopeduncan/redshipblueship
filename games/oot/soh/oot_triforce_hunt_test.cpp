@@ -109,6 +109,8 @@ extern "C" int Rando_HeadlessSeedTest(const char* seedStr);
 // load reset / re-arm; the item queue's test and playtest bridges.
 extern "C" int OoT_Rando_TestTriforceHuntCreditsWarp(PlayState* play);
 extern "C" void OoT_Rando_TestTriforceHuntCreditsOnLoad(void);
+// hook_handlers.cpp: the OnExitGame handler of a randomizer file (T5).
+void RandomizerOnExitGameHandler(int32_t fileNum);
 extern "C" int OoT_Rando_Foreign_PlaytestQueueCheck(uint16_t rc);
 extern "C" void OoT_Rando_TestQueueGive(uint16_t rc, const GetItemEntry* entry);
 extern "C" int OoT_Rando_TestTakeQueuedChecks(uint16_t* out, int cap);
@@ -326,6 +328,14 @@ int OthRunCreditsLegs(const std::shared_ptr<Rando::Context>& ctx) {
     OoT_Rando_TestTriforceHuntCreditsOnLoad();
     OTH_ASSERT(GameInteractor::State::TriforceHuntCreditsWarpActive == 0,
                "T4: an armed credits warp survived a load into a file that never reached the hunt");
+
+    // ---- T5: a quit to the title drops the armed warp ------------------------
+    // OoT's F10 refusal reads the flag; without the clear in the exit handler it
+    // would hold on the title screen until a file loads.
+    GameInteractor::State::TriforceHuntCreditsWarpActive = 1;
+    RandomizerOnExitGameHandler(0);
+    OTH_ASSERT(GameInteractor::State::TriforceHuntCreditsWarpActive == 0,
+               "T5: an armed credits warp survived a quit to the title; F10 stays refused there");
 
     // ---- T6b: nothing else is armed on load ----------------------------------
     // The Boss Key grant set, gameComplete 0, but OoT's own hunt not "Win"
