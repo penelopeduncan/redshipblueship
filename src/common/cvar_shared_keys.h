@@ -805,6 +805,9 @@ struct DistinctPair {
 #define RSBS_CVAR_MM_DIFFICULTY_FROG_CHOIR_COUNT "gEnhancements.DifficultyOptions.FrogChoirCount"
 #define RSBS_CVAR_MM_MINIGAMES_CREMIA_HUGS "gEnhancements.Minigames.CremiaHugs"
 #define RSBS_CVAR_MM_ITEMS_AMMO_BUYBACK "gEnhancements.Items.AmmoBuyback"
+// 2Ship upstream PR 1600 (#1755): Extra Powder Kegs, up to three kegs instead of one. Its row sits where 2Ship has it,
+// after Ammo Buyback Options and before Curiosity Shop Refills.
+#define RSBS_CVAR_MM_ITEMS_EXTRA_POWDER_KEGS "gEnhancements.Items.ExtraPowderKegs"
 // 2Ship upstream PR 1465 / 1518 / 1752: Curiosity Shop Refills.
 #define RSBS_CVAR_MM_SHOPS_CURIOSITY_SHOP_REFILLS "gEnhancements.Shops.CuriosityShopRefills"
 // #1412: MM's No Random Drops (2Ship's own key), held apart from SoH's gEnhancements.NoRandomDrops (kMustStayDistinct)
@@ -1316,6 +1319,7 @@ inline constexpr std::size_t kTranslatedKeyCount = sizeof(kTranslatedKeys) / siz
     X(RSBS_CVAR_MM_DIFFICULTY_FROG_CHOIR_COUNT)                      \
     X(RSBS_CVAR_MM_MINIGAMES_CREMIA_HUGS)                            \
     X(RSBS_CVAR_MM_ITEMS_AMMO_BUYBACK)                               \
+    X(RSBS_CVAR_MM_ITEMS_EXTRA_POWDER_KEGS)                          \
     X(RSBS_CVAR_MM_SHOPS_CURIOSITY_SHOP_REFILLS)                     \
     /* #1412: MM's own No Random Drops, held apart */                \
     X(RSBS_CVAR_MM_DIFFICULTY_NO_RANDOM_DROPS)                       \

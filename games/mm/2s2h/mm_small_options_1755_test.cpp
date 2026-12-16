@@ -27,6 +27,11 @@
  *      option's next update (2Ship runs it at every scene init); switching the option off and on in B leaves B off; A
  *      loaded back from the .redsave (RsbsSave_Load, MM's half of it) reads it on. Red while the state was one
  *      process-wide CVar: B read A's hood, and the off/on in B cleared A's.
+ *   7. Extra Powder Kegs (2Ship upstream PR 1600), through MM's real give (MM_Item_Give), ammo change
+ *      (MM_Inventory_ChangeAmmo) and buy check (MsgEvent_CheckHasPowderKeg): off, one keg at most; on, gives add up to
+ *      three, the cap is three, a keg can be bought below three only, the count is full (green) at three and not at
+ *      one, the combo item tracker's keg row counts to three, and the Goron's limit line says three unless another
+ *      hook already replaced it; switched off again with three held, the next keg used leaves one.
  */
 
 #include "global.h"
@@ -56,7 +61,8 @@ extern "C" int MM_SmallOptions1755_RunHeadless(void) {
 #include "2s2h/CustomMessage/CustomMessage.h"
 #include "mm_game_hooks.h"
 
-// src/common: the .redsave path (leg 6).
+// src/common: the .redsave path (leg 6) and the combo item view (leg 7).
+#include "combo_item_view.h"
 #include "context.h"
 #include "save.h"
 #include "shared_resources.h"
@@ -80,8 +86,9 @@ extern void Player_Action_13(Player* player, PlayState* play);
 extern void Player_Action_26(Player* player, PlayState* play);
 extern void GameInteractor_ExecuteOnPassPlayerInputs(Input* input);
 extern void MM_GameHooks_ExecuteOnActorUpdate(Actor* actor);
-// MM's real save commit (GameExports_SingleExe.cpp).
+// MM's real save commit (GameExports_SingleExe.cpp) and keg buy check (z_msgevent.c).
 extern int MM_Combo_CaptureSaveToUnifiedSlot(void);
+s32 MsgEvent_CheckHasPowderKeg(Actor* actor, PlayState* play, u8** script, MsgScriptCallback callback, s32* endScript);
 }
 
 namespace {
@@ -105,6 +112,7 @@ constexpr const char* kRockSirloinKey = "gEnhancements.DifficultyOptions.AlwaysF
 constexpr const char* kTorchLimitKey = "gEnhancements.Minigames.FishermanJumpingGame.TorchTimeLimit";
 constexpr const char* kTargetScoreKey = "gEnhancements.Minigames.FishermanJumpingGame.TargetScore";
 constexpr const char* kEarlyWinKey = "gEnhancements.Minigames.FishermanJumpingGame.EarlyWin";
+constexpr const char* kExtraKegsKey = "gEnhancements.Items.ExtraPowderKegs";
 
 struct SavedKey {
     const char* key;
@@ -166,7 +174,7 @@ struct ScopedStateRestore {
         memcpy(savedSave.get(), &gSaveContext, sizeof(gSaveContext));
         const char* allKeys[] = { kPictoBoxKey,   kFeathersKey,    kSkipMiscKey,       kDashAfterRollKey,
                                   kDebugCamKey,   kSpeedModKey,    kPersistentHoodKey, kRockSirloinKey,
-                                  kTorchLimitKey, kTargetScoreKey, kEarlyWinKey };
+                                  kTorchLimitKey, kTargetScoreKey, kEarlyWinKey,       kExtraKegsKey };
         for (const char* k : allKeys) {
             keys.emplace_back(k);
         }
@@ -563,6 +571,123 @@ int RunLegs(ScopedStateRestore& guard) {
         DriveKey(kPersistentHoodKey, 0);
         SO1755_ASSERT(!hoodOn(), 69, "the option off left the hood worn");
         printf("[TEST] mm-small-options-1755: leg 6 (Persistent Bunny Hood per file) passed\n");
+    }
+
+    // ---- Leg 7: Extra Powder Kegs (2Ship upstream PR 1600) --------------------------------------------------------
+    {
+        guard.saveSessionOpened = true; // the tracker reads MM's shadow, which the destructor clears
+        MM_gPlayState = NULL;           // MM_Item_Give's OnItemGive hooks run with no play state, as a crossing's do
+        memset(&gSaveContext, 0, sizeof(SaveContext));
+        static const char kNewf[6] = { 'Z', 'E', 'L', 'D', 'A', '3' };
+        memcpy(gSaveContext.save.saveInfo.playerData.newf, kNewf, sizeof(kNewf));
+
+        // MsgEvent_CheckHasPowderKeg skips ahead (here by 5) when Link may not get another keg.
+        auto kegRefused = [&]() {
+            u8 script[3] = { (u8)MSCRIPT_CMD_ID_CHECK_HAS_POWDER_KEG, 0x00, 0x05 };
+            u8* cursor = script;
+            s32 endScript = 0;
+            MM_gPlayState = play;
+            MsgEvent_CheckHasPowderKeg(&player->actor, play, &cursor, nullptr, &endScript);
+            MM_gPlayState = NULL;
+            return cursor != script;
+        };
+        auto atCapacity = [&]() {
+            MM_gPlayState = play;
+            const bool full = GameInteractor_Should(VB_POWDER_KEG_AMMO_AT_CAPACITY, AMMO(ITEM_POWDER_KEG) == 1);
+            MM_gPlayState = NULL;
+            return full;
+        };
+        // The combo item tracker's keg row, read from MM's frozen shadow (no play state: never the live save).
+        auto trackerKeg = [&](int* count, int* max) {
+            Context_UpdateShadowCopy(GAME_MM, &gSaveContext, sizeof(SaveContext));
+            MM_ItemAdapter_Register();
+            const int n = Combo_ItemCount((uint8_t)GAME_MM);
+            for (int i = 0; i < n; i++) {
+                ComboItemRow row{};
+                if (Combo_ItemRowAt((uint8_t)GAME_MM, i, &row) && row.slotKey != nullptr &&
+                    strcmp(row.slotKey, "powder_keg") == 0) {
+                    *count = row.count;
+                    *max = row.max;
+                    return true;
+                }
+            }
+            return false;
+        };
+        int count = -1;
+        int max = -1;
+
+        // (a) Off: one keg at most, as vanilla.
+        DriveKey(kExtraKegsKey, 0);
+        MM_Item_Give(play, ITEM_POWDER_KEG);
+        MM_Item_Give(play, ITEM_POWDER_KEG);
+        SO1755_ASSERT(INV_CONTENT(ITEM_POWDER_KEG) == ITEM_POWDER_KEG && AMMO(ITEM_POWDER_KEG) == 1, 70,
+                      "Extra Powder Kegs off: two gives must leave one keg");
+        MM_Inventory_ChangeAmmo(ITEM_POWDER_KEG, 1);
+        SO1755_ASSERT(AMMO(ITEM_POWDER_KEG) == 1, 70, "Extra Powder Kegs off: the cap must stay one");
+        SO1755_ASSERT(kegRefused() && atCapacity(), 70, "Extra Powder Kegs off: one keg must be full and unbuyable");
+        SO1755_ASSERT(trackerKeg(&count, &max) && count == 1 && max == 1, 70,
+                      "Extra Powder Kegs off: the tracker's keg row must read 1 of 1");
+
+        // (b) On: gives add up to three.
+        DriveKey(kExtraKegsKey, 1);
+        AMMO(ITEM_POWDER_KEG) = 0;
+        SO1755_ASSERT(!kegRefused(), 71, "Extra Powder Kegs on: no keg held must be buyable");
+        MM_Item_Give(play, ITEM_POWDER_KEG);
+        SO1755_ASSERT(AMMO(ITEM_POWDER_KEG) == 1, 71, "Extra Powder Kegs on: the first give must leave one keg");
+        SO1755_ASSERT(!kegRefused(), 72, "Extra Powder Kegs on: with one keg held another must be buyable");
+        SO1755_ASSERT(!atCapacity(), 73, "Extra Powder Kegs on: one keg must not show as full (green)");
+        SO1755_ASSERT(trackerKeg(&count, &max) && count == 1 && max == 3, 74,
+                      "Extra Powder Kegs on: the tracker's keg row must read 1 of 3");
+        play->actorCtx.flags |= ACTORCTX_FLAG_0; // a keg already out in the world
+        SO1755_ASSERT(kegRefused(), 72, "Extra Powder Kegs on: a keg out in the world must still refuse another");
+        play->actorCtx.flags &= ~ACTORCTX_FLAG_0;
+        MM_Item_Give(play, ITEM_POWDER_KEG);
+        MM_Item_Give(play, ITEM_POWDER_KEG);
+        SO1755_ASSERT(AMMO(ITEM_POWDER_KEG) == 3, 71, "Extra Powder Kegs on: three gives must leave three kegs");
+        MM_Item_Give(play, ITEM_POWDER_KEG);
+        SO1755_ASSERT(AMMO(ITEM_POWDER_KEG) == 3, 75, "Extra Powder Kegs on: a fourth give must not pass three");
+        SO1755_ASSERT(kegRefused(), 72, "Extra Powder Kegs on: three kegs held must refuse a fourth");
+        SO1755_ASSERT(atCapacity(), 73, "Extra Powder Kegs on: three kegs must show as full (green)");
+        SO1755_ASSERT(trackerKeg(&count, &max) && count == 3 && max == 3, 74,
+                      "Extra Powder Kegs on: the tracker's keg row must read 3 of 3");
+
+        // The cap: three, and never below zero.
+        MM_Inventory_ChangeAmmo(ITEM_POWDER_KEG, -1);
+        SO1755_ASSERT(AMMO(ITEM_POWDER_KEG) == 2, 76, "Extra Powder Kegs on: using one of three must leave two");
+        MM_Inventory_ChangeAmmo(ITEM_POWDER_KEG, 5);
+        SO1755_ASSERT(AMMO(ITEM_POWDER_KEG) == 3, 76, "Extra Powder Kegs on: the cap must be three");
+        MM_Inventory_ChangeAmmo(ITEM_POWDER_KEG, -9);
+        SO1755_ASSERT(AMMO(ITEM_POWDER_KEG) == 0, 76, "Extra Powder Kegs on: the count must not go below zero");
+
+        // The Goron's line about the limit says three, unless another hook already replaced the text.
+        play->msgCtx.msgLength = 0;
+        MM_gPlayState = play;
+        u16 textId = 0x0C8B;
+        bool loadFromTable = true;
+        GameInteractor_ExecuteOnOpenText(&textId, &loadFromTable);
+        SO1755_ASSERT(!loadFromTable && play->msgCtx.msgLength > MESSAGE_HEADER_SIZE, 77,
+                      "Extra Powder Kegs on: OnOpenText[0x0C8B] did not replace the Goron's limit line");
+        const std::string limitLine(reinterpret_cast<const char*>(play->msgCtx.font.msgBuf.schar + MESSAGE_HEADER_SIZE),
+                                    play->msgCtx.msgLength - MESSAGE_HEADER_SIZE);
+        SO1755_ASSERT(limitLine.find("three") != std::string::npos, 77,
+                      "Extra Powder Kegs on: the Goron's limit line does not say three");
+        play->msgCtx.msgLength = 0;
+        loadFromTable = false;
+        GameInteractor_ExecuteOnOpenText(&textId, &loadFromTable);
+        SO1755_ASSERT(play->msgCtx.msgLength == 0, 77,
+                      "Extra Powder Kegs on: OnOpenText[0x0C8B] overwrote a text another hook had already replaced");
+        MM_gPlayState = NULL;
+
+        // (c) Off again with three held: the next keg used leaves one, as vanilla's cap does.
+        AMMO(ITEM_POWDER_KEG) = 3;
+        DriveKey(kExtraKegsKey, 0);
+        SO1755_ASSERT(kegRefused() && !atCapacity(), 78,
+                      "Extra Powder Kegs off again: three held must refuse another and not read as vanilla's full one");
+        SO1755_ASSERT(trackerKeg(&count, &max) && count == 3 && max == 1, 78,
+                      "Extra Powder Kegs off again: the tracker's keg row must read 3 of 1");
+        MM_Inventory_ChangeAmmo(ITEM_POWDER_KEG, -1);
+        SO1755_ASSERT(AMMO(ITEM_POWDER_KEG) == 1, 78, "Extra Powder Kegs off again: using one of three must leave one");
+        printf("[TEST] mm-small-options-1755: leg 7 (Extra Powder Kegs) passed\n");
     }
 
     return 0;

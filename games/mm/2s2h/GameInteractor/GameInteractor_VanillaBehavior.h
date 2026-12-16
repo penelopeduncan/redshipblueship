@@ -2465,6 +2465,41 @@ typedef enum {
     // #### `args`
     // - None
     VB_EN_FSN_HAS_ITEMS,
+
+    // 2Ship upstream PR 1600 (#1755): Extra Powder Kegs. Upstream files these four after VB_POT_DROP_COLLECTIBLE;
+    // here new ids go at the end.
+
+    // #### `result`
+    // ```c
+    // ammo == 1
+    // ```
+    // #### `args`
+    // - None
+    VB_POWDER_KEG_AMMO_AT_CAPACITY,
+
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // #### `args`
+    // - None
+    VB_POWDER_KEG_CAP_AMMO,
+
+    // #### `result`
+    // ```c
+    // (AMMO(ITEM_POWDER_KEG) != 0) || (play->actorCtx.flags & ACTORCTX_FLAG_0)
+    // ```
+    // #### `args`
+    // - None
+    VB_POWDER_KEG_CHECK_HAS,
+
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // #### `args`
+    // - None
+    VB_POWDER_KEG_SET_AMMO_ON_GIVE,
 } GIVanillaBehavior;
 
 #endif
