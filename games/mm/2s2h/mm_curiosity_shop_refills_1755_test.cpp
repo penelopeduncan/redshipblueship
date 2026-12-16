@@ -439,6 +439,9 @@ int Csr1755RunLegs(Csr1755ScopedStateRestore& guard) {
     refuseTable[1].msgSize = sizeof(rupeesRawBytes);
     refuseTable[2].textId = 0xFFFF;
     play->msgCtx.messageTableNES = refuseTable;
+    // MM_Message_ContinueTextbox stores the box's background here; the game allocates it with the scene.
+    char* refuseSegments[TEXTBOX_SEG_MAX] = {};
+    play->msgCtx.textboxSegment = refuseSegments;
     // Keeps MM_Message_ContinueTextbox off Interface_SetAButtonDoAction, which would load a do-action label.
     play->interfaceCtx.bButtonInterfaceDoActionActive = true;
 
@@ -468,6 +471,7 @@ int Csr1755RunLegs(Csr1755ScopedStateRestore& guard) {
                    "CS11: a refusal for want of a bottle took the item off the shelf");
 
     play->msgCtx.messageTableNES = nullptr;
+    play->msgCtx.textboxSegment = nullptr;
     play->interfaceCtx.bButtonInterfaceDoActionActive = false;
     fsn->items[0] = nullptr;
     girlA->canBuyFunc = nullptr;
