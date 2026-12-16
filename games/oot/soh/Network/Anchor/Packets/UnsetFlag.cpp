@@ -49,6 +49,11 @@ void Anchor::HandlePacket_UnsetFlag(nlohmann::json payload) {
     }
 
     if (sceneNum == SCENE_ID_MAX) {
+        // RSBS: the flag number indexes a gSaveContext array unchecked (GameInteractor::RawAction).
+        if (!IsGlobalFlagInSave(flagType, flag)) {
+            SPDLOG_ERROR("[Anchor] UNSET_FLAG: flag {} of type {} out of range", flag, flagType);
+            return;
+        }
         auto effect = new GameInteractionEffect::UnsetFlag();
         effect->parameters[0] = flagType;
         effect->parameters[1] = flag;

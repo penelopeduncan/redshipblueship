@@ -228,6 +228,8 @@ nlohmann::json Nf1917CheckStatusPacket(int rc) {
     };
 }
 
+int RunAnchorGlobalFlagLegs(Anchor& anchor);
+
 int RunAnchorUpstreamBoundsLegs() {
     auto anchor = std::make_unique<Anchor>();
     anchor->roomState.syncItemsAndFlags = 1;
@@ -341,6 +343,64 @@ int RunAnchorUpstreamBoundsLegs() {
     NF1917_ASSERT(gSaveContext.sceneFlags[5].chest == 0,
                   "NF8(f): UPDATE_TEAM_STATE with an empty sceneFlags list did not apply zero-padded scene flags");
 
+    return RunAnchorGlobalFlagLegs(*anchor);
+}
+
+struct Nf1917GlobalFlagRow {
+    int flagType;
+    u16* words;
+    int rows;
+    const char* name;
+};
+
+int RunAnchorGlobalFlagLegs(Anchor& anchor) {
+    // NF9(a): SET_FLAG with the SCENE_ID_MAX sentinel refuses a flag number past its save array, or below 0.
+    const Nf1917GlobalFlagRow globalRows[] = {
+        { FLAG_EVENT_CHECK_INF, gSaveContext.eventChkInf, ARRAY_COUNT(gSaveContext.eventChkInf), "eventChkInf" },
+        { FLAG_ITEM_GET_INF, gSaveContext.itemGetInf, ARRAY_COUNT(gSaveContext.itemGetInf), "itemGetInf" },
+        { FLAG_INF_TABLE, gSaveContext.infTable, ARRAY_COUNT(gSaveContext.infTable), "infTable" },
+        { FLAG_EVENT_INF, gSaveContext.eventInf, ARRAY_COUNT(gSaveContext.eventInf), "eventInf" },
+        { FLAG_RANDOMIZER_INF, gSaveContext.ship.randomizerInf, ARRAY_COUNT(gSaveContext.ship.randomizerInf),
+          "randomizerInf" },
+    };
+    for (const Nf1917GlobalFlagRow& row : globalRows) {
+        char msg[160];
+        Nf1917SetupFakeSaveLoaded();
+        Nf1917SnapshotSave();
+        Nf1917Deliver(anchor, Nf1917FlagPacket(Anchor::SET_FLAG, SCENE_ID_MAX, row.flagType, row.rows * 16));
+        snprintf(msg, sizeof(msg), "NF9(a): SET_FLAG %s flag one past the array changed the save", row.name);
+        NF1917_ASSERT(Nf1917SaveUnchanged(), msg);
+        Nf1917Deliver(anchor, Nf1917FlagPacket(Anchor::SET_FLAG, SCENE_ID_MAX, row.flagType, -1));
+        snprintf(msg, sizeof(msg), "NF9(a): SET_FLAG %s flag -1 changed the save", row.name);
+        NF1917_ASSERT(Nf1917SaveUnchanged(), msg);
+        Nf1917Deliver(anchor, Nf1917FlagPacket(Anchor::SET_FLAG, SCENE_ID_MAX, row.flagType, row.rows * 16 - 1));
+        snprintf(msg, sizeof(msg), "NF9(a): SET_FLAG %s last flag was not applied", row.name);
+        NF1917_ASSERT((row.words[row.rows - 1] & 0x8000) != 0, msg);
+    }
+
+    // NF9(b): a Gold Skulltula flag's index (bits 8-12) selects gsFlags[index >> 2].
+    Nf1917SetupFakeSaveLoaded();
+    const int gsWords = ARRAY_COUNT(gSaveContext.gsFlags);
+    Nf1917SnapshotSave();
+    Nf1917Deliver(anchor, Nf1917FlagPacket(Anchor::SET_FLAG, SCENE_ID_MAX, FLAG_GS_TOKEN, ((gsWords * 4) << 8) | 1));
+    NF1917_ASSERT(Nf1917SaveUnchanged(), "NF9(b): SET_FLAG Gold Skulltula index one past gsFlags changed the save");
+    Nf1917Deliver(anchor, Nf1917FlagPacket(Anchor::SET_FLAG, SCENE_ID_MAX, FLAG_GS_TOKEN, -1));
+    NF1917_ASSERT(Nf1917SaveUnchanged(), "NF9(b): SET_FLAG Gold Skulltula flag -1 changed the save");
+    Nf1917Deliver(anchor,
+                  Nf1917FlagPacket(Anchor::SET_FLAG, SCENE_ID_MAX, FLAG_GS_TOKEN, ((gsWords * 4 - 1) << 8) | 1));
+    NF1917_ASSERT(gSaveContext.gsFlags[gsWords - 1] != 0, "NF9(b): SET_FLAG last Gold Skulltula index was not applied");
+
+    // NF9(c): UNSET_FLAG with the sentinel, the same bound, on a save with every bit set.
+    const int eventRows = ARRAY_COUNT(gSaveContext.eventChkInf);
+    Nf1917SetupFakeSaveAllOnes();
+    Nf1917SnapshotSave();
+    Nf1917Deliver(anchor, Nf1917FlagPacket(Anchor::UNSET_FLAG, SCENE_ID_MAX, FLAG_EVENT_CHECK_INF, eventRows * 16));
+    NF1917_ASSERT(Nf1917SaveUnchanged(), "NF9(c): UNSET_FLAG eventChkInf flag one past the array changed the save");
+    Nf1917Deliver(anchor, Nf1917FlagPacket(Anchor::UNSET_FLAG, SCENE_ID_MAX, FLAG_EVENT_CHECK_INF, -1));
+    NF1917_ASSERT(Nf1917SaveUnchanged(), "NF9(c): UNSET_FLAG eventChkInf flag -1 changed the save");
+    Nf1917Deliver(anchor, Nf1917FlagPacket(Anchor::UNSET_FLAG, SCENE_ID_MAX, FLAG_EVENT_CHECK_INF, eventRows * 16 - 1));
+    NF1917_ASSERT((gSaveContext.eventChkInf[eventRows - 1] & 0x8000) == 0,
+                  "NF9(c): UNSET_FLAG eventChkInf last flag was not applied");
     return 0;
 }
 
