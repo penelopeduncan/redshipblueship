@@ -21,8 +21,11 @@
  *       ROM-free row has not got): with the OoT item on a pot, a grass, a
  *       freestanding item, a Gold Skulltula token, Odolwa's heart container and
  *       a Deku Playground rupee, and no model archive mounted (so the foreign
- *       model is refused and the stand-in shows), each draw emits no model list
- *       at all and leaves the matrix stack where it was. The pot, grass and
+ *       model is refused and the stand-in shows), each draw emits no list,
+ *       matrix or vertex command (the stand-in, Rando::DrawItem(RI_NONE) on an
+ *       even frame, writes only the actor's highlight, while the cover draws an
+ *       MM model, which loads a setup list, a matrix and its own list; red
+ *       before) and leaves the matrix stack where it was. The pot, grass and
  *       freestanding draws are lambdas handed to CustomItem::Spawn, which a
  *       ROM-free row cannot spawn: they are driven through DrawCheckItem, the
  *       one call the C half finds in them; the token, heart and rupee through
@@ -155,17 +158,30 @@ struct FakeDrawPlay {
     }
 };
 
-/** The model lists (G_DL to an "__OTR__" path) one layer carries. */
-int ModelLists(const Gfx* begin, const Gfx* end) {
-    int lists = 0;
+/** The list, matrix and vertex commands one layer carries. MM_gSPDisplayList
+ *  resolves an OTR path before it emits G_DL, so an MM model cannot be told by
+ *  its list's pointer; any model loads a list and a matrix, while the stand-in
+ *  writes only the highlight (a LookAt and a tile). */
+int GeometryCommands(const Gfx* begin, const Gfx* end) {
+    int commands = 0;
     for (const Gfx* g = begin; g < end; g++) {
-        const uint32_t op = ((uint32_t)g->words.w0 >> 24) & 0xFF;
-        const uintptr_t w1 = (uintptr_t)g->words.w1;
-        if (op == (uint32_t)(uint8_t)G_DL && w1 != 0 && std::memcmp((const void*)w1, "__OTR__", 7) == 0) {
-            lists++;
+        switch (((uint32_t)g->words.w0 >> 24) & 0xFF) {
+            case (uint8_t)G_DL:
+            case G_DL_OTR_FILEPATH:
+            case G_DL_OTR_HASH:
+            case (uint8_t)G_MTX:
+            case G_MTX_OTR:
+            case G_MTX_OTR2:
+            case G_VTX:
+            case G_VTX_OTR_FILEPATH:
+            case G_VTX_OTR_HASH:
+                commands++;
+                break;
+            default:
+                break;
         }
     }
-    return lists;
+    return commands;
 }
 
 /** Everything the row touches, put back on every exit. */
@@ -271,14 +287,15 @@ int DrawLegs() {
         c.draw(actor, fake.play);
         ObjectExtension::GetInstance().Free(block);
         free(block);
-        const int lists =
-            ModelLists(fake.opa.data(), fake.gfxCtx->polyOpa.p) + ModelLists(fake.xlu.data(), fake.gfxCtx->polyXlu.p);
+        const int commands = GeometryCommands(fake.opa.data(), fake.gfxCtx->polyOpa.p) +
+                             GeometryCommands(fake.xlu.data(), fake.gfxCtx->polyXlu.p);
         const bool balanced = MM_sCurrentMatrix == fake.stack;
         memset(&RANDO_SAVE_CHECKS[c.check], 0, sizeof(RandoSaveCheck));
-        MWPD_ASSERT(lists == 0,
-                    "(d) %s: the draw emitted %d model list(s); with the foreign model refused it must "
-                    "show the model-less stand-in, never the junk cover\n",
-                    c.name, lists);
+        MWPD_ASSERT(
+            commands == 0,
+            "(d) %s: the draw emitted %d list, matrix or vertex command(s); with the foreign model refused it must "
+            "show the model-less stand-in, never the junk cover\n",
+            c.name, commands);
         MWPD_ASSERT(balanced, "(d) %s: the draw left the matrix stack unbalanced\n", c.name);
         printf("[TEST] %s: (d) %s hosting an OoT item shows the stand-in, not the cover\n", kDrawRow, c.name);
     }

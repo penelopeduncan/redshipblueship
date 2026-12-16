@@ -256,7 +256,7 @@ const MhcGateFile kMhcGates[] = {
     { "games/mm/2s2h/Rando/ActorBehavior/WonderItems.cpp", 5, "cycleObtained" },
     { "games/mm/2s2h/Rando/ActorBehavior/EnRuppecrow.cpp", 1, "cycleObtained" },
     { "games/mm/2s2h/Rando/ActorBehavior/EnGamelupy.cpp", 1, "cycleObtained" },
-    // #1600 step 7: the world actors vanilla gives once per file (spent: spawns nothing).
+    // #1600 step 7: the world actors whose check gives once per file (spent: spawns nothing).
     { "games/mm/2s2h/Rando/ActorBehavior/ItemBHeart.cpp", 1, "RANDO_SAVE_CHECKS" },
     { "games/mm/2s2h/Rando/ActorBehavior/EnSi.cpp", 1, "shuffled" },
     { "games/mm/2s2h/Rando/ActorBehavior/EnElforg.cpp", 3, "STRAY_FAIRY" },

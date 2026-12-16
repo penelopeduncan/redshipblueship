@@ -28,8 +28,10 @@ void Rando::ActorBehavior::InitEnRuppecrowBehavior() {
                 MM_Matrix_Scale(30.0f, 30.0f, 30.0f, MTXMODE_APPLY);
                 Rando::ActorBehavior::DrawCheckItem((RandoCheckId)CUSTOM_ITEM_PARAM, actor);
             });
-        // RSBS: the actor table is full: vanilla drops its own rupee.
+        // RSBS: the actor table is full. Vanilla's own spawn would answer NULL too and it writes through it, so
+        // skip this one drop: vanilla's !should path only advances rupeeIndex.
         if (rupee == nullptr) {
+            *should = false;
             return;
         }
 

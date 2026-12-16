@@ -94,9 +94,11 @@
  *       is gated and taken off the list.
  *
  *   (n) THE ACTOR TABLE FULL (255 actors, where MM_Actor_Spawn returns NULL):
- *       the real CustomItem::Spawn answers nullptr and writes nothing, and the
- *       ObjMure3 ring and the Guay, fresh (N1), leave vanilla its own rupee
- *       (red before: Spawn wrote the action and draw through NULL, and both
+ *       the real CustomItem::Spawn answers nullptr and writes nothing; the
+ *       ObjMure3 ring (i 0) and centre (i 6), fresh (N1), leave vanilla its
+ *       own rupee (vanilla NULL-checks its drop), and the Guay answers false,
+ *       skipping that one drop (vanilla's Guay spawn writes through NULL)
+ *       (red before: Spawn wrote the action and draw through NULL, and the
  *       callers wrote through its answer). Older than #1600: a native host
  *       spawns the same actor.
  *
@@ -786,6 +788,13 @@ int FullTableLegs(Blocks& blocks, PlayState* play) {
     const bool ringVanilla = GameInteractor_Should(VB_OBJ_MURE3_DROP_COLLECTIBLE, true, ring, (s32)0);
     memset(&RANDO_SAVE_CHECKS[ringRupee], 0, sizeof(RandoSaveCheck));
     MHAA_ASSERT(ringVanilla, "(n) ObjMure3's ring, the table full, did not leave vanilla its own rupee\n");
+    // i == 6 is the centre rupee, at the ring's base check plus 6.
+    const RandoCheckId centreRupee = Id("RC_DEKU_PALACE_FREESTANDING_RUPEE_18");
+    MHAA_ASSERT(centreRupee == (RandoCheckId)(ringRupee + 6) && SetState(centreRupee, HostN1),
+                "(n) could not build the centre rupee's N1\n");
+    const bool centreVanilla = GameInteractor_Should(VB_OBJ_MURE3_DROP_COLLECTIBLE, true, ring, (s32)6);
+    memset(&RANDO_SAVE_CHECKS[centreRupee], 0, sizeof(RandoSaveCheck));
+    MHAA_ASSERT(centreVanilla, "(n) ObjMure3's centre, the table full, did not leave vanilla its own rupee\n");
 
     const RandoCheckId guay = Id("RC_TERMINA_FIELD_GUAY_RUPEE_DROP_01");
     MHAA_ASSERT(guay != RC_UNKNOWN && SetState(guay, HostN1), "(n) could not build the Guay rupee's N1\n");
@@ -793,12 +802,13 @@ int FullTableLegs(Blocks& blocks, PlayState* play) {
     MHAA_ASSERT(crow != nullptr, "(n) no actor block\n");
     Place(play, &crow->actor, SCENE_00KEIKOKU, 0, 0);
     crow->rupeeIndex = 0; // its first rupee
-    const bool guayVanilla = GameInteractor_Should(VB_GUAY_DROP_RUPEE, true, crow);
+    // Vanilla's own Guay spawn writes through its NULL answer, so the hook skips this drop (false).
+    const bool guayShould = GameInteractor_Should(VB_GUAY_DROP_RUPEE, true, crow);
     memset(&RANDO_SAVE_CHECKS[guay], 0, sizeof(RandoSaveCheck));
-    MHAA_ASSERT(guayVanilla, "(n) the Guay, the table full, did not leave vanilla its own rupee\n");
+    MHAA_ASSERT(!guayShould, "(n) the Guay, the table full, handed vanilla a spawn that writes through NULL\n");
     ClearRecords();
-    printf("[TEST] %s: (n) with the actor table full, CustomItem::Spawn answers nullptr and the ObjMure3 ring and the "
-           "Guay leave vanilla its own rupee\n",
+    printf("[TEST] %s: (n) with the actor table full, CustomItem::Spawn answers nullptr, the ObjMure3 ring and centre "
+           "leave vanilla its own rupee and the Guay skips the drop\n",
            kArmRow);
     return 0;
 }
@@ -847,7 +857,7 @@ int OnceLeg(Blocks& blocks, PlayState* play, const char* name, RandoCheckId id, 
         const bool custom = a->draw == customDraw;
         memset(&RANDO_SAVE_CHECKS[id], 0, sizeof(RandoSaveCheck));
         MHAA_ASSERT(killed == (s == HostF2), "(o) %s: in state %s killed=%d%s\n", name, kStateNames[s], killed ? 1 : 0,
-                    s == HostF2 ? " (a spent host must spawn nothing: vanilla gives it once per file)" : "");
+                    s == HostF2 ? " (a spent host must spawn nothing: the check gives it once per file)" : "");
         MHAA_ASSERT(killed || custom, "(o) %s: in state %s the custom draw is not set\n", name, kStateNames[s]);
     }
     ClearRecords();
