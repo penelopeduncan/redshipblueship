@@ -12,7 +12,7 @@
  *
  * THE LEGS.
  *   PW0: registrar count under "*" and PauseWarp key, and one new hook in each
- *        expected map/bucket (fails and skips PW1-PW6 if any is missing).
+ *        expected map/bucket (fails and skips PW1-PW7 if any is missing).
  *   PW1: TEXT_CANNOT_PLAY_OCARINA_MSG differs from all four Song of Soaring
  *        text ids and adds nothing to RSBS_OOT_TEXT_SOARING_CONFIRM.
  *   PW2: OnOpenText builds the English "Can't play the Ocarina here!" message
@@ -26,8 +26,9 @@
  *   PW6: OnSceneInit(0) clears the pending retry so a grounded frame with VB
  *        fired no longer starts playback.
  *   PW7: A on Minuet arms the retry: five refused frames open nothing and the
- *        sixth opens the custom "Can't play" box (msgMode TEXT_START). A scratch
- *        polyOpa buffer lets OoT_Message_OpenText write its display list.
+ *        sixth opens the custom "Can't play" box (msgMode TEXT_START). Scratch
+ *        polyOpa and textbox buffers take what OoT_Message_OpenText writes: its
+ *        texture invalidations and the box background's path.
  *
  * PW4-PW6 can go red only by a crash: a started warp reaches
  * OoT_Message_StartTextbox for a table message, which needs the ROM's message
@@ -84,7 +85,8 @@ Player sPw1917Player;
 GameInfo sPw1917GameInfo;
 SaveContext sPw1917SavedCtx;
 GraphicsContext sPw1917GfxCtx;
-Gfx sPw1917GfxBuf[256]; // OoT_Message_OpenText invalidates 120 font textures
+Gfx sPw1917GfxBuf[256];      // OoT_Message_OpenText invalidates 120 font textures
+char sPw1917TextboxBuf[256]; // and copies the box background's texture path here
 
 GameInteractor::OnKaleidoUpdate::fn sPw1917KaleidoHook;
 GameInteractor::OnGameFrameUpdate::fn sPw1917FrameHook;
@@ -334,6 +336,7 @@ void Pw1917RunLegs(void) {
     sPw1917GfxCtx.polyOpa.p = sPw1917GfxBuf;
     sPw1917GfxCtx.polyOpa.d = sPw1917GfxBuf + ARRAY_COUNT(sPw1917GfxBuf);
     sPw1917Play.state.gfxCtx = &sPw1917GfxCtx;
+    sPw1917Play.msgCtx.textboxSegment = sPw1917TextboxBuf;
     sPw1917Play.pauseCtx.state = 6;
     sPw1917Play.pauseCtx.pageIndex = PAUSE_QUEST;
     sPw1917Play.pauseCtx.cursorPoint[PAUSE_QUEST] = QUEST_SONG_MINUET;
