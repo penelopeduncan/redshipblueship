@@ -3746,6 +3746,23 @@ typedef enum {
     // #### `args`
     // - `*EnTakaraMan`
     VB_TAKARA_MAN_SET_FINAL_ROOM_TEXT,
+
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // #### `args`
+    // - `*EnBomBowlMan`
+    // - `s16*` (prize to show, an `ExItemType`)
+    VB_SET_BOMBCHU_BOWLING_PRIZE,
+
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // #### `args`
+    // - `*EnBomBowlMan`
+    VB_SET_BOMBCHU_BOWLING_PRIZE_SELECT,
 } GIVanillaBehavior;
 
 #endif

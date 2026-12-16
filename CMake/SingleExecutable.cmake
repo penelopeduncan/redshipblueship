@@ -2233,11 +2233,21 @@ if(BUILD_TESTING)
     # the Bombchu Bowling, frogs' Ocarina game and Shooting Gallery options
     # live in Enhancements/Minigames/{BombchuBowling,FrogsOcarinaGame,
     # ShootingGallery}.cpp as GameInteractor_Should hooks. The row runs those
-    # ten registrars out of ShipInit's map (under "*" and under each CVar key),
+    # eleven registrars out of ShipInit's map (under "*" and under each CVar key),
     # then the REAL GameInteractor_Should dispatch with the arguments the
     # actors pass: options off -> every answer vanilla; one leg per moved
     # behaviour (ten) with the option on. Display-free and ROM-free.
     redship_add_test(NAME OoTMinigameHookify COMMAND redship --test oot-minigame-hookify)
+
+    # Backport #1925 (slice of #1753; SoH ca0a17cfe, upstream PR 7070):
+    # Bombchu Bowling's First Prize option sets prizeSelect before the vanilla
+    # roll on non-randomizer files when CustomizeBombchuBowling is on, and the
+    # randomizer's prize-select and prize-order logic lives in
+    # RandomizerOnVanillaBehaviorHandler. The row checks BombchuBowling.cpp's
+    # ShipInit registrars, runs GameInteractor_Should across Random/all five
+    # prizes/QUEST_RANDOMIZER/master-off, and verifies the randomizer's five
+    # prizes and claimed-flag fallbacks. Display-free and ROM-free.
+    redship_add_test(NAME OoTBombchuBowlingFirstPrize COMMAND redship --test oot-bombchu-bowling-first-prize)
     # Backport #1847 (slice of #1751; SoH 1c58bcc3e, 65ffd5445): Ivan the Fairy
     # ShipInit registration, immediate despawn on toggle-off, and ShouldActorUpdate
     # distance patch/clamp for far pots and crates. Display-free and ROM-free.
