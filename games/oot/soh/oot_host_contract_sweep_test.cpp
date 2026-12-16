@@ -43,6 +43,26 @@
  * break it (none today). Every global is put back afterwards, the world's
  * placements and check statuses included.
  *
+ * LEG C, THE KNOWN EXCEPTIONS. Each is a literal below with its reason, and the
+ * reason is proved where a ROM-free row can:
+ *   - the four checks whose native give needs the get-item textbox closed: with
+ *     every get-item animation skipped, the drain still queues OoT's show-only
+ *     cutscene for each (no toast), where a control chest gets the toast; the
+ *     cutscene's give point takes the entry once;
+ *   - the five creation-time gives: StartingItemGive (savefile.cpp) marks the
+ *     check given with no crossing, and the drain never records an obtained
+ *     host, so an MM item there would be lost (and StartingItemGive's body has
+ *     no crossing branch, read from source);
+ *   - the chest-game room and shopkeeper: the host predicate refuses all eleven,
+ *     and the shopkeeper's give marks his check collected before it sets his
+ *     flag, so the flag handler queues nothing (live, and read from source);
+ *   - the unshuffled bean salesman: his give is native and sets no RandomizerInf
+ *     (the real VB hook), so nothing ever arms his check;
+ *   - the pond fish: the host predicate refuses all of them, and the pond only
+ *     advances on a native receive (fishsanity.cpp's OnItemReceive hook), which
+ *     a show-only give never dispatches (live, with a probe hook, and read from
+ *     source).
+ *
  * Red before: the row did not exist. Every leg reads the real tables and the
  * real resolvers, so a table edit that breaks the contract turns it red.
  */
@@ -56,6 +76,7 @@
 #include "crossing_store.h"
 #include "foreign_items.h"
 #include "game.h"
+#include "notification_bridge.h"
 #include "shared_items.h"
 #include "tests/test_named_items.h"
 
@@ -78,7 +99,9 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <fstream>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -90,9 +113,17 @@ void RandomizerOnFlagSetHandler(int16_t flagType, int16_t flag);
 void RandomizerOnSceneFlagSetHandler(int16_t sceneNum, int16_t flagType, int16_t flag);
 void RandomizerOnPlayerUpdateForRCQueueHandler();
 
+// savefile.cpp: a creation-time give.
+void StartingItemGive(GetItemEntry getItemEntry, RandomizerCheck randomizerCheck);
+
 extern "C" {
 extern SaveContext gSaveContext;
 extern PlayState* OoT_gPlayState;
+// The host predicate (ComboLogicEngineOoT.cpp), the merchants' sale gates
+// (hook_handlers.cpp) and the creation gives' log (savefile.cpp).
+int OoT_ComboLogic_TestHostAcceptsForeign(uint16_t rc);
+int OoT_Rando_Foreign_TestMerchantSells(uint16_t rc);
+void Randomizer_TestResetStartingGiveLog(void);
 // hook_handlers.cpp's test bridges: the give slot, the queue the flag hooks
 // feed, and the Silver Gauntlets chest's Colossus transition.
 void OoT_Rando_TestQueueGive(uint16_t rc, const GetItemEntry* entry);
@@ -635,6 +666,314 @@ void LegDrain(Rando::Context& ctx, const SharedItem& item, const ComboContext& p
               out->failed.size(), expected.size());
 }
 
+// ---- leg C: the known exceptions ----------------------------------------------
+
+/*
+ * EXCEPTION 1. Their native give never skips its get-item animation (the drain,
+ * hook_handlers.cpp: each needs its textbox closed to finish), so an MM item
+ * there is always shown through OoT's get-item cutscene, never the skip's toast
+ * (RandomizerCheckNeedsGetItemTextbox).
+ */
+const RandomizerCheck kTextboxChecks[] = {
+    RC_HF_OCARINA_OF_TIME_ITEM,
+    RC_SPIRIT_TEMPLE_SILVER_GAUNTLETS_CHEST,
+    RC_MARKET_BOMBCHU_BOWLING_FIRST_PRIZE,
+    RC_MARKET_BOMBCHU_BOWLING_SECOND_PRIZE,
+};
+
+/*
+ * EXCEPTION 2. Given at file creation (Randomizer_InitSaveFile) through
+ * StartingItemGive (savefile.cpp), which has no crossing branch: the check is
+ * given before any flag hook can arm it, so an MM item there would be lost.
+ */
+const RandomizerCheck kCreationGives[] = {
+    RC_LINKS_POCKET, RC_SONG_FROM_IMPA, RC_HC_ZELDAS_LETTER, RC_HC_MALON_EGG, RC_TOT_MASTER_SWORD,
+};
+
+/*
+ * EXCEPTION 3. The treasure chest game's room chests and shopkeeper
+ * (ShuffleTreasureChestGame.cpp): their give paths are untraced for a crossing
+ * (a room chest sets a RandomizerInf instead of its treasure flag; the
+ * shopkeeper marks his check collected before he sets his flag, so the flag
+ * handler queues nothing and his direct give is the only one), the host
+ * predicate refuses all eleven, and a paired world generates Shuffle Treasure
+ * Chest Game off.
+ */
+const RandomizerCheck kChestGameChecks[] = {
+    RC_MARKET_TREASURE_CHEST_GAME_ITEM_1,     RC_MARKET_TREASURE_CHEST_GAME_ITEM_2,
+    RC_MARKET_TREASURE_CHEST_GAME_ITEM_3,     RC_MARKET_TREASURE_CHEST_GAME_ITEM_4,
+    RC_MARKET_TREASURE_CHEST_GAME_ITEM_5,     RC_MARKET_TREASURE_CHEST_GAME_KEY_1,
+    RC_MARKET_TREASURE_CHEST_GAME_KEY_2,      RC_MARKET_TREASURE_CHEST_GAME_KEY_3,
+    RC_MARKET_TREASURE_CHEST_GAME_KEY_4,      RC_MARKET_TREASURE_CHEST_GAME_KEY_5,
+    RC_MARKET_TREASURE_CHEST_GAME_SHOPKEEPER,
+};
+
+/*
+ * EXCEPTION 4. The bean salesman under Shuffle Merchants off: his give
+ * (VB_GIVE_ITEM_FROM_MAGIC_BEAN_SALESMAN) is the native one and sets no
+ * RandomizerInf, so his check is never armed (the item pool places his vanilla
+ * item before the fill, so the predicate's yes never reaches him).
+ */
+constexpr RandomizerCheck kBeanSalesman = RC_ZR_MAGIC_BEAN_SALESMAN;
+
+/*
+ * EXCEPTION 5. The pond fish: every RCTYPE_FISH check in the fishing pond and
+ * the Hyrule Loach. The pond advances (Fishsanity::AdvancePond) only on a
+ * native receive (fishsanity.cpp's OnItemReceive hook), which a show-only MM
+ * give never dispatches; the host predicate refuses them all.
+ */
+constexpr int kPondFishChecks = 34; // 33 RCTYPE_FISH in SCENE_FISHING_POND, and RC_LH_HYRULE_LOACH
+
+int sProbeItemReceive = 0;
+void ProbeItemReceive(GetItemEntry) {
+    sProbeItemReceive++;
+}
+
+std::string ReadSource(const char* sourceDir, const char* rel) {
+    std::ifstream file(std::string(sourceDir) + "/" + rel, std::ios::binary);
+    std::stringstream text;
+    text << file.rdbuf();
+    return text.str();
+}
+
+/** Host `rc`, arm it through its handler, and run the drain once. */
+void ArmAndDrain(Rando::Context& ctx, RandomizerCheck rc, const SharedItem& item, const ComboContext& paired,
+                 int* queuedOut) {
+    (void)Host(rc, item, paired);
+    ctx.GetItemLocation(rc)->SetCheckStatus(RCSHOW_UNCHECKED);
+    Arm(*Rando::StaticData::GetLocation(rc));
+    uint16_t queued[4] = {};
+    const int n = OoT_Rando_TestTakeQueuedChecks(queued, 4);
+    *queuedOut = n == 1 && queued[0] == (uint16_t)rc ? 1 : -n;
+    (void)OoT_Rando_Foreign_PlaytestQueueCheck((uint16_t)rc);
+    RandomizerOnPlayerUpdateForRCQueueHandler();
+}
+
+/** The show-only entry's give point (z_player.c): 1 when it took the entry. */
+int TakeShowOnly(RandomizerCheck rc) {
+    GetItemEntry entry;
+    if (OoT_Rando_Foreign_BuildShowOnlyGetItem((uint16_t)rc, &entry) != 1) {
+        return 0;
+    }
+    return OoT_Rando_Foreign_TakeShowOnlyGetItem(&entry);
+}
+
+void LegTextbox(Rando::Context& ctx, const SharedItem& item, const ComboContext& paired) {
+    CVarAside skipGetItem(CVAR_RANDOMIZER_ENHANCEMENT("TimeSavers.SkipGetItemAnimation"));
+    CVarAside skipStory(CVAR_ENHANCEMENT("TimeSavers.SkipCutscene.Story"));
+    CVarAside mute(CVAR_SETTING("Notifications.Mute"));
+    CVarSetInteger(skipGetItem.key, SGIA_ALL);
+    CVarSetInteger(skipStory.key, 1); // the Silver Gauntlets chest's give sets a flag, arms no transition
+    CVarSetInteger(mute.key, 1);
+    OoT_Notification_RecordForTest(1);
+    for (int i = 0; i <= 4; i++) {
+        const bool control = i == 4;
+        const RandomizerCheck rc = control ? RC_KF_KOKIRI_SWORD_CHEST : kTextboxChecks[i];
+        const int toastsBefore = OoT_Notification_EmittedCountForTest();
+        int queued = 0;
+        ArmAndDrain(ctx, rc, item, paired, &queued);
+        const int toasts = OoT_Notification_EmittedCountForTest() - toastsBefore;
+        const int slot = OoT_Rando_Foreign_TestQueuedCheck();
+        const int rows = RowsHolding(item, nullptr);
+        // The give point (z_player.c) takes the entry the drain queued (built
+        // again here: the same entry for the same check) once.
+        GetItemEntry entry;
+        const int built = control ? 0 : OoT_Rando_Foreign_BuildShowOnlyGetItem((uint16_t)rc, &entry);
+        const int take = built == 1 ? OoT_Rando_Foreign_TakeShowOnlyGetItem(&entry) : 0;
+        const int slotAfter = OoT_Rando_Foreign_TestQueuedCheck();
+        const int takeAgain = built == 1 ? OoT_Rando_Foreign_TakeShowOnlyGetItem(&entry) : 0;
+        std::printf("[TEST] C: skip every get-item animation, %s %d (%s): queued %d, rows %d, toasts %d, slot %d, "
+                    "take %d then %d, slot after %d; host predicate %d\n",
+                    control ? "control" : "textbox check", (int)rc,
+                    Rando::StaticData::GetLocation(rc)->GetName().c_str(), queued, rows, toasts, slot, take, takeAgain,
+                    slotAfter, OoT_ComboLogic_TestHostAcceptsForeign((uint16_t)rc));
+        HCS_CHECK(queued == 1 && rows == 1, "C: %d is armed and recorded once\n", (int)rc);
+        if (control) {
+            HCS_CHECK(slot == (int)RC_UNKNOWN_CHECK && toasts == 1,
+                      "C: control: with every animation skipped an MM item is a toast, no cutscene\n");
+        } else {
+            HCS_CHECK(slot == (int)rc && toasts == 0,
+                      "C: textbox check %d: its MM item is shown in OoT's get-item cutscene, never the toast\n",
+                      (int)rc);
+            HCS_CHECK(take == 1 && takeAgain == 0 && slotAfter == (int)RC_UNKNOWN_CHECK,
+                      "C: textbox check %d: the give point takes the show-only entry once and frees the slot\n",
+                      (int)rc);
+        }
+        OoT_Rando_TestQueueGive(0, nullptr);
+    }
+    OoT_Notification_RecordForTest(0);
+    OoT_Notification_ClearForTest();
+}
+
+void LegCreationGives(Rando::Context& ctx, const SharedItem& item, const ComboContext& paired, const char* sourceDir) {
+    // An ice trap: StartingItemGive only counts it, so no inventory code runs.
+    GetItemEntry trap;
+    std::memset(&trap, 0, sizeof(trap));
+    trap.modIndex = MOD_RANDOMIZER;
+    trap.itemId = RG_ICE_TRAP;
+    trap.getItemId = RG_ICE_TRAP;
+    for (RandomizerCheck rc : kCreationGives) {
+        (void)Host(rc, item, paired);
+        Rando::ItemLocation* il = ctx.GetItemLocation(rc);
+        il->SetCheckStatus(RCSHOW_UNCHECKED);
+        StartingItemGive(trap, rc);
+        const RandomizerCheckStatus status = il->GetCheckStatus();
+        const int rowsGiven = RowsHolding(item, nullptr);
+        const bool pending = Combo_CrossingPendingOoT_Test((uint16_t)rc);
+        // The flag the creation set, set again in play: nothing queues.
+        Arm(*Rando::StaticData::GetLocation(rc));
+        const int queued = OoT_Rando_TestTakeQueuedChecks(nullptr, 0);
+        // Even a drain handed the check records nothing for an obtained host.
+        (void)OoT_Rando_Foreign_PlaytestQueueCheck((uint16_t)rc);
+        RandomizerOnPlayerUpdateForRCQueueHandler();
+        const int rows = RowsHolding(item, nullptr);
+        const int slot = OoT_Rando_Foreign_TestQueuedCheck();
+        std::printf("[TEST] C: creation give %d (%s): status %d, rows %d, pending %d, queued again %d, rows after a "
+                    "drain %d, slot %d; host predicate %d\n",
+                    (int)rc, Rando::StaticData::GetLocation(rc)->GetName().c_str(), (int)status, rowsGiven,
+                    pending ? 1 : 0, queued, rows, slot, OoT_ComboLogic_TestHostAcceptsForeign((uint16_t)rc));
+        HCS_CHECK(status == RCSHOW_SAVED && rowsGiven == 0 && !pending,
+                  "C: creation give %d: StartingItemGive marks it given and records no crossing\n", (int)rc);
+        HCS_CHECK(queued == 0 && rows == 0 && slot == (int)RC_UNKNOWN_CHECK,
+                  "C: creation give %d: its flag queues nothing and the drain records nothing for it\n", (int)rc);
+        OoT_Rando_TestQueueGive(0, nullptr);
+    }
+    Randomizer_TestResetStartingGiveLog();
+
+    const std::string savefile = ReadSource(sourceDir, "games/oot/soh/Enhancements/randomizer/savefile.cpp");
+    const size_t start = savefile.find("void StartingItemGive(GetItemEntry getItemEntry, RandomizerCheck");
+    const size_t end = start == std::string::npos ? std::string::npos : savefile.find("\n}\n", start);
+    const std::string body = end == std::string::npos ? std::string() : savefile.substr(start, end - start);
+    std::printf("[TEST] C: savefile.cpp's StartingItemGive: %zu bytes, marks SAVED %d, names a crossing %d\n",
+                body.size(), body.find("SetCheckStatus(RCSHOW_SAVED)") != std::string::npos ? 1 : 0,
+                body.find("Foreign") != std::string::npos || body.find("Crossing") != std::string::npos ? 1 : 0);
+    HCS_CHECK(!body.empty() && body.find("SetCheckStatus(RCSHOW_SAVED)") != std::string::npos &&
+                  body.find("Foreign") == std::string::npos && body.find("Crossing") == std::string::npos,
+              "C: StartingItemGive marks its check given and has no crossing branch (source)\n");
+}
+
+void LegChestGame(Rando::Context& ctx, const SharedItem& item, const ComboContext& paired, const char* sourceDir) {
+    int accepted = 0;
+    for (RandomizerCheck rc : kChestGameChecks) {
+        accepted += OoT_ComboLogic_TestHostAcceptsForeign((uint16_t)rc) != 0 ? 1 : 0;
+    }
+    std::printf("[TEST] C: chest game: the host predicate accepts %d of %zu\n", accepted,
+                sizeof(kChestGameChecks) / sizeof(kChestGameChecks[0]));
+    HCS_CHECK(accepted == 0, "C: chest game: the host predicate refuses every room chest and the shopkeeper\n");
+
+    // The shopkeeper's order (VB_TAKARA_MAN_OFFER_GET_ITEM): collected, then flagged.
+    const RandomizerCheck keeper = RC_MARKET_TREASURE_CHEST_GAME_SHOPKEEPER;
+    (void)Host(keeper, item, paired);
+    ctx.GetItemLocation(keeper)->SetCheckStatus(RCSHOW_UNCHECKED);
+    ctx.GetItemLocation(keeper)->SetCheckStatus(RCSHOW_COLLECTED);
+    RandomizerOnFlagSetHandler(FLAG_RANDOMIZER_INF, RAND_INF_MARKET_TREASURE_CHEST_GAME_SHOPKEEPER);
+    const int queuedInOrder = OoT_Rando_TestTakeQueuedChecks(nullptr, 0);
+    // Control: the flag alone, on an unchecked shopkeeper, would queue him.
+    (void)Host(keeper, item, paired);
+    ctx.GetItemLocation(keeper)->SetCheckStatus(RCSHOW_UNCHECKED);
+    RandomizerOnFlagSetHandler(FLAG_RANDOMIZER_INF, RAND_INF_MARKET_TREASURE_CHEST_GAME_SHOPKEEPER);
+    uint16_t queued[4] = {};
+    const int queuedFlagOnly = OoT_Rando_TestTakeQueuedChecks(queued, 4);
+    std::printf("[TEST] C: chest game shopkeeper: collected then flagged queues %d; flagged alone queues %d (%u)\n",
+                queuedInOrder, queuedFlagOnly, (unsigned)queued[0]);
+    HCS_CHECK(queuedInOrder == 0, "C: the shopkeeper's flag, set after his check is collected, queues nothing\n");
+    HCS_CHECK(queuedFlagOnly == 1 && queued[0] == (uint16_t)keeper,
+              "C: control: his flag on an unchecked shopkeeper queues him\n");
+
+    const std::string game =
+        ReadSource(sourceDir, "games/oot/soh/Enhancements/randomizer/ShuffleTreasureChestGame.cpp");
+    const size_t block = game.find("COND_VB_SHOULD(VB_TAKARA_MAN_OFFER_GET_ITEM");
+    const size_t blockEnd = block == std::string::npos ? std::string::npos : game.find("COND_VB_SHOULD(", block + 1);
+    const std::string offer = blockEnd == std::string::npos ? std::string() : game.substr(block, blockEnd - block);
+    const size_t collected = offer.find("->SetCheckStatus(RCSHOW_COLLECTED)");
+    const size_t flagged = offer.find("Flags_SetRandomizerInf(RAND_INF_MARKET_TREASURE_CHEST_GAME_SHOPKEEPER)");
+    const size_t given = offer.find("GiveItemEntryFromActor(");
+    std::printf("[TEST] C: ShuffleTreasureChestGame.cpp's shopkeeper offer: collected at %lld, flagged at %lld, "
+                "given at %lld\n",
+                collected == std::string::npos ? -1LL : (long long)collected,
+                flagged == std::string::npos ? -1LL : (long long)flagged,
+                given == std::string::npos ? -1LL : (long long)given);
+    HCS_CHECK(collected != std::string::npos && flagged != std::string::npos && given != std::string::npos &&
+                  collected < flagged && flagged < given,
+              "C: the shopkeeper's offer marks his check collected, then sets his flag, then gives (source)\n");
+}
+
+void LegBeanSalesman(Rando::Context& ctx, const ComboContext& paired) {
+    std::memcpy(&gComboCtx, &paired, sizeof(ComboContext));
+    Combo_Crossings_Clear();
+    ctx.GetOption(RSK_SKIP_PLANTING_BEANS).Set(RO_GENERIC_OFF);
+    ctx.GetOption(RSK_SHUFFLE_MERCHANTS).Set(RO_SHUFFLE_MERCHANTS_OFF);
+    const int off = OoT_Rando_Foreign_TestMerchantSells((uint16_t)kBeanSalesman);
+    ctx.GetOption(RSK_SHUFFLE_MERCHANTS).Set(RO_SHUFFLE_MERCHANTS_BEANS_ONLY);
+    const int beansOnly = OoT_Rando_Foreign_TestMerchantSells((uint16_t)kBeanSalesman);
+    std::printf("[TEST] C: bean salesman: his sale through the real hooks answers %d unshuffled, %d under Bean "
+                "Merchant Only (1: charged and flagged; -2: the native give, no flag); host predicate %d\n",
+                off, beansOnly, OoT_ComboLogic_TestHostAcceptsForeign((uint16_t)kBeanSalesman));
+    HCS_CHECK(off == -2, "C: unshuffled, the bean salesman's give is native and sets no RandomizerInf (%d)\n", off);
+    HCS_CHECK(beansOnly == 1, "C: control: shuffled, his sale charges and sets his flag (%d)\n", beansOnly);
+}
+
+void LegPondFish(Rando::Context& ctx, const SharedItem& item, const ComboContext& paired, const char* sourceDir) {
+    std::vector<RandomizerCheck> fish;
+    for (int rc = 0; rc < (int)RC_MAX; rc++) {
+        const Rando::Location* loc = RealLocation(rc);
+        if (loc != nullptr && loc->GetScene() == SCENE_FISHING_POND &&
+            (loc->GetRCType() == RCTYPE_FISH || rc == (int)RC_LH_HYRULE_LOACH)) {
+            fish.push_back((RandomizerCheck)rc);
+        }
+    }
+    int accepted = 0;
+    int recorded = 0;
+    int taken = 0;
+    sProbeItemReceive = 0;
+    const auto probe = GameInteractor::Instance->RegisterGameHook<GameInteractor::OnItemReceive>(ProbeItemReceive);
+    for (RandomizerCheck rc : fish) {
+        accepted += OoT_ComboLogic_TestHostAcceptsForeign((uint16_t)rc) != 0 ? 1 : 0;
+        int queued = 0;
+        ArmAndDrain(ctx, rc, item, paired, &queued);
+        recorded += queued == 1 && RowsHolding(item, nullptr) == 1 ? 1 : 0;
+        taken += TakeShowOnly(rc);
+        OoT_Rando_TestQueueGive(0, nullptr);
+    }
+    GameInteractor::Instance->UnregisterGameHook<GameInteractor::OnItemReceive>(probe);
+    std::printf("[TEST] C: pond fish: %zu checks, the host predicate accepts %d; %d recorded through the drain, %d "
+                "show-only entries taken, OnItemReceive dispatched %d times\n",
+                fish.size(), accepted, recorded, taken, sProbeItemReceive);
+    HCS_CHECK((int)fish.size() == kPondFishChecks, "C: %zu pond fish checks, expected %d\n", fish.size(),
+              kPondFishChecks);
+    HCS_CHECK(accepted == 0, "C: the host predicate refuses every pond fish\n");
+    HCS_CHECK(recorded == kPondFishChecks && taken == kPondFishChecks && sProbeItemReceive == 0,
+              "C: a pond fish's MM item is recorded and shown, and no item receive is dispatched for it\n");
+
+    const std::string fishsanity = ReadSource(sourceDir, "games/oot/soh/Enhancements/randomizer/fishsanity.cpp");
+    const size_t hook = fishsanity.find("COND_HOOK(OnItemReceive");
+    const size_t call = fishsanity.find("->AdvancePond()");
+    const size_t secondCall =
+        call == std::string::npos ? std::string::npos : fishsanity.find("->AdvancePond()", call + 1);
+    const size_t nextHook = hook == std::string::npos ? std::string::npos : fishsanity.find("COND_HOOK(", hook + 1);
+    const bool insideReceive = hook != std::string::npos && call != std::string::npos && call > hook &&
+                               (nextHook == std::string::npos || call < nextHook) && secondCall == std::string::npos;
+    const std::string player = ReadSource(sourceDir, "games/oot/src/overlays/actors/ovl_player_actor/z_player.c");
+    const size_t take = player.find("OoT_Rando_Foreign_TakeShowOnlyGetItem(&giEntry)");
+    const size_t skip = take == std::string::npos ? std::string::npos : player.find("if (showOnly) {", take);
+    const size_t nothing = skip == std::string::npos ? std::string::npos : player.find("// Nothing to give.", skip);
+    const size_t give = nothing == std::string::npos ? std::string::npos : player.find("OoT_Item_Give(play", nothing);
+    const bool showOnlyGivesNothing = nothing != std::string::npos && give != std::string::npos && nothing - skip < 80;
+    std::printf("[TEST] C: fishsanity.cpp advances the pond only in its OnItemReceive hook %d; z_player.c's give "
+                "point gives a show-only entry nothing %d\n",
+                insideReceive ? 1 : 0, showOnlyGivesNothing ? 1 : 0);
+    HCS_CHECK(insideReceive, "C: Fishsanity::AdvancePond is called once, from the OnItemReceive hook (source)\n");
+    HCS_CHECK(showOnlyGivesNothing, "C: the get-item give point gives a show-only entry nothing (source)\n");
+}
+
+void LegExceptions(Rando::Context& ctx, const SharedItem& item, const ComboContext& paired, const char* sourceDir) {
+    LegTextbox(ctx, item, paired);
+    LegCreationGives(ctx, item, paired, sourceDir);
+    LegChestGame(ctx, item, paired, sourceDir);
+    LegBeanSalesman(ctx, paired);
+    LegPondFish(ctx, item, paired, sourceDir);
+}
+
 // ---- the world, set aside and put back ---------------------------------------
 
 // The options the legs set, and the world's placements and statuses.
@@ -687,7 +1026,11 @@ struct WorldAside {
 
 } // namespace
 
-extern "C" int OoT_HostContractSweep_Run(void) {
+/**
+ * @param sourceDir The source tree (RSBS_SOURCE_DIR), for the source legs.
+ * @return 0 when every leg holds, 1 otherwise.
+ */
+extern "C" int OoT_HostContractSweep_Run(const char* sourceDir) {
     std::printf("[TEST] oot-host-contract-sweep: every Ocarina of Time check is armed by its own flag and delivered "
                 "through the RC queue once, or is a listed exception (#1600 step 4)\n");
     sFailures = 0;
@@ -792,6 +1135,7 @@ extern "C" int OoT_HostContractSweep_Run(void) {
 
         SweepResult sweep;
         LegDrain(ctx, lens, *paired, &sweep);
+        LegExceptions(ctx, lens, *paired, sourceDir);
 
         // The show-only entry the last check armed is spent, as its give point
         // would spend it, so no armed entry outlives the row (the slot is free,

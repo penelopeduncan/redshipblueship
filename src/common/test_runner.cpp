@@ -11805,12 +11805,12 @@ TestResult Test_OoTSaveStateRoundtrip(void) {
 // bring-up as oot-time-travel-sword (the flag handlers ask OTRGlobals' randomizer
 // context which dungeons are Master Quest); body in
 // games/oot/soh/oot_host_contract_sweep_test.cpp.
-extern "C" int OoT_HostContractSweep_Run(void);
+extern "C" int OoT_HostContractSweep_Run(const char* sourceDir);
 TestResult Test_OoTHostContractSweep(void) {
     if (!TrackerReachabilityBringUp()) {
         return TEST_FAIL;
     }
-    return OoT_HostContractSweep_Run() == 0 ? TEST_PASS : TEST_FAIL;
+    return OoT_HostContractSweep_Run(RSBS_SOURCE_DIR) == 0 ? TEST_PASS : TEST_FAIL;
 }
 
 // ============================================================================
