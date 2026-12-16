@@ -406,6 +406,26 @@ int RunAnchorUpstreamBoundsLegs() {
         NF1917_ASSERT(queued[2] == 1, "NF12: PLAYER_SFX with an id in the last sound bank queued no sound");
     }
 
+    // NF13: a team queue's packets without a string "type" are dropped where they are queued, so the next
+    // ProcessIncomingPacketQueue does not throw out of the game-frame hook; a valid one after them still applies.
+    {
+        Nf1917SetupFakeSaveLoaded();
+        Nf1917Deliver(
+            *anchor,
+            nlohmann::json{ { "type", Anchor::UPDATE_TEAM_STATE },
+                            { "queue", nlohmann::json::array({ "{\"noType\":1}", "5", "{\"type\":7}",
+                                                               "{\"type\":\"UPDATE_DUNGEON_ITEMS\",\"mapIndex\":0,"
+                                                               "\"dungeonItems\":5,\"dungeonKeys\":2}" }) } });
+        bool threw = false;
+        try {
+            anchor->ProcessIncomingPacketQueue();
+        } catch (...) { threw = true; }
+        NF1917_ASSERT(!threw,
+                      "NF13: a queued team packet without a string type threw out of ProcessIncomingPacketQueue");
+        NF1917_ASSERT(gSaveContext.inventory.dungeonItems[0] == 5 && gSaveContext.inventory.dungeonKeys[0] == 2,
+                      "NF13: the valid packet after the dropped ones in a team queue was not applied");
+    }
+
     return 0;
 }
 
