@@ -1399,6 +1399,13 @@ extern "C" void MM_ForeignModel_TestSetMountOverride(int value) {
     sModelMountOverride = value;
 }
 
+/** TEST BRIDGE (MmWorldPickupDraw, #1600 step 7): 1 emits each part's path as
+ *  its display list without loading it, so a ROM-free row driving a world
+ *  pickup's own draw reads the lists back; 0 is production. */
+extern "C" void MM_ForeignModel_TestSetEmitUnresolved(int value) {
+    sModelEmitUnresolved = value != 0;
+}
+
 /** ModelPathMounted with the override cleared: the PRODUCTION branch. */
 extern "C" int MM_ForeignModel_TestPathMountedReal(const char* dl) {
     const int saved = sModelMountOverride;
