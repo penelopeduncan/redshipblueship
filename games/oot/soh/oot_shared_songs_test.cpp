@@ -38,6 +38,7 @@
 #include "soh/Enhancements/randomizer/SeedContext.h"
 #include "soh/Enhancements/randomizer/logic.h"
 #include "soh/Enhancements/item-tables/ItemTableManager.h"
+#include "soh/Enhancements/game-interactor/GameInteractor.h"
 
 namespace {
 int OoTSongQuestBit(int song) {
@@ -118,6 +119,38 @@ extern "C" void OoT_SharedSongsTest_SetEponaFile(int rando, int skip) {
  *  summon reads), else 0. */
 extern "C" int OoT_SharedSongsTest_EponaObtained(void) {
     return GET_EVENTCHKINF(EVENTCHKINF_EPONA_OBTAINED) ? 1 : 0;
+}
+
+// hook_handlers.cpp: the randomizer's item-receive hook, and the give slot's test bridge.
+void RandomizerOnItemReceiveHandler(GetItemEntry receivedItemEntry);
+extern "C" void OoT_Rando_TestQueueGive(uint16_t rc, const GetItemEntry* entry);
+
+/** #1917 (SoH d74cf3376): Epona's Song received while a check holds the give slot, through OoT's REAL
+ *  item-receive hook (the only path that is not OoT_ReconcileEponaObtained). The slot holds Malon's check with
+ *  another entry, so the hook's tracker-and-save branch (a live file's) stays out; the song line runs either way.
+ *  The slot is freed and the OnFlagSet hooks are set aside for the call. */
+extern "C" void OoT_SharedSongsTest_ReceiveQueuedEponaSong(void) {
+    if (GameInteractor::Instance == nullptr) {
+        GameInteractor::Instance = new GameInteractor();
+    }
+    decltype(GameInteractor::RegisteredGameHooks<GameInteractor::OnFlagSet>::functions) functions;
+    decltype(GameInteractor::RegisteredGameHooks<GameInteractor::OnFlagSet>::functionsForFilter) filters;
+    functions.swap(GameInteractor::RegisteredGameHooks<GameInteractor::OnFlagSet>::functions);
+    filters.swap(GameInteractor::RegisteredGameHooks<GameInteractor::OnFlagSet>::functionsForFilter);
+    GetItemEntry slot;
+    std::memset(&slot, 0, sizeof(slot));
+    slot.modIndex = MOD_RANDOMIZER;
+    slot.itemId = RG_BLUE_RUPEE;
+    slot.getItemId = RG_BLUE_RUPEE;
+    OoT_Rando_TestQueueGive((uint16_t)RC_SONG_FROM_MALON, &slot);
+    GetItemEntry song;
+    std::memset(&song, 0, sizeof(song));
+    song.modIndex = MOD_NONE;
+    song.itemId = ITEM_SONG_EPONA;
+    RandomizerOnItemReceiveHandler(song);
+    OoT_Rando_TestQueueGive(0, nullptr);
+    functions.swap(GameInteractor::RegisteredGameHooks<GameInteractor::OnFlagSet>::functions);
+    filters.swap(GameInteractor::RegisteredGameHooks<GameInteractor::OnFlagSet>::functionsForFilter);
 }
 
 // ---- #1085: the world readers ------------------------------------------------
