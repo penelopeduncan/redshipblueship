@@ -152,8 +152,7 @@ void ObjKibako_RandoDraw(Actor* actor, PlayState* play) {
     }
 
     RandoCheckId randoCheckId = Rando::ActorBehavior::GetObjectRandoCheckId(actor);
-    RandoItemId randoItemId = Rando::ConvertItem(RANDO_SAVE_CHECKS[randoCheckId].randoItemId, randoCheckId);
-    RandoItemType randoItemType = Rando::StaticData::Items[randoItemId].randoItemType;
+    RandoItemType randoItemType = Rando::ActorBehavior::DressingTypeForCheck(randoCheckId);
 
     switch (randoItemType) {
         case RITYPE_BOSS_KEY:
@@ -193,8 +192,7 @@ void ObjKibako2_RandoDraw(Actor* actor, PlayState* play) {
     }
 
     RandoCheckId randoCheckId = Rando::ActorBehavior::GetObjectRandoCheckId(actor);
-    RandoItemId randoItemId = Rando::ConvertItem(RANDO_SAVE_CHECKS[randoCheckId].randoItemId, randoCheckId);
-    RandoItemType randoItemType = Rando::StaticData::Items[randoItemId].randoItemType;
+    RandoItemType randoItemType = Rando::ActorBehavior::DressingTypeForCheck(randoCheckId);
 
     switch (randoItemType) {
         case RITYPE_BOSS_KEY:

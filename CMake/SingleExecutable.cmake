@@ -5563,7 +5563,8 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # #1600 step 7: an MM world pickup (pot, grass, crate, barrel, snowball, tree,
     # hive, butterfly, freestanding item, token, stray fairy, heart container) that
     # hosts an OoT item draws that item through Rando::ActorBehavior::DrawCheckItem,
-    # never the junk cover (read from source first, then the real draws). ROM-free,
+    # never the junk cover (read from source first, then the real draws), and is
+    # dressed by it under Chest Size & Texture Matches Contents. ROM-free,
     # generates nothing (games/mm/2s2h/mm_world_pickup_draw_test.cpp,
     # src/common/tests/test_mm_host_contract.c).
     redship_add_test(NAME MmWorldPickupDraw COMMAND redship --test mm-world-pickup-draw)

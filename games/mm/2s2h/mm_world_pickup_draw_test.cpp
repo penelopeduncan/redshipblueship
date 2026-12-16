@@ -27,13 +27,24 @@
  *       ROM-free row cannot spawn: they are driven through DrawCheckItem, the
  *       one call the C half finds in them; the token, heart and rupee through
  *       their own named draw functions.
+ *   (v) THE DRESSING ("Chest Size & Texture Matches Contents"): a pot hosting
+ *       the OoT item (a major item in OoT) is dressed as major
+ *       (Rando::ActorBehavior::DressingTypeForCheck, Rando::Foreign::
+ *       ChestItemTypeForCheck's answer, as a chest is dressed), and ObjGrass's
+ *       three real list choosers (a bush, its translucent layer, a cuttable
+ *       grass) give a grass hosting it the lists a grass holding MM's own
+ *       Hookshot gets, not the junk cover's (red before: the cover's junk
+ *       dressing). The C half also reads the four dressing files: each asks the
+ *       helper, and none reads an item's type itself.
  *
  *   Every piece of state touched (the whole MM SaveContext, the combo record,
- *   the play and game state, the matrix stack, the model mount answer) is
- *   restored before the row returns.
+ *   the play and game state, the matrix stack, the model mount answer, the
+ *   dressing CVar) is restored before the row returns.
  */
 
 #include "global.h"
+
+#include <libultraship/bridge/consolevariablebridge.h>
 
 #include <cstdio>
 #include <cstdlib>
@@ -68,6 +79,10 @@ void MM_ForeignModel_TestSetMountOverride(int value);
 void EnSi_DrawCustom(Actor* thisx, PlayState* play);
 void ItemBHeart_DrawCustom(Actor* thisx, PlayState* play);
 void Gamelupy_RandoDrawFunc(Actor* actor, PlayState* play);
+// ObjGrass's list choosers (Rando/ActorBehavior/ObjGrass.cpp).
+Gfx* GetObjGrassDList(RandoCheckId randoCheckId);
+Gfx* GetObjGrassXluDList(RandoCheckId randoCheckId);
+Gfx* GetCuttableGrassDList(RandoCheckId randoCheckId);
 
 namespace {
 
@@ -251,6 +266,7 @@ int DrawLegs() {
         actor->id = c.actorId;
         actor->params = c.params;
         actor->home.rot.x = (s16)c.check; // the Deku Playground rupee's check
+        actor->world.pos.y = 40.0f;       // off the (zeroed) eye, so the highlight has a direction
         Rando::ActorBehavior::SetObjectRandoCheckId(actor, c.check);
         c.draw(actor, fake.play);
         ObjectExtension::GetInstance().Free(block);
@@ -271,6 +287,76 @@ int DrawLegs() {
     return 0;
 }
 
+// ---- (v) -------------------------------------------------------------------
+
+const char* const kCsmcCvar = "gEnhancements.ChestSizeAndTextureMatchContents";
+
+/** The second grass check after `first`, or RC_UNKNOWN. */
+RandoCheckId OtherGrass(RandoCheckId first) {
+    for (const auto& [id, row] : Rando::StaticData::Checks) {
+        if (row.randoCheckType == RCTYPE_GRASS && id != first) {
+            return id;
+        }
+    }
+    return RC_UNKNOWN;
+}
+
+int DressLegs() {
+    struct CsmcOn {
+        int saved;
+        CsmcOn() : saved(CVarGetInteger(kCsmcCvar, 0)) {
+            CVarSetInteger(kCsmcCvar, 1);
+        }
+        ~CsmcOn() {
+            if (saved == 0) {
+                CVarClear(kCsmcCvar);
+            } else {
+                CVarSetInteger(kCsmcCvar, saved);
+            }
+        }
+    } csmc;
+
+    const RandoCheckId pot = FirstRow(RCTYPE_POT);
+    const RandoCheckId grass = FirstRow(RCTYPE_GRASS);
+    const RandoCheckId other = OtherGrass(grass);
+    MWPD_ASSERT(pot != RC_UNKNOWN && grass != RC_UNKNOWN && other != RC_UNKNOWN,
+                "(v) a pot or two grass checks are missing from the table\n");
+    Combo_ClearForeignPlacements();
+    MWPD_ASSERT(HostForeign(pot) && HostForeign(grass), "(v) could not place the OoT item\n");
+    const RandoItemType potType = Rando::ActorBehavior::DressingTypeForCheck(pot);
+    MWPD_ASSERT(potType == RITYPE_MAJOR,
+                "(v) a pot hosting the OoT item is dressed as type %d, want RITYPE_MAJOR (%d): the hosted item's "
+                "class, never the junk cover's\n",
+                (int)potType, (int)RITYPE_MAJOR);
+
+    // The grass hosting the OoT item, against a grass holding MM's Hookshot (major) and one holding junk.
+    using Chooser = Gfx* (*)(RandoCheckId);
+    const struct {
+        const char* name;
+        Chooser choose;
+    } choosers[] = { { "GetObjGrassDList", GetObjGrassDList },
+                     { "GetObjGrassXluDList", GetObjGrassXluDList },
+                     { "GetCuttableGrassDList", GetCuttableGrassDList } };
+    for (const auto& chooser : choosers) {
+        const Gfx* hosted = chooser.choose(grass);
+        RANDO_SAVE_CHECKS[other].shuffled = true;
+        RANDO_SAVE_CHECKS[other].randoItemId = RI_HOOKSHOT;
+        const Gfx* major = chooser.choose(other);
+        RANDO_SAVE_CHECKS[other].randoItemId = RI_JUNK;
+        const Gfx* junk = chooser.choose(other);
+        memset(&RANDO_SAVE_CHECKS[other], 0, sizeof(RandoSaveCheck));
+        MWPD_ASSERT(major != junk, "(v) %s: MM's Hookshot and junk get the same list\n", chooser.name);
+        MWPD_ASSERT(hosted == major, "(v) %s: a grass hosting the OoT item gets %s list, not a major item's\n",
+                    chooser.name, hosted == junk ? "the junk cover's" : "another");
+        printf("[TEST] %s: (v) %s dresses a grass hosting the OoT item as a major item\n", kDrawRow, chooser.name);
+    }
+    memset(&RANDO_SAVE_CHECKS[pot], 0, sizeof(RandoSaveCheck));
+    memset(&RANDO_SAVE_CHECKS[grass], 0, sizeof(RandoSaveCheck));
+    Combo_ClearForeignPlacements();
+    printf("[TEST] %s: (v) a pot hosting the OoT item is dressed by the item's class\n", kDrawRow);
+    return 0;
+}
+
 } // namespace
 
 /**
@@ -288,6 +374,11 @@ extern "C" int MM_WorldPickupDraw_Run(uint8_t ootOrigin, uint16_t ootItemId, int
     int rc = 0;
     {
         DrawRestore restore;
+        // A fresh rando save: no item owned, so MM's Hookshot is offered as itself.
+        memset(&gSaveContext, 0, sizeof(SaveContext));
+        memset(gSaveContext.save.saveInfo.inventory.items, ITEM_NONE,
+               sizeof(gSaveContext.save.saveInfo.inventory.items));
+        gSaveContext.save.shipSaveInfo.saveType = SAVETYPE_RANDO;
         Combo_ClearForeignPlacements();
         Combo_Crossings_Clear();
         if (drawsInSource == 0) {
@@ -297,6 +388,9 @@ extern "C" int MM_WorldPickupDraw_Run(uint8_t ootOrigin, uint16_t ootItemId, int
             rc = 1;
         } else {
             rc = DrawLegs();
+        }
+        if (rc == 0) {
+            rc = DressLegs();
         }
     }
     if (rc != 0) {

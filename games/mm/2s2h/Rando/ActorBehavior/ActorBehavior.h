@@ -30,6 +30,12 @@ bool IsSpentForeignHost(RandoCheckId rc);
 // or MM's model-less sparkle when it has none here; never the junk cover the
 // save table holds. Every other check draws exactly as before.
 void DrawCheckItem(RandoCheckId rc, Actor* actor);
+// #1600 step 7: the RandoItemType a pot, crate, barrel or grass at check `rc` is
+// dressed by under "Chest Size & Texture Matches Contents": its item's type, or,
+// for a host of a foreign item, that item's class
+// (Rando::Foreign::ChestItemTypeForCheck, as a chest is dressed); never the junk
+// cover's.
+RandoItemType DressingTypeForCheck(RandoCheckId rc);
 
 void SpawnWonderItemSparkle(Vec3f* pos);
 void DrawWonderItemSparkle(Actor* actor, PlayState* play);

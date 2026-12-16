@@ -71,6 +71,13 @@
  *      of those files still draws the save table's item itself
  *      (`Rando::DrawItem(Rando::ConvertItem(`), which for a foreign host is the
  *      junk cover. Red when a draw is put back.
+ *  (v) FROM SOURCE: Rando::ActorBehavior::DressingTypeForCheck answers
+ *      Rando::Foreign::ChestItemTypeForCheck over the item's own type, and the
+ *      four files that dress a pickup under "Chest Size & Texture Matches
+ *      Contents" ask it (kMhcDressings: ObjTsubo one, ObjKibako two, ObjTaru
+ *      one, ObjGrass three) and never read an item's type themselves
+ *      (`Rando::StaticData::Items[`), which for a foreign host is the junk
+ *      cover's.
  *  Then the runtime legs in games/mm/2s2h/mm_world_pickup_draw_test.cpp
  *  (MM_WorldPickupDraw_Run), told whether (w) passed: its draws run only then,
  *  as a draw of the cover would load a model a ROM-free row has not got.
@@ -321,6 +328,14 @@ const MhcDrawFile kMhcDraws[] = {
     { "games/mm/2s2h/Rando/ActorBehavior/ItemBHeart.cpp", 1 },
 };
 
+// (v) Each file that dresses a pickup by its item, and its count of DressingTypeForCheck calls.
+const MhcDrawFile kMhcDressings[] = {
+    { "games/mm/2s2h/Rando/ActorBehavior/ObjTsubo.cpp", 1 },
+    { "games/mm/2s2h/Rando/ActorBehavior/ObjKibako.cpp", 2 },
+    { "games/mm/2s2h/Rando/ActorBehavior/ObjTaru.cpp", 1 },
+    { "games/mm/2s2h/Rando/ActorBehavior/ObjGrass.cpp", 3 },
+};
+
 /** The occurrences of @p what in @p text. */
 int MhcCount(const std::string& text, const char* what) {
     int n = 0;
@@ -330,7 +345,7 @@ int MhcCount(const std::string& text, const char* what) {
     return n;
 }
 
-/** (w); the number of failures. */
+/** (w) and (v); the number of failures. */
 int MhcCheckDrawsInSource() {
     int failures = 0;
 #ifndef RSBS_SOURCE_DIR
@@ -362,6 +377,29 @@ int MhcCheckDrawsInSource() {
                    "the save table's item itself %d time(s), expected 0: a world pickup would show a foreign host's "
                    "junk cover\n",
                    draw.file, calls, draw.calls, cover);
+            failures++;
+        }
+    }
+    const size_t dress = helperFile.find("RandoItemType Rando::ActorBehavior::DressingTypeForCheck(RandoCheckId rc) {");
+    const size_t dressEnd = dress == std::string::npos ? dress : helperFile.find("\n}\n", dress);
+    const std::string dressBody = dress == std::string::npos || dressEnd == std::string::npos
+                                      ? std::string()
+                                      : helperFile.substr(dress, dressEnd - dress);
+    if (dressBody.find("randoItemType = Rando::Foreign::ChestItemTypeForCheck(rc, randoItemType);") ==
+        std::string::npos) {
+        printf("[TEST] FAIL (mm-world-pickup-draw): (v) DressingTypeForCheck (ActorBehavior.cpp) does not dress a "
+               "foreign host by the hosted item's class (Rando::Foreign::ChestItemTypeForCheck)\n");
+        failures++;
+    }
+    for (const MhcDrawFile& dressing : kMhcDressings) {
+        const std::string text = MhcReadSource(dressing.file);
+        const int calls = MhcCount(text, "Rando::ActorBehavior::DressingTypeForCheck(");
+        const int own = MhcCount(text, "Rando::StaticData::Items[");
+        if (text.empty() || calls != dressing.calls || own != 0) {
+            printf("[TEST] FAIL (mm-world-pickup-draw): (v) %s asks DressingTypeForCheck %d time(s), expected %d, and "
+                   "reads an item's type itself %d time(s), expected 0: a pickup would be dressed by a foreign "
+                   "host's junk cover\n",
+                   dressing.file, calls, dressing.calls, own);
             failures++;
         }
     }

@@ -71,6 +71,15 @@ void Rando::ActorBehavior::DrawCheckItem(RandoCheckId rc, Actor* actor) {
     Rando::DrawItem(Rando::ConvertItem(RANDO_SAVE_CHECKS[rc].randoItemId, rc), actor);
 }
 
+RandoItemType Rando::ActorBehavior::DressingTypeForCheck(RandoCheckId rc) {
+    RandoItemId randoItemId = Rando::ConvertItem(RANDO_SAVE_CHECKS[rc].randoItemId, rc);
+    RandoItemType randoItemType = Rando::StaticData::Items[randoItemId].randoItemType;
+#ifdef RSBS_SINGLE_EXECUTABLE
+    randoItemType = Rando::Foreign::ChestItemTypeForCheck(rc, randoItemType);
+#endif
+    return randoItemType;
+}
+
 // Entry point for the module, run once on game boot
 void Rando::ActorBehavior::Init() {
 }
