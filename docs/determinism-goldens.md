@@ -266,7 +266,10 @@ CVars, set through `RSBS_DIAG_CVARS` like any other option.
   (#1367; the key `GoldenSeedDigestMMNearlyNoLogic` sets to show it moves nothing).
 - Since #1600 step 7 each `gRandoSettings.*` CVar in `RSBS_DIAG_CVARS` must name an
   OoT setting, and the generation's context must hold the value asked
-  (`GoldenOoTSettingsTook` in `3drando/menu.cpp`, the head writer's rc 7). Only
+  (`GoldenOoTSettingsTook` in `3drando/menu.cpp`, rc 7 of
+  `Rando_HeadlessSeedDeterminismDigest`, before the head writer runs). Generate's
+  paired completion calls the head writer directly and is not checked, so a
+  package's digest never depends on `RSBS_DIAG_CVARS`. Only
   Shuffle Butterfly Fairies is exempt, and only while
   `RSBS_OOT_BUTTERFLY_FAIRIES_PAIRED_PIN` pins it off. `gCombo.*` keys are not
   checked here.

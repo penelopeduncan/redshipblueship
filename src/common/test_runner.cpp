@@ -2842,6 +2842,9 @@ extern "C" int MM_Rando_HeadlessPlayerPathDigest(const char* seedStr, const char
 // rando-tier locks -- the two-process round trip, the settings changed between
 // Generate and file creation, and the golden of a file created from a package.
 extern "C" int MM_SeedPackage_TestWrite(const char* seed, const char* pkgPath, const char* reportPath);
+// ForeignItemsSingleExe.cpp (#1044): the completed paired world's parts, the digest among them.
+extern "C" int OoT_PairedGen_CompletedWorld(const uint8_t** outHalf, size_t* outHalfSize, const char** outDigest,
+                                            const char** outMMProfile, uint32_t* outUnprovedHalves, unsigned* outGoal);
 extern "C" int MM_SeedPackage_TestLoad(const char* pkgPath, const char* reportPath);
 extern "C" int MM_SeedPackage_TestCVarsFrozen(const char* seed, const char* scratchDir);
 // #1542 (review): MM's Shuffle Songs is the freeze's at both completions.
@@ -5328,6 +5331,14 @@ TestResult Test_DebugSeedForcedPlacements(void) {
         return TEST_FAIL;
     }
     int failures = 0;
+    // #1600 step 7 review: the package carries its world's digest whatever
+    // RSBS_DIAG_CVARS names; a golden profile's key check is no part of Generate.
+    const char* packageDigest = nullptr;
+    if (OoT_PairedGen_CompletedWorld(nullptr, nullptr, &packageDigest, nullptr, nullptr, nullptr) != 1 ||
+        packageDigest == nullptr || packageDigest[0] == '\0') {
+        printf("[TEST] FAIL: the completed world of seed '%s' carries no digest\n", seed.c_str());
+        failures++;
+    }
     const ComboSingleBagReport* bag = Combo_SingleBag_LastReport();
     if (bag->status != RSBS_COMBO_LOGIC_OK || !bag->fill.goalProven) {
         printf("[TEST] FAIL: the single-bag fill did not prove the GOAL (status %s, goalProven %d)\n",

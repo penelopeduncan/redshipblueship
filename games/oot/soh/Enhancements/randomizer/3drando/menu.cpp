@@ -2920,6 +2920,13 @@ extern "C" int Rando_HeadlessSeedDeterminismDigest(const char* seedStr, const ch
         fprintf(stderr, "[rando-determinism] generation failed rc=%d\n", rc);
         return rc;
     }
+    // #1600 step 7: each of the profile's gRandoSettings.* keys must have taken.
+    // Here, not in the head writer, which Generate's paired completion also calls
+    // (OoT_PairedGen_CompleteWorld), where RSBS_DIAG_CVARS is no golden profile.
+    auto ctx = Rando::Context::GetInstance();
+    if (ctx && !GoldenOoTSettingsTook(ctx)) {
+        return 7;
+    }
     return Rando_HeadlessWriteDeterminismHead(outPath);
 }
 
@@ -2990,10 +2997,6 @@ extern "C" int Rando_HeadlessWriteDeterminismHead(const char* outPath) {
                     sGoldenExcludesRequested, sGoldenTricksRequested, goldenExcluded, goldenTricks);
             return 6;
         }
-    }
-    // #1600 step 7: and each of its gRandoSettings.* keys.
-    if (!GoldenOoTSettingsTook(ctx)) {
-        return 7;
     }
     FILE* out = stdout;
     bool closeOut = false;
