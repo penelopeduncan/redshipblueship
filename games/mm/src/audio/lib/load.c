@@ -148,8 +148,77 @@ size_t MM_AudioLoad_SequenceMapCapacity(size_t authenticFileCount, size_t custom
     return authentic + customCount + SEQUENCE_MAP_SLACK;
 }
 
+// RSBS (#1467 item 1): permanentEntries is a heap array now (2Ship 818e7a6bb), so this is the live capacity: 0 before
+// MM_AudioLoad_Init has run, MM_AudioLoad_PermanentCacheCapacityFor(gFontMapSize, gSequenceMapSize) after it.
 size_t MM_AudioLoad_PermanentCacheCapacity(void) {
-    return ARRAY_COUNT(gAudioCtx.permanentEntries);
+    return (size_t)gAudioCtx.permanentEntriesCapacity;
+}
+
+// 2Ship 818e7a6bb: every sound font load is a permanent cache entry, so the table needs room for every font and
+// sequence. SyncLoad searches the caches before it allocates, so one (table, id) never takes two entries.
+size_t MM_AudioLoad_PermanentCacheCapacityFor(size_t fontMapSize, size_t seqMapSize) {
+    return fontMapSize + seqMapSize;
+}
+
+// RSBS (#1467 item 1): pure helpers for the 16-bit sound font ids, mirrors of the OoT ones in
+// games/oot/src/code/audio_load.c (separate symbols, per the MM_ prefix rule); CTest AudioFontIds pins them.
+
+// True when fontId names a slot of a font map of mapSize entries. FONT_ID_NONE is never a slot. 2Ship checks only the
+// sentinel; every read of gFontMap[fontId] is bounded with this, because a custom sequence can now name any id up to
+// 0xFFFE instead of one cut to 8 bits.
+s32 MM_AudioLoad_FontIdInMapFor(s32 fontId, size_t mapSize) {
+    return fontId >= 0 && fontId != FONT_ID_NONE && (size_t)fontId < mapSize;
+}
+
+// The id AudioLoad_Init gives the custom font at customIndex (0-based) after gameFontCount game fonts.
+s32 MM_AudioLoad_CustomFontId(s32 gameFontCount, s32 customIndex) {
+    return gameFontCount + customIndex;
+}
+
+// SoH 9308ba794's rebuild, taken here too: the one shared factory (games/oot/soh/resource/importer/
+// AudioSequenceFactory.cpp) stores a streamed sequence's CRC64 one byte per font element in both games. 2Ship packs
+// two bytes per element instead and keeps the memcpy; on a little-endian host both give the same CRC.
+uint64_t MM_AudioLoad_StreamedFontCrc(const uint16_t* fonts) {
+    uint8_t crcBytes[sizeof(uint64_t)];
+    uint64_t crc;
+
+    for (size_t b = 0; b < sizeof(crcBytes); b++) {
+        crcBytes[b] = (uint8_t)fonts[b];
+    }
+    memcpy(&crc, crcBytes, sizeof(crc));
+    return crc;
+}
+
+// Stores id the way a sequence's font reaches a note: SequenceData.fonts -> defaultFont -> SequenceChannel.fontId ->
+// NotePlaybackState.fontId. Returns what arrives, so a field narrowed back to 8 bits shows.
+u32 MM_AudioLoad_FontIdStoreProbe(u32 id) {
+    SequenceData data;
+    SequencePlayer player;
+    SequenceChannel channel;
+    NotePlaybackState playback;
+
+    memset(&data, 0, sizeof(data));
+    memset(&player, 0, sizeof(player));
+    memset(&channel, 0, sizeof(channel));
+    memset(&playback, 0, sizeof(playback));
+    data.fonts[0] = (uint16_t)id;
+    player.defaultFont = data.fonts[0];
+    channel.fontId = player.defaultFont;
+    playback.fontId = channel.fontId;
+    return playback.fontId;
+}
+
+u32 MM_AudioLoad_FontIdNone(void) {
+    return FONT_ID_NONE;
+}
+
+// SequenceData arrives from OoT's ResourceMgr_LoadSeqByName by value; the test compares this layout with OoT's.
+size_t MM_AudioLoad_SequenceDataFontsLayout(size_t* outOffset, size_t* outSize) {
+    static SequenceData sLayoutProbe;
+
+    *outOffset = (size_t)((const char*)&sLayoutProbe.fonts[0] - (const char*)&sLayoutProbe);
+    *outSize = sizeof(sLayoutProbe.fonts);
+    return sizeof(SequenceData);
 }
 
 u8 MM_seqCachePolicyMap[MAX_AUTHENTIC_SEQID];
@@ -357,9 +426,16 @@ void MM_AudioLoad_InitSampleDmaBuffers(s32 numNotes) {
 }
 
 s32 MM_AudioLoad_IsFontLoadComplete(s32 fontId) {
-    if (fontId == 0xFF) {
+    if (fontId == FONT_ID_NONE) {
         return true;
-    } else if (gAudioCtx.fontLoadStatus[fontId] >= LOAD_STATUS_COMPLETE) {
+    }
+    // RSBS (#1467 item 1): not in 2Ship. Ids are 16-bit now; keep this status read inside fontLoadStatus, as SoH's
+    // IsFontLoadComplete does ("treat as ready"). The font map reads themselves are bounded by
+    // MM_AudioLoad_FontIdInMapFor in SyncLoadFont and the playback getters.
+    if ((size_t)fontId >= gFontMapSize) {
+        return true;
+    }
+    if (gAudioCtx.fontLoadStatus[fontId] >= LOAD_STATUS_COMPLETE) {
         return true;
     } else if (gAudioCtx.fontLoadStatus[MM_AudioLoad_GetRealTableIndex(FONT_TABLE, fontId)] >= LOAD_STATUS_COMPLETE) {
         return true;
@@ -394,7 +470,9 @@ s32 MM_AudioLoad_IsSampleLoadComplete(s32 sampleBankId) {
 }
 
 void MM_AudioLoad_SetFontLoadStatus(s32 fontId, s32 loadStatus) {
-    if ((fontId != 0xFF) && (gAudioCtx.fontLoadStatus[fontId] != LOAD_STATUS_PERMANENT)) {
+    // RSBS (#1467 item 1): the gFontMapSize bound is not in 2Ship; SoH's SetFontLoadStatus has it.
+    if ((fontId != FONT_ID_NONE) && ((size_t)fontId < gFontMapSize) &&
+        (gAudioCtx.fontLoadStatus[fontId] != LOAD_STATUS_PERMANENT)) {
         gAudioCtx.fontLoadStatus[fontId] = loadStatus;
     }
 }
@@ -451,7 +529,7 @@ SoundFontData* MM_AudioLoad_SyncLoadSeqFonts(s32 seqId, u32* outDefaultFontId) {
         return NULL;
     }
 
-    fontId = 0xFF;
+    fontId = FONT_ID_NONE;
     index = ((u16*)gAudioCtx.sequenceFontTable)[seqId];
     numFonts = gAudioCtx.sequenceFontTable[index++];
 
@@ -551,7 +629,7 @@ void MM_AudioLoad_AsyncLoadFont(s32 fontId, s32 arg1, s32 retData, OSMesgQueue* 
     MM_AudioLoad_AsyncLoad(FONT_TABLE, fontId, 0, retData, retQueue);
 }
 
-u8* MM_AudioLoad_GetFontsForSequence(s32 seqId, u32* outNumFonts, u8* buff) {
+u16* MM_AudioLoad_GetFontsForSequence(s32 seqId, u32* outNumFonts, u16* buff) {
     // 2S2H [Custom Audio] There was a second check for `seqId == 0xFF`. Removed because it is no longer useful.
     if (seqId == NA_BGM_DISABLED) {
         return NULL;
@@ -653,7 +731,7 @@ s32 MM_AudioLoad_SyncInitSeqPlayerInternal(s32 playerIndex, s32 seqId, s32 arg2)
 
     AudioScript_SequencePlayerDisable(seqPlayer);
 
-    fontId = 0xFF;
+    fontId = FONT_ID_NONE;
     // Resetting all sounds in a state where there is silence, IE map select will crash. This feels like a band-aid fix
     // bit it works.
     if (seqId == 0x7FF) {
@@ -681,10 +759,10 @@ s32 MM_AudioLoad_SyncInitSeqPlayerInternal(s32 playerIndex, s32 seqId, s32 arg2)
     AudioScript_ResetSequencePlayer(seqPlayer);
     seqPlayer->seqId = seqId;
 
-    if (fontId != 0xFF) {
+    if (fontId != FONT_ID_NONE) {
         seqPlayer->defaultFont = MM_AudioLoad_GetRealTableIndex(FONT_TABLE, fontId);
     } else {
-        seqPlayer->defaultFont = 0xFF;
+        seqPlayer->defaultFont = FONT_ID_NONE;
     }
 
     seqPlayer->seqData = seqData;
@@ -758,6 +836,12 @@ SoundFontData* MM_AudioLoad_SyncLoadFont(u32 fontId) {
     s32 didAllocate;
     SampleBankRelocInfo sampleBankReloc;
     s32 realFontId = MM_AudioLoad_GetRealTableIndex(FONT_TABLE, fontId);
+
+    // RSBS (#1467 item 1): not in 2Ship. A 16-bit id from a custom sequence can lie past gFontMap; refuse it (silent
+    // notes) before fontLoadStatus, gFontMap and SyncLoad index with it.
+    if (!MM_AudioLoad_FontIdInMapFor((s32)fontId, gFontMapSize)) {
+        return NULL;
+    }
 
     if (gAudioCtx.fontLoadStatus[realFontId] == LOAD_STATUS_IN_PROGRESS) {
         return NULL;
@@ -1203,6 +1287,12 @@ void MM_AudioLoad_Init(void* heap, size_t heapSize) {
     gAudioCtx.resetTimer = 0;
     gAudioCtx.unk_29B8 = false;
 
+    // RSBS (#1467 item 1): the one free of permanentEntries. NULL on the first init (gAudioCtx is static); on a re-init
+    // after MM_Game_Shutdown it is the previous session's table, which the memset below would otherwise leak.
+    free(gAudioCtx.permanentEntries);
+    gAudioCtx.permanentEntries = NULL;
+    gAudioCtx.permanentEntriesCapacity = 0;
+
     memset(&gAudioCtx, 0, sizeof(gAudioCtx));
 
     switch (MM_osTvType) {
@@ -1365,7 +1455,7 @@ void MM_AudioLoad_Init(void* heap, size_t heapSize) {
     int customFontStart = fntListSize;
     for (int i = customFontStart; i < customFntListSize + fntListSize; i++) {
         SoundFont* sf = ResourceMgr_LoadAudioSoundFontByName(customFntList[i - customFontStart]);
-        sf->fntIndex = i;
+        sf->fntIndex = MM_AudioLoad_CustomFontId(customFontStart, i - customFontStart);
         gFontMap[i] = strdup(customFntList[i - customFontStart]);
     }
     free(customFntList);
@@ -1387,9 +1477,10 @@ void MM_AudioLoad_Init(void* heap, size_t heapSize) {
         SequenceData* sDat = ResourceMgr_LoadSeqPtrByName(customSeqList[j]);
 
         if (sDat->numFonts == -1) {
-            uint64_t crc;
+            // RSBS (#1467 item 1): 2Ship keeps the memcpy because its factory packs two bytes per element; ours
+            // stores one byte per element, so rebuild it as SoH 9308ba794 does.
+            uint64_t crc = MM_AudioLoad_StreamedFontCrc(sDat->fonts);
 
-            memcpy(&crc, sDat->fonts, sizeof(uint64_t));
             const char* res = ResourceGetNameByCrc(crc);
             if (res == NULL) {
                 // Passing a null buffer and length of 0 to snprintf will return the required numbers of characters the
@@ -1406,6 +1497,11 @@ void MM_AudioLoad_Init(void* heap, size_t heapSize) {
                 continue;
             }
             SoundFont* sf = ResourceMgr_LoadAudioSoundFontByName(res);
+            // RSBS (#1467 item 1): SoH 9308ba794's guard, which 2Ship lacks: 0xFFFF is FONT_ID_NONE.
+            if (sf->fntIndex >= FONT_ID_NONE) {
+                LUSLOG_ERROR("Font limit (0xFFFF) exceeded; sequence \"%s\" skipped.", customSeqList[j]);
+                continue;
+            }
             memset(&sDat->fonts[0], 0, sizeof(sDat->fonts));
             sDat->fonts[0] = sf->fntIndex;
             sDat->numFonts = 1;
@@ -1442,6 +1538,16 @@ void MM_AudioLoad_Init(void* heap, size_t heapSize) {
     free(customSeqList);
 
     numFonts = fntListSize;
+
+    // Every sound font load is a permanent cache entry, so the table needs room for every font and sequence
+    // RSBS (#1467 item 1): 2Ship 818e7a6bb. Freed at the top of this function; a failed calloc leaves capacity 0,
+    // which MM_AudioHeap_AllocPermanent refuses.
+    {
+        size_t permanentCap = MM_AudioLoad_PermanentCacheCapacityFor(gFontMapSize, gSequenceMapSize);
+
+        gAudioCtx.permanentEntries = calloc(permanentCap, sizeof(AudioCacheEntry));
+        gAudioCtx.permanentEntriesCapacity = (gAudioCtx.permanentEntries != NULL) ? (s32)permanentCap : 0;
+    }
 
     // #end region
     gAudioCtx.soundFontList = MM_AudioHeap_Alloc(&gAudioCtx.initPool, numFonts * sizeof(SoundFont));
