@@ -1,9 +1,12 @@
 /**
  * @file oot_upstream_small_fixes_test.cpp
- * ROM-free, display-free locks for the small Ship of Harkinian fixes ported for #1742, #1747, #1748 and #1750. Each
- * row is one `extern "C" int OoT_<Row>_RunHeadless(void)` (0 on pass), dispatched from src/common/test_runner.cpp and
- * registered in CMake/SingleExecutable.cmake (label "redship"). Every row drives the pure decision helper the fix put
- * in the game code, so the rows need no play state, no OTRGlobals and no ROM.
+ * ROM-free, display-free locks for the small Ship of Harkinian fixes ported for #1742, #1747, #1748, #1749 and #1750.
+ * Each row is one `extern "C" int OoT_<Row>_RunHeadless(void)` (0 on pass), dispatched from src/common/test_runner.cpp
+ * and registered in CMake/SingleExecutable.cmake (label "redship"). The older rows drive the pure decision helper the
+ * fix put in the game code. The #1749 rows (OoTMarketSneakScene, OoTSkulltulaTokenCount, OoTArrowCycleMagic,
+ * OoTLakeHyliaWaterSpeed) drive the REAL hooks and actor functions with a file-static fake play state whose only
+ * fields are the ones each row sets, and set the touched hook registries aside (UsfHooksAside). None needs OTRGlobals
+ * or a ROM.
  */
 
 #ifdef RSBS_SINGLE_EXECUTABLE
@@ -18,16 +21,22 @@
 #include "soh/Enhancements/cosmetics/cosmeticsTypes.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
+#include "soh/Enhancements/custom-message/CustomMessageManager.h"
+#include "soh/Enhancements/custom-message/CustomMessageTypes.h"
 #include "src/overlays/actors/ovl_Fishing/z_fishing.h"
+#include "src/overlays/actors/ovl_Bg_Spot06_Objects/z_bg_spot06_objects.h"
+#include "src/overlays/actors/ovl_En_Arrow/z_en_arrow.h"
 
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <utility>
 
 extern "C" {
 #include "macros.h"
 #include "variables.h"
+extern PlayState* OoT_gPlayState;
 }
 
 #define USF_ASSERT(cond, msg)                                             \
@@ -688,6 +697,467 @@ extern "C" int OoT_GuMtxIdent_RunHeadless(void) {
     const int rc = UsfGuMtxIdentLegs();
     if (rc == 0) {
         printf("[TEST] oot-gu-mtx-ident: PASS\n");
+    }
+    return rc;
+}
+
+// ---- #1749 rows: a hook registry set aside, and the fake play state they share ----
+
+namespace {
+
+/**
+ * A hook type's registry and unregister queues set aside for a scope. On exit the hooks the scope registered join the
+ * set-aside registry and the ids it queued for removal join the set-aside queues: the state an in-place re-run of the
+ * same registrars leaves, so the COND_* statics name live hooks afterwards and the replaced ones go at their next
+ * dispatch. The scope's registrars use only the general and ID buckets; the pointer and filter buckets are put back
+ * as they were. All four unregister queues are set aside too: a dispatch inside the scope drains every queue it
+ * reaches (ExecuteHooksForFilter clears hooksForFilter), so a live queue would lose its pending removals against the
+ * empty set-aside buckets and the hooks they name would come back live.
+ */
+template <typename H> struct UsfHooksAside {
+    using Hooks = GameInteractor::RegisteredGameHooks<H>;
+    using Queue = GameInteractor::HooksToUnregister<H>;
+    decltype(Hooks::functions) functions;
+    decltype(Hooks::functionsForID) forId;
+    decltype(Hooks::functionsForPtr) forPtr;
+    decltype(Hooks::functionsForFilter) filters;
+    decltype(Queue::hooks) queue;
+    decltype(Queue::hooksForID) queueForId;
+    decltype(Queue::hooksForPtr) queueForPtr;
+    decltype(Queue::hooksForFilter) queueForFilter;
+    UsfHooksAside() {
+        Swap();
+    }
+    ~UsfHooksAside() {
+        for (auto& hook : Hooks::functions) {
+            functions[hook.first] = std::move(hook.second);
+        }
+        for (auto& bucket : Hooks::functionsForID) {
+            for (auto& hook : bucket.second) {
+                forId[bucket.first][hook.first] = std::move(hook.second);
+            }
+        }
+        for (const HOOK_ID id : Queue::hooks) {
+            queue.push_back(id);
+        }
+        for (const HOOK_ID id : Queue::hooksForID) {
+            queueForId.push_back(id);
+        }
+        for (const HOOK_ID id : Queue::hooksForPtr) {
+            queueForPtr.push_back(id);
+        }
+        for (const HOOK_ID id : Queue::hooksForFilter) {
+            queueForFilter.push_back(id);
+        }
+        Swap();
+    }
+    void Swap() {
+        functions.swap(Hooks::functions);
+        forId.swap(Hooks::functionsForID);
+        forPtr.swap(Hooks::functionsForPtr);
+        filters.swap(Hooks::functionsForFilter);
+        queue.swap(Queue::hooks);
+        queueForId.swap(Queue::hooksForID);
+        queueForPtr.swap(Queue::hooksForPtr);
+        queueForFilter.swap(Queue::hooksForFilter);
+    }
+};
+
+// File-static: PlayState and Player are large. Only the fields a row sets are read.
+PlayState sUsfPlay;
+Player sUsfPlayer;
+
+/** Opens @p textId through the REAL OnOpenText dispatch; true when the vanilla text table is still to be used. */
+bool UsfOpenText(u16 textId) {
+    uint16_t id = textId;
+    bool loadFromMessageTable = true;
+    GameInteractor_ExecuteOnOpenText(&id, &loadFromMessageTable);
+    return loadFromMessageTable;
+}
+
+std::string UsfMessageText() {
+    return std::string(sUsfPlay.msgCtx.font.msgBuf, static_cast<size_t>(sUsfPlay.msgCtx.msgLength));
+}
+
+} // namespace
+
+// ---- OoTMarketSneakScene (SoH 5494a81eb, upstream PR 6440, #1749) ----
+
+namespace {
+
+const char* const kUsfMarketSneakKey = CVAR_ENHANCEMENT("MarketSneak");
+
+int UsfMarketSneakLegs(void) {
+    USF_ASSERT(UsfCountRegistrars(kUsfMarketSneakKey, "MarketSneak.cpp") == 1,
+               "MarketSneak.cpp's registrar does not re-run on the MarketSneak CVar");
+    gSaveContext.language = LANGUAGE_ENG;
+    CVarSetInteger(kUsfMarketSneakKey, 1);
+    UsfRunRegistrars(kUsfMarketSneakKey, "MarketSneak.cpp");
+    OoT_gPlayState = &sUsfPlay;
+
+    // (a) Kakariko's entrance guard at night opens 0x7003 too (z_en_heishi4.c): his own text stays.
+    sUsfPlay.sceneNum = SCENE_KAKARIKO_VILLAGE;
+    sUsfPlay.msgCtx.msgLength = 0;
+    const bool kakariko = UsfOpenText(TEXT_MARKET_GUARD_NIGHT);
+    printf("[TEST] (a) Market Sneak on, 0x7003 in Kakariko Village: vanilla text %d, custom length %d\n", kakariko,
+           (int)sUsfPlay.msgCtx.msgLength);
+    USF_ASSERT(kakariko && sUsfPlay.msgCtx.msgLength == 0,
+               "(a): Market Sneak replaced a night guard's text outside Market Entrance");
+
+    // (b) Market Entrance at night: the walk offer.
+    sUsfPlay.sceneNum = SCENE_MARKET_ENTRANCE_NIGHT;
+    USF_ASSERT(!UsfOpenText(TEXT_MARKET_GUARD_NIGHT), "(b): Market Sneak no longer offers the walk at Market Entrance");
+    USF_ASSERT(UsfMessageText().find("walk") != std::string::npos,
+               "(b): the Market Entrance guard's text is not the walk offer");
+
+    // (c) no play state: the text is left alone (and nothing dereferences the null play state).
+    OoT_gPlayState = nullptr;
+    USF_ASSERT(UsfOpenText(TEXT_MARKET_GUARD_NIGHT), "(c): Market Sneak replaced a text with no play state");
+    OoT_gPlayState = &sUsfPlay;
+
+    // (d) the option off: the hook is gone, Market Entrance included.
+    CVarClear(kUsfMarketSneakKey);
+    UsfRunRegistrars(kUsfMarketSneakKey, "MarketSneak.cpp");
+    USF_ASSERT(UsfOpenText(TEXT_MARKET_GUARD_NIGHT),
+               "(d): the Market Sneak text hook stayed armed with the option off");
+    return 0;
+}
+
+} // namespace
+
+extern "C" int OoT_MarketSneakScene_RunHeadless(void) {
+    if (GameInteractor::Instance == nullptr) {
+        GameInteractor::Instance = new GameInteractor();
+    }
+    const GameId prevGame = Context_GetCurrentGame();
+    // The GameInteractor dispatch is gated off only under GAME_MM.
+    Context_SetCurrentGame(GAME_OOT);
+    const int savedOption = CVarGetInteger(kUsfMarketSneakKey, 0);
+    const u8 savedLanguage = gSaveContext.language;
+    PlayState* const prevPlay = OoT_gPlayState;
+    int rc = 0;
+    {
+        UsfHooksAside<GameInteractor::OnOpenText> aside;
+        rc = UsfMarketSneakLegs();
+        UsfRestoreInt(kUsfMarketSneakKey, savedOption);
+        UsfRunRegistrars(kUsfMarketSneakKey, "MarketSneak.cpp");
+    }
+    OoT_gPlayState = prevPlay;
+    gSaveContext.language = savedLanguage;
+    Context_SetCurrentGame(prevGame);
+    if (rc == 0) {
+        printf("[TEST] oot-market-sneak-scene: PASS\n");
+    }
+    return rc;
+}
+
+// ---- OoTSkulltulaTokenCount (SoH 37db03481, upstream PR 6567, #1749) ----
+
+namespace {
+
+const char* const kUsfGsCountKey = CVAR_ENHANCEMENT("InjectItemCounts.GoldSkulltula");
+const char* const kUsfGsFreezeKey = CVAR_ENHANCEMENT("SkulltulaFreeze");
+
+/**
+ * The word after the count in the injected Gold Skulltula text: the count digit, the colour reset ReplaceColors
+ * writes for "%w" (CustomMessage::COLOR of white), one separator (a space, or a line break if AutoFormat wrapped
+ * there), then the letters of the word. "" when the count is not found.
+ */
+std::string UsfWordAfterCount(const std::string& text, char digit) {
+    const std::string white = CustomMessage::COLOR(std::string(1, '\0'));
+    const size_t at = text.find(std::string(1, digit) + white);
+    if (at == std::string::npos) {
+        return std::string();
+    }
+    size_t w = at + 1 + white.size() + 1;
+    std::string word;
+    while (w < text.size() && ((text[w] >= 'a' && text[w] <= 'z') || (text[w] >= 'A' && text[w] <= 'Z'))) {
+        word.push_back(text[w]);
+        w++;
+    }
+    return word;
+}
+
+std::string UsfTokenWord(s16 tokens, u8 language, char digit) {
+    gSaveContext.inventory.gsTokens = tokens;
+    gSaveContext.language = language;
+    sUsfPlay.msgCtx.msgLength = 0;
+    if (UsfOpenText(TEXT_GS_NO_FREEZE)) {
+        return "<not replaced>";
+    }
+    return UsfWordAfterCount(UsfMessageText(), digit);
+}
+
+int UsfTokenCountLegs(void) {
+    USF_ASSERT(UsfCountRegistrars(kUsfGsCountKey, "InjectItemCounts.cpp") == 1,
+               "InjectItemCounts.cpp's Gold Skulltula registrar does not re-run on its CVar");
+    // A vanilla file: IS_RANDO is false, so the count reads no randomizer context.
+    gSaveContext.ship.quest.id = QUEST_NORMAL;
+    CVarClear(kUsfGsFreezeKey);
+    CVarSetInteger(kUsfGsCountKey, 1);
+    UsfRunRegistrars(kUsfGsCountKey, "InjectItemCounts.cpp");
+    OoT_gPlayState = &sUsfPlay;
+
+    // (a) one token: singular.
+    const std::string one = UsfTokenWord(1, LANGUAGE_ENG, '1');
+    printf("[TEST] (a) one Gold Skulltula token: \"1 %s\"\n", one.c_str());
+    USF_ASSERT(one == "token", "(a): one Gold Skulltula token does not read \"1 token\"");
+    // (b) two tokens: plural.
+    const std::string two = UsfTokenWord(2, LANGUAGE_ENG, '2');
+    printf("[TEST] (b) two Gold Skulltula tokens: \"2 %s\"\n", two.c_str());
+    USF_ASSERT(two == "tokens", "(b): two Gold Skulltula tokens do not read \"2 tokens\"");
+    // (c) French: the same pair.
+    USF_ASSERT(UsfTokenWord(1, LANGUAGE_FRA, '1') == "symbole", "(c): one token does not read \"1 symbole\" in French");
+    USF_ASSERT(UsfTokenWord(2, LANGUAGE_FRA, '2') == "symboles",
+               "(c): two tokens do not read \"2 symboles\" in French");
+    // (d) the option off: the vanilla text.
+    CVarClear(kUsfGsCountKey);
+    UsfRunRegistrars(kUsfGsCountKey, "InjectItemCounts.cpp");
+    USF_ASSERT(UsfOpenText(TEXT_GS_NO_FREEZE), "(d): the Gold Skulltula count hook stayed armed with the option off");
+    return 0;
+}
+
+} // namespace
+
+extern "C" int OoT_SkulltulaTokenCount_RunHeadless(void) {
+    if (GameInteractor::Instance == nullptr) {
+        GameInteractor::Instance = new GameInteractor();
+    }
+    const GameId prevGame = Context_GetCurrentGame();
+    // The GameInteractor dispatch is gated off only under GAME_MM.
+    Context_SetCurrentGame(GAME_OOT);
+    const int savedCount = CVarGetInteger(kUsfGsCountKey, 0);
+    const int savedFreeze = CVarGetInteger(kUsfGsFreezeKey, 0);
+    const u8 savedLanguage = gSaveContext.language;
+    const u8 savedQuest = gSaveContext.ship.quest.id;
+    const s16 savedTokens = gSaveContext.inventory.gsTokens;
+    PlayState* const prevPlay = OoT_gPlayState;
+    int rc = 0;
+    {
+        UsfHooksAside<GameInteractor::OnOpenText> aside;
+        rc = UsfTokenCountLegs();
+        UsfRestoreInt(kUsfGsCountKey, savedCount);
+        UsfRestoreInt(kUsfGsFreezeKey, savedFreeze);
+        UsfRunRegistrars(kUsfGsCountKey, "InjectItemCounts.cpp");
+    }
+    OoT_gPlayState = prevPlay;
+    gSaveContext.language = savedLanguage;
+    gSaveContext.ship.quest.id = savedQuest;
+    gSaveContext.inventory.gsTokens = savedTokens;
+    Context_SetCurrentGame(prevGame);
+    if (rc == 0) {
+        printf("[TEST] oot-skulltula-token-count: PASS\n");
+    }
+    return rc;
+}
+
+// ---- OoTArrowCycleMagic (SoH 25eb09180, 3be7eff02, 38e12a33c; upstream PRs 6490, 6532, 6686; #1749) ----
+
+// games/oot/soh/Enhancements/Items/ArrowCycle.cpp, RSBS test seams over the file's own decisions.
+extern "C" int OoT_ArrowCycle_TestCanCycle(void);
+extern "C" int OoT_ArrowCycle_TestNextArrowType(int currentItemAction);
+
+namespace {
+
+const char* const kUsfArrowCycleKey = CVAR_ENHANCEMENT("BowArrowCycle");
+const char* const kUsfTimelessKey = CVAR_CHEAT("TimelessEquipment");
+
+/** VB_PLAYER_ARROW_MAGIC_CONSUMPTION for a fire arrow; @p arrowType comes back as the arrow the player will nock. */
+bool UsfArrowMagicShould(int32_t* arrowType) {
+    *arrowType = ARROW_FIRE;
+    return GameInteractor_Should(VB_PLAYER_ARROW_MAGIC_CONSUMPTION, true, &sUsfPlayer, (int32_t)0, arrowType);
+}
+
+int UsfArrowCycleLegs(void) {
+    USF_ASSERT(UsfCountRegistrars(kUsfArrowCycleKey, "ArrowCycle.cpp") == 1,
+               "ArrowCycle.cpp's registrar does not re-run on the BowArrowCycle CVar");
+    // Adult Link on foot in Hyrule Field with the bow and all three magic arrows.
+    OoT_gPlayState = &sUsfPlay;
+    sUsfPlay.actorCtx.actorLists[ACTORCAT_PLAYER].head = &sUsfPlayer.actor;
+    sUsfPlay.sceneNum = SCENE_HYRULE_FIELD;
+    gSaveContext.linkAge = LINK_AGE_ADULT;
+    gSaveContext.minigameState = 0;
+    INV_CONTENT(ITEM_BOW) = ITEM_BOW;
+    INV_CONTENT(ITEM_ARROW_FIRE) = ITEM_ARROW_FIRE;
+    INV_CONTENT(ITEM_ARROW_ICE) = ITEM_ARROW_ICE;
+    INV_CONTENT(ITEM_ARROW_LIGHT) = ITEM_ARROW_LIGHT;
+    CVarClear(kUsfTimelessKey);
+
+    // (a) who may cycle (25eb09180, 38e12a33c).
+    USF_ASSERT(OoT_ArrowCycle_TestCanCycle() == 1, "(a): adult Link with magic arrows cannot cycle in Hyrule Field");
+    gSaveContext.linkAge = LINK_AGE_CHILD;
+    USF_ASSERT(OoT_ArrowCycle_TestCanCycle() == 0, "(a): child Link can cycle arrows");
+    CVarSetInteger(kUsfTimelessKey, 1);
+    USF_ASSERT(OoT_ArrowCycle_TestCanCycle() == 1, "(a): child Link with Timeless Equipment cannot cycle arrows");
+    CVarClear(kUsfTimelessKey);
+    gSaveContext.linkAge = LINK_AGE_ADULT;
+    sUsfPlay.sceneNum = SCENE_SHOOTING_GALLERY;
+    USF_ASSERT(OoT_ArrowCycle_TestCanCycle() == 0, "(a): arrows cycle in the Shooting Gallery");
+    sUsfPlay.sceneNum = SCENE_HYRULE_FIELD;
+    gSaveContext.minigameState = 1;
+    USF_ASSERT(OoT_ArrowCycle_TestCanCycle() == 0, "(a): arrows cycle during a minigame");
+    gSaveContext.minigameState = 0;
+
+    // (b) the next arrow skips magic arrows the magic cannot pay for (3be7eff02): fire and ice cost 4, light 8.
+    gSaveContext.magic = 0;
+    const int fromBowNoMagic = OoT_ArrowCycle_TestNextArrowType(PLAYER_IA_BOW);
+    printf("[TEST] (b) magic 0, bow: next item action %d (bow %d, fire %d)\n", fromBowNoMagic, PLAYER_IA_BOW,
+           PLAYER_IA_BOW_FIRE);
+    USF_ASSERT(fromBowNoMagic == PLAYER_IA_BOW, "(b): with no magic the cycle offers fire arrows");
+    gSaveContext.magic = 4;
+    USF_ASSERT(OoT_ArrowCycle_TestNextArrowType(PLAYER_IA_BOW) == PLAYER_IA_BOW_FIRE,
+               "(b): with 4 magic the cycle skips fire arrows");
+    USF_ASSERT(OoT_ArrowCycle_TestNextArrowType(PLAYER_IA_BOW_ICE) == PLAYER_IA_BOW,
+               "(b): with 4 magic the cycle offers light arrows (cost 8)");
+    gSaveContext.magic = 8;
+    USF_ASSERT(OoT_ArrowCycle_TestNextArrowType(PLAYER_IA_BOW_ICE) == PLAYER_IA_BOW_LIGHT,
+               "(b): with 8 magic the cycle skips light arrows");
+
+    // (c) the draw with Arrow Cycle on (25eb09180): short of magic the vanilla consumption stays on, so the shot falls
+    // back to a normal arrow; with enough magic nothing is spent at the draw.
+    CVarSetInteger(kUsfArrowCycleKey, 1);
+    UsfRunRegistrars(kUsfArrowCycleKey, "ArrowCycle.cpp");
+    int32_t arrowType = ARROW_FIRE;
+    gSaveContext.magic = 0;
+    const bool shortShould = UsfArrowMagicShould(&arrowType);
+    printf("[TEST] (c) Arrow Cycle on, magic 0, fire arrow: consume %d, arrow type %d (normal %d)\n", shortShould,
+           (int)arrowType, ARROW_NORMAL);
+    USF_ASSERT(shortShould && arrowType == ARROW_NORMAL,
+               "(c): short of magic, the draw skipped the vanilla consumption check");
+    gSaveContext.magic = 4;
+    USF_ASSERT(!UsfArrowMagicShould(&arrowType) && arrowType == ARROW_FIRE,
+               "(c): with enough magic, the draw spent magic or dropped the fire arrow");
+
+    // (d) the option off: vanilla consumption.
+    CVarClear(kUsfArrowCycleKey);
+    UsfRunRegistrars(kUsfArrowCycleKey, "ArrowCycle.cpp");
+    USF_ASSERT(UsfArrowMagicShould(&arrowType), "(d): the Arrow Cycle draw hook stayed armed with the option off");
+    return 0;
+}
+
+} // namespace
+
+extern "C" int OoT_ArrowCycleMagic_RunHeadless(void) {
+    if (GameInteractor::Instance == nullptr) {
+        GameInteractor::Instance = new GameInteractor();
+    }
+    const GameId prevGame = Context_GetCurrentGame();
+    // The GameInteractor dispatch is gated off only under GAME_MM.
+    Context_SetCurrentGame(GAME_OOT);
+    const int savedOption = CVarGetInteger(kUsfArrowCycleKey, 0);
+    const int savedTimeless = CVarGetInteger(kUsfTimelessKey, 0);
+    const s32 savedAge = gSaveContext.linkAge;
+    const u16 savedMinigame = gSaveContext.minigameState;
+    const s8 savedMagic = gSaveContext.magic;
+    u8 savedItems[sizeof(gSaveContext.inventory.items)];
+    memcpy(savedItems, gSaveContext.inventory.items, sizeof(savedItems));
+    PlayState* const prevPlay = OoT_gPlayState;
+    int rc = 0;
+    {
+        UsfHooksAside<GameInteractor::OnVanillaBehavior> aside;
+        rc = UsfArrowCycleLegs();
+        UsfRestoreInt(kUsfArrowCycleKey, savedOption);
+        UsfRunRegistrars(kUsfArrowCycleKey, "ArrowCycle.cpp");
+    }
+    UsfRestoreInt(kUsfTimelessKey, savedTimeless);
+    OoT_gPlayState = prevPlay;
+    sUsfPlay.actorCtx.actorLists[ACTORCAT_PLAYER].head = nullptr;
+    gSaveContext.linkAge = savedAge;
+    gSaveContext.minigameState = savedMinigame;
+    gSaveContext.magic = savedMagic;
+    memcpy(gSaveContext.inventory.items, savedItems, sizeof(savedItems));
+    Context_SetCurrentGame(prevGame);
+    if (rc == 0) {
+        printf("[TEST] oot-arrow-cycle-magic: PASS\n");
+    }
+    return rc;
+}
+
+// ---- OoTLakeHyliaWaterSpeed (SoH 7b7b799fa, upstream PR 6492, #1749) ----
+
+// z_bg_spot06_objects.c: the water plane's rise and lower action functions.
+extern "C" void BgSpot06Objects_WaterPlaneCutsceneRise(BgSpot06Objects* thisx, PlayState* play);
+extern "C" void BgSpot06Objects_WaterPlaneCutsceneLower(BgSpot06Objects* thisx, PlayState* play);
+
+namespace {
+
+BgSpot06Objects sUsfWaterPlane;
+CollisionHeader sUsfLakeColHeader;
+WaterBox sUsfLakeWaterBoxes[4];
+
+/** Frames @p func runs from @p startLevel until it hands the plane to another action (5000 at most). */
+int UsfWaterFrames(BgSpot06ObjectsActionFunc func, f32 startLevel) {
+    memset(&sUsfWaterPlane, 0, sizeof(sUsfWaterPlane));
+    memset(sUsfLakeWaterBoxes, 0, sizeof(sUsfLakeWaterBoxes));
+    sUsfLakeColHeader.waterBoxes = sUsfLakeWaterBoxes;
+    sUsfPlay.colCtx.colHeader = &sUsfLakeColHeader;
+    sUsfWaterPlane.lakeHyliaWaterLevel = startLevel;
+    sUsfWaterPlane.actionFunc = func;
+    int frames = 0;
+    while (sUsfWaterPlane.actionFunc == func && frames < 5000) {
+        func(&sUsfWaterPlane, &sUsfPlay);
+        frames++;
+    }
+    return frames;
+}
+
+int UsfWaterSpeedLegs(void) {
+    // A randomizer file: the adult water switch's lower and rise (z_bg_spot06_objects.c, the water control block).
+    gSaveContext.ship.quest.id = QUEST_RANDOMIZER;
+    const int lower = UsfWaterFrames(BgSpot06Objects_WaterPlaneCutsceneLower, 0.0f);
+    const f32 lowered = sUsfWaterPlane.lakeHyliaWaterLevel;
+    // The switch's rise runs with the raised flag clear (the lower above cleared it) and sets it on arrival.
+    UsfSetEventChkInf(EVENTCHKINF_RAISED_LAKE_HYLIA_WATER, false);
+    const int rise = UsfWaterFrames(BgSpot06Objects_WaterPlaneCutsceneRise, -681.0f);
+    const bool raisedAfter = OoT_Flags_GetEventChkInf(EVENTCHKINF_RAISED_LAKE_HYLIA_WATER) != 0;
+    // The cutscene after the Water Temple, in the same randomizer file, sets the flag before the water moves
+    // (z_demo.c; BgSpot06Objects_WaterPlaneCutsceneWait starts the rise on it).
+    UsfSetEventChkInf(EVENTCHKINF_RAISED_LAKE_HYLIA_WATER, true);
+    const int cutsceneRise = UsfWaterFrames(BgSpot06Objects_WaterPlaneCutsceneRise, -681.0f);
+    // A vanilla file: only that cutscene raises the water.
+    gSaveContext.ship.quest.id = QUEST_NORMAL;
+    const int vanillaRise = UsfWaterFrames(BgSpot06Objects_WaterPlaneCutsceneRise, -681.0f);
+    printf("[TEST] Lake Hylia water plane frames: randomizer lower %d (level %.1f), randomizer rise %d, randomizer "
+           "cutscene rise %d, vanilla rise %d (about 690 each before SoH 7b7b799fa)\n",
+           lower, (double)lowered, rise, cutsceneRise, vanillaRise);
+    // (a) and (b): about 100 frames now (a 10-unit step until the last 100 units, then the smoothing tail).
+    USF_ASSERT(lower >= 50 && lower <= 200, "(a): the randomizer switch does not lower the water about 10x faster");
+    USF_ASSERT(lowered <= -681.0f, "(a): the lowered water stopped short of -681");
+    USF_ASSERT(rise >= 50 && rise <= 200, "(b): the randomizer switch does not raise the water about 10x faster");
+    USF_ASSERT(raisedAfter, "(b): the raised water did not set the raised flag");
+    // (c) vanilla: unchanged, about 690 frames.
+    USF_ASSERT(vanillaRise >= 500 && vanillaRise < 5000, "(c): the vanilla Lake Hylia water rise changed pace");
+    // (d) the cutscene in a randomizer file: the vanilla pace too (SoH 847e3cd32).
+    USF_ASSERT(cutsceneRise == vanillaRise, "(d): the randomizer sped up the cutscene after the Water Temple");
+    return 0;
+}
+
+} // namespace
+
+extern "C" int OoT_LakeHyliaWaterSpeed_RunHeadless(void) {
+    if (GameInteractor::Instance == nullptr) {
+        GameInteractor::Instance = new GameInteractor();
+    }
+    const GameId prevGame = Context_GetCurrentGame();
+    Context_SetCurrentGame(GAME_OOT);
+    const u8 savedQuest = gSaveContext.ship.quest.id;
+    u16 savedEventChkInf[14];
+    static_assert(sizeof(savedEventChkInf) == sizeof(gSaveContext.eventChkInf), "eventChkInf changed size");
+    memcpy(savedEventChkInf, gSaveContext.eventChkInf, sizeof(savedEventChkInf));
+    int rc = 0;
+    {
+        // The rise and lower set and clear EVENTCHKINF_RAISED_LAKE_HYLIA_WATER, which dispatches the flag hooks:
+        // set the production ones aside, they may read a live play state this row does not have.
+        UsfHooksAside<GameInteractor::OnFlagSet> flagSet;
+        UsfHooksAside<GameInteractor::OnFlagUnset> flagUnset;
+        rc = UsfWaterSpeedLegs();
+    }
+    sUsfPlay.colCtx.colHeader = nullptr;
+    gSaveContext.ship.quest.id = savedQuest;
+    memcpy(gSaveContext.eventChkInf, savedEventChkInf, sizeof(savedEventChkInf));
+    Context_SetCurrentGame(prevGame);
+    if (rc == 0) {
+        printf("[TEST] oot-lake-hylia-water-speed: PASS\n");
     }
     return rc;
 }

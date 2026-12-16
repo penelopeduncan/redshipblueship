@@ -5,6 +5,7 @@
 #include <spdlog/spdlog.h>
 #include "static_data.h"
 #include "3drando/random.hpp"
+#include "3drando/shops.hpp"
 #ifdef RSBS_SINGLE_EXECUTABLE
 #include "combo_area.h"       // src/common: the MM area a Termina slot names (#575 H3a)
 #include "combo_goal.h"       // src/common: Combo_GoalAltarLine, the altar's win-condition line (SoH #7341)
@@ -588,16 +589,28 @@ oJson Hint::toJSON() {
             }
         }
         if (areas.size() == 1) {
+#ifdef RSBS_SINGLE_EXECUTABLE
+            // #1749 (SoH 5a8c6d036): area names are written in English in every language, so a French
+            // spoiler never writes the hideout under Gerudo's Fortress's old French name (Context::InitStaticData).
+            log["area"] = StaticData::hintTextTable[StaticData::areaNames[areas[0]]].GetClear().GetEnglish(MF_CLEAN);
+#else
             log["area"] =
                 StaticData::hintTextTable[StaticData::areaNames[areas[0]]].GetClear().GetForCurrentLanguage(MF_CLEAN);
+#endif
         } else if (areas.size() > 0 && !(StaticData::staticHintInfoMap.contains(ownKey) &&
                                          StaticData::staticHintInfoMap[ownKey].targetChecks.size() > 0)) {
             // If we got locations from defaults, areas are derived from them and don't need logging
             std::vector<std::string> areaStrings = {};
             for (size_t c = 0; c < areas.size(); c++) {
+#ifdef RSBS_SINGLE_EXECUTABLE
+                // #1749: in English, as "area" above.
+                areaStrings.push_back(
+                    StaticData::hintTextTable[StaticData::areaNames[areas[c]]].GetClear().GetEnglish(MF_CLEAN));
+#else
                 areaStrings.push_back(
                     StaticData::hintTextTable[StaticData::areaNames[areas[c]]].GetClear().GetForCurrentLanguage(
                         MF_CLEAN));
+#endif
             }
             log["areas"] = areaStrings;
         }
@@ -672,6 +685,51 @@ void Hint::logHint(oJson& jsonData) {
     }
 }
 
+#ifdef RSBS_SINGLE_EXECUTABLE
+Text TrickNameInSentence(ItemOverride& trap) {
+    // SoH 404ec05fc (upstream PR 7044): the trap's own article before its trick name. A file made before the article
+    // was stored looks it up from the name; a name not in the table (a Plandomizer name typed by hand) stands bare.
+    Text article{ "", "", "" };
+    if (trap.HasTrickArticle()) {
+        article = trap.GetTrickArticle();
+    } else {
+        GetIceTrapArticle(trap.LooksLike(), trap.GetTrickName(), &article);
+    }
+    // Raw article slots: an empty one means the name takes none there (GetFrench() would answer the English one).
+    const Text& name = trap.GetTrickName();
+    return Text{ article.english + name.GetEnglish(), article.french + name.GetFrench(),
+                 article.german + name.GetGerman() };
+}
+
+HintText PlacedItemHintText(RandomizerCheck rc, RandomizerGet shown) {
+    auto ctx = Rando::Context::GetInstance();
+    if (shown == RG_ICE_TRAP) {
+        // #1950: the disguise, never "Ice Trap". find, not operator[]: a trap with no override names itself.
+        const auto trap = ctx->overrides.find(rc);
+        if (trap != ctx->overrides.end()) {
+            const Item& looks = StaticData::RetrieveItem(trap->second.LooksLike());
+            // SoH 404ec05fc: the trick name's own article, not the disguise's ("an Ordon Shield", "One Ruby").
+            const CustomMessage clear = CustomMessage(TrickNameInSentence(trap->second));
+            const HintText base = looks.GetHintKey() != RHT_NONE ? looks.GetHint() : HintText();
+            return base.WithClear(clear);
+        }
+    }
+    const Item& item = StaticData::RetrieveItem(shown);
+    // #1560: under its frozen shared rule the Song of Soaring (OoT) is one item of both games, named without its tag
+    // at Clear (OoTMM's isItemAmbiguous); its vaguer names are its own.
+    if (const char* shared = Combo_SharedItemDisplayName((uint8_t)GAME_OOT, (uint16_t)shown)) {
+        const std::string plain(shared);
+        const HintText base = item.GetHintKey() != RHT_NONE ? item.GetHint() : HintText();
+        return base.WithClear(CustomMessage(item.GetArticle()) + CustomMessage(plain, plain, plain));
+    }
+    if (item.GetHintKey() == RHT_NONE) {
+        // No hint text of its own: its article and name, as every item hint read before #1746.
+        return HintText(CustomMessage(item.GetArticle()) + CustomMessage(item.GetName()));
+    }
+    return item.GetHint();
+}
+#endif
+
 const HintText Hint::GetItemHintText(uint8_t slot, bool mysterious) const {
     // RANDOTODO make unreliant on locations, or make Hint accept ItemLocation
     auto ctx = Rando::Context::GetInstance();
@@ -698,6 +756,15 @@ const HintText Hint::GetItemHintText(uint8_t slot, bool mysterious) const {
         Combo_SharedSongOffGiveBecomesJunk(GAME_OOT, (uint16_t)targetRG,
                                            (uint32_t)ctx->GetOption(RSK_SHUFFLE_SONGS).Get(), false)) {
         shownItem = &StaticData::RetrieveItem(RG_BLUE_RUPEE);
+    }
+    // #1746 (SoH ca38dba19, upstream PR 6477): in a world this generator made, an item hint reads the item's hint
+    // text, so Hint Clarity governs it as it governs areas. A world a released generator (7 or earlier) made keeps
+    // the text below, the one its stones were written with.
+    if (Combo_ResidentWorldIsW8DefaultText()) {
+        if (mysterious) {
+            return StaticData::hintTextTable[RHT_MYSTERIOUS_ITEM];
+        }
+        return PlacedItemHintText(hintedCheck, shownItem->GetRandomizerGet());
     }
 #endif
     CustomMessage msg;

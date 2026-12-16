@@ -14,8 +14,9 @@
  * to the other's (ADR 0002, amendment of 2026-10-10).
  *
  *  - The OoT half mirrors SoH's RandomizerArea 1:1 (RA_KOKIRI_FOREST ..
- *    RA_GANONS_CASTLE, 35 areas), and each name is OoT's own English clear text,
- *    so an OoT hint that names an OoT area reads exactly as it always has.
+ *    RA_GANONS_CASTLE, then the appended RA_THIEVES_HIDEOUT: 36 areas), and each
+ *    name is OoT's own English clear text, so an OoT hint that names an OoT area
+ *    reads exactly as it always has.
  *  - The MM half is OoTMM's 46 Majora's Mask regions, in OoTMM's order
  *    (data/defs/regions.yml), named from OoTMM's in-game table with its article
  *    and preposition (packages/generator/src/common/text/text.c), spelled the way
@@ -99,6 +100,9 @@ enum {
     COMBO_AREA_OOT_ICE_CAVERN,
     COMBO_AREA_OOT_GERUDO_TRAINING_GROUND,
     COMBO_AREA_OOT_GANONS_CASTLE,
+    /* SoH 5a8c6d036 (#1749): RA_THIEVES_HIDEOUT, appended after RA_TERMINA. Last, so every
+     * area a released file stored by number keeps it (OoTMM: OOT_THIEVES_HIDEOUT). */
+    COMBO_AREA_OOT_THIEVES_HIDEOUT,
     COMBO_AREA_OOT_END /* one past the last OoT area */
 };
 
@@ -168,7 +172,7 @@ const char* Combo_Area_Prepos(ComboArea a);
  *  included). Returns false, leaving *out untouched, for an unknown name. */
 bool Combo_Area_FromName(uint8_t game, const char* name, ComboArea* out);
 
-/** Number of areas in `game`'s half (35 for OoT, 46 for MM), 0 for a non-game. */
+/** Number of areas in `game`'s half (36 for OoT, 46 for MM), 0 for a non-game. */
 int Combo_Area_Count(uint8_t game);
 
 /** Whether `a` is one of its game's dungeons: OoT's twelve RandomizerArea

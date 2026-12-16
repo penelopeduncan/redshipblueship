@@ -1110,6 +1110,14 @@ const std::vector<SkipKeyProbe>& W6MasksSongsProbes() {
               W6_MASKS_VB_COUNT(VB_GORON_ROLL_DISABLE_SPIKE_MODE), 1 },
             { "VB_GORON_ROLL_INCREASE_SPIKE_LEVEL (Masks/GoronRollingIgnoresMagic.cpp)",
               W6_MASKS_VB_COUNT(VB_GORON_ROLL_INCREASE_SPIKE_LEVEL), 1 } } },
+        // #1926 (tracker #1755, 2Ship upstream PR 1818): Goron Spikes Require Shield, answered by Ignores Magic's
+        // charge and spike hooks while every other W6 key is held off.
+        { "gEnhancements.Masks.GoronRollingSpikesRequireShield",
+          "Goron Spikes Require Shield",
+          { { "VB_GORON_ROLL_DISABLE_SPIKE_MODE (Masks/GoronRollingIgnoresMagic.cpp)",
+              W6_MASKS_VB_COUNT(VB_GORON_ROLL_DISABLE_SPIKE_MODE), 1 },
+            { "VB_GORON_ROLL_INCREASE_SPIKE_LEVEL (Masks/GoronRollingIgnoresMagic.cpp)",
+              W6_MASKS_VB_COUNT(VB_GORON_ROLL_INCREASE_SPIKE_LEVEL), 1 } } },
         { "gEnhancements.Masks.GoronRollingFastSpikes",
           "Goron Rolling Fast Spikes",
           { { "VB_GORON_ROLL_INCREASE_SPIKE_LEVEL (Masks/GoronRollingFastSpikes.cpp)",
@@ -1641,6 +1649,20 @@ const std::vector<SkipKeyProbe>& KeyGapProbes() {
           "Damage Multiplier",
           { { "VB_MULTIPLY_INFLICTED_DMG (DifficultyOptions/DamageMultiplier.cpp)",
               GAP_VB_COUNT(VB_MULTIPLY_INFLICTED_DMG), 1 } } },
+        // #1926 (tracker #1755, 2Ship upstream PR 1735): Boss Health Multiplier. OnActorDestroy is armed with true
+        // unconditionally, so only the five OnActorUpdate buckets move with the key.
+        { "gEnhancements.DifficultyOptions.BossHealthMultiplier",
+          "Boss Health Multiplier",
+          { { "OnActorUpdate[ACTOR_BOSS_01] (DifficultyOptions/BossHealthMultiplier.cpp)",
+              GAP_HOOK_COUNT(OnActorUpdate, ACTOR_BOSS_01), 1 },
+            { "OnActorUpdate[ACTOR_BOSS_HAKUGIN] (DifficultyOptions/BossHealthMultiplier.cpp)",
+              GAP_HOOK_COUNT(OnActorUpdate, ACTOR_BOSS_HAKUGIN), 1 },
+            { "OnActorUpdate[ACTOR_BOSS_03] (DifficultyOptions/BossHealthMultiplier.cpp)",
+              GAP_HOOK_COUNT(OnActorUpdate, ACTOR_BOSS_03), 1 },
+            { "OnActorUpdate[ACTOR_BOSS_02] (DifficultyOptions/BossHealthMultiplier.cpp)",
+              GAP_HOOK_COUNT(OnActorUpdate, ACTOR_BOSS_02), 1 },
+            { "OnActorUpdate[ACTOR_BOSS_07] (DifficultyOptions/BossHealthMultiplier.cpp)",
+              GAP_HOOK_COUNT(OnActorUpdate, ACTOR_BOSS_07), 1 } } },
         // Skip Misc Interactions: 27 TUs under Cutscenes/MiscInteractions/ (25 from #1032 + SakonsHideoutCutscenes and
         // CouplesMaskCutscene from #1755) and Minigames/Archery.cpp's Swamp registrar (2Ship b41f365aa), one key. Per
         // registry, the contributors:

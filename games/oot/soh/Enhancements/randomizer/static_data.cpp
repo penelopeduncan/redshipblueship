@@ -179,6 +179,7 @@ std::unordered_map<uint32_t, RandomizerHintTextKey> StaticData::areaNames = {
     { RA_GERUDO_TRAINING_GROUND, RHT_GERUDO_TRAINING_GROUND },
     { RA_GANONS_CASTLE, RHT_GANONS_CASTLE },
     { RA_TERMINA, RHT_TERMINA }, // RedShipBlueShip: an OoT item placed in the paired MM world
+    { RA_THIEVES_HIDEOUT, RHT_THIEVES_HIDEOUT }, // SoH 5a8c6d036 (upstream PR 7025), appended (#1749)
 };
 
 std::unordered_map<uint32_t, RandomizerHintTextKey> StaticData::trialData = {
