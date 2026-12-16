@@ -327,8 +327,13 @@ void OoT_EnIshi_Init(Actor* thisx, PlayState* play) {
     }
     OoT_Actor_SetScale(&this->actor, OoT_sRockScales[type]);
     OoT_EnIshi_InitCollider(&this->actor, play);
+    // [RSBS] asked as ObjBombiwa and ObjHamishi ask it, so Shuffle Boulders drops a silver
+    // boulder's item again here while its check is open (the flag is set at the throw)
     if ((type == ROCK_LARGE) &&
-        OoT_Flags_GetSwitch(play, ((this->actor.params >> 0xA) & 0x3C) | ((this->actor.params >> 6) & 3))) {
+        GameInteractor_Should(VB_BOULDER_BREAK_FLAG,
+                              OoT_Flags_GetSwitch(play, ((this->actor.params >> 0xA) & 0x3C) |
+                                                            ((this->actor.params >> 6) & 3)),
+                              &this->actor)) {
         OoT_Actor_Kill(&this->actor);
         return;
     }
