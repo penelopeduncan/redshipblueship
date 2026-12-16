@@ -1,7 +1,8 @@
 /**
  * @file test_extractor_picker_guard.c
  * @brief Source lock for the non-Windows file-picker availability guard in both
- *        extractors and the OoT extraction-failure popup wiring (#1590).
+ *        extractors, the OoT extraction-failure popup wiring (#1590), and OoT
+ *        stale-archive removal and extraction search-path guard (#1905).
  *
  * ROM-free, display-free (default redship tier). Included at FILE SCOPE by
  * src/common/test_runner.cpp (compiled as C++).
@@ -310,6 +311,90 @@ void EpgCheckOotExtractFailureWiring(void) {
     }
 }
 
+void EpgCheckOotStaleArchiveRemoval(void) {
+    const char* relPath = "games/oot/soh/OTRGlobals.cpp";
+    const std::string src = EpgReadSource(relPath);
+    EPG_CHECK(!src.empty(), "could not read %s\n", relPath);
+    if (src.empty()) {
+        return;
+    }
+
+    const std::string helperBody =
+        EpgFunctionBody(src, "static bool RemoveArchiveAcrossAppDirs(const std::string& fileName)");
+    EPG_CHECK(!helperBody.empty(), "%s: missing RemoveArchiveAcrossAppDirs\n", relPath);
+    if (!helperBody.empty()) {
+        const std::string helperNorm = EpgNormalizeCode(helperBody);
+        const char* helperNeedles[] = {
+            "Ship::Context::GetPathRelativeToAppDirectory(fileName, appShortName)",
+            "Ship::Context::GetPathRelativeToAppBundle(fileName)",
+            "\"./\" + fileName",
+            "std::filesystem::remove(path, err)",
+            "return !std::filesystem::exists(Ship::Context::LocateFileAcrossAppDirs(fileName, appShortName));",
+        };
+        for (const char* needle : helperNeedles) {
+            EPG_CHECK(helperNorm.find(needle) != std::string::npos, "%s: RemoveArchiveAcrossAppDirs missing %s\n",
+                      relPath, needle);
+        }
+        EPG_CHECK(
+            EpgInOrder(helperNorm,
+                       { helperNeedles[0], helperNeedles[1], helperNeedles[2], helperNeedles[3], helperNeedles[4] }),
+            "%s: RemoveArchiveAcrossAppDirs steps out of order\n", relPath);
+    }
+
+    const std::string runExtract = EpgFunctionBody(src, "void OTRGlobals::RunExtract(int argc, char* argv[])");
+    EPG_CHECK(!runExtract.empty(), "%s: missing OTRGlobals::RunExtract\n", relPath);
+    if (runExtract.empty()) {
+        return;
+    }
+
+    const std::string norm = EpgNormalizeCode(runExtract);
+    EPG_CHECK(EpgCountOccurrences(norm, "std::filesystem::remove(\"oot.o2r\")") == 0,
+              "%s: RunExtract still calls std::filesystem::remove(\"oot.o2r\")\n", relPath);
+    EPG_CHECK(EpgCountOccurrences(norm, "std::filesystem::remove(\"oot-mq.o2r\")") == 0,
+              "%s: RunExtract still calls std::filesystem::remove(\"oot-mq.o2r\")\n", relPath);
+
+    const char* regenNeedles[] = {
+        "} else if (shouldRegen) {",
+        "if (RemoveArchiveAcrossAppDirs(\"oot.o2r\") && RemoveArchiveAcrossAppDirs(\"oot-mq.o2r\")) {",
+        "} else {",
+        "could not be removed",
+        "exit(1);",
+    };
+    for (const char* needle : regenNeedles) {
+        EPG_CHECK(norm.find(needle) != std::string::npos, "%s: RunExtract shouldRegen branch missing %s\n", relPath,
+                  needle);
+    }
+    EPG_CHECK(
+        EpgInOrder(norm, { regenNeedles[0], regenNeedles[1], regenNeedles[2], regenNeedles[3], regenNeedles[4] }),
+        "%s: RunExtract shouldRegen branch steps out of order\n", relPath);
+
+    const char* absInstall =
+        "std::string installPath = std::filesystem::absolute(Ship::Context::GetAppBundlePath()).string();";
+    const char* absData =
+        "std::string dataPath = std::filesystem::absolute(Ship::Context::GetAppDirectoryPath(appShortName)).string();";
+    EPG_CHECK(norm.find(absInstall) != std::string::npos, "%s: RunExtract missing %s\n", relPath, absInstall);
+    EPG_CHECK(norm.find(absData) != std::string::npos, "%s: RunExtract missing %s\n", relPath, absData);
+
+    const char* localNeedles[] = {
+        "case PS_LOCAL: {",
+        "extract.SetSearchPath(installPath);",
+        "extract.GetRoms(args);",
+        "if (installPath != dataPath) {",
+        "extract.SetSearchPath(dataPath);",
+        "extract.GetRoms(args);",
+        "std::sort(args.begin(), args.end());",
+        "std::unique(args.begin(), args.end())",
+    };
+    for (const char* needle : localNeedles) {
+        EPG_CHECK(norm.find(needle) != std::string::npos, "%s: RunExtract PS_LOCAL missing %s\n", relPath, needle);
+    }
+    EPG_CHECK(EpgInOrder(norm, { localNeedles[0], localNeedles[1], localNeedles[2], localNeedles[3], localNeedles[4],
+                                 localNeedles[5], localNeedles[6], localNeedles[7] }),
+              "%s: RunExtract PS_LOCAL steps out of order\n", relPath);
+    EPG_CHECK(EpgCountOccurrences(norm, "extract.SetSearchPath(dataPath);") == 1,
+              "%s: RunExtract expected 1 extract.SetSearchPath(dataPath); call\n", relPath);
+}
+
 } // namespace
 
 static TestResult Test_ExtractorPickerGuard(void) {
@@ -319,6 +404,7 @@ static TestResult Test_ExtractorPickerGuard(void) {
     EpgCheckPickerGuard("games/oot/soh/Extractor/Extract.cpp", "bool Extractor::GetRomPathFromBox()");
     EpgCheckPickerGuard("games/mm/2s2h/Extractor/Extract.cpp", "bool MMExtractor::GetRomPathFromBox()");
     EpgCheckOotExtractFailureWiring();
+    EpgCheckOotStaleArchiveRemoval();
     if (sEpgFailures != 0) {
         printf("[TEST] FAIL: extractor-picker-guard (%d failure(s))\n", sEpgFailures);
         return TEST_FAIL;
