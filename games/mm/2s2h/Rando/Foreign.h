@@ -271,8 +271,9 @@ bool ConsumeForcedLadderRungAfterFill();
  *  such a row is MmHostReasons' freeze: its per-reason counts (b) and the
  *  HOST_OK name digest (c) turn red until someone reviews it. */
 enum class HostReason : uint8_t {
-    // Hosts: Tier A (a chest with its chest flag), Tier S (a shop slot) and
-    // Tier T (a Tingle map slot).
+    // Hosts: Tier A (a chest with its chest flag), Tier S (a shop slot),
+    // Tier T (a Tingle map slot) and, since #1600 step 7, Tier W (every world
+    // pickup: IsWorldPickupHost).
     HOST_OK = 0,
     // Tier SG, the eleven song checks: hosts only while the pair is active and
     // the song rule (Combo_SongCheckAcceptsForeign on OoT's frozen Shuffle
@@ -287,9 +288,14 @@ enum class HostReason : uint8_t {
     DENY_UNCLASSIFIED = 3,
     // World pickups: pots, grass, crates, barrels, snowballs, trees, hives,
     // butterflies, wonder items, freestanding items and heart pieces, skull
-    // tokens, stray fairies, cows, owls and frogs. Before: every type's arming
-    // hook is driven (MmHostContractSweep, MmHostActorArming) and every respawn
-    // gate treats a delivered host as spent (step 5). Lifted by step 7, Flip W.
+    // tokens, stray fairies, cows, owls and frogs. Lifted by step 7, Flip W: no
+    // row carries it any more (they are HOST_OK); the value stays so the others
+    // keep theirs. What held at the lift: every type's arming hook is driven
+    // (MmHostContractSweep, MmHostActorArming), and every respawn gate of these
+    // types asks IsSpentForeignHost (step 5; the skull tokens, boss heart
+    // containers and stray fairies since step 7's actor work), so a delivered
+    // host is spent on later cycles. Enemy drops are not world pickups here:
+    // they are DENY_MULTI_INSTANCE.
     DENY_WORLD_PICKUP = 4,
     // NPC rows: several name the junk cover before the give (EnGo, EnIn, EnKgy,
     // EnKujiya, EnTab, DmChar05 and others). Before: a helper at each site that
@@ -313,12 +319,20 @@ enum class HostReason : uint8_t {
  *  or save state is read; IsForeignHostClass adds the live conditions. */
 HostReason HostReasonFor(RandoCheckId randoCheckId);
 
+/** Is this check a world pickup (pot, grass, crate, barrel, snowball, tree, hive,
+ *  butterfly, wonder item, freestanding item, collectible heart, skull token,
+ *  stray fairy, cow, owl, frog) that hosts (#1600 step 7, Tier W)? Static, as
+ *  HostReasonFor is; read by the golden digests' world-pickup crossing count. */
+bool IsWorldPickupHost(RandoCheckId randoCheckId);
+
 /** Is this check of a class MM's foreign give path delivers from? Tier A: a
  *  cycle-reset chest, whose `.eligible` bit game code arms on the ordinary
  *  CheckQueue path. Tier S (#800 pass 1): a shop slot (RCTYPE_SHOP), whose
  *  purchase delivers through GiveForeignCheck below. Tier T (#800 pass 2): a
  *  Tingle map slot (RCTYPE_TINGLE_SHOP), whose sale arms `.eligible`, so the
- *  CheckQueue foreign branch delivers it as it does a Tier A chest. The
+ *  CheckQueue foreign branch delivers it as it does a Tier A chest. Tier W
+ *  (#1600 step 7): a world pickup (IsWorldPickupHost), armed by its flag or its
+ *  actor hook for the same CheckQueue branch. The
  *  host-class half of the retired forward pass's
  *  IsEligibleHost (#488).
  *  No save state is read, so it answers for a host the fill has not filled yet —

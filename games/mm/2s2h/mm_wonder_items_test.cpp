@@ -15,9 +15,9 @@
  *      "Shuffle Wonder Items" under "Shuffle Items".
  *  (3) The check table holds exactly the 116 wonder items (#1406's 113 and
  *      #1410's three Keaton grass ring rewards), all of one check type
- *      that no other check carries, every one listed by some logic region, none a
- *      cross-game host class, and every one a row of Randomizer > MM
- *      Locations. A check's name is its RC enumerator itself (Checks.cpp's RC()
+ *      that no other check carries, every one listed by some logic region, every
+ *      one a cross-game host class (#1600 step 7), and every one a row of
+ *      Randomizer > MM Locations. A check's name is its RC enumerator itself (Checks.cpp's RC()
  *      stringifies the id, PopulateCheckNames converts that spelling and the
  *      locations page falls back to it), so the 116 names resolving to 116
  *      distinct ids (code 7) is the name lock; a non-empty-name assertion on
@@ -413,8 +413,8 @@ int RunOptionAndPool() {
             return Fail(9, "%s is in no logic region, so no seed can ever place on it",
                         Rando::StaticData::Checks.at(id).name);
         }
-        if (Rando::Foreign::IsForeignHostClass(id)) {
-            return Fail(10, "%s is a cross-game host class: an Ocarina of Time item would wait on a wonder item",
+        if (!Rando::Foreign::IsForeignHostClass(id)) {
+            return Fail(10, "%s is not a cross-game host class: no Ocarina of Time item can land on a wonder item",
                         Rando::StaticData::Checks.at(id).name);
         }
     }

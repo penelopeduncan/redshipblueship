@@ -230,6 +230,120 @@ const ArmingSite kArmingSites[] = {
 #undef MHCS_MB
 #undef MHCS_SC
 
+// (e, #1600 step 7) The hostable ACTOR rows of the four types armed base +
+// offset (no arming row above names each check): runs of consecutive
+// RandoCheckId values sharing one name stem, so each hook's base + offset lands
+// inside one run. Every run's first id is the base its hook's map names (grass
+// and wonder items: ObjGrass.cpp's and WonderItems.cpp's maps; butterflies:
+// EnButte.cpp; freestanding: EnItem00.cpp's ObjMure3 bases, EnGamelupy.cpp and
+// EnRuppecrow.cpp). Cut from StaticData/Checks.cpp and anchored in those files by
+// a script: 94 runs, 1191 rows (BUTTERFLY 25, FREESTANDING 52, GRASS 1022,
+// WONDER_ITEM 92). A new row of these types outside every run fails (e) until a
+// run covers it, which is the moment to check its hook arms it.
+struct BaseOffsetRun {
+    RandoCheckType type;
+    RandoCheckId base;
+    int count;
+};
+
+const BaseOffsetRun kBaseOffsetRuns[] = {
+    { RCTYPE_BUTTERFLY, RC_DEKU_PALACE_BEAN_SALESMAN_GROTTO_BUTTERFLY_01, 4 },
+    { RCTYPE_BUTTERFLY, RC_GREAT_BAY_COAST_BUTTERFLY_01, 2 },
+    { RCTYPE_BUTTERFLY, RC_GREAT_BAY_COAST_COW_GROTTO_BUTTERFLY_01, 3 },
+    { RCTYPE_BUTTERFLY, RC_MOUNTAIN_VILLAGE_SPRING_BUTTERFLY_01, 9 },
+    { RCTYPE_BUTTERFLY, RC_TERMINA_FIELD_BUTTERFLY_01, 2 },
+    { RCTYPE_BUTTERFLY, RC_TERMINA_FIELD_COW_GROTTO_BUTTERFLY_01, 3 },
+    { RCTYPE_BUTTERFLY, RC_TERMINA_FIELD_GOSSIP_STONE_GROTTO_3_BUTTERFLY_01, 2 },
+    { RCTYPE_FREESTANDING, RC_BENEATH_THE_GRAVEYARD_NIGHT_2_FREESTANDING_RUPEE_01, 7 },
+    { RCTYPE_FREESTANDING, RC_DEKU_PALACE_FREESTANDING_RUPEE_12, 7 },
+    { RCTYPE_FREESTANDING, RC_DEKU_PLAYGROUND_DAY_1_RUPEE_01, 6 },
+    { RCTYPE_FREESTANDING, RC_DEKU_PLAYGROUND_DAY_2_RUPEE_01, 6 },
+    { RCTYPE_FREESTANDING, RC_DEKU_PLAYGROUND_DAY_3_RUPEE_01, 6 },
+    { RCTYPE_FREESTANDING, RC_TERMINA_FIELD_GUAY_RUPEE_DROP_01, 20 },
+    { RCTYPE_GRASS, RC_CLOCK_TOWN_LAUNDRY_POOL_GRASS_01, 3 },
+    { RCTYPE_GRASS, RC_DEKU_PALACE_BEAN_SALESMAN_GROTTO_GRASS_01, 12 },
+    { RCTYPE_GRASS, RC_GORMAN_TRACK_GRASS_01, 24 },
+    { RCTYPE_GRASS, RC_GREAT_BAY_COAST_COW_GROTTO_GRASS_01, 72 },
+    { RCTYPE_GRASS, RC_GREAT_BAY_COAST_FISHERMAN_GROTTO_GRASS_01, 14 },
+    { RCTYPE_GRASS, RC_GREAT_BAY_COAST_GRASS_01, 5 },
+    { RCTYPE_GRASS, RC_IKANA_CANYON_GROTTO_GRASS_01, 14 },
+    { RCTYPE_GRASS, RC_IKANA_GRAVEYARD_GRASS_01, 9 },
+    { RCTYPE_GRASS, RC_IKANA_GRAVEYARD_GROTTO_GRASS_01, 14 },
+    { RCTYPE_GRASS, RC_LONE_PEAK_SHRINE_GRASS_01, 24 },
+    { RCTYPE_GRASS, RC_MOUNTAIN_VILLAGE_SPRING_GRASS_01, 30 },
+    { RCTYPE_GRASS, RC_MOUNTAIN_VILLAGE_TUNNEL_GROTTO_GRASS_01, 14 },
+    { RCTYPE_GRASS, RC_PATH_TO_SNOWHEAD_GROTTO_GRASS_01, 14 },
+    { RCTYPE_GRASS, RC_ROAD_TO_IKANA_GROTTO_GRASS_01, 14 },
+    { RCTYPE_GRASS, RC_ROAD_TO_SOUTHERN_SWAMP_GRASS_01, 20 },
+    { RCTYPE_GRASS, RC_ROAD_TO_SOUTHERN_SWAMP_GROTTO_GRASS_01, 14 },
+    { RCTYPE_GRASS, RC_ROMANI_RANCH_GRASS_01, 57 },
+    { RCTYPE_GRASS, RC_SOUTHERN_SWAMP_CLEARED_GRASS_01, 30 },
+    { RCTYPE_GRASS, RC_SOUTHERN_SWAMP_POISON_GRASS_01, 30 },
+    { RCTYPE_GRASS, RC_SOUTHERN_SWAMP_GROTTO_GRASS_01, 14 },
+    { RCTYPE_GRASS, RC_TERMINA_FIELD_BIO_BABA_GROTTO_GRASS_01, 2 },
+    { RCTYPE_GRASS, RC_TERMINA_FIELD_COW_GROTTO_GRASS_01, 72 },
+    { RCTYPE_GRASS, RC_TERMINA_FIELD_GOSSIP_STONE_GROTTO_3_GRASS_01, 5 },
+    { RCTYPE_GRASS, RC_TERMINA_FIELD_GOSSIP_STONE_GROTTO_4_GRASS_01, 5 },
+    { RCTYPE_GRASS, RC_TERMINA_FIELD_GRASS_01, 216 },
+    { RCTYPE_GRASS, RC_TERMINA_FIELD_PEAHAT_GROTTO_GRASS_01, 12 },
+    { RCTYPE_GRASS, RC_TERMINA_FIELD_PILLAR_GROTTO_GRASS_01, 14 },
+    { RCTYPE_GRASS, RC_TERMINA_FIELD_TALL_GRASS_GROTTO_GRASS_01, 14 },
+    { RCTYPE_GRASS, RC_TWIN_ISLANDS_RAMP_GROTTO_GRASS_01, 14 },
+    { RCTYPE_GRASS, RC_TWIN_ISLANDS_SPRING_GRASS_01, 12 },
+    { RCTYPE_GRASS, RC_WOODS_OF_MYSTERY_GRASS_01, 23 },
+    { RCTYPE_GRASS, RC_WOODS_OF_MYSTERY_GROTTO_GRASS_01, 14 },
+    { RCTYPE_GRASS, RC_WOODFALL_GRASS_01, 6 },
+    { RCTYPE_GRASS, RC_ZORA_CAPE_GROTTO_GRASS_01, 14 },
+    { RCTYPE_GRASS, RC_ANCIENT_CASTLE_OF_IKANA_COURTYARD_GRASS_01, 12 },
+    { RCTYPE_GRASS, RC_BENEATH_THE_WELL_COW_ROOM_GRASS_01, 3 },
+    { RCTYPE_GRASS, RC_BENEATH_THE_WELL_FOUR_SPIKED_BARS_GRASS_01, 5 },
+    { RCTYPE_GRASS, RC_BENEATH_THE_WELL_RIGHT_FIRE_KEESE_GRASS_01, 4 },
+    { RCTYPE_GRASS, RC_BENEATH_THE_WELL_TWO_SPIKED_BARS_GRASS_01, 2 },
+    { RCTYPE_GRASS, RC_CLOCK_TOWN_NORTH_KEATON_GRASS_01, 9 },
+    { RCTYPE_GRASS, RC_IKANA_CANYON_GRASS_01, 4 },
+    { RCTYPE_GRASS, RC_IKANA_GRAVEYARD_LOWER_GRASS_01, 5 },
+    { RCTYPE_GRASS, RC_MILK_ROAD_GRASS_01, 3 },
+    { RCTYPE_GRASS, RC_MILK_ROAD_KEATON_GRASS_01, 9 },
+    { RCTYPE_GRASS, RC_MOUNTAIN_VILLAGE_SPRING_KEATON_GRASS_01, 9 },
+    { RCTYPE_GRASS, RC_SECRET_SHRINE_DINOLFOS_GRASS_01, 4 },
+    { RCTYPE_GRASS, RC_SECRET_SHRINE_ENTRANCE_GRASS_01, 6 },
+    { RCTYPE_GRASS, RC_SECRET_SHRINE_GARO_MASTER_GRASS_01, 6 },
+    { RCTYPE_GRASS, RC_SECRET_SHRINE_WART_GRASS_01, 8 },
+    { RCTYPE_GRASS, RC_SECRET_SHRINE_WIZZROBE_GRASS_01, 5 },
+    { RCTYPE_GRASS, RC_SNOWHEAD_TEMPLE_CENTRAL_ROOM_BOTTOM_GRASS_01, 10 },
+    { RCTYPE_GRASS, RC_SOUTHERN_SWAMP_CLEARED_TOURIST_GRASS_01, 2 },
+    { RCTYPE_GRASS, RC_SOUTHERN_SWAMP_CLEARED_WOODS_GRASS_01, 2 },
+    { RCTYPE_GRASS, RC_SOUTHERN_SWAMP_POISON_TOURIST_GRASS_01, 2 },
+    { RCTYPE_GRASS, RC_SOUTHERN_SWAMP_POISON_WOODS_GRASS_01, 2 },
+    { RCTYPE_GRASS, RC_STONE_TOWER_TEMPLE_ENTRANCE_GRASS_01, 3 },
+    { RCTYPE_GRASS, RC_STONE_TOWER_TEMPLE_SWITCH_ROOM_GRASS_01, 6 },
+    { RCTYPE_GRASS, RC_WOODFALL_TEMPLE_BOSS_GRASS_01, 16 },
+    { RCTYPE_GRASS, RC_WOODFALL_TEMPLE_COMPASS_ROOM_GRASS_01, 3 },
+    { RCTYPE_GRASS, RC_WOODFALL_TEMPLE_ENTRANCE_GRASS_01, 5 },
+    { RCTYPE_GRASS, RC_WOODFALL_TEMPLE_MAIN_ROOM_LOWER_GRASS_01, 2 },
+    { RCTYPE_GRASS, RC_WOODFALL_TEMPLE_MAIN_ROOM_UPPER_GRASS_01, 1 },
+    { RCTYPE_GRASS, RC_WOODFALL_TEMPLE_MAP_ROOM_GRASS_01, 5 },
+    { RCTYPE_GRASS, RC_WOODFALL_TEMPLE_PRE_BOSS_GRASS_01, 5 },
+    { RCTYPE_GRASS, RC_WOODFALL_TEMPLE_UPPER_WALKWAY_GRASS_01, 11 },
+    { RCTYPE_GRASS, RC_WOODFALL_TEMPLE_WATER_ROOM_GRASS_01, 2 },
+    { RCTYPE_WONDER_ITEM, RC_CLOCK_TOWN_EAST_WONDER_ITEM_01, 9 },
+    { RCTYPE_WONDER_ITEM, RC_CLOCK_TOWN_SOUTH_WONDER_ITEM_01, 3 },
+    { RCTYPE_WONDER_ITEM, RC_CUCCO_SHACK_WONDER_ITEM_01, 6 },
+    { RCTYPE_WONDER_ITEM, RC_IKANA_GRAVEYARD_WONDER_ITEM_01, 12 },
+    { RCTYPE_WONDER_ITEM, RC_OCEAN_SPIDER_HOUSE_WONDER_ITEM_01, 9 },
+    { RCTYPE_WONDER_ITEM, RC_PIRATE_FORTRESS_INTERIOR_WONDER_ITEM_01, 3 },
+    { RCTYPE_WONDER_ITEM, RC_PIRATE_FORTRESS_PLAZA_WONDER_ITEM_01, 6 },
+    { RCTYPE_WONDER_ITEM, RC_STOCK_POT_INN_WONDER_ITEM_01, 3 },
+    { RCTYPE_WONDER_ITEM, RC_SWAMP_SPIDER_HOUSE_WONDER_ITEM_06, 12 },
+    { RCTYPE_WONDER_ITEM, RC_SWORDSMAN_SCHOOL_WONDER_ITEM, 1 },
+    { RCTYPE_WONDER_ITEM, RC_TERMINA_FIELD_WALL_WONDER_ITEM_01, 15 },
+    { RCTYPE_WONDER_ITEM, RC_TERMINA_FIELD_WONDER_ITEM_12, 10 },
+    { RCTYPE_WONDER_ITEM, RC_CLOCK_TOWN_NORTH_KEATON_GRASS_WONDER_ITEM, 1 },
+    { RCTYPE_WONDER_ITEM, RC_MILK_ROAD_KEATON_GRASS_WONDER_ITEM, 1 },
+    { RCTYPE_WONDER_ITEM, RC_MOUNTAIN_VILLAGE_SPRING_KEATON_GRASS_WONDER_ITEM, 1 },
+};
+constexpr int kBaseOffsetRows = 1191;
+
 enum class HostClass { Unknown, Flag, Pot, Actor, GiveDirect, FlagElsewhere };
 
 bool IsGiveDirect(RandoCheckId id) {
@@ -729,10 +843,11 @@ extern "C" int MM_HostContractSweep_Run(uint8_t ootOrigin, uint16_t ootItemId) {
 //   (a) OldIsForeignHostClass below is the predicate as it stood before step 6
 //       (Foreign.cpp at 7ce234ff4: IsForeignHostClass, IsAllowedHostClass and
 //       MM_SongCheckIndex), restated word for word and sharing no source with
-//       the table. For every id from 0 to RC_MAX, in every state it read (the
-//       pairing off and on; the song-host override cleared, off and on; no OoT
-//       context, and one holding each Shuffle Songs value), the real predicate
-//       answers the same.
+//       the table, plus step 7's world pickups (Flip W) from a literal list of
+//       its own (Step7IsWorldPickup, not ClassifyHostRow's). For every id from 0
+//       to RC_MAX, in every state it read (the pairing off and on; the song-host
+//       override cleared, off and on; no OoT context, and one holding each
+//       Shuffle Songs value), the real predicate answers the same.
 //   (b) The number of check rows per reason: literals, counted from
 //       StaticData/Checks.cpp with a script. Ids with no row are
 //       DENY_UNKNOWN_ROW.
@@ -744,8 +859,10 @@ extern "C" int MM_HostContractSweep_Run(uint8_t ootOrigin, uint16_t ootItemId) {
 //       HOST_OK; the table equals ClassifyHostRow on every real row.
 //   (e) Every row the predicate can accept (HOST_OK, HOST_SONG_RULE) lies in a
 //       class the step 3 sweep covers: FLAG (delivery driven by the sweep's
-//       (c)), ACTOR of a type whose arming row names each check (the sweep's
-//       (b2)), or GIVE_DIRECT (EnGirlA's shelf purchase); counts are literals.
+//       (c)), POT (the same), ACTOR of a type whose arming row names each check
+//       (the sweep's (b2)), ACTOR of a type armed base + offset that lies in
+//       exactly one run of kBaseOffsetRuns, or GIVE_DIRECT (EnGirlA's shelf
+//       purchase); counts are literals.
 //       The sweep proves delivery only for FLAG (and POT). For the others it
 //       proves arming at most, and another row proves delivery: songs,
 //       SongCheckTables and MMSongHostGuard; Tingle's maps, the Hags' slot and
@@ -809,6 +926,27 @@ int OldSongCheckIndex(RandoCheckId randoCheckId) {
     }
 }
 
+// Step 7's world pickups, as a list of its own: fifteen types, and a heart lying
+// in the world (its collectible flag), but not the two heart pieces the business
+// scrubs sell.
+const RandoCheckType kStep7WorldTypes[] = {
+    RCTYPE_BARREL,       RCTYPE_BEEHIVE,  RCTYPE_BUTTERFLY,   RCTYPE_COW,  RCTYPE_CRATE,
+    RCTYPE_FREESTANDING, RCTYPE_FROG,     RCTYPE_GRASS,       RCTYPE_OWL,  RCTYPE_POT,
+    RCTYPE_SKULL_TOKEN,  RCTYPE_SNOWBALL, RCTYPE_STRAY_FAIRY, RCTYPE_TREE, RCTYPE_WONDER_ITEM,
+};
+
+bool Step7IsWorldPickup(const Rando::StaticData::RandoStaticCheck& randoStaticCheck) {
+    for (const RandoCheckType type : kStep7WorldTypes) {
+        if (randoStaticCheck.randoCheckType == type) {
+            return true;
+        }
+    }
+    return randoStaticCheck.randoCheckType == RCTYPE_HEART &&
+           randoStaticCheck.flagType == FLAG_CYCL_SCENE_COLLECTIBLE &&
+           randoStaticCheck.randoCheckId != RC_IKANA_CANYON_SCRUB_PIECE_OF_HEART &&
+           randoStaticCheck.randoCheckId != RC_ZORA_HALL_SCRUB_PIECE_OF_HEART;
+}
+
 bool OldIsAllowedHostClass(const Rando::StaticData::RandoStaticCheck& randoStaticCheck) {
     const int song = OldSongCheckIndex(randoStaticCheck.randoCheckId);
     if (song >= 0) {
@@ -828,6 +966,11 @@ bool OldIsAllowedHostClass(const Rando::StaticData::RandoStaticCheck& randoStati
 
     // Tier S.
     if (randoStaticCheck.randoCheckType == RCTYPE_SHOP) {
+        return true;
+    }
+
+    // #1600 step 7 (Flip W), restated here, not read from ClassifyHostRow.
+    if (Step7IsWorldPickup(randoStaticCheck)) {
         return true;
     }
 
@@ -876,11 +1019,11 @@ struct MhrReasonCount {
     int rows;
 };
 const MhrReasonCount kReasonRows[kReasonCount] = {
-    { "HOST_OK", 165 },
+    { "HOST_OK", 2478 }, // 165 before step 7, and its 2313 world pickups
     { "HOST_SONG_RULE", 11 },
     { "DENY_UNKNOWN_ROW", 1 },
     { "DENY_UNCLASSIFIED", 3 }, // the postbox, the gossip stone grotto and Evan's heart pieces
-    { "DENY_WORLD_PICKUP", 2313 },
+    { "DENY_WORLD_PICKUP", 0 }, // lifted by step 7
     { "DENY_NAMED_BEFORE_GIVE", 65 },
     { "DENY_PRICED_BEFORE_GIVE", 24 }, // 18 minigames and the six scrub sales
     { "DENY_REWARD", 4 },
@@ -889,8 +1032,8 @@ const MhrReasonCount kReasonRows[kReasonCount] = {
 constexpr int kReasonRowTotal = 2642;
 
 // (c) The HOST_OK rows.
-constexpr int kHostOkRows = 165;
-constexpr uint32_t kHostOkNameDigest = 0x04FFB488u; // sum over the rows of FNV-1a-32(name), mod 2^32
+constexpr int kHostOkRows = 2478;
+constexpr uint32_t kHostOkNameDigest = 0x1C332165u; // sum over the rows of FNV-1a-32(name), mod 2^32
 struct MhrTypeCount {
     RandoCheckType type;
     int rows;
@@ -899,6 +1042,23 @@ const MhrTypeCount kHostOkTypes[] = {
     { RCTYPE_CHEST, 128 },
     { RCTYPE_SHOP, 25 },
     { RCTYPE_TINGLE_SHOP, 12 },
+    // #1600 step 7's world pickups.
+    { RCTYPE_BARREL, 44 },
+    { RCTYPE_BEEHIVE, 19 },
+    { RCTYPE_BUTTERFLY, 25 },
+    { RCTYPE_COW, 11 },
+    { RCTYPE_CRATE, 82 },
+    { RCTYPE_FREESTANDING, 190 },
+    { RCTYPE_FROG, 4 },
+    { RCTYPE_GRASS, 1022 },
+    { RCTYPE_HEART, 20 }, // 22 collectible hearts less the two scrub sales
+    { RCTYPE_OWL, 10 },
+    { RCTYPE_POT, 513 },
+    { RCTYPE_SKULL_TOKEN, 60 },
+    { RCTYPE_SNOWBALL, 114 },
+    { RCTYPE_STRAY_FAIRY, 30 },
+    { RCTYPE_TREE, 53 },
+    { RCTYPE_WONDER_ITEM, 116 },
 };
 const char* const kSongRuleRows[] = {
     "RC_ANCIENT_CASTLE_OF_IKANA_BOSS",
@@ -917,12 +1077,19 @@ const char* const kSongRuleRows[] = {
 // (e) The acceptable rows (HOST_OK and HOST_SONG_RULE) by the sweep's class:
 // 128 chests and the two flagged songs; nine songs, twelve Tingle maps and four
 // shop rows armed for CheckQueue (the Hags' first slot, Gorman's milk, the two
-// Milk Bar rows); the 21 shelves. The sweep proves delivery for the FLAG rows
-// only: songs' delivery is SongCheckTables' and MMSongHostGuard's, the Tingle,
-// Hags and shelf rows' is ForeignItemGiveShop's (see the header above).
-constexpr int kAcceptableFlag = 130;
-constexpr int kAcceptablePot = 0;
-constexpr int kAcceptableActor = 25;
+// Milk Bar rows); the 21 shelves. Since step 7 the world pickups: FLAG 274 (138
+// freestanding, 60 skull tokens, 29 stray fairies, 24 wonder items, 20 hearts,
+// 3 hives), POT 239 (the flagged pots), ACTOR 1800 (1022 grass, 274 unflagged
+// pots, 114 snowballs, 92 wonder items, 82 crates, 53 trees, 52 freestanding, 44
+// barrels, 25 butterflies, 16 hives, 11 cows, 10 owls, 4 frogs, the Clock Town
+// stray fairy), counted from StaticData/Checks.cpp by a script. The sweep proves
+// delivery for the FLAG and POT rows only: songs' delivery is SongCheckTables'
+// and MMSongHostGuard's, the Tingle, Hags and shelf rows' is
+// ForeignItemGiveShop's (see the header above), the world ACTOR rows' arming is
+// MmHostActorArming's.
+constexpr int kAcceptableFlag = 404;
+constexpr int kAcceptablePot = 239;
+constexpr int kAcceptableActor = 1825;
 constexpr int kAcceptableGiveDirect = 21;
 
 uint32_t MhrFnv1a(const char* text) {
@@ -966,8 +1133,8 @@ void ReasonsLegOldPredicate() {
                     accepted += now;
                     if (now != old) {
                         if (mismatches < 25) {
-                            printf("[TEST] FAIL (%s): (a) check %d answers %d, the predicate before step 6 %d "
-                                   "(pairing %d, override %d, Shuffle Songs %d)\n",
+                            printf("[TEST] FAIL (%s): (a) check %d answers %d, the predicate before step 6, plus "
+                                   "step 7's world list, %d (pairing %d, override %d, Shuffle Songs %d)\n",
                                    kReasonsRow, id, now, old, pairing, forced, songs);
                         }
                         mismatches++;
@@ -983,8 +1150,8 @@ void ReasonsLegOldPredicate() {
     Combo_SongHostsForceForTest(priorOverride);
     gComboCtx.sourceIsRando = priorRando;
     gComboCtx.sharedRandoSettingsHash = priorHash;
-    printf("[TEST] %s: (a) %d states, ids 0..%d each: %d answer(s) differ from the predicate before step 6; %d to %d "
-           "accepted\n",
+    printf("[TEST] %s: (a) %d states, ids 0..%d each: %d answer(s) differ from the predicate before step 6, plus "
+           "step 7's world list; %d to %d accepted\n",
            kReasonsRow, states, (int)RC_MAX, mismatches, minAccepted, maxAccepted);
     sReasonsFailures += mismatches;
     MHR_CHECK(states == 30, "(a) %d of the 30 states ran", states);
@@ -1121,6 +1288,7 @@ void ReasonsLegUnclassified() {
 // ---- (e) ------------------------------------------------------------------------
 void ReasonsLegSweepClasses() {
     int byClass[6] = {};
+    int baseOffsetRows = 0;
     for (const auto& [id, row] : Rando::StaticData::Checks) {
         const int reason = MM_Rando_Foreign_TestHostReason((uint16_t)id);
         if (reason != kHostOk && reason != kHostSongRule) {
@@ -1136,10 +1304,40 @@ void ReasonsLegSweepClasses() {
             for (const ArmingSite& site : kArmingSites) {
                 named = named || (site.type == row.randoCheckType && site.namesEachCheck);
             }
-            MHR_CHECK(named, "(e) %s (%s) can host but no arming row of its type names each check", row.name,
-                      TypeName(row.randoCheckType));
+            int runs = 0;
+            for (const BaseOffsetRun& run : kBaseOffsetRuns) {
+                runs +=
+                    (run.type == row.randoCheckType && (int)id >= (int)run.base && (int)id < (int)run.base + run.count)
+                        ? 1
+                        : 0;
+            }
+            if (!named) {
+                baseOffsetRows++;
+            }
+            MHR_CHECK(named || runs == 1,
+                      "(e) %s (%s) can host but no arming row of its type names each check, and it lies in %d "
+                      "base + offset runs, not one",
+                      row.name, TypeName(row.randoCheckType), runs);
         }
     }
+    // Every run holds only hostable ACTOR rows of its own type, so no run reaches
+    // past its hook's map into a neighbour's ids.
+    int runRows = 0;
+    for (const BaseOffsetRun& run : kBaseOffsetRuns) {
+        runRows += run.count;
+        for (int i = 0; i < run.count; i++) {
+            const auto it = Rando::StaticData::Checks.find((RandoCheckId)((int)run.base + i));
+            const bool fits = it != Rando::StaticData::Checks.end() && it->second.randoCheckType == run.type &&
+                              Classify(it->second) == HostClass::Actor &&
+                              MM_Rando_Foreign_TestHostReason((uint16_t)it->first) == kHostOk;
+            MHR_CHECK(fits, "(e) run %d + %d (%s) is not a hostable ACTOR row of that type", (int)run.base, i,
+                      TypeName(run.type));
+        }
+    }
+    printf("[TEST] %s: (e) %d hostable ACTOR rows armed base + offset, %d rows in %zu runs\n", kReasonsRow,
+           baseOffsetRows, runRows, sizeof(kBaseOffsetRuns) / sizeof(kBaseOffsetRuns[0]));
+    MHR_CHECK(baseOffsetRows == kBaseOffsetRows && runRows == kBaseOffsetRows,
+              "(e) %d base + offset rows and %d run rows, expected %d each", baseOffsetRows, runRows, kBaseOffsetRows);
     printf("[TEST] %s: (e) rows that can host: FLAG %d, POT %d, ACTOR %d, GIVE_DIRECT %d\n", kReasonsRow,
            byClass[(int)HostClass::Flag], byClass[(int)HostClass::Pot], byClass[(int)HostClass::Actor],
            byClass[(int)HostClass::GiveDirect]);
@@ -1160,8 +1358,9 @@ void ReasonsLegSweepClasses() {
 
 /** @return 0 when every leg holds. */
 extern "C" int MM_HostReasons_Run(void) {
-    printf("[TEST] %s: every MM check carries one host reason; the predicate answers as it did before step 6 for "
-           "every id in every state; the table is frozen; a made-up type is DENY_UNCLASSIFIED (#1600 step 6)\n",
+    printf("[TEST] %s: every MM check carries one host reason; the predicate answers as it did before step 6, plus "
+           "step 7's world pickups, for every id in every state; the table is frozen; a made-up type is "
+           "DENY_UNCLASSIFIED (#1600 steps 6 and 7)\n",
            kReasonsRow);
     sReasonsFailures = 0;
     ReasonsLegOldPredicate();
