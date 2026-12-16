@@ -716,10 +716,10 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
 - **Ocarina of Time: switches, the Water Temple gate and magic beans without the wait** (issue #1749), from Ship of
   Harkinian. Both options are on Enhancements > Skips & Speed-ups, on by default in a randomizer file and off otherwise.
   Nobody has tried this in a running game.
-  - With Skip One Point Cutscenes on, light switches, the sun on the floor in the Spirit Temple and the Water Temple
-    gate in Lake Hylia react at once, and floor, crystal and eye switches no longer wait before they settle.
-  - The light switches and the sun in the Spirit Temple and the gate followed Skip Misc Interactions before. With that
-    option on and Skip One Point Cutscenes off, their waits play again.
+  - With Skip One Point Cutscenes on, sun switches, the rock a Bombchu breaks to let light into the Spirit Temple and
+    the Water Temple gate in Lake Hylia react at once, and crystal switches no longer wait before they settle.
+  - The gate, the rock and the sun switches in two rooms of the Spirit Temple followed Skip Misc Interactions before.
+    With that option on and Skip One Point Cutscenes off, their waits play again.
   - With Skip Misc Interactions on, Link and the soil no longer wait while he plants a magic bean.
 - **Settings > Presets: custom presets can be edited** (issue #1733), from Ship of Harkinian. Each custom preset now has
   an Edit button between Apply and Delete. It opens the New Preset window with the preset's name and the sections
@@ -834,11 +834,11 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
     shifted the other way. Its Reset button already put the sword right.
   - With Skip Misc Interactions on (Enhancements > Skips & Speed-ups), the Great Fairy outside Ganon's Castle now really
     gives Double Defense in a file without the randomizer. Before, her skipped scene gave nothing there.
-  - The Speed Modifier's Multiplier (Enhancements > Cheats) goes down to 1% again; its lowest value had become 100%. Its
+  - The Speed Modifier's Multiplier (Enhancements > Cheats) now goes down to 1%; before, its lowest value was 100%. Its
     label no longer reads "Nultiplier".
-  - With Customize Fishing on (Enhancements > Minigames) and no fish caught yet, the pond's owner names the record to
-    beat by your minimum weight, not always 6 or 7 pounds.
-  - Dropping a settings file on the window now updates the Locations and Tricks pages at once.
+  - With Customize Behavior on under Fishing (Enhancements > Minigames) and no record yet at Link's age, the pond's
+    owner names your Child or Adult Minimum Weight as the record to beat, not always 6 or 7 pounds.
+  - Dropping a settings file on the window now updates Randomizer > Locations and Randomizer > Tricks/Glitches at once.
   - In the Audio Editor (Enhancements > Audio Editor), Ocarina of Time's Randomize All and Randomize All Groups buttons,
     and Automatically Randomize All Music and Sound Effects on On New Scene or On File Load, now shuffle differently
     each time. Before, they started from the same point every time RedShipBlueShip started, so each session went through
@@ -894,7 +894,7 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   - Before, with the option ticked and Right Stick Aiming off, the left stick moved Link and could not aim, and the menu
     did not show the row. Now the left stick aims again, and the row is greyed out and says why.
   - Link now gathers speed and slows down as he does outside first person, instead of being pushed at a fixed speed. In
-    water he moves at swimming speed, not at walking speed, and the Bunny Hood's speed counts on land.
+    water he moves at swimming speed, not at his speed on land, and the Bunny Hood speeds him up on land only.
   - Majora's Mask has its own "MM Allow moving while in first-person mode", which does not change.
 - **Ocarina of Time: One-Hit Gold Skulltulas** (issue #1917), from Ship of Harkinian. A new checkbox on Enhancements >
   Skips & Speed-ups, under Misc; off by default. With it on, any attack kills a Gold Skulltula in one hit. One that is
