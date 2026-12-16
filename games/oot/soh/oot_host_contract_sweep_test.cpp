@@ -27,6 +27,22 @@
  *     GetRandomizerCheckFromSceneFlag, hook_handlers.cpp), as itself, in every
  *     quest configuration it exists in (all dungeons vanilla, all Master Quest).
  *
+ * LEG B, THE DRAIN. With a live pairing and Majora's Mask's Lens of Truth (not
+ * a counted item: it writes one outbox row) placed on the check through the
+ * crossing store, every check with a flag is armed through the REAL handler its
+ * flag's set hook runs (RandomizerOnFlagSetHandler or
+ * RandomizerOnSceneFlagSetHandler), which must queue exactly that check and mark
+ * it pending; the REAL RC-queue drain (RandomizerOnPlayerUpdateForRCQueueHandler,
+ * its foreign branch) then runs once. Exactly one crossing row must hold the
+ * Lens, the check must read obtained, its pending bit clear, and OoT's get-item
+ * cutscene must hold the show-only slot; arming it again must queue nothing, and
+ * no second row may appear. Before each check the 8-slot placement table, the
+ * crossing store and the outbox are cleared. With every dungeon vanilla the
+ * sweep takes the checks of both quests and of vanilla; with every dungeon
+ * Master Quest, the Master Quest checks. kDrainFindings lists the checks that
+ * break it (none today). Every global is put back afterwards, the world's
+ * placements and check statuses included.
+ *
  * Red before: the row did not exist. Every leg reads the real tables and the
  * real resolvers, so a table edit that breaks the contract turns it red.
  */
@@ -37,17 +53,28 @@
 #include <z64.h>
 
 #include "context.h"
+#include "crossing_store.h"
+#include "foreign_items.h"
 #include "game.h"
+#include "shared_items.h"
+#include "tests/test_named_items.h"
 
 #include "soh/OTRGlobals.h"
+#include "soh/cvar_prefixes.h"
+#include "soh/Enhancements/enhancementTypes.h"
 #include "soh/Enhancements/randomizer/randomizer.h"
 #include "soh/Enhancements/randomizer/randomizerTypes.h"
 #include "soh/Enhancements/randomizer/SeedContext.h"
 #include "soh/Enhancements/randomizer/static_data.h"
 #include "soh/Enhancements/randomizer/item_location.h"
 #include "soh/Enhancements/randomizer/dungeon.h"
+#include "soh/Enhancements/randomizer/randomizer_check_tracker.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 
+#include <libultraship/bridge/consolevariablebridge.h>
+#include <spdlog/spdlog.h>
+
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -55,9 +82,28 @@
 #include <string>
 #include <vector>
 
-// Enhancements/randomizer/hook_handlers.cpp: the arming handlers' resolvers.
+// Enhancements/randomizer/hook_handlers.cpp: the arming handlers, their
+// resolvers, and the RC-queue drain (an OnPlayerUpdate hook in play).
 RandomizerCheck GetRandomizerCheckFromFlag(int16_t flagType, int16_t flag);
 RandomizerCheck GetRandomizerCheckFromSceneFlag(int16_t sceneNum, int16_t flagType, int16_t flag);
+void RandomizerOnFlagSetHandler(int16_t flagType, int16_t flag);
+void RandomizerOnSceneFlagSetHandler(int16_t sceneNum, int16_t flagType, int16_t flag);
+void RandomizerOnPlayerUpdateForRCQueueHandler();
+
+extern "C" {
+extern SaveContext gSaveContext;
+extern PlayState* OoT_gPlayState;
+// hook_handlers.cpp's test bridges: the give slot, the queue the flag hooks
+// feed, and the Silver Gauntlets chest's Colossus transition.
+void OoT_Rando_TestQueueGive(uint16_t rc, const GetItemEntry* entry);
+int OoT_Rando_Foreign_TestQueuedCheck(void);
+int OoT_Rando_Foreign_PlaytestQueueCheck(uint16_t rc);
+int OoT_Rando_TestTakeQueuedChecks(uint16_t* out, int cap);
+int OoT_Rando_TestColossusWarpArmed(int disarm);
+// ForeignModelHostOoT.cpp: the show-only entry's build and its give point's take.
+int OoT_Rando_Foreign_BuildShowOnlyGetItem(uint16_t rc, GetItemEntry* out);
+int OoT_Rando_Foreign_TakeShowOnlyGetItem(const GetItemEntry* entry);
+}
 
 namespace {
 
@@ -378,16 +424,253 @@ void LegFlagTables(Rando::Context& ctx, Randomizer& randomizer) {
     }
 }
 
+// ---- leg B: the drain ---------------------------------------------------------
+
+constexpr uint32_t kMasterSeed = 0x1600C0DEu;
+constexpr uint32_t kSettingsHash = 0x16000004u;
+
+/** A hook type's registry set aside for a scope (oot_check_receive_effects_test.cpp). */
+template <typename H> struct HooksAside {
+    decltype(GameInteractor::RegisteredGameHooks<H>::functions) functions;
+    decltype(GameInteractor::RegisteredGameHooks<H>::functionsForFilter) filters;
+    HooksAside() {
+        functions.swap(GameInteractor::RegisteredGameHooks<H>::functions);
+        filters.swap(GameInteractor::RegisteredGameHooks<H>::functionsForFilter);
+    }
+    ~HooksAside() {
+        functions.swap(GameInteractor::RegisteredGameHooks<H>::functions);
+        filters.swap(GameInteractor::RegisteredGameHooks<H>::functionsForFilter);
+    }
+};
+
+/** An integer CVar set aside for a scope: put back as it was, or cleared. */
+struct CVarAside {
+    const char* key;
+    bool existed;
+    int32_t value;
+    explicit CVarAside(const char* key_) : key(key_), existed(CVarExists(key_)), value(CVarGetInteger(key_, 0)) {
+    }
+    ~CVarAside() {
+        if (existed) {
+            CVarSetInteger(key, value);
+        } else {
+            CVarClear(key);
+        }
+    }
+};
+
+/** Set `loc`'s collection flag as play does: the flag's set hook runs its handler. */
+void Arm(const Rando::Location& loc) {
+    const Rando::SpoilerCollectionCheck cc = loc.GetCollectionCheck();
+    switch (ClassOf(loc)) {
+        case FC_CHEST:
+            RandomizerOnSceneFlagSetHandler(cc.scene, FLAG_SCENE_TREASURE, (int16_t)cc.flag);
+            break;
+        case FC_COLLECTABLE:
+            RandomizerOnSceneFlagSetHandler(cc.scene, FLAG_SCENE_COLLECTIBLE, (int16_t)cc.flag);
+            break;
+        case FC_GOLD_SKULLTULA:
+            RandomizerOnFlagSetHandler(FLAG_GS_TOKEN, (int16_t)loc.GetActorParams());
+            break;
+        case FC_EVENT_CHK_INF:
+            RandomizerOnFlagSetHandler(FLAG_EVENT_CHECK_INF, (int16_t)cc.flag);
+            break;
+        case FC_INF_TABLE:
+            RandomizerOnFlagSetHandler(FLAG_INF_TABLE, (int16_t)cc.flag);
+            break;
+        case FC_ITEM_GET_INF:
+            RandomizerOnFlagSetHandler(FLAG_ITEM_GET_INF, (int16_t)cc.flag);
+            break;
+        case FC_RANDOMIZER_INF:
+            RandomizerOnFlagSetHandler(FLAG_RANDOMIZER_INF, (int16_t)cc.flag);
+            break;
+        default:
+            break;
+    }
+}
+
+/** Outbox rows holding `item`; *occupied: every occupied row. */
+int RowsHolding(const SharedItem& item, int* occupied) {
+    int n = 0;
+    int used = 0;
+    for (int i = 0; i < (int)RSBS_SHARED_ITEM_LOGICAL_CAP; i++) {
+        const SharedItem* row = Combo_SharedItemSlot(i);
+        if (row == nullptr || row->originGame == (uint8_t)GAME_NONE) {
+            continue;
+        }
+        used++;
+        if (row->originGame == item.originGame && row->id == item.id) {
+            n++;
+        }
+    }
+    if (occupied != nullptr) {
+        *occupied = used;
+    }
+    return n;
+}
+
+/** The paired file with nothing recorded, and `rc` hosting `item` (crossing row 0). */
+bool Host(RandomizerCheck rc, const SharedItem& item, const ComboContext& paired) {
+    std::memcpy(&gComboCtx, &paired, sizeof(ComboContext));
+    std::memset(gComboSharedItemOverflow, 0, sizeof(gComboSharedItemOverflow));
+    Combo_ClearSharedItemOutbox();
+    Combo_ClearForeignPlacementsOoT();
+    Combo_Crossings_Clear();
+    ComboCrossing row;
+    row.hostCheck = (uint16_t)rc;
+    row.itemClass = 0;
+    row.item = item;
+    return Combo_Crossings_Replace(&row, 1, nullptr, 0) == 1;
+}
+
+/*
+ * FINDINGS (leg B): checks with a flag that the drain does not deliver as the
+ * contract says. None today: every one is queued by its own flag, recorded
+ * once by the foreign branch, and never again. RC_UNKNOWN_CHECK ends the list.
+ */
+const RandomizerCheck kDrainFindings[] = { RC_UNKNOWN_CHECK };
+
+/** One check through the contract; false and `why` when it breaks it. */
+bool SweepOne(Rando::Context& ctx, const Rando::Location& loc, const SharedItem& item, const ComboContext& paired,
+              char* why, size_t whyCap) {
+    const RandomizerCheck rc = loc.GetRandomizerCheck();
+    if (!Host(rc, item, paired)) {
+        std::snprintf(why, whyCap, "the crossing store refused the row");
+        return false;
+    }
+    Rando::ItemLocation* il = ctx.GetItemLocation(rc);
+    il->SetCheckStatus(RCSHOW_UNCHECKED);
+
+    // Armed: its own flag queues exactly it, and it is pending.
+    Arm(loc);
+    uint16_t queued[4] = {};
+    const int armed = OoT_Rando_TestTakeQueuedChecks(queued, 4);
+    const bool pendingArmed = Combo_CrossingPendingOoT_Test((uint16_t)rc);
+    if (armed != 1 || queued[0] != (uint16_t)rc || !pendingArmed) {
+        std::snprintf(why, whyCap, "armed: %d queued (first %u), pending %d", armed, (unsigned)queued[0],
+                      pendingArmed ? 1 : 0);
+        return false;
+    }
+
+    // The drain, once.
+    (void)OoT_Rando_Foreign_PlaytestQueueCheck((uint16_t)rc);
+    RandomizerOnPlayerUpdateForRCQueueHandler();
+    int occupied = 0;
+    const int rows = RowsHolding(item, &occupied);
+    const bool obtained = il->HasObtained();
+    const bool pendingAfter = Combo_CrossingPendingOoT_Test((uint16_t)rc);
+    const int slot = OoT_Rando_Foreign_TestQueuedCheck();
+    const int left = OoT_Rando_TestTakeQueuedChecks(nullptr, 0);
+    OoT_Rando_TestQueueGive(0, nullptr); // the give point frees the slot in play
+    if (rows != 1 || occupied != 1 || !obtained || pendingAfter || slot != (int)rc || left != 0) {
+        std::snprintf(why, whyCap,
+                      "drained: %d rows hold the item (%d occupied), obtained %d, pending %d, slot %d, %d "
+                      "left queued",
+                      rows, occupied, obtained ? 1 : 0, pendingAfter ? 1 : 0, slot, left);
+        return false;
+    }
+
+    // Armed again: nothing is queued, and no second row appears.
+    Arm(loc);
+    const int again = OoT_Rando_TestTakeQueuedChecks(nullptr, 0);
+    const int rowsAgain = RowsHolding(item, &occupied);
+    if (again != 0 || rowsAgain != 1 || occupied != 1) {
+        std::snprintf(why, whyCap, "armed again: %d queued, %d rows hold the item (%d occupied)", again, rowsAgain,
+                      occupied);
+        return false;
+    }
+    return true;
+}
+
+struct SweepResult {
+    int checks[2][FC_COUNT] = {}; // [0] every dungeon vanilla, [1] every dungeon Master Quest
+    std::vector<RandomizerCheck> failed;
+};
+
+void LegDrain(Rando::Context& ctx, const SharedItem& item, const ComboContext& paired, SweepResult* out) {
+    int printed = 0;
+    for (int pass = 0; pass < 2; pass++) {
+        const bool mq = pass == 1;
+        SetAllDungeons(ctx, mq);
+        for (int rc = 0; rc < (int)RC_MAX; rc++) {
+            const Rando::Location* loc = RealLocation(rc);
+            if (loc == nullptr || (mq ? loc->GetQuest() != RCQUEST_MQ : loc->GetQuest() == RCQUEST_MQ)) {
+                continue;
+            }
+            const FlagClass fc = ClassOf(*loc);
+            if (fc == FC_NONE || fc == FC_OTHER) {
+                continue;
+            }
+            char why[256] = {};
+            const bool ok = SweepOne(ctx, *loc, item, paired, why, sizeof(why));
+            out->checks[pass][fc]++;
+            if (!ok) {
+                out->failed.push_back((RandomizerCheck)rc);
+                if (printed++ < 25) {
+                    std::printf("[TEST]   B: %s dungeons: %d (%s, %s): %s\n", mq ? "MQ" : "vanilla", rc,
+                                loc->GetName().c_str(), kClassNames[fc], why);
+                }
+            }
+        }
+    }
+    std::vector<RandomizerCheck> expected;
+    for (RandomizerCheck rc : kDrainFindings) {
+        if (rc != RC_UNKNOWN_CHECK) {
+            expected.push_back(rc);
+        }
+    }
+    std::sort(expected.begin(), expected.end());
+    std::sort(out->failed.begin(), out->failed.end());
+    int swept = 0;
+    for (int pass = 0; pass < 2; pass++) {
+        for (int fc = 0; fc < FC_COUNT; fc++) {
+            swept += out->checks[pass][fc];
+        }
+    }
+    std::printf("[TEST] B: %d checks through the drain, %zu break the contract (%zu listed findings)\n", swept,
+                out->failed.size(), expected.size());
+    HCS_CHECK(swept > 0, "B: the sweep reached no check\n");
+    HCS_CHECK(out->failed == expected,
+              "B: the checks that break the drain contract (%zu) are not exactly kDrainFindings (%zu)\n",
+              out->failed.size(), expected.size());
+}
+
 // ---- the world, set aside and put back ---------------------------------------
+
+// The options the legs set, and the world's placements and statuses.
+const RandomizerSettingKey kTouched[] = {
+    RSK_SHUFFLE_TOKENS,      // tokens off marks a token collected and queues nothing
+    RSK_SHUFFLE_ADULT_TRADE, // on, two trade flags consume an item through the play state
+    RSK_SHUFFLE_MERCHANTS,   // the bean salesman's leg
+    RSK_SKIP_PLANTING_BEANS, // on, his native give calls OoT_Item_Give
+};
+constexpr int kTouchedCount = (int)(sizeof(kTouched) / sizeof(kTouched[0]));
 
 struct WorldAside {
     std::vector<bool> mq;
+    uint8_t options[kTouchedCount] = {};
+    std::vector<Rando::ItemLocation> locations;
     explicit WorldAside(Rando::Context& ctx) {
         for (Rando::DungeonInfo* dungeon : ctx.GetDungeons()->GetDungeonList()) {
             mq.push_back(dungeon != nullptr && dungeon->IsMQ());
         }
+        for (int i = 0; i < kTouchedCount; i++) {
+            options[i] = ctx.GetOption(kTouched[i]).Get();
+        }
+        locations.reserve((size_t)RC_MAX);
+        for (size_t rc = 0; rc < (size_t)RC_MAX; rc++) {
+            locations.push_back(*ctx.GetItemLocation(rc));
+        }
     }
     void Restore(Rando::Context& ctx) const {
+        for (int i = 0; i < kTouchedCount; i++) {
+            ctx.GetOption(kTouched[i]).Set(options[i]);
+        }
+        // Copied back whole: SetCheckStatus would dispatch a hook, SetPlacedItem
+        // would reprice.
+        for (size_t rc = 0; rc < (size_t)RC_MAX; rc++) {
+            *ctx.GetItemLocation(rc) = locations[rc];
+        }
         size_t i = 0;
         for (Rando::DungeonInfo* dungeon : ctx.GetDungeons()->GetDungeonList()) {
             if (dungeon != nullptr) {
@@ -423,7 +706,123 @@ extern "C" int OoT_HostContractSweep_Run(void) {
 
     LegFlagTables(ctx, *OTRGlobals::Instance->gRandomizer);
 
+    SharedItem lens = {};
+    if (!TestNamedItem((uint8_t)GAME_MM, "Lens of Truth", &lens)) {
+        std::printf("[TEST] FAIL (oot-host-contract-sweep): MM's Lens of Truth has no id\n");
+        world.Restore(ctx);
+        return 1;
+    }
+
+    // Everything the drain legs write, set aside.
+    auto saveBefore = std::make_unique<SaveContext>();
+    std::memcpy(saveBefore.get(), &gSaveContext, sizeof(SaveContext));
+    auto comboBefore = std::make_unique<ComboContext>();
+    std::memcpy(comboBefore.get(), &gComboCtx, sizeof(ComboContext));
+    std::vector<SharedItem> overflowBefore(gComboSharedItemOverflow,
+                                           gComboSharedItemOverflow + RSBS_SHARED_ITEM_OVERFLOW_CAP);
+    const bool crossingsFrozen = Combo_Crossings_IsFrozen();
+    std::vector<ComboCrossing> ootRows((size_t)Combo_Crossings_Count(GAME_OOT));
+    std::vector<ComboCrossing> mmRows((size_t)Combo_Crossings_Count(GAME_MM));
+    for (size_t i = 0; i < ootRows.size(); i++) {
+        (void)Combo_Crossings_At(GAME_OOT, (int)i, &ootRows[i]);
+    }
+    for (size_t i = 0; i < mmRows.size(); i++) {
+        (void)Combo_Crossings_At(GAME_MM, (int)i, &mmRows[i]);
+    }
+    PlayState* const playBefore = OoT_gPlayState;
+    const GameId gameBefore = Context_GetCurrentGame();
+    const spdlog::level::level_enum logBefore = spdlog::default_logger()->level();
+    (void)OoT_Rando_TestTakeQueuedChecks(nullptr, 0);
+    const int slotBefore = OoT_Rando_Foreign_TestQueuedCheck();
+
+    {
+        // The drain logs every queued check at info level: thousands of lines.
+        spdlog::default_logger()->set_level(spdlog::level::warn);
+        Context_SetCurrentGame(GAME_OOT);
+        HooksAside<GameInteractor::OnFlagSet> flagSet;
+        HooksAside<GameInteractor::OnFlagUnset> flagUnset;
+        HooksAside<GameInteractor::OnSceneFlagSet> sceneFlagSet;
+        HooksAside<GameInteractor::OnSceneFlagUnset> sceneFlagUnset;
+        HooksAside<GameInteractor::OnRandoSetCheckStatus> checkStatus;
+        HooksAside<GameInteractor::OnPlayerUpdate> playerUpdate;
+        HooksAside<GameInteractor::OnItemReceive> itemReceive;
+        // An MM item is a major item: "skip junk" keeps its cutscene, so the drain
+        // queues the show-only entry (the shipped default).
+        CVarAside skipGetItem(CVAR_RANDOMIZER_ENHANCEMENT("TimeSavers.SkipGetItemAnimation"));
+        CVarSetInteger(skipGetItem.key, SGIA_JUNK);
+
+        // A live PlayState whose only actor is a Player standing still
+        // (oot_log_noise_test.cpp): the drain reads GET_PLAYER and its state flags.
+        std::unique_ptr<uint8_t[]> playBytes(new uint8_t[sizeof(PlayState)]());
+        std::unique_ptr<uint8_t[]> playerBytes(new uint8_t[sizeof(Player)]());
+        PlayState* play = reinterpret_cast<PlayState*>(playBytes.get());
+        Player* player = reinterpret_cast<Player*>(playerBytes.get());
+        player->actor.id = ACTOR_PLAYER;
+        player->actor.category = ACTORCAT_PLAYER;
+        play->actorCtx.actorLists[ACTORCAT_PLAYER].head = &player->actor;
+        play->actorCtx.actorLists[ACTORCAT_PLAYER].length = 1;
+        OoT_gPlayState = play;
+
+        // A randomizer file in the cross-game session's sentinel slot (0xFF:
+        // SaveManager::SaveSection writes nothing for it).
+        std::memset(&gSaveContext, 0, sizeof(SaveContext));
+        gSaveContext.fileNum = 0xFF;
+        gSaveContext.gameMode = GAMEMODE_NORMAL;
+        gSaveContext.ship.quest.id = QUEST_RANDOMIZER;
+
+        // The options the handlers read, and every check holding OoT's junk cover
+        // (a crossing host does, ComboLogicEngineOoT.cpp; RG_NONE queues nothing).
+        ctx.GetOption(RSK_SHUFFLE_TOKENS).Set(RO_TOKENSANITY_ALL);
+        ctx.GetOption(RSK_SHUFFLE_ADULT_TRADE).Set(RO_GENERIC_OFF);
+        ctx.GetOption(RSK_SKIP_PLANTING_BEANS).Set(RO_GENERIC_OFF);
+        for (int rc = 0; rc < (int)RC_MAX; rc++) {
+            if (RealLocation(rc) != nullptr) {
+                ctx.GetItemLocation((RandomizerCheck)rc)->SetPlacedItem(RG_BLUE_RUPEE);
+                ctx.GetItemLocation((RandomizerCheck)rc)->SetCheckStatus(RCSHOW_UNCHECKED);
+            }
+        }
+
+        // The paired file, nothing recorded yet.
+        ComboContext_Init();
+        gComboCtx.sourceIsRando = true;
+        gComboCtx.sharedRandoSeed = kMasterSeed;
+        gComboCtx.sharedRandoSettingsHash = kSettingsHash;
+        auto paired = std::make_unique<ComboContext>();
+        std::memcpy(paired.get(), &gComboCtx, sizeof(ComboContext));
+
+        SweepResult sweep;
+        LegDrain(ctx, lens, *paired, &sweep);
+
+        // The show-only entry the last check armed is spent, as its give point
+        // would spend it, so no armed entry outlives the row (the slot is free,
+        // so the take releases nothing).
+        GetItemEntry spent;
+        if (Host(RC_KF_KOKIRI_SWORD_CHEST, lens, *paired) &&
+            OoT_Rando_Foreign_BuildShowOnlyGetItem((uint16_t)RC_KF_KOKIRI_SWORD_CHEST, &spent) == 1) {
+            (void)OoT_Rando_Foreign_TakeShowOnlyGetItem(&spent);
+        }
+
+        (void)OoT_Rando_TestTakeQueuedChecks(nullptr, 0);
+        OoT_Rando_TestQueueGive(0, nullptr);
+        (void)OoT_Rando_TestColossusWarpArmed(1);
+        OoT_Rando_Foreign_ClearHolds();
+        OoT_gPlayState = playBefore;
+    }
+
+    // Everything back.
+    Combo_Crossings_Clear();
+    if (crossingsFrozen) {
+        (void)Combo_Crossings_Replace(ootRows.data(), (int)ootRows.size(), mmRows.data(), (int)mmRows.size());
+    }
+    std::memcpy(&gComboCtx, comboBefore.get(), sizeof(ComboContext));
+    std::copy(overflowBefore.begin(), overflowBefore.end(), gComboSharedItemOverflow);
+    Combo_ClearSharedItemOutbox();
+    std::memcpy(&gSaveContext, saveBefore.get(), sizeof(SaveContext));
+    Context_SetCurrentGame(gameBefore);
+    spdlog::default_logger()->set_level(logBefore);
     world.Restore(ctx);
+    CheckTracker::RecalculateAllAreaTotals();
+    HCS_CHECK(slotBefore == (int)RC_UNKNOWN_CHECK, "the give slot was occupied before the row (%d)\n", slotBefore);
     if (sFailures != 0) {
         std::printf("[TEST] FAIL (oot-host-contract-sweep): %d failure(s)\n", sFailures);
         return 1;
