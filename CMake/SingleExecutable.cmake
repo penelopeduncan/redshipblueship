@@ -3259,9 +3259,11 @@ if(BUILD_TESTING)
         # #1600 step 7 (Flip W): every world-pickup shuffle a paired world can use,
         # both games, and nothing else, so this golden isolates the flip. OoT: pots,
         # grass, crates and boulders All (3), trees, bushes, rocks, hives, icicles,
-        # red ice, the four fairy shuffles and cows on, wonder items, freestanding
+        # red ice, the five fairy shuffles (fountain, stone, bean, fairy spots and
+        # butterfly; RSBS_OOT_BUTTERFLY_FAIRIES_PAIRED_PIN is 0, so a paired world
+        # generates butterfly fairies as set) and cows on, wonder items, freestanding
         # items and tokens All (3), Gerudo Fortress keys Anywhere (3), Fishsanity
-        # Overworld (3); Shuffle Butterfly Fairies stays off. MM: every drop and
+        # Overworld (3). MM: every drop and
         # world-pickup shuffle on, and the other stray fairies Anywhere (0) so the
         # freestanding fairy rows are hosts. Same seed and dispatch as
         # seed-digest-default. The seventh field makes the row refuse, before it
@@ -3269,7 +3271,7 @@ if(BUILD_TESTING)
         # game (a shuffle key that never reached the paired world). Until the
         # orchestrator first generates tests/golden/seed-digest-world-pickups.txt
         # (regen-golden-digests), this row FAILS by design (a missing golden).
-        "GoldenSeedDigestWorldPickups|seed-digest-world-pickups|rando-determinism|RSBS_SEED_DIGEST_OUT|ON|RSBS_DIAG_CVARS=gRandoSettings.ShufflePots=3,gRandoSettings.ShuffleGrass=3,gRandoSettings.ShuffleCrates=3,gRandoSettings.ShuffleTrees=1,gRandoSettings.ShuffleBushes=1,gRandoSettings.ShuffleRocks=1,gRandoSettings.ShuffleBoulders=3,gRandoSettings.ShuffleBeehives=1,gRandoSettings.ShuffleIcicles=1,gRandoSettings.ShuffleRedIce=1,gRandoSettings.ShuffleWonderItems=3,gRandoSettings.ShuffleFreestanding=3,gRandoSettings.ShuffleFountainFairies=1,gRandoSettings.ShuffleStoneFairies=1,gRandoSettings.ShuffleBeanFairies=1,gRandoSettings.ShuffleFairySpots=1,gRandoSettings.ShuffleCows=1,gRandoSettings.ShuffleTokens=3,gRandoSettings.GerudoKeys=3,gRandoSettings.Fishsanity=3,gRando.Options.RO_SHUFFLE_POT_DROPS=1,gRando.Options.RO_SHUFFLE_GRASS_DROPS=1,gRando.Options.RO_SHUFFLE_CRATE_DROPS=1,gRando.Options.RO_SHUFFLE_BARREL_DROPS=1,gRando.Options.RO_SHUFFLE_SNOWBALL_DROPS=1,gRando.Options.RO_SHUFFLE_TREE_DROPS=1,gRando.Options.RO_SHUFFLE_HIVE_DROPS=1,gRando.Options.RO_SHUFFLE_BUTTERFLIES=1,gRando.Options.RO_SHUFFLE_WONDER_ITEMS=1,gRando.Options.RO_SHUFFLE_FREESTANDING_ITEMS=1,gRando.Options.RO_SHUFFLE_COWS=1,gRando.Options.RO_SHUFFLE_GOLD_SKULLTULAS=1,gRando.Options.RO_SHUFFLE_OWL_STATUES=1,gRando.Options.RO_SHUFFLE_FROGS=1,gRando.Options.RO_PLACEMENT_STRAY_FAIRIES_OTHER=0|crossingsOnWorldPickupsInOoT,crossingsOnWorldPickupsInMM"
+        "GoldenSeedDigestWorldPickups|seed-digest-world-pickups|rando-determinism|RSBS_SEED_DIGEST_OUT|ON|RSBS_DIAG_CVARS=gRandoSettings.ShufflePots=3,gRandoSettings.ShuffleGrass=3,gRandoSettings.ShuffleCrates=3,gRandoSettings.ShuffleTrees=1,gRandoSettings.ShuffleBushes=1,gRandoSettings.ShuffleRocks=1,gRandoSettings.ShuffleBoulders=3,gRandoSettings.ShuffleBeehives=1,gRandoSettings.ShuffleIcicles=1,gRandoSettings.ShuffleRedIce=1,gRandoSettings.ShuffleWonderItems=3,gRandoSettings.ShuffleFreestanding=3,gRandoSettings.ShuffleFountainFairies=1,gRandoSettings.ShuffleStoneFairies=1,gRandoSettings.ShuffleBeanFairies=1,gRandoSettings.ShuffleFairySpots=1,gRandoSettings.ShuffleButterflyFairies=1,gRandoSettings.ShuffleCows=1,gRandoSettings.ShuffleTokens=3,gRandoSettings.GerudoKeys=3,gRandoSettings.Fishsanity=3,gRando.Options.RO_SHUFFLE_POT_DROPS=1,gRando.Options.RO_SHUFFLE_GRASS_DROPS=1,gRando.Options.RO_SHUFFLE_CRATE_DROPS=1,gRando.Options.RO_SHUFFLE_BARREL_DROPS=1,gRando.Options.RO_SHUFFLE_SNOWBALL_DROPS=1,gRando.Options.RO_SHUFFLE_TREE_DROPS=1,gRando.Options.RO_SHUFFLE_HIVE_DROPS=1,gRando.Options.RO_SHUFFLE_BUTTERFLIES=1,gRando.Options.RO_SHUFFLE_WONDER_ITEMS=1,gRando.Options.RO_SHUFFLE_FREESTANDING_ITEMS=1,gRando.Options.RO_SHUFFLE_COWS=1,gRando.Options.RO_SHUFFLE_GOLD_SKULLTULAS=1,gRando.Options.RO_SHUFFLE_OWL_STATUES=1,gRando.Options.RO_SHUFFLE_FROGS=1,gRando.Options.RO_PLACEMENT_STRAY_FAIRIES_OTHER=0|crossingsOnWorldPickupsInOoT,crossingsOnWorldPickupsInMM"
     )
     set(REDSHIP_GOLDEN_DIR "${CMAKE_SOURCE_DIR}/tests/golden")
 
