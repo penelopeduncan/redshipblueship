@@ -8,6 +8,15 @@ message(STATUS "Copying otr files...")
 # directory, so the failure was not harmless.
 execute_process(COMMAND ${CMAKE_COMMAND} -E make_directory ${BINARY_DIR}/soh)
 
+# GenerateSohOtr (#1732) is now a custom command, which Ninja runs with restat:
+# if it succeeds without writing a fresh soh.o2r, the stale copies count as up
+# to date and the pack is never retried. extract_assets.py exits 0 even when
+# ZAPD fails, and the source-root check at the end can pass on a copy left from
+# an earlier run, so fail here when the command produced nothing.
+if(ONLYSOHOTR AND NOT EXISTS ${SOURCE_DIR}/games/oot/soh.o2r)
+    message(FATAL_ERROR "soh.o2r was not generated (see the packer's output above).")
+endif()
+
 if(NOT ONLYSOHOTR AND EXISTS ${SOURCE_DIR}/games/oot/oot.o2r)
     execute_process(COMMAND ${CMAKE_COMMAND} -E copy oot.o2r ${SOURCE_DIR})
     execute_process(COMMAND ${CMAKE_COMMAND} -E copy oot.o2r ${BINARY_DIR}/soh/)
