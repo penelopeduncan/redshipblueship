@@ -12,8 +12,8 @@
  *  - Difficulty: a "Majora's Mask" block after SoH's Enemies section, for 2Ship's Difficulty rows and the two rows of
  *    its 'Other' block (Milk Run Reward Options, Ammo Buyback Options), which have no nearer SoH relative.
  *  - Difficulty > Drops: "MM No Random Drops" right after SoH's own (#1412). Held apart (kMustStayDistinct): SoH's row
- *    stops random drops only, while 2Ship's NoRandomDrops.cpp blocks every collectible spawn outside a few rooms,
- *    fixed drops included, so SoH's key would delete Termina contents its row never mentions.
+ *    stops random drops only, while 2Ship's NoRandomDrops.cpp blocks every collectible spawn except stray fairies
+ *    outside a few rooms, fixed drops included, so SoH's key would delete Termina contents its row never mentions.
  *
  * What is NOT here:
  *  - Mirrored World. SoH's own row on Extra Modes is the one control; it reaches MM through a translation
