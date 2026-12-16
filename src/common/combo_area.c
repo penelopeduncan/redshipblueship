@@ -61,6 +61,9 @@ static const ComboAreaText sOoTAreas[COMBO_AREA_OOT_END] = {
     [COMBO_AREA_OOT_ICE_CAVERN] = { "Ice Cavern", NULL },
     [COMBO_AREA_OOT_GERUDO_TRAINING_GROUND] = { "Gerudo Training Ground", NULL },
     [COMBO_AREA_OOT_GANONS_CASTLE] = { "Inside Ganon's Castle", NULL },
+    /* #1749 (SoH 5a8c6d036): OoT's English clear text, as above. OoTMM's text.c spells it "Thieve's"; its
+     * regions say "Thieves' Hideout", as OoT does. */
+    [COMBO_AREA_OOT_THIEVES_HIDEOUT] = { "the Thieves' Hideout", NULL },
 };
 
 /* The MM half, index = area (1-based), in OoTMM's region order

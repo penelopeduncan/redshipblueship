@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cstdlib>
 #include <cstdio>
@@ -947,6 +948,17 @@ struct FoolishCheckResult {
     int foolishHints = 0;
 };
 
+// HintAreaOoT.cpp (#1169 XW7): RandomizerArea `ra` in the OoT half of the shared vocabulary.
+extern "C" uint8_t OoT_HintArea_ComboAreaOfRandomizerArea(int ra);
+
+/** (P7, P8) #1749: whether `ra` is one of OoT's own hint areas (one the OoT half of the shared vocabulary maps):
+ *  RA_KOKIRI_FOREST..RA_GANONS_CASTLE and the appended RA_THIEVES_HIDEOUT; never RA_NONE, Link's Pocket or the
+ *  Termina slot. A range test would miss the appended area. */
+static bool P7IsOoTHintArea(int ra) {
+    return ra > (int)RA_LINKS_POCKET && ra < (int)RA_MAX &&
+           OoT_HintArea_ComboAreaOfRandomizerArea(ra) != (uint8_t)COMBO_AREA_NONE;
+}
+
 /** (P7) Is the item at `rc` IMPORTANT to the foolish rule? See (P7) above. */
 static bool P7HoldsImportant(const std::shared_ptr<Rando::Context>& ctx, RandomizerCheck rc) {
     Rando::ItemLocation* il = ctx->GetItemLocation(rc);
@@ -970,7 +982,10 @@ static FoolishCheckResult CheckPairedFoolish(const std::shared_ptr<Rando::Contex
         }
     }
     std::vector<bool> foolish(RA_MAX, false);
-    for (int ra = RA_KOKIRI_FOREST; ra <= RA_GANONS_CASTLE; ra++) {
+    for (int ra = RA_KOKIRI_FOREST; ra < RA_MAX; ra++) {
+        if (!P7IsOoTHintArea(ra)) {
+            continue;
+        }
         foolish[ra] = hintable[ra] && !important[ra];
         r.foolishAreas += foolish[ra] ? 1 : 0;
     }
@@ -1008,7 +1023,7 @@ static FoolishCheckResult CheckPairedFoolish(const std::shared_ptr<Rando::Contex
         }
         r.foolishHints++;
         for (const RandomizerArea ra : hint->GetHintedAreas()) {
-            const bool ok = ra >= RA_KOKIRI_FOREST && ra <= RA_GANONS_CASTLE && foolish[ra];
+            const bool ok = P7IsOoTHintArea(ra) && foolish[ra];
             fprintf(stderr, "[rando-hints] Foolish hint %d names area %d (%s) (P7)\n", h, (int)ra,
                     ok ? "foolish" : "NOT foolish");
             if (!ok) {
@@ -1110,7 +1125,7 @@ static WothCheckResult CheckPairedWoth(const std::shared_ptr<Rando::Context>& ct
                 ok = Combo_WothRecord_Has(frozen, mm) && name != nullptr && mm.area != COMBO_AREA_NONE &&
                      english.find(name) != std::string::npos;
             } else {
-                ok = areas[ai] >= RA_KOKIRI_FOREST && areas[ai] <= RA_GANONS_CASTLE && flaggedArea[areas[ai]];
+                ok = P7IsOoTHintArea(areas[ai]) && flaggedArea[areas[ai]];
             }
             fprintf(stderr, "[rando-hints] WotH hint %d: \"%s\" (%s) (P8c)\n", h, english.c_str(),
                     ok ? "on the path" : "NOT on the path");
@@ -1889,15 +1904,22 @@ extern "C" int Rando_ValidateSoloWorldHintsAfterPairing(void) {
         probes++;
         const std::string crossed = ExpectedCrossedItemName(row.hostCheck, false);
         const std::string own = PlacedItemEnglishName(rc);
+        // #1746: a world this generator made names the item in a hint by its hint text (Rando::PlacedItemHintText,
+        // what Hint::GetItemHintText returns), a released one by its item-table name; the spoiler's item stays the
+        // item-table name. Keep this oracle in step with GetItemHintText's text.
+        const std::string ownHint = Combo_ResidentWorldIsW8DefaultText()
+                                        ? Rando::PlacedItemHintText(rc, placed).GetHintMessage().GetEnglish(MF_CLEAN)
+                                        : own;
         Rando::Hint probe(probeKey, HINT_TYPE_ITEM_AREA, "H3b solo probe", {}, { rc }, { itemLoc->GetFirstArea() }, {});
         const std::string text = JoinMessages(probe.GetAllMessageStrings(MF_CLEAN));
         const nlohmann::ordered_json doc = probe.toJSON();
         const std::string docItem = doc.contains("item") && doc["item"].is_string() ? doc["item"].get<std::string>() : "";
-        if ((!crossed.empty() && text.find(crossed) != std::string::npos) || text.find(own) == std::string::npos ||
+        if ((!crossed.empty() && text.find(crossed) != std::string::npos) || text.find(ownHint) == std::string::npos ||
             docItem != own) {
             fprintf(stderr, "[rando-hints] FAIL solo world: check %u (the paired world's host of \"%s\") holds \"%s\" "
-                            "here, but its hint reads \"%s\" and its spoiler item \"%s\"\n",
-                    (unsigned)row.hostCheck, crossed.c_str(), own.c_str(), text.c_str(), docItem.c_str());
+                            "(hint text \"%s\") here, but its hint reads \"%s\" and its spoiler item \"%s\"\n",
+                    (unsigned)row.hostCheck, crossed.c_str(), own.c_str(), ownHint.c_str(), text.c_str(),
+                    docItem.c_str());
             failures++;
         }
         if (FilterGoodItems(rc) != itemLoc->GetPlacedItem().IsMajorItem()) {
@@ -2244,6 +2266,49 @@ extern "C" int Rando_HeadlessHintReloadTest(const char* seedStr) {
         return 5;
     }
 
+#ifdef RSBS_SINGLE_EXECUTABLE
+    // #1749 (SoH 404ec05fc): an ice trap's false name and its article are saved field by field too. Two traps get
+    // their texts by hand, before the hints below are rendered: one whose name takes no article in French (an empty
+    // slot, which must come back empty and not as the English article), and one from a file made before the article was
+    // stored (no article at all).
+    struct TrapSnapshot {
+        RandomizerCheck rc;
+        RandomizerGet looksLike;
+        bool hasArticle;
+        std::array<std::string, 6> texts; // the name's and the article's raw slots: English, French, German
+    };
+    const auto readTrap = [](RandomizerCheck rc, Rando::ItemOverride& trap) {
+        const Text& name = trap.GetTrickName();
+        const Text& article = trap.GetTrickArticle();
+        return TrapSnapshot{ rc,
+                             trap.LooksLike(),
+                             trap.HasTrickArticle(),
+                             { name.english, name.french, name.german, article.english, article.french,
+                               article.german } };
+    };
+    std::vector<TrapSnapshot> traps;
+    size_t trapsWithArticle = 0;
+    for (auto& [rc, trap] : ctx->overrides) {
+        if (ctx->GetItemLocation(rc)->GetPlacedRandomizerGet() != RG_ICE_TRAP) {
+            continue;
+        }
+        if (traps.empty()) {
+            trap.SetTrickName(Text{ "Gilded Sword", "Excalibur", "Schmirgelklinge" });
+            trap.SetTrickArticle(Text{ "the ", "", "die " });
+        } else if (traps.size() == 1) {
+            trap = Rando::ItemOverride(rc, trap.LooksLike());
+            trap.SetTrickName(Text{ "Ordon Shield", "Bouclier de Toal", "Ordon-Schild" });
+        }
+        traps.push_back(readTrap(rc, trap));
+        trapsWithArticle += traps.back().hasArticle ? 1 : 0;
+    }
+    fprintf(stderr, "[hint-reload] snapshotted %zu ice traps, %zu with an article\n", traps.size(), trapsWithArticle);
+    if (traps.size() < 3 || trapsWithArticle != traps.size() - 1) {
+        fprintf(stderr, "[hint-reload] FAIL the world needs three ice traps, each generated one with an article\n");
+        return 9;
+    }
+#endif
+
     // Snapshot every enabled item hint's live rendered text BEFORE the reload.
     struct HintSnapshot {
         RandomizerHint key;
@@ -2389,6 +2454,30 @@ extern "C" int Rando_HeadlessHintReloadTest(const char* seedStr) {
                     foreignProbeName.c_str(), afterProbe.empty() ? "" : afterProbe[0].c_str());
         }
         failures += foreignProbeFailures;
+    }
+#endif
+
+#ifdef RSBS_SINGLE_EXECUTABLE
+    for (const TrapSnapshot& was : traps) {
+        const auto found = reloaded->overrides.find(was.rc);
+        if (found == reloaded->overrides.end()) {
+            fprintf(stderr, "[hint-reload] FAIL the ice trap \"%s\" lost its disguise in the reload\n",
+                    was.texts[0].c_str());
+            failures++;
+            continue;
+        }
+        const TrapSnapshot now = readTrap(was.rc, found->second);
+        if (now.looksLike == was.looksLike && now.hasArticle == was.hasArticle && now.texts == was.texts) {
+            continue;
+        }
+        fprintf(stderr,
+                "[hint-reload] FAIL the ice trap \"%s%s\" / \"%s%s\" / \"%s%s\" (article stored: %d) reads \"%s%s\" / "
+                "\"%s%s\" / \"%s%s\" (article stored: %d) after the reload\n",
+                was.texts[3].c_str(), was.texts[0].c_str(), was.texts[4].c_str(), was.texts[1].c_str(),
+                was.texts[5].c_str(), was.texts[2].c_str(), was.hasArticle ? 1 : 0, now.texts[3].c_str(),
+                now.texts[0].c_str(), now.texts[4].c_str(), now.texts[1].c_str(), now.texts[5].c_str(),
+                now.texts[2].c_str(), now.hasArticle ? 1 : 0);
+        failures++;
     }
 #endif
 

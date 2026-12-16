@@ -50,6 +50,7 @@ games/mm/2s2h/Enhancements/Items/PictoBoxOnCUp.cpp
 games/mm/2s2h/Enhancements/Timesavers/AlwaysShowShrineFeathers.cpp
 games/mm/2s2h/Enhancements/Player/DashAfterRoll.cpp
 games/mm/2s2h/Enhancements/DifficultyOptions/AlwaysFindRockSirloin.cpp
+games/mm/2s2h/Enhancements/DifficultyOptions/BossHealthMultiplier.cpp
 games/mm/2s2h/Enhancements/Minigames/FishermanJumpingGame.cpp
 games/mm/2s2h/Enhancements/Saving/SavingEnhancements.cpp
 games/mm/2s2h/Enhancements/Timesavers/AutoBankDepositMilestones.h
@@ -183,6 +184,7 @@ games/oot/soh/oot_file_select_refusal_test.cpp
 games/oot/soh/oot_log_noise_test.cpp
 games/oot/soh/oot_warnings_cleanup_1746_test.cpp
 games/oot/soh/oot_autosave_load_clock_test.cpp
+games/oot/soh/oot_runtime_fixes_1749_test.cpp
 games/oot/soh/oot_older_save_meta_test.cpp
 games/oot/soh/oot_file_select_identity_shot.cpp
 games/oot/soh/oot_combo_identity_display_test.cpp
@@ -210,6 +212,7 @@ games/oot/soh/oot_ocarina_note_mapping_cleanup_test.cpp
 games/oot/soh/oot_room_bg_cam_guard_test.cpp
 games/oot/soh/oot_minigame_options_test.cpp
 games/oot/soh/oot_hazard_timer_min_test.cpp
+games/oot/soh/oot_enh_backports_1917_test.cpp
 games/oot/soh/oot_ivan_coop_test.cpp
 games/oot/soh/oot_xml_skeleton_empty_limb_test.cpp
 games/oot/soh/oot_custom_message_text_test.cpp
@@ -360,6 +363,7 @@ games/oot/soh/oot_blast_mask_test.cpp
 games/mm/2s2h/mm_runtime_parity_test.cpp
 games/mm/2s2h/mm_upstream_fixes_1754_test.cpp
 games/mm/2s2h/mm_better_owl_warp_menu_test.cpp
+games/mm/2s2h/mm_no_random_drops_stray_fairy_test.cpp
 games/mm/2s2h/mm_hint_options_1754_test.cpp
 games/mm/2s2h/mm_transformation_mask_hints_test.cpp
 games/mm/2s2h/Rando/ActorBehavior/EnTimeTag.cpp
@@ -411,6 +415,7 @@ games/oot/soh/oot_shuffle_ice_test.cpp
 games/mm/2s2h/mm_text_mods_test.cpp
 games/mm/2s2h/mm_small_options_1755_test.cpp
 games/mm/2s2h/mm_treasure_chest_shop_maze_test.cpp
+games/mm/2s2h/mm_difficulty_options_1755_test.cpp
 games/oot/soh/oot_ice_paired_test.cpp
 games/oot/soh/oot_rocks_paired_test.cpp
 games/oot/soh/oot_chest_silver_confinement_test.cpp
@@ -420,8 +425,10 @@ games/oot/soh/oot_dev_tools_1752_test.cpp
 games/oot/soh/oot_vanilla_magic_boundary_test.cpp
 games/oot/soh/oot_qol_options_1747_test.cpp
 games/oot/soh/oot_pause_warp_1917_test.cpp
+games/oot/soh/oot_remote_bombchu_test.cpp
 games/oot/soh/oot_kokiri_fade_test.cpp
 games/oot/soh/oot_items_text_hookify_test.cpp
 games/oot/soh/oot_enhancement_folders_test.cpp
 games/oot/soh/oot_cutscene_time_test.cpp
+games/oot/soh/oot_bombchu_bowling_first_prize_test.cpp
 games/oot/soh/oot_minigame_hookify_test.cpp

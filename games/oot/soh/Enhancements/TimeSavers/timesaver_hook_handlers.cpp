@@ -110,13 +110,26 @@ void EnDntDemo_JudgeSkipToReward(EnDntDemo* enDntDemo, PlayState* play) {
 void BgSpot03Taki_KeepOpen(BgSpot03Taki* bgSpot03Taki, PlayState* play) {
 }
 
-static int successChimeCooldown = 0;
+static u32 successChimeCooldown = 0;
 void RateLimitedSuccessChime() {
-    if (successChimeCooldown == 0) {
+    if (OoT_gPlayState->gameplayFrames > successChimeCooldown) {
         Sfx_PlaySfxCentered(NA_SE_SY_CORRECT_CHIME);
-        successChimeCooldown = 120;
+        successChimeCooldown = OoT_gPlayState->gameplayFrames + 120;
     }
 }
+
+#ifdef RSBS_SINGLE_EXECUTABLE
+// [RSBS] Test bridges for the OoTRuntimeFixes1749 row (SoH f19ad1e75 with 9c321862c).
+extern "C" void OoT_TimeSaver_TestChime(void) {
+    RateLimitedSuccessChime();
+}
+extern "C" uint32_t OoT_TimeSaver_TestChimeCooldown(void) {
+    return successChimeCooldown;
+}
+extern "C" void OoT_TimeSaver_TestSetChimeCooldown(uint32_t value) {
+    successChimeCooldown = value;
+}
+#endif
 
 bool ForcedDialogIsDisabled(ForcedDialogMode type) {
     return (CVarGetInteger(CVAR_ENHANCEMENT("TimeSavers.SkipForcedDialog"),
@@ -136,12 +149,6 @@ static void SkipJabuFeedingCutscene() {
     }
     OoT_gPlayState->transitionTrigger = TRANS_TRIGGER_START;
     OoT_gPlayState->transitionType = TRANS_TYPE_FADE_BLACK;
-}
-
-void TimeSaverOnGameFrameUpdateHandler() {
-    if (successChimeCooldown > 0) {
-        successChimeCooldown--;
-    }
 }
 
 void TimeSaverOnVanillaBehaviorHandler(GIVanillaBehavior id, bool* should, va_list originalArgs) {
@@ -1230,7 +1237,7 @@ void TimeSaverOnFlagSetHandler(int16_t flagType, int16_t flag) {
         return;
     }
 
-    if (CVarGetInteger(CVAR_ENHANCEMENT("TimeSavers.SkipCutscene.Story"), IS_RANDO)) {
+    if (CVarGetInteger(CVAR_ENHANCEMENT("TimeSavers.SkipCutscene.Story"), 0)) {
         switch (flagType) {
             case FLAG_EVENT_CHECK_INF:
                 switch (flag) {
@@ -1276,7 +1283,7 @@ void TimeSaverOnFlagSetHandler(int16_t flagType, int16_t flag) {
         }
     }
 
-    if (CVarGetInteger(CVAR_ENHANCEMENT("TimeSavers.SkipMiscInteractions"), IS_RANDO)) {
+    if (CVarGetInteger(CVAR_ENHANCEMENT("TimeSavers.SkipMiscInteractions"), 0)) {
         switch (flagType) {
             case FLAG_RANDOMIZER_INF:
                 switch (flag) {
@@ -1317,7 +1324,7 @@ void TimeSaverOnFlagSetHandler(int16_t flagType, int16_t flag) {
         }
     }
 
-    if (CVarGetInteger(CVAR_ENHANCEMENT("TimeSavers.SkipCutscene.LearnSong"), IS_RANDO)) {
+    if (CVarGetInteger(CVAR_ENHANCEMENT("TimeSavers.SkipCutscene.LearnSong"), 0)) {
         switch (flagType) {
             case FLAG_EVENT_CHECK_INF:
                 switch (flag) {
@@ -1402,52 +1409,38 @@ void TimeSaverOnItemReceiveHandler(GetItemEntry receivedItemEntry) {
     }
 }
 
-static uint32_t onSceneInitHook = 0;
-static uint32_t onVanillaBehaviorHook = 0;
-static uint32_t onActorInitHook = 0;
-static uint32_t onGameFrameUpdate = 0;
-static uint32_t onFlagSetHook = 0;
-static uint32_t onPlayerUpdateHook = 0;
-static uint32_t onItemReceiveHook = 0;
 static void TimeSaverRegisterHooks() {
-    GameInteractor::Instance->RegisterGameHook<GameInteractor::OnLoadGame>([](int32_t fileNum) mutable {
-        vanillaQueuedItemEntry = GET_ITEM_NONE;
+    COND_HOOK(OnSceneInit,
+              CVarGetInteger(CVAR_ENHANCEMENT("TimeSavers.SkipMiscInteractions"), IS_RANDO) ||
+                  CVarGetInteger(CVAR_ENHANCEMENT("TimeSavers.SkipCutscene.BossIntro"), IS_RANDO),
+              TimeSaverOnSceneInitHandler);
+    COND_HOOK(OnVanillaBehavior, true, TimeSaverOnVanillaBehaviorHandler);
+    COND_HOOK(OnActorInit, true, TimeSaverOnActorInitHandler);
+    COND_HOOK(OnSceneInit, true, [](int16_t sceneNum) { successChimeCooldown = 0; });
 
-        GameInteractor::Instance->UnregisterGameHook<GameInteractor::OnSceneInit>(onSceneInitHook);
-        GameInteractor::Instance->UnregisterGameHook<GameInteractor::OnVanillaBehavior>(onVanillaBehaviorHook);
-        GameInteractor::Instance->UnregisterGameHook<GameInteractor::OnActorInit>(onActorInitHook);
-        GameInteractor::Instance->UnregisterGameHook<GameInteractor::OnGameFrameUpdate>(onGameFrameUpdate);
-        GameInteractor::Instance->UnregisterGameHook<GameInteractor::OnFlagSet>(onFlagSetHook);
-        GameInteractor::Instance->UnregisterGameHook<GameInteractor::OnPlayerUpdate>(onPlayerUpdateHook);
-        GameInteractor::Instance->UnregisterGameHook<GameInteractor::OnItemReceive>(onItemReceiveHook);
-
-        onSceneInitHook = 0;
-        onVanillaBehaviorHook = 0;
-        onActorInitHook = 0;
-        onGameFrameUpdate = 0;
-        onFlagSetHook = 0;
-        onPlayerUpdateHook = 0;
-        onItemReceiveHook = 0;
-
-        onSceneInitHook =
-            GameInteractor::Instance->RegisterGameHook<GameInteractor::OnSceneInit>(TimeSaverOnSceneInitHandler);
-        onVanillaBehaviorHook = GameInteractor::Instance->RegisterGameHook<GameInteractor::OnVanillaBehavior>(
-            TimeSaverOnVanillaBehaviorHandler);
-        onActorInitHook =
-            GameInteractor::Instance->RegisterGameHook<GameInteractor::OnActorInit>(TimeSaverOnActorInitHandler);
-        onGameFrameUpdate = GameInteractor::Instance->RegisterGameHook<GameInteractor::OnGameFrameUpdate>(
-            TimeSaverOnGameFrameUpdateHandler);
-
-        if (IS_RANDO)
-            return;
-
-        onFlagSetHook =
-            GameInteractor::Instance->RegisterGameHook<GameInteractor::OnFlagSet>(TimeSaverOnFlagSetHandler);
-        onPlayerUpdateHook =
-            GameInteractor::Instance->RegisterGameHook<GameInteractor::OnPlayerUpdate>(TimeSaverOnPlayerUpdateHandler);
-        onItemReceiveHook =
-            GameInteractor::Instance->RegisterGameHook<GameInteractor::OnItemReceive>(TimeSaverOnItemReceiveHandler);
-    });
+    // item queue for use outside rando, rando has its own queue
+    // [RSBS] Upstream writes COND_HOOK(OnLoadGame, !IS_RANDO, ...) here. This
+    // function is keyed on "IS_RANDO", and ShipInit::Init("IS_RANDO") runs from
+    // inside the OnLoadGame dispatch (randomizer/hook_handlers.cpp), whose
+    // range-for over an unordered_map an insertion could rehash. So the reset is
+    // registered once, on the boot pass, and runs on every load; it is harmless
+    // in rando, where nothing reads vanillaQueuedItemEntry.
+    static HOOK_ID loadResetHookId = 0;
+    if (loadResetHookId == 0) {
+        loadResetHookId = GameInteractor::Instance->RegisterGameHook<GameInteractor::OnLoadGame>(
+            [](int32_t fileNum) { vanillaQueuedItemEntry = GET_ITEM_NONE; });
+    }
+    COND_HOOK(OnItemReceive, !IS_RANDO, TimeSaverOnItemReceiveHandler);
+    COND_HOOK(OnPlayerUpdate, !IS_RANDO, TimeSaverOnPlayerUpdateHandler);
+    COND_HOOK(OnFlagSet,
+              !IS_RANDO && (CVarGetInteger(CVAR_ENHANCEMENT("TimeSavers.SkipCutscene.Story"), 0) ||
+                            CVarGetInteger(CVAR_ENHANCEMENT("TimeSavers.SkipMiscInteractions"), 0) ||
+                            CVarGetInteger(CVAR_ENHANCEMENT("TimeSavers.SkipCutscene.LearnSong"), 0)),
+              TimeSaverOnFlagSetHandler);
 }
 
-static RegisterShipInitFunc initFunc_RegisterHooks(TimeSaverRegisterHooks);
+static RegisterShipInitFunc initFunc_RegisterHooks(TimeSaverRegisterHooks,
+                                                   { "IS_RANDO", CVAR_ENHANCEMENT("TimeSavers.SkipMiscInteractions"),
+                                                     CVAR_ENHANCEMENT("TimeSavers.SkipCutscene.BossIntro"),
+                                                     CVAR_ENHANCEMENT("TimeSavers.SkipCutscene.Story"),
+                                                     CVAR_ENHANCEMENT("TimeSavers.SkipCutscene.LearnSong") });

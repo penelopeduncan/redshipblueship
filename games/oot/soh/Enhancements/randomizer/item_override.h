@@ -15,10 +15,17 @@ class ItemOverride {
     RandomizerGet& RefLooksLike();
     Text& GetTrickName();
     void SetTrickName(Text trickName);
+    Text& GetTrickArticle();
+    void SetTrickArticle(Text trickArticle);
+    // RSBS: whether an article was set (generation, or a file that stored one). A trap loaded from a file made before
+    // SoH 404ec05fc has none, and its article is looked up from its name (GetIceTrapArticle) when it is read.
+    bool HasTrickArticle() const;
 
   private:
     RandomizerCheck mLocation;
     RandomizerGet mLooksLike;
     Text mTrickName;
+    Text mTrickArticle;
+    bool mHasTrickArticle = false;
 };
 } // namespace Rando

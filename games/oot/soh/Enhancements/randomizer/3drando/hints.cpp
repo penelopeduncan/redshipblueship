@@ -109,6 +109,14 @@ bool HintText::operator!=(const HintText& right) const {
     return !operator==(right);
 }
 
+#ifdef RSBS_SINGLE_EXECUTABLE
+HintText HintText::WithClear(CustomMessage clearText_) const {
+    HintText copy = *this;
+    copy.clearText = std::move(clearText_);
+    return copy;
+}
+#endif
+
 StaticHintInfo::StaticHintInfo(HintType _type, std::vector<RandomizerHintTextKey> _hintKeys,
                                RandomizerSettingKey _setting, std::variant<bool, uint8_t> _condition,
                                std::vector<RandomizerCheck> _targetChecks, std::vector<RandomizerGet> _targetItems,

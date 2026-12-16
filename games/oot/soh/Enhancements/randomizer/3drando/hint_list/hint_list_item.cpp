@@ -1971,11 +1971,11 @@ void StaticData::HintTable_Init_Item() {
                                                  CustomMessage("a blue wing", /*german*/TODO_TRANSLATE, /*french*/"une aile bleue")});
 
     // [RSBS #979] Majora's Mask's Blast Mask in OoT, the masks' shape.
-    hintTextTable[RHT_BLAST_MASK] = HintText(CustomMessage("a blast mask", /*german*/"!!!", /*french*/"le Masque Explosif"), {CustomMessage("a mask", /*german*/"!!!", /*french*/"un masque")});
+    hintTextTable[RHT_BLAST_MASK] = HintText(CustomMessage("the Blast Mask", /*german*/"die Explosionsmaske", /*french*/"le Masque Explosif"), {CustomMessage("a mask", /*german*/"eine Maske", /*french*/"un masque")});
     // [RSBS #979] Majora's Mask's Stone Mask in OoT, the same shape.
-    hintTextTable[RHT_STONE_MASK] = HintText(CustomMessage("a stone mask", /*german*/"!!!", /*french*/"le Masque de Pierre"), {CustomMessage("a mask", /*german*/"!!!", /*french*/"un masque")});
+    hintTextTable[RHT_STONE_MASK] = HintText(CustomMessage("the Stone Mask", /*german*/"die Steinmaske", /*french*/"le Masque de Pierre"), {CustomMessage("a mask", /*german*/"eine Maske", /*french*/"un masque")});
     // [RSBS #1169 XW4] Majora's Mask's Song of Soaring in OoT, under OoTMM's name, the warp songs' shape.
-    hintTextTable[RHT_SONG_OF_SOARING_OOT] = HintText(CustomMessage("the Song of Soaring (OoT)", /*german*/"the Song of Soaring (OoT)", /*french*/"the Song of Soaring (OoT)"),
+    hintTextTable[RHT_SONG_OF_SOARING_OOT] = HintText(CustomMessage("the Song of Soaring (OoT)", /*german*/"das Song of Soaring (OoT)", /*french*/"le Song of Soaring (OoT)"),
                                                       {CustomMessage("a warp song", /*german*/"ein Teleportationslied", /*french*/"une chanson de téléportation")},
                                                       {CustomMessage("an owl's melody", /*german*/"an owl's melody", /*french*/"an owl's melody"),
                                                        CustomMessage("a song of wings", /*german*/"a song of wings", /*french*/"a song of wings")});
@@ -2091,14 +2091,14 @@ void StaticData::HintTable_Init_Item() {
                                                          CustomMessage("a rightward tone", /*german*/"ein rechtsseitiger Ton", /*french*/"une tonalité vers la droite")});
                                                           // /*spanish*/un tono hacia la derecha
 
-    hintTextTable[RHT_MASK_KEATON] = HintText(CustomMessage("a keaton mask", /*german*/"!!!", /*french*/"le Masque du Renard"), {CustomMessage("a mask", /*german*/"!!!", /*french*/"un masque")});
-    hintTextTable[RHT_MASK_SKULL] = HintText(CustomMessage("a skull mask", /*german*/"!!!", /*french*/"le Masque de Mort"), {CustomMessage("a mask", /*german*/"!!!", /*french*/"un masque")});
-    hintTextTable[RHT_MASK_SPOOKY] = HintText(CustomMessage("a spooky mask", /*german*/"!!!", /*french*/"le Masque d'Effroi"), {CustomMessage("a mask", /*german*/"!!!", /*french*/"un masque")});
-    hintTextTable[RHT_MASK_BUNNY] = HintText(CustomMessage("a bunny hood", /*german*/"!!!", /*french*/"le Masque du Lapin"), {CustomMessage("a mask", /*german*/"!!!", /*french*/"un masque")});
-    hintTextTable[RHT_MASK_GORON] = HintText(CustomMessage("a goron mask", /*german*/"!!!", /*french*/"le Masque de Goron"), {CustomMessage("a mask", /*german*/"!!!", /*french*/"un masque")});
-    hintTextTable[RHT_MASK_ZORA] = HintText(CustomMessage("a zora mask", /*german*/"!!!", /*french*/"le Masque de Zora"), {CustomMessage("a mask", /*german*/"!!!", /*french*/"un masque")});
-    hintTextTable[RHT_MASK_GERUDO] = HintText(CustomMessage("a gerudo mask", /*german*/"!!!", /*french*/"le Masque de Gerudo"), {CustomMessage("a mask", /*german*/"!!!", /*french*/"un masque")});
-    hintTextTable[RHT_MASK_TRUTH] = HintText(CustomMessage("a mask of truth", /*german*/"!!!", /*french*/"le Masque de Vérité"), {CustomMessage("a mask", /*german*/"!!!", /*french*/"un masque")});
+    hintTextTable[RHT_MASK_KEATON] = HintText(CustomMessage("a keaton mask", /*german*/"die Fuchs-Maske", /*french*/"le Masque du Renard"), {CustomMessage("a mask", /*german*/"eine Maske", /*french*/"un masque")});
+    hintTextTable[RHT_MASK_SKULL] = HintText(CustomMessage("a skull mask", /*german*/"die Schädel-Maske", /*french*/"le Masque de Mort"), {CustomMessage("a mask", /*german*/"eine Maske", /*french*/"un masque")});
+    hintTextTable[RHT_MASK_SPOOKY] = HintText(CustomMessage("a spooky mask", /*german*/"die Geister-Maske", /*french*/"le Masque d'Effroi"), {CustomMessage("a mask", /*german*/"eine Maske", /*french*/"un masque")});
+    hintTextTable[RHT_MASK_BUNNY] = HintText(CustomMessage("a bunny hood", /*german*/"die Hasenohren", /*french*/"le Masque du Lapin"), {CustomMessage("a mask", /*german*/"eine Maske", /*french*/"un masque")});
+    hintTextTable[RHT_MASK_GORON] = HintText(CustomMessage("a goron mask", /*german*/"die Goronen-Maske", /*french*/"le Masque de Goron"), {CustomMessage("a mask", /*german*/"eine Maske", /*french*/"un masque")});
+    hintTextTable[RHT_MASK_ZORA] = HintText(CustomMessage("a zora mask", /*german*/"die Zora-Maske", /*french*/"le Masque de Zora"), {CustomMessage("a mask", /*german*/"eine Maske", /*french*/"un masque")});
+    hintTextTable[RHT_MASK_GERUDO] = HintText(CustomMessage("a gerudo mask", /*german*/"die Gerudo-Maske", /*french*/"le Masque de Gerudo"), {CustomMessage("a mask", /*german*/"eine Maske", /*french*/"un masque")});
+    hintTextTable[RHT_MASK_TRUTH] = HintText(CustomMessage("a mask of truth", /*german*/"die Maske des Wissens", /*french*/"le Masque de Vérité"), {CustomMessage("a mask", /*german*/"eine Maske", /*french*/"un masque")});
 
     hintTextTable[RHT_FISHING_POLE] = HintText(CustomMessage("a fishing pole", /*german*/"eine Angelrute", /*french*/"une canne à pêche"),
                                                // /*spanish*/caña de pescar

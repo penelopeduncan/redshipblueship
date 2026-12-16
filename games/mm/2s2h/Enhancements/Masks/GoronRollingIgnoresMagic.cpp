@@ -5,6 +5,9 @@
 #define CVAR_NAME "gEnhancements.Masks.GoronRollingIgnoresMagic"
 #define CVAR CVarGetInteger(CVAR_NAME, 0)
 
+#define CVAR_R_NAME "gEnhancements.Masks.GoronRollingSpikesRequireShield"
+#define CVAR_R CVarGetInteger(CVAR_R_NAME, 0)
+
 extern "C" {
 #include "macros.h"
 #include "variables.h"
@@ -17,29 +20,36 @@ void RegisterGoronRollingIgnoresMagic() {
     COND_VB_SHOULD(VB_GORON_ROLL_CONSUME_MAGIC, CVAR, { *should = false; });
 
     // Disable check for if the player has magic to increase spike level
-    COND_VB_SHOULD(VB_GORON_ROLL_INCREASE_SPIKE_LEVEL, CVAR, {
-        RSBS_SINGLE_EXE_REQUIRE(MM_gPlayState != NULL);
-        Player* player = GET_PLAYER(MM_gPlayState);
-        // RSBS (#1426): relax rather than assign, the same answer on its own (vanilla's condition implies this one),
-        // so Lenient Goron Spikes' lower speed survives whichever of the two hooks runs last.
-        if (player->av2.actionVar2 >= 0x36B0) {
-            *should = true;
+    COND_VB_SHOULD(VB_GORON_ROLL_INCREASE_SPIKE_LEVEL, CVAR || CVAR_R, {
+        RSBS_SINGLE_EXE_REQUIRE((MM_gPlayState != NULL) && (sPlayerControlInput != NULL));
+        if (CVAR) {
+            Player* player = GET_PLAYER(MM_gPlayState);
+            // RSBS (#1426): relax rather than assign, the same answer on its own (vanilla's condition implies this one),
+            // so Lenient Goron Spikes' lower speed survives whichever of the two hooks runs last.
+            if (player->av2.actionVar2 >= 0x36B0) {
+                *should = true;
+            }
         }
+
+        *should = *should && (!CVAR_R || CHECK_BTN_ALL(sPlayerControlInput->cur.button, BTN_R));
     });
 
     // Mimicking the vanilla condition minus the magic check
-    COND_VB_SHOULD(VB_GORON_ROLL_DISABLE_SPIKE_MODE, CVAR, {
+    COND_VB_SHOULD(VB_GORON_ROLL_DISABLE_SPIKE_MODE, CVAR || CVAR_R, {
         // W6-MASKS-SONGS (#1236): this TU is in the single-exe link now and the body reads MM_gPlayState; a missing
         // play state leaves the vanilla behavior untouched.
-        RSBS_SINGLE_EXE_REQUIRE(MM_gPlayState != NULL);
+        RSBS_SINGLE_EXE_REQUIRE((MM_gPlayState != NULL) && (sPlayerControlInput != NULL));
         Player* player = GET_PLAYER(MM_gPlayState);
-        bool disableSpikes = (player->stateFlags3 & PLAYER_STATE3_80000) &&
-                             (!CHECK_BTN_ALL(sPlayerControlInput->cur.button, BTN_A) ||
-                              ((player->av1.actionVar1 == 4) && (player->unk_B08 < 12.0f)));
+        bool disableSpikes = !CVAR || ((player->stateFlags3 & PLAYER_STATE3_80000) &&
+                                       (!CHECK_BTN_ALL(sPlayerControlInput->cur.button, BTN_A) ||
+                                        ((player->av1.actionVar1 == 4) && (player->unk_B08 < 12.0f))));
         if (!disableSpikes) {
             *should = false;
+        }
+        if (CVAR_R && !CHECK_BTN_ALL(sPlayerControlInput->cur.button, BTN_R)) {
+            *should = true;
         }
     });
 }
 
-static RegisterShipInitFunc initFunc(RegisterGoronRollingIgnoresMagic, { CVAR_NAME });
+static RegisterShipInitFunc initFunc(RegisterGoronRollingIgnoresMagic, { CVAR_NAME, CVAR_R_NAME });
