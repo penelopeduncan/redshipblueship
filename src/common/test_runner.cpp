@@ -11842,6 +11842,21 @@ TestResult Test_OoTSaveStateRoundtrip(void) {
     return OoT_SaveStateRoundtrip_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// #1600 step 6: MM's host reasons. The OoT bring-up lets leg (a) hold an OoT
+// context for each Shuffle Songs value, as song-check-tables does.
+TestResult Test_MmHostReasons(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    if (OoT_InitSharedContextSubsystems() != 0) {
+        printf("[TEST] FAIL: shared bring-up reported failure\n");
+        return TEST_FAIL;
+    }
+    return MmHostReasons_Run();
+}
+
 // #1600 step 3: MM's host contract sweep. OoT's item table (TestNamedItem) and
 // MM's rando registrars are brought up as mm-song-host-guard brings them up.
 TestResult Test_MmHostContractSweep(void) {
@@ -11881,21 +11896,6 @@ TestResult Test_OoTHostContractSweep(void) {
         return TEST_FAIL;
     }
     return OoT_HostContractSweep_Run(RSBS_SOURCE_DIR) == 0 ? TEST_PASS : TEST_FAIL;
-}
-
-// #1600 step 6: MM's host reasons. The OoT bring-up lets leg (a) hold an OoT
-// context for each Shuffle Songs value, as song-check-tables does.
-TestResult Test_MmHostReasons(void) {
-    auto ctx = CreateHarnessStyleContext();
-    if (!ctx) {
-        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
-        return TEST_FAIL;
-    }
-    if (OoT_InitSharedContextSubsystems() != 0) {
-        printf("[TEST] FAIL: shared bring-up reported failure\n");
-        return TEST_FAIL;
-    }
-    return MmHostReasons_Run();
 }
 
 // ============================================================================
@@ -14634,6 +14634,10 @@ const TestDescriptor gTests[] = {
       "ROM-free: newly wired OoT savestate blocks (Barinade/Bongo/Morpha, OoT_sEffectContext, z_player, AudioOcarina, "
       "and transition actor IDs with live-count clamp) round-trip across Save/Load (#1752, #1735)",
       Test_OoTSaveStateRoundtrip },
+    { "mm-host-reasons",
+      "Every Majora's Mask check carries one host reason; the host predicate answers as it did before the reasons for "
+      "every check in every state, and a check type nobody classified is refused (#1600)",
+      Test_MmHostReasons },
     { "mm-host-contract-sweep",
       "Every Majora's Mask check is a flag, pot, actor or direct-give host; every flagless type has an arming site; "
       "every flag and pot check holding an Ocarina of Time item delivers one crossing and consumes a re-arm (#1600)",
@@ -14648,11 +14652,6 @@ const TestDescriptor gTests[] = {
       "#1600 step 4: every Ocarina of Time check is armed by its own flag and delivered through the RC queue once, "
       "or is a listed exception with its reason",
       Test_OoTHostContractSweep },
-
-    { "mm-host-reasons",
-      "Every Majora's Mask check carries one host reason; the host predicate answers as it did before the reasons for "
-      "every check in every state, and a check type nobody classified is refused (#1600)",
-      Test_MmHostReasons },
     { nullptr, nullptr, nullptr } // Sentinel
 };
 
