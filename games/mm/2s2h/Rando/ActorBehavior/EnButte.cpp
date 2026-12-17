@@ -154,7 +154,7 @@ void Rando::ActorBehavior::InitEnButteBehavior() {
                 for (u8 i = 0; i < butterflyCount; i++) {
                     RandoCheckId randoCheckId = static_cast<RandoCheckId>(static_cast<int>(startingRandoCheckId) + i);
                     if (!RANDO_SAVE_CHECKS[randoCheckId].shuffled || RANDO_SAVE_CHECKS[randoCheckId].cycleObtained ||
-                        objMure->children[i] == nullptr) {
+                        Rando::ActorBehavior::IsSpentForeignHost(randoCheckId) || objMure->children[i] == nullptr) {
                         continue;
                     }
                     Actor* butterfly = objMure->children[i];

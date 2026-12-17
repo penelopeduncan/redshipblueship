@@ -34,6 +34,7 @@ static std::map<int32_t, const char*> languages = {
 };
 void UpdateMenuTricks();
 void UpdateMenuLocations();
+void MarkRandomizerMenusDirty();
 
 // ============================================================================
 // ADR 0004 section 5 capability gating (#497 step 3)
