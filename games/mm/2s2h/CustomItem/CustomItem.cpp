@@ -35,14 +35,31 @@ static InitChainEntry MM_sInitChain[] = {
 };
 // #endregion
 
+#ifdef RSBS_SINGLE_EXECUTABLE
+static int sSpawnRequests = 0;
+
+/** TEST BRIDGE (mm-hive-grass-shuffle-hooks, leg 5c): how many spawns were asked for with a
+ *  play state, whether or not the actor table had room. A ROM-free row cannot spawn one. */
+extern "C" int MM_CustomItem_TestSpawnRequests(void) {
+    return sSpawnRequests;
+}
+#endif
+
 EnItem00* CustomItem::Spawn(f32 posX, f32 posY, f32 posZ, s16 rot, s16 flags, s16 params, ActorFunc actionFunc,
                             ActorFunc drawFunc) {
     if (!MM_gPlayState) {
         return nullptr;
     }
+#ifdef RSBS_SINGLE_EXECUTABLE
+    sSpawnRequests++;
+#endif
 
     Actor* actor = MM_Actor_Spawn(&MM_gPlayState->actorCtx, MM_gPlayState, ACTOR_EN_ITEM00, posX, posY, posZ, flags, rot, params,
                                ITEM00_NOTHING);
+    // RSBS: MM_Actor_Spawn returns NULL when the actor table is full (255 actors).
+    if (actor == NULL) {
+        return nullptr;
+    }
     EnItem00* enItem00 = (EnItem00*)actor;
 
     if (actionFunc != NULL) {

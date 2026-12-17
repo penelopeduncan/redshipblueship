@@ -126,6 +126,16 @@ class ConfigVersion13Updater final : public Ship::ConfigVersionUpdater {
 };
 
 /**
+ * RSBS version 14 — 2Ship upstream PR 1933 (#1755): Majora's Mask's Persistent Bunny Hood state moved into the file,
+ * so its process-wide key gEnhancements.Masks.PersistentBunnyHood.State is cleared.
+ */
+class ConfigVersion14Updater final : public Ship::ConfigVersionUpdater {
+  public:
+    ConfigVersion14Updater();
+    void Update(Ship::Config* conf);
+};
+
+/**
  * @brief The ADR 0003 §6.3 conflict rule, as a pure predicate.
  *
  * A config can legitimately hold BOTH spellings of a converged setting: the

@@ -1,8 +1,13 @@
 #include "ActorBehavior.h"
 #include <libultraship/bridge/consolevariablebridge.h>
 #include "2s2h/ObjectExtension/ObjectExtension.h"
+#ifdef RSBS_SINGLE_EXECUTABLE
+#include "2s2h/Rando/Foreign.h"
+#include "2s2h/Rando/ForeignModel.h"
+#endif
 
 extern "C" {
+#include "functions.h"
 #include "variables.h"
 }
 
@@ -39,6 +44,40 @@ RandoCheckId Rando::ActorBehavior::GetObjectRandoCheckId(void* object) {
 
 void Rando::ActorBehavior::SetObjectRandoCheckId(const void* object, RandoCheckId rc) {
     ObjectExtension::GetInstance().Set<ActorRandoCheckId>(object, ActorRandoCheckId{ rc });
+}
+
+bool Rando::ActorBehavior::IsSpentForeignHost(RandoCheckId rc) {
+#ifdef RSBS_SINGLE_EXECUTABLE
+    return Rando::Foreign::IsDeliveredForeignHost(rc);
+#else
+    return false;
+#endif
+}
+
+void Rando::ActorBehavior::DrawCheckItem(RandoCheckId rc, Actor* actor) {
+#ifdef RSBS_SINGLE_EXECUTABLE
+    // As a shop shelf draws a foreign item (EnGirlA_RandoDrawFunc).
+    if (Rando::Foreign::IsForeignCheck(rc)) {
+        if (actor != NULL) {
+            func_800B8118(actor, MM_gPlayState, 0);
+            func_800B8050(actor, MM_gPlayState, 0);
+        }
+        if (!Rando::Foreign::DrawForeignModelForCheck(rc, MM_gPlayState)) {
+            Rando::DrawItem(RI_NONE, actor);
+        }
+        return;
+    }
+#endif
+    Rando::DrawItem(Rando::ConvertItem(RANDO_SAVE_CHECKS[rc].randoItemId, rc), actor);
+}
+
+RandoItemType Rando::ActorBehavior::DressingTypeForCheck(RandoCheckId rc) {
+    RandoItemId randoItemId = Rando::ConvertItem(RANDO_SAVE_CHECKS[rc].randoItemId, rc);
+    RandoItemType randoItemType = Rando::StaticData::Items[randoItemId].randoItemType;
+#ifdef RSBS_SINGLE_EXECUTABLE
+    randoItemType = Rando::Foreign::ChestItemTypeForCheck(rc, randoItemType);
+#endif
+    return randoItemType;
 }
 
 // Entry point for the module, run once on game boot

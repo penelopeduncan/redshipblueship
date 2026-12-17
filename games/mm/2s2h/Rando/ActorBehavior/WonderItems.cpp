@@ -157,11 +157,14 @@ bool SpawnDroppedWonderItems(Vec3f position, u32 params) {
         return false;
     }
 
-    if (!RANDO_SAVE_CHECKS[baseRandoCheckId].cycleObtained)
+    if (!RANDO_SAVE_CHECKS[baseRandoCheckId].cycleObtained &&
+        !Rando::ActorBehavior::IsSpentForeignHost(baseRandoCheckId))
         SpawnDropItem(position, baseRandoCheckId);
-    if (!RANDO_SAVE_CHECKS[baseRandoCheckId + 1].cycleObtained)
+    if (!RANDO_SAVE_CHECKS[baseRandoCheckId + 1].cycleObtained &&
+        !Rando::ActorBehavior::IsSpentForeignHost(RandoCheckId(baseRandoCheckId + 1)))
         SpawnDropItem(position, RandoCheckId(baseRandoCheckId + 1));
-    if (!RANDO_SAVE_CHECKS[baseRandoCheckId + 2].cycleObtained)
+    if (!RANDO_SAVE_CHECKS[baseRandoCheckId + 2].cycleObtained &&
+        !Rando::ActorBehavior::IsSpentForeignHost(RandoCheckId(baseRandoCheckId + 2)))
         SpawnDropItem(position, RandoCheckId(baseRandoCheckId + 2));
     // Set this as a quick and dirty condition to avoid spawning dupes
     SetActorListIndex(dropActor, -1);
@@ -171,7 +174,8 @@ bool SpawnDroppedWonderItems(Vec3f position, u32 params) {
 void WonderItemInit(Actor* actor, RandoCheckId randoCheckId, bool isInvisible, bool* should) {
     auto randoSaveCheck = RANDO_SAVE_CHECKS[randoCheckId];
 
-    if (!randoSaveCheck.shuffled || randoSaveCheck.cycleObtained) {
+    if (!randoSaveCheck.shuffled || randoSaveCheck.cycleObtained ||
+        Rando::ActorBehavior::IsSpentForeignHost(randoCheckId)) {
         return;
     }
 
@@ -198,7 +202,8 @@ void Rando::ActorBehavior::InitWonderItemsBehavior() {
 
     COND_VB_SHOULD(VB_GONG_DROP_COLLECTIBLE, shouldRegister, {
         ObjDora* objDora = va_arg(args, ObjDora*);
-        if (!RANDO_SAVE_CHECKS[RC_SWORDSMAN_SCHOOL_WONDER_ITEM].cycleObtained) {
+        if (!RANDO_SAVE_CHECKS[RC_SWORDSMAN_SCHOOL_WONDER_ITEM].cycleObtained &&
+            !Rando::ActorBehavior::IsSpentForeignHost(RC_SWORDSMAN_SCHOOL_WONDER_ITEM)) {
             SpawnDropItem(objDora->actor.world.pos, RC_SWORDSMAN_SCHOOL_WONDER_ITEM);
             *should = false;
         }

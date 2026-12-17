@@ -9,9 +9,9 @@
  * in one line:
  *  - Extra Modes: a "Majora's Mask" block at the end of the first column (Play as Kafei, Hyrule Warriors Styled Link,
  *    Time Moves When You Move). SoH has no twin of any of them.
- *  - Difficulty: a "Majora's Mask" block after SoH's Enemies section, for 2Ship's Difficulty rows and the three rows
- *    of its 'Other' block (Milk Run Reward Options, Ammo Buyback Options, Curiosity Shop Refills), which have no nearer
- *    SoH relative.
+ *  - Difficulty: a "Majora's Mask" block after SoH's Enemies section, for 2Ship's Difficulty rows and the four rows
+ *    of its 'Other' block (Milk Run Reward Options, Ammo Buyback Options, Extra Powder Kegs, Curiosity Shop Refills),
+ *    which have no nearer SoH relative.
  *  - Difficulty > Drops: "MM No Random Drops" right after SoH's own (#1412). Held apart (kMustStayDistinct): SoH's row
  *    stops random drops only, while 2Ship's NoRandomDrops.cpp blocks every collectible spawn except stray fairies
  *    outside a few rooms, fixed drops included, so SoH's key would delete Termina contents its row never mentions.
@@ -157,6 +157,11 @@ void AddMmDifficultyRows(SohMenu& menu, WidgetPath& path) {
                      .DefaultIndex(0)
                      .Tooltip("Lets the Curiosity Shop owner buy your ammo, Magic Beans, Powder Kegs and a bottled "
                               "Seahorse at full or half price. Arrows always sell at full price. Majora's Mask only."));
+    // 2Ship upstream PR 1600: Extra Powder Kegs, between Ammo Buyback and Curiosity Shop Refills as in 2Ship.
+    AddHostedMmWidget(menu, path, kHostedMmBlockLabel, "Extra Powder Kegs", WIDGET_CVAR_CHECKBOX)
+        .CVar(RSBS_CVAR_MM_ITEMS_EXTRA_POWDER_KEGS)
+        .Options(CheckboxOptions().Tooltip(
+            "Allows carrying up to 3 Powder Kegs at once instead of the vanilla limit of 1. Majora's Mask only."));
     // 2Ship upstream PR 1465 / 1518 / 1523 / 1752: Curiosity Shop Refills.
     AddHostedMmWidget(menu, path, kHostedMmBlockLabel, "Curiosity Shop Refills", WIDGET_CVAR_CHECKBOX)
         .CVar(RSBS_CVAR_MM_SHOPS_CURIOSITY_SHOP_REFILLS)

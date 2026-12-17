@@ -17,6 +17,19 @@ extern SaveContext gSaveContext;
 extern PlayState* OoT_gPlayState;
 }
 
+// ForeignModelHostOoT.cpp (#1600 step 7): a world pickup hosting an MM item;
+// nothing hosts one outside the single executable.
+#ifdef RSBS_SINGLE_EXECUTABLE
+extern "C" void OoT_WorldPickup_NoteHost(const void* actor, uint16_t rc);
+bool OoT_DrawForeignWorldItem(Actor* actor, PlayState* play, f32 scale); // hook_handlers.cpp
+#else
+static inline void OoT_WorldPickup_NoteHost(const void*, uint16_t) {
+}
+static inline bool OoT_DrawForeignWorldItem(Actor*, PlayState*, f32) {
+    return false;
+}
+#endif
+
 /**
  * @brief Parallel list of pond fish checks for both ages
  */
@@ -374,6 +387,7 @@ void Fishsanity::OnActorInitHandler(void* refActor) {
                 drawEnFish = actor->draw;
             }
             actor->draw = Fishsanity_DrawEnFish;
+            OoT_WorldPickup_NoteHost(actor, (uint16_t)fish.randomizerCheck); // #1600 step 7
         }
         return;
     }
@@ -507,6 +521,9 @@ void Fishsanity_DrawEffShadow(Actor* actor, Lights* lights, PlayState* play) {
 }
 
 void Fishsanity_DrawEnFish(struct Actor* actor, struct PlayState* play) {
+    if (OoT_DrawForeignWorldItem(actor, play, 30.0f)) {
+        return;
+    }
     CheckIdentity fish = OTRGlobals::Instance->gRandomizer->IdentifyFish(play->sceneNum, actor->params);
     GetItemEntry randoItem = Rando::Context::GetInstance()->GetFinalGIEntry(fish.randomizerCheck, true, GI_FISH);
     if (CVarGetInteger(CVAR_RANDOMIZER_ENHANCEMENT("MysteriousShuffle"), 0)) {

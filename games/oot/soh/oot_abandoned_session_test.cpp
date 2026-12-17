@@ -93,7 +93,6 @@ OOT_ABANDONED_ACCESSORS(BgJyaZurerukabe)
 OOT_ABANDONED_ACCESSORS(BgMizuMovebg)
 OOT_ABANDONED_ACCESSORS(BgMoriElevator)
 OOT_ABANDONED_ACCESSORS(BgMoriIdomizu)
-OOT_ABANDONED_ACCESSORS(BgSpot06Objects)
 OOT_ABANDONED_ACCESSORS(BgSpot15Rrbox)
 OOT_ABANDONED_ACCESSORS(EnDivingGame)
 OOT_ABANDONED_ACCESSORS(EnEg)
@@ -154,7 +153,6 @@ const OoTDestroyMaintainedOverlay kDestroyMaintained[] = {
     OAS_ROW(ACTOR_BG_MIZU_MOVEBG, "Bg_Mizu_Movebg D_8089EE40", BgMizuMovebg),
     OAS_ROW(ACTOR_BG_MORI_ELEVATOR, "Bg_Mori_Elevator sKankyoIsSpawned", BgMoriElevator),
     OAS_ROW(ACTOR_BG_MORI_IDOMIZU, "Bg_Mori_Idomizu sKankyoIsSpawned", BgMoriIdomizu),
-    OAS_ROW(ACTOR_BG_SPOT06_OBJECTS, "Bg_Spot06_Objects water-control state", BgSpot06Objects),
     OAS_ROW(ACTOR_BG_SPOT15_RRBOX, "Bg_Spot15_Rrbox D_808B4590", BgSpot15Rrbox),
     OAS_ROW(ACTOR_EN_DIVING_GAME, "En_Diving_Game sHasSpawned", EnDivingGame),
     OAS_ROW(ACTOR_EN_EG, "En_Eg voided", EnEg),

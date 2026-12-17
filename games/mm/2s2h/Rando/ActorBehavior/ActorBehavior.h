@@ -14,6 +14,29 @@ void OnFileLoad();
 RandoCheckId GetObjectRandoCheckId(void* actor);
 void SetObjectRandoCheckId(const void* object, RandoCheckId rc);
 
+// #1600, delivered means spent: check `rc` held a foreign (OoT) item and its
+// crossing was delivered. Asked at each respawn gate (pots, crates, barrels,
+// snowballs, grass, trees, hives, butterflies, freestanding items, the Treasure
+// Chest Shop), which then goes back to what it does without the randomizer: the three-day
+// reset clears `cycleObtained`, but a crossing is given once per file, so a
+// respawned host would only show an item that gives nothing. Always false for a
+// native check and outside a paired world.
+bool IsSpentForeignHost(RandoCheckId rc);
+
+// #1600 step 7: the item a world pickup (pot, crate, barrel, snowball, grass,
+// tree, hive, butterfly, freestanding item, token, stray fairy, heart container)
+// shows for check `rc`, under the caller's scale. A host of a foreign (OoT) item
+// shows that item's own model, lit as a native item is (as a shop shelf does),
+// or MM's model-less sparkle when it has none here; never the junk cover the
+// save table holds. Every other check draws exactly as before.
+void DrawCheckItem(RandoCheckId rc, Actor* actor);
+// #1600 step 7: the RandoItemType a pot, crate, barrel or grass at check `rc` is
+// dressed by under "Chest Size & Texture Matches Contents": its item's type, or,
+// for a host of a foreign item, that item's class
+// (Rando::Foreign::ChestItemTypeForCheck, as a chest is dressed); never the junk
+// cover's.
+RandoItemType DressingTypeForCheck(RandoCheckId rc);
+
 void SpawnWonderItemSparkle(Vec3f* pos);
 void DrawWonderItemSparkle(Actor* actor, PlayState* play);
 

@@ -17,7 +17,23 @@ extern "C" {
 
 #define FAIRY_FLAG_TIMED (1 << 8)
 
+// ForeignModelHostOoT.cpp (#1600 step 7): a world pickup hosting an MM item;
+// nothing hosts one outside the single executable.
+#ifdef RSBS_SINGLE_EXECUTABLE
+extern "C" void OoT_WorldPickup_NoteHost(const void* actor, uint16_t rc);
+bool OoT_DrawForeignWorldItem(Actor* actor, PlayState* play, f32 scale); // hook_handlers.cpp
+#else
+static inline void OoT_WorldPickup_NoteHost(const void*, uint16_t) {
+}
+static inline bool OoT_DrawForeignWorldItem(Actor*, PlayState*, f32) {
+    return false;
+}
+#endif
+
 void ShuffleFairies_DrawRandomizedItem(EnElf* enElf, PlayState* play) {
+    if (OoT_DrawForeignWorldItem(&enElf->actor, play, 37.5f)) {
+        return;
+    }
     const auto fairyIdentity = ObjectExtension::GetInstance().Get<CheckIdentity>(&enElf->actor);
     if (fairyIdentity == nullptr) {
         return;
@@ -88,6 +104,7 @@ static bool SpawnFairy(f32 posX, f32 posY, f32 posZ, int32_t params, FairyType f
     if (!Flags_GetRandomizerInf(fairyIdentity.randomizerInf)) {
         Actor* fairy = OoT_Actor_Spawn(&OoT_gPlayState->actorCtx, OoT_gPlayState, ACTOR_EN_ELF, posX, posY - 30.0f,
                                        posZ, 0, 0, 0, fairyType);
+        OoT_WorldPickup_NoteHost(fairy, (uint16_t)fairyIdentity.randomizerCheck); // #1600 step 7
         ObjectExtension::GetInstance().Set<CheckIdentity>(fairy, std::move(fairyIdentity));
         fairy->draw = (ActorFunc)ShuffleFairies_DrawRandomizedItem;
         return true;

@@ -100,6 +100,11 @@ static void MM_ProcessGIEvents(Actor* actor) {
                 }
             },
             e->drawItem);
+        // RSBS: the actor table is full: the event stays at the queue's front for a later frame.
+        if (enItem00 == nullptr) {
+            MM_GameEvents_Current() = GIEventNone{};
+            return;
+        }
         enItem00->actor.destroy = [](Actor* actor, PlayState* play) {
             if (!(CUSTOM_ITEM_FLAGS & CustomItem::CALLED_ACTION)) {
                 // Event was not handled, requeue it

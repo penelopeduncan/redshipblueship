@@ -1092,6 +1092,7 @@ void MM_Sram_InitNewSave(void) {
     memcpy(&gSaveContext.save.shipSaveInfo.commitHash, &MM_gGitCommitHash,
            sizeof(gSaveContext.save.shipSaveInfo.commitHash));
     gSaveContext.save.shipSaveInfo.pauseSaveEntrance = -1;
+    gSaveContext.save.shipSaveInfo.rando.persistentBunnyHood = false;
     gSaveContext.save.shipSaveInfo.saveType = SAVETYPE_VANILLA;
     gSaveContext.save.shipSaveInfo.fileCreatedAt = 0;
     gSaveContext.save.shipSaveInfo.fileCompletedAt = 0;
@@ -1324,6 +1325,7 @@ void MM_Sram_InitDebugSave(void) {
     memcpy(&gSaveContext.save.shipSaveInfo.commitHash, &MM_gGitCommitHash,
            sizeof(gSaveContext.save.shipSaveInfo.commitHash));
     gSaveContext.save.shipSaveInfo.pauseSaveEntrance = -1;
+    gSaveContext.save.shipSaveInfo.rando.persistentBunnyHood = false;
     gSaveContext.save.shipSaveInfo.saveType = SAVETYPE_VANILLA;
     gSaveContext.save.shipSaveInfo.fileCreatedAt = 0;
     gSaveContext.save.shipSaveInfo.fileCompletedAt = 0;

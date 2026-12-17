@@ -25,6 +25,9 @@
 #include <soh_assets.h>
 #ifdef RSBS_SINGLE_EXECUTABLE
 #include "soh/Enhancements/randomizer/SoaringMapOoT.h" // #1169 XW8: the Termina owl map (K3, K4)
+// hook_handlers.cpp: the game over's save is refused while a check's item still waits to be
+// given (as Play_PerformSave's, the pause menu's).
+extern int OoT_Rando_RefuseSaveForGive(void);
 #endif
 
 static void* sEquipmentFRATexs[] = {
@@ -4445,6 +4448,13 @@ void OoT_KaleidoScope_Update(PlayState* play) {
 
                 case 1:
                     if (CHECK_BTN_ALL(input->press.button, BTN_A)) {
+#ifdef RSBS_SINGLE_EXECUTABLE
+                        // A refused save (a toast says why) closes the prompt as "No" does: no
+                        // save chime and no saved confirmation.
+                        if (pauseCtx->promptChoice == 0 && OoT_Rando_RefuseSaveForGive()) {
+                            pauseCtx->promptChoice = 4;
+                        }
+#endif
                         if (pauseCtx->promptChoice != 0) {
                             Interface_SetDoAction(play, DO_ACTION_NONE);
                             gSaveContext.buttonStatus[0] = gSaveContext.buttonStatus[1] = gSaveContext.buttonStatus[2] =
@@ -4707,6 +4717,14 @@ void OoT_KaleidoScope_Update(PlayState* play) {
                                            &OoT_gSfxDefaultFreqAndVolScale, &OoT_gSfxDefaultReverb);
                     pauseCtx->state = 0x10;
                     gameOverCtx->state++;
+#ifdef RSBS_SINGLE_EXECUTABLE
+                } else if (OoT_Rando_RefuseSaveForGive()) {
+                    // Refused (a toast says why): on to the continue prompt as "No" goes, with no
+                    // save chime and no saved confirmation.
+                    pauseCtx->promptChoice = 0;
+                    pauseCtx->state = 0x10;
+                    gameOverCtx->state++;
+#endif
                 } else {
                     Audio_PlaySoundGeneral(NA_SE_SY_PIECE_OF_HEART, &OoT_gSfxDefaultPos, 4, &OoT_gSfxDefaultFreqAndVolScale,
                                            &OoT_gSfxDefaultFreqAndVolScale, &OoT_gSfxDefaultReverb);

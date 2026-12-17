@@ -40,7 +40,9 @@ void Rando::ActorBehavior::InitObjWarpstoneBehavior() {
         RandoCheckId randoCheckId = Identify_Statue(warpstoneId);
 
         if (randoCheckId != RC_UNKNOWN && RANDO_SAVE_CHECKS[randoCheckId].shuffled) {
-            if (!RANDO_SAVE_CHECKS[randoCheckId].cycleObtained) {
+            // #1600: a spent foreign host is a statue already activated for its check.
+            if (!RANDO_SAVE_CHECKS[randoCheckId].cycleObtained &&
+                !Rando::ActorBehavior::IsSpentForeignHost(randoCheckId)) {
                 RANDO_SAVE_CHECKS[randoCheckId].eligible = true;
             }
             *should = false;
@@ -52,7 +54,9 @@ void Rando::ActorBehavior::InitObjWarpstoneBehavior() {
         RandoCheckId randoCheckId = Identify_Statue(warpstoneId);
 
         if (randoCheckId != RC_UNKNOWN && RANDO_SAVE_CHECKS[randoCheckId].shuffled) {
-            *should = RANDO_SAVE_CHECKS[randoCheckId].cycleObtained;
+            // #1600: a spent foreign host shows active, as one taken this cycle does.
+            *should = RANDO_SAVE_CHECKS[randoCheckId].cycleObtained ||
+                      Rando::ActorBehavior::IsSpentForeignHost(randoCheckId);
         }
     });
 }

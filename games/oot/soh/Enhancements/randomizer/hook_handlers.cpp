@@ -96,6 +96,10 @@ int OoT_Rando_Foreign_HostCollected(uint16_t rc); // ForeignItemsSingleExe.cpp (
 int OoT_Rando_Foreign_HostsForeign(uint16_t rc);  // ForeignItemsSingleExe.cpp (#800)
 // ForeignModelHostOoT.cpp (#800): the MM model OoT check `rc` hosts, drawn.
 int OoT_ForeignModel_DrawForOoTCheck(PlayState* play, uint16_t rc);
+// ForeignModelHostOoT.cpp (#1600 step 7): a world pickup's host record.
+void OoT_WorldPickup_NoteHost(const void* actor, uint16_t rc);
+void OoT_WorldPickup_ArmDrop(EnItem00* item00, uint16_t rc);
+uint16_t OoT_WorldPickup_ForeignCheck(const void* actor);
 #endif
 extern void func_80ABA778(EnNiwLady* enNiwLady, PlayState* play);
 extern void EnDntJiji_GivePrize(EnDntJiji* enDntJiji, PlayState* play);
@@ -279,6 +283,54 @@ static void RandomizerLogGiveAttemptsDone() {
 // holds the pull while the child's pedestal give is on its way).
 static bool RandomizerGiveInFlight() {
     return randomizerQueuedCheck != RC_UNKNOWN_CHECK || !randomizerQueuedChecks.empty();
+}
+
+// A check whose flag is already set and whose own OoT item is not given yet: queued, or in
+// the give slot. Both wait while Link carries something, and pausing does not, so a heart
+// piece, key, token, freestanding item or silver rupee touched while carrying can reach a
+// save before its item does. The queue is RAM only, and the flag-set hooks never fire for a
+// flag that is already set, so after that save the item could never be given. A host of an
+// MM item is left out: its pending bit (#1635) is saved with it and requeues it at the load.
+static bool RandomizerNativeCheckPending(RandomizerCheck rc) {
+    auto ctx = Rando::Context::GetInstance();
+    auto loc = ctx != nullptr ? ctx->GetItemLocation(rc) : nullptr;
+    return loc != nullptr && !loc->HasObtained() && Combo_GetForeignPlacementForOoTCheck((uint16_t)rc) == nullptr;
+}
+
+// TEST BRIDGE (crossing-commit): a forced answer for the predicate below; negative = real.
+static int sSaveWouldStrandGiveForTest = -1;
+extern "C" void OoT_Rando_SetSaveWouldStrandGiveForTest(int answer) {
+    sSaveWouldStrandGiveForTest = answer;
+}
+
+extern "C" int OoT_Rando_SaveWouldStrandGive(void) {
+    if (sSaveWouldStrandGiveForTest >= 0) {
+        return sSaveWouldStrandGiveForTest;
+    }
+    if (randomizerQueuedCheck != RC_UNKNOWN_CHECK && RandomizerNativeCheckPending(randomizerQueuedCheck)) {
+        return 1;
+    }
+    std::queue<RandomizerCheck> queued = randomizerQueuedChecks;
+    for (; !queued.empty(); queued.pop()) {
+        if (RandomizerNativeCheckPending(queued.front())) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// The pause menu's and the game over's save: refused, with a toast, while a give is pending
+// (above). The player saves again once Link has put down what he carries and has the item.
+extern "C" int OoT_Rando_RefuseSaveForGive(void) {
+    if (!OoT_Rando_SaveWouldStrandGive()) {
+        return 0;
+    }
+    SPDLOG_INFO("Save refused: a check's item is still waiting to be given");
+    Notification::Emit({
+        .prefix = "Save held:",
+        .message = "an item is still on its way",
+    });
+    return 1;
 }
 #endif
 
@@ -905,9 +957,53 @@ void EnExItem_WaitForObjectRandomized(EnExItem* enExItem, PlayState* play) {
     }
 }
 
+#ifdef RSBS_SINGLE_EXECUTABLE
+// #800 pass 2, #1600 step 7: the MM item OoT check `rc` hosts, drawn where a
+// display or a world pickup draws its item: its model (MM's descriptor, drawn by
+// ForeignModelHostOoT.cpp, or for a colliding one OoT's own row for it), never
+// the junk cover the OoT table holds there. Where OoT cannot draw the model, the
+// mystery item stands in, as on a shop shelf.
+static void DrawForeignHostedItem(Actor* actor, PlayState* play, uint16_t rc) {
+    func_8002EBCC(actor, play, 0);
+    func_8002ED80(actor, play, 0);
+    if (OoT_ForeignModel_DrawForOoTCheck(play, rc)) {
+        return;
+    }
+    GetItemEntry standIn = GET_ITEM_MYSTERY;
+    EnItem00_CustomItemsParticles(actor, play, standIn);
+    GetItemEntry_Draw(play, standIn);
+}
+
+// #1600 step 7: a world pickup (a dropped item, a boss heart, a token, a fairy,
+// an overworld fish) that hosts an MM item draws that item, under `scale` (0:
+// the caller's matrix as it is). Whether it hosts one is its host record
+// (OoT_WorldPickup_NoteHost), taken once when the actor learnt its check, so a
+// frame asks no placement scan. true: drawn. false: a native pickup, or
+// Mysterious Shuffle (which draws the mystery item at every pickup); the caller
+// draws as before.
+bool OoT_DrawForeignWorldItem(Actor* actor, PlayState* play, f32 scale) {
+    const uint16_t rc = OoT_WorldPickup_ForeignCheck(actor);
+    if (rc == 0 || CVarGetInteger(CVAR_RANDOMIZER_ENHANCEMENT("MysteriousShuffle"), 0)) {
+        return false;
+    }
+    OoT_Matrix_Push();
+    if (scale != 0.0f) {
+        OoT_Matrix_Scale(scale, scale, scale, MTXMODE_APPLY);
+    }
+    DrawForeignHostedItem(actor, play, rc);
+    OoT_Matrix_Pop();
+    return true;
+}
+#endif
+
 void EnItem00_DrawRandomizedItem(EnItem00* enItem00, PlayState* play) {
     f32 mtxScale = CVarGetFloat(CVAR_RANDOMIZER_ENHANCEMENT("TimeSavers.SkipGetItemAnimationScale"), 10.0f);
     OoT_Matrix_Scale(mtxScale, mtxScale, mtxScale, MTXMODE_APPLY);
+#ifdef RSBS_SINGLE_EXECUTABLE
+    if (OoT_DrawForeignWorldItem(&enItem00->actor, play, 0.0f)) {
+        return;
+    }
+#endif
     GetItemEntry randoItem = enItem00->itemEntry;
     if (CVarGetInteger(CVAR_RANDOMIZER_ENHANCEMENT("MysteriousShuffle"), 0) &&
         enItem00->actor.params != ITEM00_SOH_GIVE_ITEM_ENTRY) {
@@ -920,6 +1016,11 @@ void EnItem00_DrawRandomizedItem(EnItem00* enItem00, PlayState* play) {
 }
 
 void ItemBHeart_DrawRandomizedItem(ItemBHeart* itemBHeart, PlayState* play) {
+#ifdef RSBS_SINGLE_EXECUTABLE
+    if (OoT_DrawForeignWorldItem(&itemBHeart->actor, play, 0.0f)) {
+        return;
+    }
+#endif
     GetItemEntry randoItem = itemBHeart->sohItemEntry;
     if (CVarGetInteger(CVAR_RANDOMIZER_ENHANCEMENT("MysteriousShuffle"), 0)) {
         randoItem = GET_ITEM_MYSTERY;
@@ -959,14 +1060,7 @@ static bool ItemEtcetera_DrawForeignItem(ItemEtcetera* itemEtcetera, PlayState* 
     if (!OoT_Rando_Foreign_HostsForeign((uint16_t)rc)) {
         return false;
     }
-    func_8002EBCC(&itemEtcetera->actor, play, 0);
-    func_8002ED80(&itemEtcetera->actor, play, 0);
-    if (OoT_ForeignModel_DrawForOoTCheck(play, (uint16_t)rc)) {
-        return true;
-    }
-    GetItemEntry standIn = GET_ITEM_MYSTERY;
-    EnItem00_CustomItemsParticles(&itemEtcetera->actor, play, standIn);
-    GetItemEntry_Draw(play, standIn);
+    DrawForeignHostedItem(&itemEtcetera->actor, play, (uint16_t)rc);
     return true;
 }
 #endif
@@ -1103,7 +1197,9 @@ static int RandomizerTestBeanSalesmanSells(); // defined after RandomizerOnVanil
 // drives his two REAL sale hooks, see RandomizerTestBeanSalesmanSells); 0 once
 // it would fall back to its vanilla behavior; 2 (bean salesman only) when his
 // sale is refused but his eligibility hook still answers "not enough rupees";
-// -2 (bean salesman only) for any other outcome of his sale; -1 when `rc` is not
+// -3 (bean salesman only) when his sale hook leaves the native give to run with
+// no charge and no flag; -2 (bean salesman only) for any other outcome of his
+// sale; -1 when `rc` is not
 // one of the four merchants. Granny's own trade-quest precondition (the claim
 // check, or the odd mushroom traded under adult trade shuffle) is met for the
 // duration of the call and restored after, so her verdict reads her sale gate
@@ -1633,6 +1729,9 @@ void RandomizerOnVanillaBehaviorHandler(GIVanillaBehavior id, bool* should, va_l
                     item00->itemEntry = Rando::Context::GetInstance()->GetFinalGIEntry(
                         rc, true, (GetItemID)Rando::StaticData::GetLocation(rc)->GetVanillaItem());
                     item00->actor.draw = (ActorFunc)EnItem00_DrawRandomizedItem;
+#ifdef RSBS_SINGLE_EXECUTABLE
+                    OoT_WorldPickup_ArmDrop(item00, (uint16_t)rc); // #1600 step 7: its check, and an MM item's draw
+#endif
                     *should = Rando::Context::GetInstance()->GetItemLocation(rc)->HasObtained();
                 }
             } else if (item00->actor.params == ITEM00_SOH_GIVE_ITEM_ENTRY ||
@@ -1662,6 +1761,9 @@ void RandomizerOnVanillaBehaviorHandler(GIVanillaBehavior id, bool* should, va_l
                     rc, true, (GetItemID)Rando::StaticData::GetLocation(rc)->GetVanillaItem());
                 itemBHeart->actor.draw = (ActorFunc)ItemBHeart_DrawRandomizedItem;
                 itemBHeart->actor.update = (ActorFunc)ItemBHeart_UpdateRandomizedItem;
+#ifdef RSBS_SINGLE_EXECUTABLE
+                OoT_WorldPickup_NoteHost(&itemBHeart->actor, (uint16_t)rc); // #1600 step 7: an MM item's draw
+#endif
                 *should = Rando::Context::GetInstance()->GetItemLocation(rc)->HasObtained();
             }
             break;
@@ -2653,7 +2755,9 @@ extern "C" int OoT_Rando_TestItem00Give(EnItem00* item00) {
 // refused with no charge and no flag, he is sold out again (BEANS_BOUGHT 10),
 // and with no rupees the eligibility hook still lets his "Yes" reach the sale,
 // which says "sold out" rather than "not enough rupees". 2: refused, but the
-// eligibility hook answers "not enough rupees". -2: anything else. Everything
+// eligibility hook answers "not enough rupees". -3: the hook left the native
+// give to run (should stays true) with no charge and no flag, as when he is not
+// shuffled. -2: anything else. Everything
 // it touches is restored, including the check queue the flag's set hook feeds.
 static int RandomizerTestBeanSalesmanSells() {
     static EnMs sEnMs; // the sale hook writes his actionFunc
@@ -2689,6 +2793,8 @@ static int RandomizerTestBeanSalesmanSells() {
         verdict = 1;
     } else if (!flagSet && charged == 0 && soldOutAgain && !give) {
         verdict = eligibleWithNoRupees ? 0 : 2;
+    } else if (!flagSet && charged == 0 && give) {
+        verdict = -3;
     }
 
     if (flagWas) {
@@ -2805,6 +2911,11 @@ void RandomizerAfterSceneCommandsHandler(int16_t sceneNum) {
 }
 
 void EnSi_DrawRandomizedItem(EnSi* enSi, PlayState* play) {
+#ifdef RSBS_SINGLE_EXECUTABLE
+    if (OoT_DrawForeignWorldItem(&enSi->actor, play, 0.0f)) {
+        return;
+    }
+#endif
     GetItemEntry randoItem = enSi->sohGetItemEntry;
     if (CVarGetInteger(CVAR_RANDOMIZER_ENHANCEMENT("MysteriousShuffle"), 0)) {
         randoItem = GET_ITEM_MYSTERY;
@@ -2907,6 +3018,9 @@ void RandomizerOnActorInitHandler(void* actorRef) {
             enSi->sohGetItemEntry = Rando::Context::GetInstance()->GetFinalGIEntry(
                 rc, true, (GetItemID)Rando::StaticData::GetLocation(rc)->GetVanillaItem());
             actor->draw = (ActorFunc)EnSi_DrawRandomizedItem;
+#ifdef RSBS_SINGLE_EXECUTABLE
+            OoT_WorldPickup_NoteHost(actor, (uint16_t)rc); // #1600 step 7: an MM item's draw
+#endif
         }
     }
 

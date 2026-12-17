@@ -2376,10 +2376,11 @@ if(BUILD_TESTING)
 
     # SoH 7b7b799fa, upstream PR 6492 (#1749): in a randomizer file the adult
     # water switch moves Lake Hylia's water up to 10 units a frame, not 1. The
-    # row runs the REAL BgSpot06Objects_WaterPlaneCutsceneLower and _Rise on a
+    # row runs the REAL BgSpot06Objects_WaterControl_Lower and _Raise (the
+    # switch's pair since SoH 847e3cd32, #1747) and WaterPlaneCutsceneRise on a
     # fake water plane and collision header until each hands the plane over:
-    # randomizer lower and rise about 100 frames (about 690 before); the vanilla
-    # rise keeps its pace. Display-free and ROM-free.
+    # randomizer lower and rise about 100 frames (about 690 before); the
+    # cutscene rise keeps the vanilla pace. Display-free and ROM-free.
     redship_add_test(NAME OoTLakeHyliaWaterSpeed COMMAND redship --test oot-lake-hylia-water-speed)
 
     # SoH a089fa60b (#1747): Hover Fishing skipped every cast check; it now
@@ -2505,8 +2506,9 @@ if(BUILD_TESTING)
     # Display-free and ROM-free.
     redship_add_test(NAME OoTCutsceneTime COMMAND redship --test oot-cutscene-time)
 
-    # #1755: five small MM options (PictoBoxOnCUp, AlwaysShowShrineFeathers, DashAfterRoll,
-    # AlwaysFindRockSirloin, FishermanJumpingGame). Display-free and ROM-free; restores all state.
+    # #1755: seven small MM options (PictoBoxOnCUp, AlwaysShowShrineFeathers, DashAfterRoll,
+    # AlwaysFindRockSirloin, FishermanJumpingGame, Persistent Bunny Hood per file (2Ship upstream PR 1933),
+    # Extra Powder Kegs (2Ship upstream PR 1600)). Display-free and ROM-free; restores all state.
     redship_add_test(NAME MMSmallOptions1755 COMMAND redship --test mm-small-options-1755)
 
     # #1927 (tracker #1755): MM Curiosity Shop Refills (2Ship upstream PR 1465/1518/1523/1752) and
@@ -5399,6 +5401,12 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
                 "-DRED_LINK_OPTIONS=$<JOIN:$<TARGET_PROPERTY:redship,LINK_OPTIONS>,|>"
                 -P ${CMAKE_CURRENT_LIST_DIR}/CheckLinkMapConfig.cmake)
 
+    # #1600 step 7 (Task B): an Ocarina of Time world pickup hosting a Majora's
+    # Mask item draws that item's model and is dressed by its class, Mysterious
+    # Shuffle still draws the mystery item, and every drop and dressing site
+    # asks. ROM-free; games/oot/soh/oot_world_pickup_draw_test.cpp.
+    redship_add_test(NAME OoTWorldPickupDraw COMMAND redship --test oot-world-pickup-draw)
+
     # #785: a moon crash in a paired MM half restores the last whole .redsave
     # commit (the file as last saved, vanilla's flash reload; OoTMM's default
     # "Last Save"). This row is the never-saved case: a half whose only commit is
@@ -5437,6 +5445,19 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # ROM-free (default tier); games/mm/2s2h/mm_creation_new_file_test.cpp.
     redship_add_test(NAME MMMoonCrashStorySkipIcons COMMAND redship --test mm-moon-crash-story-skip-icons)
 
+    # SoH 8bc72638c, upstream PR 6568, and 847e3cd32, upstream PR 6884 (#1747):
+    # the randomizer's Lake Hylia water switch moved from z_bg_spot06_objects.c
+    # into LakeHyliaWaterControl.cpp, with a second switch on the fishing island
+    # and the floating Water Temple lock following the water. The row drives the
+    # REAL hooks on fake actors: both switches drive one flag, the lock follows,
+    # no switch works before the blue warp, a vanilla file is untouched, and a
+    # departure (which skips Play_Destroy) forgets the switches. Display-free and
+    # ROM-free; games/oot/soh/oot_upstream_small_fixes_test.cpp.
+    # SKIPs (77) when soh.o2r is not resolvable (netplay-relay's archive-less
+    # control run): the switch hook loads the minimap texture by name.
+    redship_add_test(NAME OoTLakeHyliaWaterControl COMMAND redship --test oot-lake-hylia-water-control)
+    set_tests_properties(OoTLakeHyliaWaterControl PROPERTIES SKIP_RETURN_CODE 77)
+
     # #1175: a Powder Keg found in Hyrule arrives in Termina as one keg (the real
     # crossing redemption and a suspend/resume round trip); MM's frozen "Keep Items
     # on Cycle Reset" (OoTMM's keepItemsReset, off by default) keeps it and the
@@ -5459,12 +5480,13 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     redship_add_test(NAME MMCycleOptions1755 COMMAND redship --test mm-cycle-options-1755)
     redship_add_test(NAME MMKeepItemsResetFrozen COMMAND redship --test mm-keep-items-reset-frozen)
 
-    # #770: two OoT actor Destroys write the save on ANY exit from their scene
-    # (the windmill gear clears the Song of Storms windmill flag; in rando, after
-    # the Water Temple blue warp, every Lake Hylia object raises the lake again),
-    # and a cross-game departure skips every Destroy. The pre-freeze seam applies
-    # both writes from the live actor lists; each row drives both real freeze
-    # drivers and reads the frozen blob back. ROM-free (default tier);
+    # #770: two OoT actor Destroys write on ANY exit from their scene (the
+    # windmill gear clears the Song of Storms windmill flag; every Lake Hylia
+    # object puts the river water box back on the cached collision header, and
+    # since #1747 no longer raises a lowered lake again), and a cross-game
+    # departure skips every Destroy. The pre-freeze seam applies both writes
+    # from the live actor lists; each row drives both real freeze drivers and
+    # reads the frozen blob back. ROM-free (default tier);
     # games/oot/soh/oot_departure_scene_exit_test.cpp.
     redship_add_test(NAME OoTDepartureWindmillFlag COMMAND redship --test oot-departure-windmill-flag)
     redship_add_test(NAME OoTDepartureLakeFlag COMMAND redship --test oot-departure-lake-flag)
@@ -5540,6 +5562,61 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # AudioOcarina statics, and transition actor IDs + live numActors clamp).
     # Body in games/oot/soh/oot_savestate_roundtrip_test.cpp.
     redship_add_test(NAME OoTSaveStateRoundtrip COMMAND redship --test oot-savestate-roundtrip)
+
+    # #1600 step 3: Majora's Mask's host contract over every check id. Each row of
+    # the check table is FLAG, POT, ACTOR or GIVE_DIRECT (literal counts); every
+    # flagless type has an arming file and hook (read from source); every FLAG and
+    # POT check holding an OoT item through the real placement store arms through
+    # its real hook, delivers exactly one crossing and consumes a re-arm silently.
+    # ROM-free, generates nothing (games/mm/2s2h/mm_host_contract_sweep_test.cpp,
+    # src/common/tests/test_mm_host_contract.c).
+    redship_add_test(NAME MmHostContractSweep COMMAND redship --test mm-host-contract-sweep)
+    # #1600 step 5, delivered means spent: a foreign host that delivered its
+    # crossing is never offered again by a respawn gate (pots, crates, barrels,
+    # snowballs, grass, trees, hives, butterflies, freestanding items, the Treasure
+    # Chest Shop), read from source first; then the real hooks on side actors in six
+    # states, native checks exactly as before, and the cow, owl, fairy and song
+    # arming hooks. ROM-free, generates nothing
+    # (games/mm/2s2h/mm_host_actor_arming_test.cpp, src/common/tests/test_mm_host_contract.c).
+    redship_add_test(NAME MmHostActorArming COMMAND redship --test mm-host-actor-arming)
+    # #1600 step 6: every MM check carries one host reason (Rando::Foreign::
+    # HostReason). The predicate before the reasons, restated, answers the same
+    # for every id in every state it read; rows per reason, the HOST_OK rows and
+    # the song rows are frozen; a made-up type is DENY_UNCLASSIFIED; every row
+    # that can host is in a class the step 3 sweep covers. ROM-free, generates
+    # nothing (games/mm/2s2h/mm_host_contract_sweep_test.cpp,
+    # src/common/tests/test_mm_host_contract.c).
+    redship_add_test(NAME MmHostReasons COMMAND redship --test mm-host-reasons)
+    # #1600 step 7: an MM world pickup (pot, grass, crate, barrel, snowball, tree,
+    # hive, butterfly, freestanding item, token, stray fairy, heart container) that
+    # hosts an OoT item draws that item through Rando::ActorBehavior::DrawCheckItem,
+    # never the junk cover (read from source first, then the real draws), and is
+    # dressed by it under Chest Size & Texture Matches Contents. ROM-free,
+    # generates nothing (games/mm/2s2h/mm_world_pickup_draw_test.cpp,
+    # src/common/tests/test_mm_host_contract.c).
+    redship_add_test(NAME MmWorldPickupDraw COMMAND redship --test mm-world-pickup-draw)
+
+    # #1600 step 4 (Ocarina of Time): the host contract, swept over every check of
+    # the static location table: rcToRandomizerInf and the arming handlers find
+    # every check back from its own flag, and its findings are literals. ROM-free;
+    # rando tier for the bring-up the flag handlers need (OTRGlobals' randomizer
+    # context answers which dungeons are Master Quest).
+    # games/oot/soh/oot_host_contract_sweep_test.cpp. Runs in under a
+    # second (local gate, 2026-12-16); TIMEOUT 300 is a ceiling, not the budget.
+    redship_add_test(NAME OoTHostContractSweep COMMAND redship --test oot-host-contract-sweep
+        LABEL rando
+        TIMEOUT 300
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+
+    # #1600 step 6 (Ocarina of Time): the host predicate is "accepted unless a
+    # reason denies it"; its reason table answers as the predicate did before,
+    # for every id in every option state it read, and its counts are literals.
+    # ROM-free; rando tier for OoTHostContractSweep's bring-up (OTRGlobals'
+    # randomizer context holds the options). Body at the end of
+    # games/oot/soh/oot_host_contract_sweep_test.cpp.
+    redship_add_test(NAME OoTHostReasons COMMAND redship --test oot-host-reasons
+        LABEL rando
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
 
     # ========================================================================
     # Integration tests (requires display - use Xvfb in CI)

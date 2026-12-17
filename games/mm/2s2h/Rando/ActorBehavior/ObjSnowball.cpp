@@ -195,7 +195,8 @@ void IdentifySnowball(Actor* actor, bool* should) {
         randoCheckId = it->second;
     }
 
-    if (!RANDO_SAVE_CHECKS[randoCheckId].shuffled || RANDO_SAVE_CHECKS[randoCheckId].cycleObtained) {
+    if (!RANDO_SAVE_CHECKS[randoCheckId].shuffled || RANDO_SAVE_CHECKS[randoCheckId].cycleObtained ||
+        Rando::ActorBehavior::IsSpentForeignHost(randoCheckId)) {
         return;
     }
 
@@ -213,7 +214,7 @@ void SpawnSnowballDrop(Vec3f pos, RandoCheckId randoCheckId) {
         [](Actor* actor, PlayState* play) {
             auto& randoSaveCheck = RANDO_SAVE_CHECKS[CUSTOM_ITEM_PARAM];
             MM_Matrix_Scale(30.0f, 30.0f, 30.0f, MTXMODE_APPLY);
-            Rando::DrawItem(Rando::ConvertItem(randoSaveCheck.randoItemId, (RandoCheckId)CUSTOM_ITEM_PARAM), actor);
+            Rando::ActorBehavior::DrawCheckItem((RandoCheckId)CUSTOM_ITEM_PARAM, actor);
         });
 }
 
@@ -255,5 +256,26 @@ void Rando::ActorBehavior::InitObjSnowballBehavior() {
         if (!RANDO_SAVE_CHECKS[randoCheckId].cycleObtained) {
             SpawnSnowballDrop(actor->world.pos, randoCheckId);
         }
+    });
+
+    // [RSBS] The four rotY 5 snowballs (Path to Mountain Village) share one switch flag, set
+    // when any of them breaks, and each removes itself at its Init while it is set. A drop
+    // left on the ground, or a snowball not broken yet, would be gone until the Song of Time.
+    // As VB_BEEHIVE_ALREADY_BROKEN does for a hive (ObjComb.cpp), drop an open check's item
+    // where its snowball stood. The flag stays as vanilla sets it.
+    COND_VB_SHOULD(VB_SNOWBALL_ALREADY_BROKEN, IS_RANDO, {
+        if (!(*should)) {
+            return;
+        }
+
+        Actor* actor = va_arg(args, Actor*);
+        auto it = snowballActorIdMap.find(
+            { MM_gPlayState->sceneId, MM_gPlayState->roomCtx.curRoom.num, GetActorListIndex(actor) });
+        if (it == snowballActorIdMap.end() || !RANDO_SAVE_CHECKS[it->second].shuffled ||
+            RANDO_SAVE_CHECKS[it->second].cycleObtained || Rando::ActorBehavior::IsSpentForeignHost(it->second)) {
+            return;
+        }
+
+        SpawnSnowballDrop(actor->home.pos, it->second);
     });
 }

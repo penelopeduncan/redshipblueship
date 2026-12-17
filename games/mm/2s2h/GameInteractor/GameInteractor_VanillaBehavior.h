@@ -2465,6 +2465,60 @@ typedef enum {
     // #### `args`
     // - None
     VB_EN_FSN_HAS_ITEMS,
+
+    // 2Ship upstream PR 1600 (#1755): Extra Powder Kegs. Upstream files these four after VB_POT_DROP_COLLECTIBLE;
+    // here new ids go at the end.
+
+    // #### `result`
+    // ```c
+    // ammo == 1
+    // ```
+    // #### `args`
+    // - None
+    VB_POWDER_KEG_AMMO_AT_CAPACITY,
+
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // #### `args`
+    // - None
+    VB_POWDER_KEG_CAP_AMMO,
+
+    // #### `result`
+    // ```c
+    // (AMMO(ITEM_POWDER_KEG) != 0) || (play->actorCtx.flags & ACTORCTX_FLAG_0)
+    // ```
+    // #### `args`
+    // - None
+    VB_POWDER_KEG_CHECK_HAS,
+
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // #### `args`
+    // - None
+    VB_POWDER_KEG_SET_AMMO_ON_GIVE,
+
+    // [RSBS] appended (a rotY 5 snowball's switch flag, set when any of the four breaks)
+    // #### `result`
+    // ```c
+    // MM_Flags_GetSwitch(play, OBJSNOWBALL_GET_SWITCH_FLAG(&this->actor))
+    // ```
+    // Asked at ObjSnowball_Init, for a snowball whose home.rot.y is 5 only.
+    // #### `args`
+    // - `*ObjSnowball`
+    VB_SNOWBALL_ALREADY_BROKEN,
+
+    // [RSBS] appended (the switch flag a ring of rupees sets when one of its vanilla rupees is taken)
+    // #### `result`
+    // ```c
+    // MM_Flags_GetSwitch(play, OBJMURE3_GET_SWITCH_FLAG(&this->actor))
+    // ```
+    // #### `args`
+    // - `*ObjMure3`
+    VB_OBJ_MURE3_ALREADY_COLLECTED,
 } GIVanillaBehavior;
 
 #endif

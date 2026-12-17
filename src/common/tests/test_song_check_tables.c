@@ -891,9 +891,9 @@ void SctCheckAnchors() {
         SctFunctionBody(oot, "int OoT_ComboLogic_HostAcceptsForeign(void* self, uint16_t hostCheck)");
     SCT_CHECK(SctInOrder(ootHost, { "OoTComboLogicIsRealCheck(rc)", "OoT_SongCheckIndex(rc)", "if (song >= 0)",
                                     "Combo_SongCheckAcceptsForeign(song, OoT_Combo_FrozenShuffleSongs()",
-                                    "GetOption(RSK_SKIP_CHILD_ZELDA)", "ACTOR_EN_BOX" }),
+                                    "GetOption(RSK_SKIP_CHILD_ZELDA)", "return OoTHostReasonOf(rc) == OOT_HOST_OK" }),
               "(h) OoT's predicate does not ask the song index and the pure answer with OoT's frozen Shuffle Songs and "
-              "Skip Child Zelda before its actor test\n");
+              "Skip Child Zelda before its reason table (#1600 step 6)\n");
     const std::string frozen = SctFunctionBody(oot, "uint32_t OoT_Combo_FrozenShuffleSongs(void)");
     SCT_CHECK(SctInOrder(frozen, { "GetOption(RSK_SHUFFLE_SONGS)", "RSBS_OOT_SONGS_OFF" }) &&
                   frozen.find("Captured") == std::string::npos && frozen.find("CVarGet") == std::string::npos,
@@ -905,7 +905,7 @@ void SctCheckAnchors() {
     SCT_CHECK(SctInOrder(mmClass, { "MM_SongCheckIndex(randoStaticCheck.randoCheckId)", "if (song >= 0)",
                                     "return Combo_ForeignPairingActive() &&",
                                     "Combo_SongCheckAcceptsForeign(song, OoT_Combo_FrozenShuffleSongs(), false)",
-                                    "RCTYPE_TINGLE_SHOP" }),
+                                    "HostReasonFor(randoStaticCheck.randoCheckId) == HostReason::HOST_OK" }),
               "(h) MM's host class does not answer the song checks first from OoT's frozen Shuffle Songs, behind the "
               "pairing\n");
     SCT_CHECK(!mmClass.empty() && mmClass.find("Combo_PairSongs") == std::string::npos &&
