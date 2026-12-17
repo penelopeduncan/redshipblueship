@@ -6,7 +6,6 @@
 
 #include "z_bg_spot06_objects.h"
 #include "objects/object_spot06_objects/object_spot06_objects.h"
-#include "soh/Enhancements/custom-message/CustomMessageTypes.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 
 #define FLAGS ACTOR_FLAG_HOOKSHOT_PULLS_ACTOR
@@ -49,12 +48,6 @@ void BgSpot06Objects_WaterPlaneCutsceneWait(BgSpot06Objects* this, PlayState* pl
 void BgSpot06Objects_WaterPlaneCutsceneRise(BgSpot06Objects* this, PlayState* play);
 void BgSpot06Objects_WaterPlaneCutsceneLower(BgSpot06Objects* this, PlayState* play);
 
-s32 Object_Spawn(ObjectContext* objectCtx, s16 objectId);
-
-#ifdef RSBS_SINGLE_EXECUTABLE
-void OoT_BgSpot06Objects_Reset(void);
-#endif
-
 const ActorInit Bg_Spot06_Objects_InitVars = {
     ACTOR_BG_SPOT06_OBJECTS,
     ACTORCAT_PROP,
@@ -65,11 +58,7 @@ const ActorInit Bg_Spot06_Objects_InitVars = {
     (ActorFunc)BgSpot06Objects_Destroy,
     (ActorFunc)BgSpot06Objects_Update,
     (ActorFunc)BgSpot06Objects_Draw,
-#ifdef RSBS_SINGLE_EXECUTABLE
-    (ActorResetFunc)OoT_BgSpot06Objects_Reset,
-#else
     NULL,
-#endif
 };
 
 static ColliderJntSphElementInit sJntSphItemsInit[1] = {
@@ -202,12 +191,6 @@ void BgSpot06Objects_Init(Actor* thisx, PlayState* play) {
     }
 }
 
-static u8 actionCounter = 0;   // Used to perform some actions on subsequent frames
-static s8 waterMovement = 0;   // Used to control the water change direction
-static u8 switchPressed = 0;   // Used to track when the water fill switch is pressed/depressed
-static u8 prevSwitchState = 0; // Used to track the previous state of the water fill switch
-static Actor* lakeControlFloorSwitch;
-
 void BgSpot06Objects_Destroy(Actor* thisx, PlayState* play) {
     BgSpot06Objects* this = (BgSpot06Objects*)thisx;
 
@@ -223,19 +206,11 @@ void BgSpot06Objects_Destroy(Actor* thisx, PlayState* play) {
             break;
     }
 
-    // Due to Ships resource caching, the water box collisions for the river have to be manually reset
+    // Due to Ships resource caching, the water boxes have to be manually reset
+    play->colCtx.colHeader->waterBoxes[LHWB_GERUDO_VALLEY_RIVER_LOWER].ySurface = WATER_LEVEL_RIVER_RAISED;
     play->colCtx.colHeader->waterBoxes[LHWB_GERUDO_VALLEY_RIVER_LOWER].zMin = WATER_LEVEL_RIVER_LOWER_Z;
-
-    if (IS_RANDO && OoT_Flags_GetEventChkInf(EVENTCHKINF_USED_WATER_TEMPLE_BLUE_WARP)) {
-        // For randomizer when leaving lake hylia while the water level is lowered,
-        // reset the "raise lake hylia water" flag back to on if the water temple is cleared
-        OoT_Flags_SetEventChkInf(EVENTCHKINF_RAISED_LAKE_HYLIA_WATER);
-    }
-
-    actionCounter = 0;
-    waterMovement = 0;
-    switchPressed = 0;
-    prevSwitchState = 0;
+    play->colCtx.colHeader->waterBoxes[LHWB_MAIN_1].ySurface = WATER_LEVEL_RAISED;
+    play->colCtx.colHeader->waterBoxes[LHWB_MAIN_2].ySurface = WATER_LEVEL_RAISED;
 }
 
 /**
@@ -458,72 +433,6 @@ void BgSpot06Objects_Update(Actor* thisx, PlayState* play) {
     if (thisx->params == LHO_WATER_TEMPLE_ENTRANCE_LOCK) {
         OoT_CollisionCheck_SetOC(play, &play->colChkCtx, &this->collider.base);
     }
-
-    // Bail early for water control system for child or non-rando
-    if (LINK_IS_CHILD || !IS_RANDO) {
-        return;
-    }
-
-    // Begin setup for Lake Hylia water control system
-    if (actionCounter == 0) {
-        // Object containing floor switch data (and ice block data)
-        Object_Spawn(&play->objectCtx, OBJECT_GAMEPLAY_DANGEON_KEEP);
-
-        s16 switchParams;
-        if (OoT_Flags_GetEventChkInf(EVENTCHKINF_USED_WATER_TEMPLE_BLUE_WARP)) {
-            // Toggle-able floor switch,
-            // linked to temp_switch 0x1E (room temporary, cleared when room unloads)
-            switchParams = 0x3E10;
-        } else {
-            // Frozen rusty switch, same flag as above. It's glitched and can't be pressed
-            switchParams = 0x3E81;
-        }
-
-        // Spawn a floor switch
-        lakeControlFloorSwitch = OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_OBJ_SWITCH, -896.0f, -1243.0f, 6953.0f, 0, 0,
-                                             0, switchParams);
-        // Spawn a sign
-        OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_EN_KANBAN, -970.0f, -1242.0f, 6954.0f, 0, 0, 0,
-                    0x0000 | (TEXT_LAKE_HYLIA_WATER_SWITCH_SIGN & 0xFF));
-
-        // Spawn a Navi check spot when Water Temple isn't cleared
-        if (!OoT_Flags_GetEventChkInf(EVENTCHKINF_USED_WATER_TEMPLE_BLUE_WARP)) {
-            OoT_Actor_Spawn(&play->actorCtx, play, ACTOR_ELF_MSG2, -896.0f, -1243.0f, 6953.0f, 0, 0, 0,
-                        0x3D00 | (TEXT_LAKE_HYLIA_WATER_SWITCH_NAVI & 0xFF));
-        }
-
-        actionCounter++;
-        return;
-    } else if (actionCounter == 1) {
-        if (!OoT_Flags_GetEventChkInf(EVENTCHKINF_USED_WATER_TEMPLE_BLUE_WARP)) {
-            // Remove the link to ice block so melting it doesn't set the flag
-            lakeControlFloorSwitch->params = 0x3E01;
-        }
-
-        actionCounter++;
-        return;
-    }
-
-    // Detect when the switch is pressed
-    if (prevSwitchState != (OoT_Flags_GetSwitch(play, 0x3E) != 0)) {
-        prevSwitchState = !prevSwitchState;
-        switchPressed = 1;
-    }
-
-    // When pressed, assign the corresponding action func to the water plane and water movement direction
-    if (switchPressed == 1 && thisx->params == LHO_WATER_PLANE) {
-        // Lower water
-        if (waterMovement >= 0) {
-            waterMovement = -1;
-            this->actionFunc = BgSpot06Objects_WaterPlaneCutsceneLower;
-            // Raise water
-        } else {
-            waterMovement = 1;
-            this->actionFunc = BgSpot06Objects_WaterPlaneCutsceneRise;
-        }
-
-        switchPressed = 0;
-    }
 }
 
 /**
@@ -603,22 +512,8 @@ void BgSpot06Objects_WaterPlaneCutsceneRise(BgSpot06Objects* this, PlayState* pl
     if (this->lakeHyliaWaterLevel >= 0.0001f) {
         this->dyna.actor.world.pos.y = WATER_LEVEL_RAISED;
         this->actionFunc = BgSpot06Objects_DoNothing;
-
-        // On rando, this is used with the water control system switch to finalize raising the water
-        if (IS_RANDO) {
-            this->lakeHyliaWaterLevel = 0;
-            play->colCtx.colHeader->waterBoxes[LHWB_GERUDO_VALLEY_RIVER_LOWER].ySurface = WATER_LEVEL_RIVER_RAISED;
-            play->colCtx.colHeader->waterBoxes[LHWB_GERUDO_VALLEY_RIVER_LOWER].zMin = WATER_LEVEL_RIVER_LOWER_Z;
-            OoT_Flags_SetEventChkInf(EVENTCHKINF_RAISED_LAKE_HYLIA_WATER); // Set the "raise lake hylia water" flag
-            play->roomCtx.unk_74[0] = 0; // Apply the moving under water texture to lake hylia ground
-        }
     } else {
-        // SoH 7b7b799fa: the randomizer's water switch raises the water 10x faster. The cutscene after the Water Temple
-        // shares this function and keeps the vanilla pace, as upstream's later 847e3cd32 has it: the cutscene sets the
-        // flag before the water moves, the switch only once it has arrived.
-        f32 step = (IS_RANDO && !OoT_Flags_GetEventChkInf(EVENTCHKINF_RAISED_LAKE_HYLIA_WATER)) ? 10.0f : 1.0f;
-
-        OoT_Math_SmoothStepToF(&this->lakeHyliaWaterLevel, 1.0f, 0.1f, step, 0.001f);
+        OoT_Math_SmoothStepToF(&this->lakeHyliaWaterLevel, 1.0f, 0.1f, 1.0f, 0.001f);
         play->colCtx.colHeader->waterBoxes[LHWB_GERUDO_VALLEY_RIVER_LOWER].ySurface = WATER_LEVEL_RIVER_LOWERED;
         play->colCtx.colHeader->waterBoxes[LHWB_MAIN_1].ySurface = this->dyna.actor.world.pos.y;
         play->colCtx.colHeader->waterBoxes[LHWB_MAIN_2].ySurface = this->dyna.actor.world.pos.y;
@@ -628,68 +523,52 @@ void BgSpot06Objects_WaterPlaneCutsceneRise(BgSpot06Objects* this, PlayState* pl
 }
 
 /**
- * Custom action func to lower the Laker Hylia water plane from a switch.
+ * SoH: Randomizer, custom action function to raise the Laker Hylia water plane from a switch.
  */
-void BgSpot06Objects_WaterPlaneCutsceneLower(BgSpot06Objects* this, PlayState* play) {
-    f32 yPos = this->dyna.actor.world.pos.y = this->lakeHyliaWaterLevel + WATER_LEVEL_RAISED;
+void BgSpot06Objects_WaterControl_Raise(BgSpot06Objects* this, PlayState* play) {
+    this->dyna.actor.world.pos.y = this->lakeHyliaWaterLevel + WATER_LEVEL_RAISED;
 
-    // A slightly smaller number thatn -680 (which is when textures change)
+    if (this->lakeHyliaWaterLevel >= 0.0001f) {
+        this->dyna.actor.world.pos.y = WATER_LEVEL_RAISED;
+        this->actionFunc = BgSpot06Objects_DoNothing;
+        this->lakeHyliaWaterLevel = 0;
+        play->colCtx.colHeader->waterBoxes[LHWB_GERUDO_VALLEY_RIVER_LOWER].ySurface = WATER_LEVEL_RIVER_RAISED;
+        play->colCtx.colHeader->waterBoxes[LHWB_GERUDO_VALLEY_RIVER_LOWER].zMin = WATER_LEVEL_RIVER_LOWER_Z;
+        play->roomCtx.unk_74[0] = 0; // Apply the moving under water texture to Lake Hylia ground
+    } else {
+        OoT_Math_SmoothStepToF(&this->lakeHyliaWaterLevel, 1.0f, 0.1f, 10.0f, 0.001f);
+        play->colCtx.colHeader->waterBoxes[LHWB_GERUDO_VALLEY_RIVER_LOWER].ySurface = WATER_LEVEL_RIVER_LOWERED;
+        play->colCtx.colHeader->waterBoxes[LHWB_MAIN_1].ySurface = this->dyna.actor.world.pos.y;
+        play->colCtx.colHeader->waterBoxes[LHWB_MAIN_2].ySurface = this->dyna.actor.world.pos.y;
+        func_8002F948(&this->dyna.actor, NA_SE_EV_WATER_LEVEL_DOWN - SFX_FLAG);
+    }
+}
+
+/**
+ * SoH: Randomizer, custom action function to lower the Laker Hylia water plane from a switch.
+ */
+void BgSpot06Objects_WaterControl_Lower(BgSpot06Objects* this, PlayState* play) {
+    f32 yPos = this->dyna.actor.world.pos.y = this->lakeHyliaWaterLevel + WATER_LEVEL_RAISED;
+    play->roomCtx.unk_74[0] = 87; // Remove the moving under water texture from Lake Hylia ground
+
+    // A slightly smaller number than -680.0f (which is when surface textures change)
     // Then we change the position since the "low water" texture has a different height
     if (this->lakeHyliaWaterLevel <= -679.9f) {
         this->dyna.actor.world.pos.y = (this->lakeHyliaWaterLevel + 680.0f) + WATER_LEVEL_RAISED;
     }
-
-    Flags_UnsetEventChkInf(EVENTCHKINF_RAISED_LAKE_HYLIA_WATER); // Unset the "raised lake hylia water" flag
-    play->roomCtx.unk_74[0] = 87; // Remove the moving under water texture from lake hylia ground
-
     if (this->lakeHyliaWaterLevel <= -681.0f) {
         this->lakeHyliaWaterLevel = -681.0f;
         this->dyna.actor.world.pos.y = WATER_LEVEL_RAISED;
         this->actionFunc = BgSpot06Objects_DoNothing;
     } else {
-        // Go slightly beyond -681 so the smoothing doesn't slow down too much (matches the reverse of water rise func)
+        // Go slightly beyond -681.0f so the smoothing doesn't slow down too much (matches the reverse of water rise
+        // func)
         OoT_Math_SmoothStepToF(&this->lakeHyliaWaterLevel, -682.0f, 0.1f, 10.0f, 0.01f);
         play->colCtx.colHeader->waterBoxes[LHWB_GERUDO_VALLEY_RIVER_LOWER].ySurface = WATER_LEVEL_RIVER_LOWERED;
         play->colCtx.colHeader->waterBoxes[LHWB_GERUDO_VALLEY_RIVER_LOWER].zMin = WATER_LEVEL_RIVER_LOWER_Z - 50;
         play->colCtx.colHeader->waterBoxes[LHWB_MAIN_1].ySurface = yPos;
         play->colCtx.colHeader->waterBoxes[LHWB_MAIN_2].ySurface = yPos;
-    }
-
-    func_8002F948(&this->dyna.actor, NA_SE_EV_WATER_LEVEL_DOWN - SFX_FLAG);
-}
-
-#ifdef RSBS_SINGLE_EXECUTABLE
-// [RSBS #750] BgSpot06Objects_Destroy zeroes the Lake Hylia water-control state (actionCounter, waterMovement,
-// switchPressed, prevSwitchState); actionCounter == 0 is what spawns the floor switch. Nothing but Destroy ever put
-// it back. A cross-game departure abandons OoT's Play gamestate without deleting its actors
-// (OoT_RetireAbandonedSession, GameExports_SingleExe.cpp), so it kept the abandoned session's value.
-// OoT_Actor_FreeOverlay calls this only once the overlay has no clients, when every Destroy has already restored the
-// initial value, so on a normal teardown it changes nothing.
-void OoT_BgSpot06Objects_Reset(void) {
-    actionCounter = 0;
-    waterMovement = 0;
-    switchPressed = 0;
-    prevSwitchState = 0;
-}
-
-// [RSBS #750] Seed and read the static(s) above for the oot-abandoned-session-statics row
-// (games/oot/soh/oot_abandoned_session_test.cpp): dirty != 0 puts them where a live client leaves them, 0 puts back
-// the initial value; the check is nonzero while any is not at its initial value.
-void OoT_BgSpot06Objects_SetDestroyStaticsForTest(s32 dirty) {
-    if (dirty) {
-        actionCounter = 2;
-        waterMovement = -1;
-        switchPressed = 1;
-        prevSwitchState = 1;
-    } else {
-        actionCounter = 0;
-        waterMovement = 0;
-        switchPressed = 0;
-        prevSwitchState = 0;
+        func_8002F948(&this->dyna.actor, NA_SE_EV_WATER_LEVEL_DOWN - SFX_FLAG);
     }
 }
 
-s32 OoT_BgSpot06Objects_DestroyStaticsDirtyForTest(void) {
-    return (actionCounter != 0) || (waterMovement != 0) || (switchPressed != 0) || (prevSwitchState != 0);
-}
-#endif

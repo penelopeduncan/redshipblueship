@@ -16,6 +16,7 @@
 
 #include <libultraship/bridge.h>
 #include "context.h"
+#include "soh/ActorDB.h"
 #include "soh/ShipInit.hpp"
 #include "soh/ShipUtils.h"
 #include "soh/cvar_prefixes.h"
@@ -1218,9 +1219,11 @@ extern "C" int OoT_ArrowCycleMagic_RunHeadless(void) {
 
 // ---- OoTLakeHyliaWaterSpeed (SoH 7b7b799fa, upstream PR 6492, #1749) ----
 
-// z_bg_spot06_objects.c: the water plane's rise and lower action functions.
+// z_bg_spot06_objects.c: the water plane's rise and lower action functions. Since SoH 847e3cd32 (upstream PR 6884,
+// #1747) the water switch has its own pair, WaterControl_Lower and _Raise; the cutscene keeps CutsceneRise.
 extern "C" void BgSpot06Objects_WaterPlaneCutsceneRise(BgSpot06Objects* thisx, PlayState* play);
-extern "C" void BgSpot06Objects_WaterPlaneCutsceneLower(BgSpot06Objects* thisx, PlayState* play);
+extern "C" void BgSpot06Objects_WaterControl_Lower(BgSpot06Objects* thisx, PlayState* play);
+extern "C" void BgSpot06Objects_WaterControl_Raise(BgSpot06Objects* thisx, PlayState* play);
 
 namespace {
 
@@ -1245,14 +1248,13 @@ int UsfWaterFrames(BgSpot06ObjectsActionFunc func, f32 startLevel) {
 }
 
 int UsfWaterSpeedLegs(void) {
-    // A randomizer file: the adult water switch's lower and rise (z_bg_spot06_objects.c, the water control block).
+    // A randomizer file: the adult water switch's lower and rise (z_bg_spot06_objects.c, the WaterControl pair that
+    // LakeHyliaWaterControl.cpp assigns; the switch hook sets and clears the raised flag itself).
     gSaveContext.ship.quest.id = QUEST_RANDOMIZER;
-    const int lower = UsfWaterFrames(BgSpot06Objects_WaterPlaneCutsceneLower, 0.0f);
+    const int lower = UsfWaterFrames(BgSpot06Objects_WaterControl_Lower, 0.0f);
     const f32 lowered = sUsfWaterPlane.lakeHyliaWaterLevel;
-    // The switch's rise runs with the raised flag clear (the lower above cleared it) and sets it on arrival.
-    UsfSetEventChkInf(EVENTCHKINF_RAISED_LAKE_HYLIA_WATER, false);
-    const int rise = UsfWaterFrames(BgSpot06Objects_WaterPlaneCutsceneRise, -681.0f);
-    const bool raisedAfter = OoT_Flags_GetEventChkInf(EVENTCHKINF_RAISED_LAKE_HYLIA_WATER) != 0;
+    const int rise = UsfWaterFrames(BgSpot06Objects_WaterControl_Raise, -681.0f);
+    const bool raisedAfter = sUsfWaterPlane.lakeHyliaWaterLevel == 0.0f;
     // The cutscene after the Water Temple, in the same randomizer file, sets the flag before the water moves
     // (z_demo.c; BgSpot06Objects_WaterPlaneCutsceneWait starts the rise on it).
     UsfSetEventChkInf(EVENTCHKINF_RAISED_LAKE_HYLIA_WATER, true);
@@ -1267,7 +1269,7 @@ int UsfWaterSpeedLegs(void) {
     USF_ASSERT(lower >= 50 && lower <= 200, "(a): the randomizer switch does not lower the water about 10x faster");
     USF_ASSERT(lowered <= -681.0f, "(a): the lowered water stopped short of -681");
     USF_ASSERT(rise >= 50 && rise <= 200, "(b): the randomizer switch does not raise the water about 10x faster");
-    USF_ASSERT(raisedAfter, "(b): the raised water did not set the raised flag");
+    USF_ASSERT(raisedAfter, "(b): the raised water did not settle at the raised level");
     // (c) vanilla: unchanged, about 690 frames.
     USF_ASSERT(vanillaRise >= 500 && vanillaRise < 5000, "(c): the vanilla Lake Hylia water rise changed pace");
     // (d) the cutscene in a randomizer file: the vanilla pace too (SoH 847e3cd32).
@@ -1289,8 +1291,8 @@ extern "C" int OoT_LakeHyliaWaterSpeed_RunHeadless(void) {
     memcpy(savedEventChkInf, gSaveContext.eventChkInf, sizeof(savedEventChkInf));
     int rc = 0;
     {
-        // The rise and lower set and clear EVENTCHKINF_RAISED_LAKE_HYLIA_WATER, which dispatches the flag hooks:
-        // set the production ones aside, they may read a live play state this row does not have.
+        // The legs set and clear EVENTCHKINF_RAISED_LAKE_HYLIA_WATER, which dispatches the flag hooks: set the
+        // production ones aside, they may read a live play state this row does not have.
         UsfHooksAside<GameInteractor::OnFlagSet> flagSet;
         UsfHooksAside<GameInteractor::OnFlagUnset> flagUnset;
         rc = UsfWaterSpeedLegs();
@@ -1301,6 +1303,399 @@ extern "C" int OoT_LakeHyliaWaterSpeed_RunHeadless(void) {
     Context_SetCurrentGame(prevGame);
     if (rc == 0) {
         printf("[TEST] oot-lake-hylia-water-speed: PASS\n");
+    }
+    return rc;
+}
+
+// ---- OoTLakeHyliaWaterControl (SoH 8bc72638c, upstream PR 6568, and 847e3cd32, upstream PR 6884, #1747) ----
+//
+// LakeHyliaWaterControl.cpp, registered under IS_RANDO, replaces the inline switch of z_bg_spot06_objects.c. The legs
+// drive its REAL hooks through the GameInteractor dispatch on file-static fake actors and sUsfPlay:
+//   (a) the file registers one registrar under IS_RANDO;
+//   (b) both switches drive the same flag: standing on either presses both, and switch flag 0x3E sets the water
+//       plane lowering or rising once per change, clears or sets EVENTCHKINF_RAISED_LAKE_HYLIA_WATER with it, and
+//       swaps the minimap to the drained or the full lake (847e3cd32);
+//   (c) the key item (the Water Temple lock) follows the water while it floats, and only then; child Link moves
+//       nothing;
+//   (d) no switch works before the blue warp: the visit's spawn leaves switch flag 0x3E clear whatever the raised
+//       flag says, and the frozen rusty switch loses its ice-block bit; after the blue warp the spawn rebuilds the
+//       switch flag from the raised flag; child Link and other scenes spawn nothing; the strip that runs in play is
+//       the one SpawnSwitches calls after its spawns (OoT_LakeHyliaWaterControl_StripSpawnedIceBits), because the
+//       upstream OnActorInit strip runs inside OoT_Actor_Spawn, before the switch pointers are stored: the leg drives
+//       both on seeded switches;
+//   (e) a vanilla file: no hook, nothing moves;
+//   (f) a departure (OoT_RetireAbandonedSession, which a cross-game switch runs instead of Play_Destroy) forgets the
+//       switches and the lock as OnPlayDestroy does, so the next session never writes through them, and the lake the
+//       restored save says is lowered comes back lowered with its switch down, with no water moving.
+// The spawn legs run the REAL OoT_Actor_Spawn calls of SpawnSwitches, which return NULL before allocating anything:
+// sUsfPlay has no object bank and gMapLoading is set (with Randomized Enemies off), the path an actor whose object is
+// missing takes during a map load. The switch flag, the last switch state and the save are what the legs read.
+// Leg (f) runs the REAL OoT_RetireAbandonedSession, as oot-remote-bombchu's (d) does, so that the call to this file's
+// retire is locked: it also resets ActorDB entries with clients, drops ObjectExtension entries and retires Remote
+// Bombchu's control (none of which exist in a plain --test run), and those are not restored.
+
+// LakeHyliaWaterControl.cpp: seed and read the switches, the lock and the last switch state.
+extern "C" void OoT_LakeHyliaWaterControl_SetStateForTest(Actor* switchMain, Actor* switchIsland, Actor* lock,
+                                                          u8 prevFlagState);
+extern "C" u8 OoT_LakeHyliaWaterControl_StateForTest(Actor** switchMain, Actor** switchIsland, Actor** lock);
+extern "C" void OoT_LakeHyliaWaterControl_StripSpawnedIceBits(void);
+// GameExports_SingleExe.cpp: what OoT_Game_Suspend runs for the Play a departure abandons.
+extern "C" void OoT_RetireAbandonedSession(void);
+// z_actor.c: set while the scene's own actors spawn; with it, an actor whose object is not loaded is not spawned.
+extern "C" int gMapLoading;
+// z_bg_spot06_objects.c: the lock's action functions.
+extern "C" void BgSpot06Objects_LockFloat(BgSpot06Objects* thisx, PlayState* play);
+extern "C" void BgSpot06Objects_LockWait(BgSpot06Objects* thisx, PlayState* play);
+
+namespace {
+
+const char* const kUsfLakeFile = "LakeHyliaWaterControl.cpp";
+const char* const kUsfRandomizedEnemiesKey = CVAR_ENHANCEMENT("RandomizedEnemies");
+// map_grand_static.h's names of the full and the drained Lake Hylia minimap.
+const char* const kUsfLakeMapFull = "__OTR__textures/map_grand_static/gLakeHyliaMinimapTex";
+const char* const kUsfLakeMapDrained = "__OTR__textures/map_grand_static/gDrainedLakeHyliaMinimapTex";
+// What SpawnSwitches never writes to the last switch state: "the spawn did not run".
+const u8 kUsfLakeNoSpawn = 7;
+// Map_Init's minimap segment: the switch hook writes the texture through it.
+char* sUsfLakeMapSegment[2];
+const u32 kUsfLakeSwitchBit = 1u << (0x3E - 0x20); // switch flag 0x3E lives in the temporary switch word
+
+DynaPolyActor sUsfLakeSwitchMain;
+DynaPolyActor sUsfLakeSwitchIsland;
+BgSpot06Objects sUsfLakePlane;
+BgSpot06Objects sUsfLakeLock;
+
+/** A water-plane action the hooks never assign: what "untouched" looks like. */
+void UsfLakePlaneIdle(BgSpot06Objects* thisx, PlayState* play) {
+    (void)thisx;
+    (void)play;
+}
+
+/** An adult randomizer visit to Lake Hylia with nothing pressed and the file's state forgotten. */
+void UsfLakeReset(void) {
+    memset(&sUsfLakeSwitchMain, 0, sizeof(sUsfLakeSwitchMain));
+    memset(&sUsfLakeSwitchIsland, 0, sizeof(sUsfLakeSwitchIsland));
+    memset(&sUsfLakePlane, 0, sizeof(sUsfLakePlane));
+    memset(&sUsfLakeLock, 0, sizeof(sUsfLakeLock));
+    sUsfLakeSwitchMain.actor.id = ACTOR_OBJ_SWITCH;
+    sUsfLakeSwitchIsland.actor.id = ACTOR_OBJ_SWITCH;
+    sUsfLakePlane.dyna.actor.id = ACTOR_BG_SPOT06_OBJECTS;
+    sUsfLakePlane.dyna.actor.params = 2; // LHO_WATER_PLANE
+    sUsfLakePlane.actionFunc = UsfLakePlaneIdle;
+    sUsfLakeLock.dyna.actor.id = ACTOR_BG_SPOT06_OBJECTS;
+    sUsfLakeLock.dyna.actor.params = 1; // LHO_WATER_TEMPLE_ENTRANCE_LOCK
+    sUsfLakeLock.actionFunc = BgSpot06Objects_LockWait;
+    sUsfPlay.sceneNum = SCENE_LAKE_HYLIA;
+    sUsfPlay.actorCtx.flags.tempSwch = 0;
+    sUsfPlay.interfaceCtx.mapSegment = sUsfLakeMapSegment;
+    sUsfPlay.interfaceCtx.mapSegmentName[0] = nullptr;
+    gSaveContext.linkAge = LINK_AGE_ADULT;
+    OoT_LakeHyliaWaterControl_SetStateForTest(nullptr, nullptr, nullptr, 0);
+}
+
+bool UsfLakeRaised(void) {
+    return OoT_Flags_GetEventChkInf(EVENTCHKINF_RAISED_LAKE_HYLIA_WATER) != 0;
+}
+
+bool UsfLakeMapIs(const char* name) {
+    const char* shown = sUsfPlay.interfaceCtx.mapSegmentName[0];
+    return shown != nullptr && strcmp(shown, name) == 0;
+}
+
+/**
+ * One visit's spawn (the OnSceneSpawnActors dispatch) in @p scene as @p age, with the blue warp and the raised flag
+ * as given and nothing pressed. Returns the last switch state SpawnSwitches left (kUsfLakeNoSpawn if it did not run).
+ */
+u8 UsfLakeSpawn(s16 scene, s32 age, bool blueWarp, bool raised) {
+    UsfLakeReset();
+    sUsfPlay.sceneNum = scene;
+    gSaveContext.linkAge = age;
+    UsfSetEventChkInf(EVENTCHKINF_USED_WATER_TEMPLE_BLUE_WARP, blueWarp);
+    UsfSetEventChkInf(EVENTCHKINF_RAISED_LAKE_HYLIA_WATER, raised);
+    OoT_LakeHyliaWaterControl_SetStateForTest(nullptr, nullptr, nullptr, kUsfLakeNoSpawn);
+    const int prevMapLoading = gMapLoading;
+    gMapLoading = 1;
+    GameInteractor_ExecuteOnSceneSpawnActors();
+    gMapLoading = prevMapLoading;
+    Actor* switchMain = nullptr;
+    Actor* switchIsland = nullptr;
+    Actor* lock = nullptr;
+    return OoT_LakeHyliaWaterControl_StateForTest(&switchMain, &switchIsland, &lock);
+}
+
+bool UsfLakeSwitchOn(void) {
+    return (sUsfPlay.actorCtx.flags.tempSwch & kUsfLakeSwitchBit) != 0;
+}
+
+void UsfLakeSetSwitch(bool on) {
+    if (on) {
+        sUsfPlay.actorCtx.flags.tempSwch |= kUsfLakeSwitchBit;
+    } else {
+        sUsfPlay.actorCtx.flags.tempSwch &= ~kUsfLakeSwitchBit;
+    }
+}
+
+/** One frame of the water plane: its OnActorUpdate dispatch. */
+void UsfLakePlaneFrame(void) {
+    GameInteractor_ExecuteOnActorUpdate(&sUsfLakePlane);
+}
+
+/** The switch-sync hook with the player on top of @p pressed (the other switch untouched). */
+bool UsfLakeSyncPresses(DynaPolyActor* pressed, DynaPolyActor* other) {
+    UsfLakeReset();
+    OoT_LakeHyliaWaterControl_SetStateForTest(&sUsfLakeSwitchMain.actor, &sUsfLakeSwitchIsland.actor, nullptr, 0);
+    pressed->interactFlags = DYNA_INTERACT_PLAYER_ON_TOP;
+    GameInteractor_ExecuteOnPlayerUpdate();
+    return (other->interactFlags & DYNA_INTERACT_PLAYER_ON_TOP) != 0;
+}
+
+int UsfLakeVanillaLegs(void) {
+    // (e) a vanilla file: the registrar leaves every hook off.
+    gSaveContext.ship.quest.id = QUEST_NORMAL;
+    UsfRunRegistrars("IS_RANDO", kUsfLakeFile);
+    USF_ASSERT(!UsfLakeSyncPresses(&sUsfLakeSwitchIsland, &sUsfLakeSwitchMain),
+               "(e): a vanilla file synchronises the switches");
+    OoT_LakeHyliaWaterControl_SetStateForTest(nullptr, nullptr, &sUsfLakeLock.dyna.actor, 0);
+    sUsfLakeLock.actionFunc = BgSpot06Objects_LockFloat;
+    sUsfLakePlane.lakeHyliaWaterLevel = -340.0f;
+    UsfLakeSetSwitch(true);
+    UsfLakePlaneFrame();
+    USF_ASSERT(sUsfLakePlane.actionFunc == UsfLakePlaneIdle && sUsfLakeLock.dyna.actor.home.pos.y == 0.0f,
+               "(e): a vanilla file's water plane follows the switch or moves the lock");
+    sUsfLakeSwitchMain.actor.params = 0x3E81;
+    OoT_LakeHyliaWaterControl_SetStateForTest(&sUsfLakeSwitchMain.actor, nullptr, nullptr, 0);
+    GameInteractor_ExecuteOnActorInit(&sUsfLakeSwitchMain);
+    USF_ASSERT(sUsfLakeSwitchMain.actor.params == 0x3E81, "(e): a vanilla file changes an Obj_Switch's params");
+    return 0;
+}
+
+int UsfLakeWaterControlLegs(void) {
+    // (a) one registrar, re-run whenever a file loads.
+    USF_ASSERT(UsfCountRegistrars("IS_RANDO", kUsfLakeFile) == 1,
+               "(a): LakeHyliaWaterControl.cpp registers no registrar under IS_RANDO");
+    gSaveContext.ship.quest.id = QUEST_RANDOMIZER;
+    UsfRunRegistrars("IS_RANDO", kUsfLakeFile);
+    OoT_gPlayState = &sUsfPlay;
+
+    // (b) standing on either switch presses both.
+    USF_ASSERT(UsfLakeSyncPresses(&sUsfLakeSwitchIsland, &sUsfLakeSwitchMain),
+               "(b): standing on the fishing-island switch does not press the main switch");
+    USF_ASSERT(UsfLakeSyncPresses(&sUsfLakeSwitchMain, &sUsfLakeSwitchIsland),
+               "(b): standing on the main switch does not press the fishing-island switch");
+    UsfLakeReset();
+    OoT_LakeHyliaWaterControl_SetStateForTest(&sUsfLakeSwitchMain.actor, &sUsfLakeSwitchIsland.actor, nullptr, 0);
+    sUsfLakeSwitchIsland.interactFlags = DYNA_INTERACT_ACTOR_ON_TOP;
+    GameInteractor_ExecuteOnPlayerUpdate();
+    USF_ASSERT(sUsfLakeSwitchMain.interactFlags == 0, "(b): an actor on one switch pressed the other");
+    sUsfLakeSwitchIsland.interactFlags = DYNA_INTERACT_PLAYER_ON_TOP;
+    sUsfPlay.sceneNum = SCENE_ZORAS_DOMAIN;
+    GameInteractor_ExecuteOnPlayerUpdate();
+    USF_ASSERT(sUsfLakeSwitchMain.interactFlags == 0, "(b): the switches are synchronised outside Lake Hylia");
+
+    // (b) switch flag 0x3E, which both switches carry, lowers and raises the water, once per change.
+    UsfLakeReset();
+    UsfSetEventChkInf(EVENTCHKINF_USED_WATER_TEMPLE_BLUE_WARP, true);
+    UsfSetEventChkInf(EVENTCHKINF_RAISED_LAKE_HYLIA_WATER, true);
+    UsfLakeSetSwitch(true);
+    UsfLakePlaneFrame();
+    const bool lowering = sUsfLakePlane.actionFunc == BgSpot06Objects_WaterControl_Lower;
+    const bool loweredFlag = !UsfLakeRaised();
+    const bool drainedMap = UsfLakeMapIs(kUsfLakeMapDrained);
+    sUsfLakePlane.actionFunc = UsfLakePlaneIdle;
+    UsfLakePlaneFrame();
+    const bool lowerOnce = sUsfLakePlane.actionFunc == UsfLakePlaneIdle;
+    UsfLakeSetSwitch(false);
+    UsfLakePlaneFrame();
+    const bool rising = sUsfLakePlane.actionFunc == BgSpot06Objects_WaterControl_Raise;
+    const bool raisedFlag = UsfLakeRaised();
+    const bool fullMap = UsfLakeMapIs(kUsfLakeMapFull);
+    printf("[TEST] (b) switch flag 0x3E on: lowering %d (once %d), raised flag clear %d, drained map %d; off: rising "
+           "%d, raised flag set %d, full map %d\n",
+           lowering, lowerOnce, loweredFlag, drainedMap, rising, raisedFlag, fullMap);
+    USF_ASSERT(lowering && lowerOnce, "(b): pressing a switch does not lower the water, or restarts it every frame");
+    USF_ASSERT(loweredFlag, "(b): lowering the water keeps EVENTCHKINF_RAISED_LAKE_HYLIA_WATER set");
+    USF_ASSERT(drainedMap, "(b): lowering the water keeps the full lake's minimap");
+    USF_ASSERT(rising, "(b): releasing the switch flag does not raise the water");
+    USF_ASSERT(raisedFlag, "(b): raising the water leaves EVENTCHKINF_RAISED_LAKE_HYLIA_WATER clear");
+    USF_ASSERT(fullMap, "(b): raising the water keeps the drained lake's minimap");
+
+    // (c) the lock: tracked on its Init, it follows the water while it floats.
+    UsfLakeReset();
+    GameInteractor_ExecuteOnActorInit(&sUsfLakeLock);
+    Actor* switchMain = nullptr;
+    Actor* switchIsland = nullptr;
+    Actor* lock = nullptr;
+    (void)OoT_LakeHyliaWaterControl_StateForTest(&switchMain, &switchIsland, &lock);
+    USF_ASSERT(lock == &sUsfLakeLock.dyna.actor, "(c): the Water Temple lock's Init does not track the lock");
+    sUsfLakeLock.actionFunc = BgSpot06Objects_LockFloat;
+    sUsfLakePlane.lakeHyliaWaterLevel = -340.0f;
+    UsfLakePlaneFrame();
+    printf("[TEST] (c) water level -340: floating lock home y %.1f\n", (double)sUsfLakeLock.dyna.actor.home.pos.y);
+    USF_ASSERT(sUsfLakeLock.dyna.actor.home.pos.y == -1653.0f, "(c): the floating lock does not follow the water");
+    sUsfLakeLock.actionFunc = BgSpot06Objects_LockWait;
+    sUsfLakeLock.dyna.actor.home.pos.y = 5.0f;
+    UsfLakePlaneFrame();
+    USF_ASSERT(sUsfLakeLock.dyna.actor.home.pos.y == 5.0f, "(c): a lock still under water was moved");
+    // Child Link: the hook leaves the plane and the lock alone, a changed switch flag included.
+    sUsfLakeLock.actionFunc = BgSpot06Objects_LockFloat;
+    gSaveContext.linkAge = LINK_AGE_CHILD;
+    UsfLakeSetSwitch(true);
+    UsfLakePlaneFrame();
+    USF_ASSERT(sUsfLakeLock.dyna.actor.home.pos.y == 5.0f && sUsfLakePlane.actionFunc == UsfLakePlaneIdle,
+               "(c): child Link's Lake Hylia water follows the switch");
+
+    // (d) before the blue warp the switches are frozen rusty ones (0x3E81): the ice-block bit goes, so melting the ice
+    // does not press them; an Obj_Switch that is not one of the two keeps its params.
+    UsfLakeReset();
+    sUsfLakeSwitchMain.actor.params = 0x3E81;
+    sUsfLakeSwitchIsland.actor.params = 0x3E81;
+    OoT_LakeHyliaWaterControl_SetStateForTest(&sUsfLakeSwitchMain.actor, nullptr, nullptr, 0);
+    GameInteractor_ExecuteOnActorInit(&sUsfLakeSwitchMain);
+    GameInteractor_ExecuteOnActorInit(&sUsfLakeSwitchIsland);
+    USF_ASSERT(sUsfLakeSwitchMain.actor.params == 0x3E01, "(d): the frozen rusty switch keeps its ice-block bit");
+    USF_ASSERT(sUsfLakeSwitchIsland.actor.params == 0x3E81, "(d): another Obj_Switch lost its ice-block bit");
+    // The strip SpawnSwitches runs after its spawns, the one that acts in play: both switches lose the bit, and a
+    // switch that did not spawn is skipped.
+    sUsfLakeSwitchMain.actor.params = 0x3E81;
+    sUsfLakeSwitchIsland.actor.params = 0x3E81;
+    OoT_LakeHyliaWaterControl_SetStateForTest(&sUsfLakeSwitchMain.actor, &sUsfLakeSwitchIsland.actor, nullptr, 0);
+    OoT_LakeHyliaWaterControl_StripSpawnedIceBits();
+    printf("[TEST] (d) after the spawn strip: main params 0x%04X, island params 0x%04X\n",
+           (unsigned)(u16)sUsfLakeSwitchMain.actor.params, (unsigned)(u16)sUsfLakeSwitchIsland.actor.params);
+    USF_ASSERT(sUsfLakeSwitchMain.actor.params == 0x3E01,
+               "(d): the spawn strip leaves the main frozen rusty switch its ice-block bit");
+    USF_ASSERT(sUsfLakeSwitchIsland.actor.params == 0x3E01,
+               "(d): the spawn strip leaves the fishing-island frozen rusty switch its ice-block bit");
+    sUsfLakeSwitchMain.actor.params = 0x3E81;
+    OoT_LakeHyliaWaterControl_SetStateForTest(&sUsfLakeSwitchMain.actor, nullptr, nullptr, 0);
+    OoT_LakeHyliaWaterControl_StripSpawnedIceBits();
+    USF_ASSERT(sUsfLakeSwitchMain.actor.params == 0x3E01, "(d): the spawn strip stops at a switch that did not spawn");
+    // Before the blue warp the water is low and the raised flag clear, yet the spawn presses nothing.
+    u8 spawned = UsfLakeSpawn(SCENE_LAKE_HYLIA, LINK_AGE_ADULT, false, false);
+    const bool beforeWarpPressed = UsfLakeSwitchOn();
+    UsfLakePlaneFrame();
+    printf("[TEST] (d) before the blue warp: last switch state %d, switch flag %d, plane moved %d\n", (int)spawned,
+           beforeWarpPressed, sUsfLakePlane.actionFunc != UsfLakePlaneIdle);
+    USF_ASSERT(spawned == 0 && !beforeWarpPressed, "(d): a switch is down in Lake Hylia before the blue warp");
+    USF_ASSERT(sUsfLakePlane.actionFunc == UsfLakePlaneIdle && !UsfLakeRaised(),
+               "(d): the water moved before the blue warp");
+    // After it, the spawn rebuilds switch flag 0x3E (pressed) from the raised flag: lowered -> pressed, raised -> not.
+    spawned = UsfLakeSpawn(SCENE_LAKE_HYLIA, LINK_AGE_ADULT, true, false);
+    USF_ASSERT(spawned == 1 && UsfLakeSwitchOn(),
+               "(d): a lake lowered after the blue warp spawns its switch unpressed");
+    spawned = UsfLakeSpawn(SCENE_LAKE_HYLIA, LINK_AGE_ADULT, true, true);
+    USF_ASSERT(spawned == 0 && !UsfLakeSwitchOn(), "(d): a raised lake spawns its switch pressed");
+    // Child Link and other scenes: no spawn.
+    spawned = UsfLakeSpawn(SCENE_LAKE_HYLIA, LINK_AGE_CHILD, true, false);
+    USF_ASSERT(spawned == kUsfLakeNoSpawn && !UsfLakeSwitchOn(), "(d): child Link's Lake Hylia spawns the switches");
+    spawned = UsfLakeSpawn(SCENE_ZORAS_DOMAIN, LINK_AGE_ADULT, true, false);
+    USF_ASSERT(spawned == kUsfLakeNoSpawn && !UsfLakeSwitchOn(), "(d): the switches spawn outside Lake Hylia");
+
+    // (f) a departure forgets the switches and the lock, as OnPlayDestroy does on a scene change.
+    UsfLakeReset();
+    OoT_LakeHyliaWaterControl_SetStateForTest(&sUsfLakeSwitchMain.actor, &sUsfLakeSwitchIsland.actor,
+                                              &sUsfLakeLock.dyna.actor, 1);
+    GameInteractor_ExecuteOnPlayDestroy();
+    u8 prev = OoT_LakeHyliaWaterControl_StateForTest(&switchMain, &switchIsland, &lock);
+    USF_ASSERT(switchMain == nullptr && switchIsland == nullptr && lock == nullptr && prev == 0,
+               "(f): OnPlayDestroy does not forget the switches and the lock");
+    OoT_LakeHyliaWaterControl_SetStateForTest(&sUsfLakeSwitchMain.actor, &sUsfLakeSwitchIsland.actor,
+                                              &sUsfLakeLock.dyna.actor, 1);
+    OoT_gPlayState = nullptr;
+    OoT_RetireAbandonedSession();
+    OoT_gPlayState = &sUsfPlay;
+    prev = OoT_LakeHyliaWaterControl_StateForTest(&switchMain, &switchIsland, &lock);
+    printf("[TEST] (f) after the departure's retire: main %p island %p lock %p last switch state %d\n",
+           (void*)switchMain, (void*)switchIsland, (void*)lock, (int)prev);
+    USF_ASSERT(switchMain == nullptr && switchIsland == nullptr && lock == nullptr && prev == 0,
+               "(f): a departure keeps the abandoned session's switches and lock");
+    // The next session's child visit to Lake Hylia writes through nothing.
+    gSaveContext.linkAge = LINK_AGE_CHILD;
+    sUsfLakeSwitchIsland.interactFlags = DYNA_INTERACT_PLAYER_ON_TOP;
+    GameInteractor_ExecuteOnPlayerUpdate();
+    USF_ASSERT(sUsfLakeSwitchMain.interactFlags == 0, "(f): the next session wrote through an abandoned switch");
+    // The restored save says lowered (the switch's write, which the departure froze as it was): the next adult visit
+    // spawns the switch pressed again and moves no water.
+    spawned = UsfLakeSpawn(SCENE_LAKE_HYLIA, LINK_AGE_ADULT, true, false);
+    UsfLakePlaneFrame();
+    printf("[TEST] (f) restored lowered lake: last switch state %d, switch flag %d, plane moved %d, raised flag %d\n",
+           (int)spawned, UsfLakeSwitchOn(), sUsfLakePlane.actionFunc != UsfLakePlaneIdle, UsfLakeRaised());
+    USF_ASSERT(spawned == 1 && UsfLakeSwitchOn(), "(f): the restored lowered lake spawns its switch unpressed");
+    USF_ASSERT(sUsfLakePlane.actionFunc == UsfLakePlaneIdle && !UsfLakeRaised() &&
+                   sUsfPlay.interfaceCtx.mapSegmentName[0] == nullptr,
+               "(f): the restored lowered lake moved its water or its minimap on the first frame");
+
+    return UsfLakeVanillaLegs();
+}
+
+} // namespace
+
+extern "C" int OoT_LakeHyliaWaterControl_RunHeadless(void) {
+    if (GameInteractor::Instance == nullptr) {
+        GameInteractor::Instance = new GameInteractor();
+    }
+    const GameId prevGame = Context_GetCurrentGame();
+    // The GameInteractor dispatch is gated off only under GAME_MM.
+    Context_SetCurrentGame(GAME_OOT);
+    const u8 savedQuest = gSaveContext.ship.quest.id;
+    const s32 savedAge = gSaveContext.linkAge;
+    u16 savedEventChkInf[14];
+    static_assert(sizeof(savedEventChkInf) == sizeof(gSaveContext.eventChkInf), "eventChkInf changed size");
+    memcpy(savedEventChkInf, gSaveContext.eventChkInf, sizeof(savedEventChkInf));
+    PlayState* const prevPlay = OoT_gPlayState;
+    const s16 savedScene = sUsfPlay.sceneNum;
+    const u32 savedTempSwch = sUsfPlay.actorCtx.flags.tempSwch;
+    char** const savedMapSegment = sUsfPlay.interfaceCtx.mapSegment;
+    char* const savedMapName = sUsfPlay.interfaceCtx.mapSegmentName[0];
+    const int savedRandomizedEnemies = CVarGetInteger(kUsfRandomizedEnemiesKey, 0);
+    GameInfo* const savedGameInfo = gGameInfo;
+    static GameInfo sUsfLakeGameInfo;
+    // OoT_Actor_Spawn reads HREG(20) through gGameInfo and looks the actor up in the ActorDB (pure data).
+    memset(&sUsfLakeGameInfo, 0, sizeof(sUsfLakeGameInfo));
+    gGameInfo = &sUsfLakeGameInfo;
+    const bool ownsActorDB = ActorDB::Instance == nullptr;
+    if (ownsActorDB) {
+        ActorDB::Instance = new ActorDB();
+    }
+    // With Randomized Enemies on, a missing object no longer stops a spawn during a map load.
+    CVarClear(kUsfRandomizedEnemiesKey);
+    Actor* savedMain = nullptr;
+    Actor* savedIsland = nullptr;
+    Actor* savedLock = nullptr;
+    const u8 savedPrev = OoT_LakeHyliaWaterControl_StateForTest(&savedMain, &savedIsland, &savedLock);
+    int rc = 0;
+    {
+        // Only this file's hooks run: the dispatches below would reach any other registrar's hook of the same kind.
+        UsfHooksAside<GameInteractor::OnSceneSpawnActors> spawnAside;
+        UsfHooksAside<GameInteractor::OnActorInit> initAside;
+        UsfHooksAside<GameInteractor::OnActorUpdate> updateAside;
+        UsfHooksAside<GameInteractor::OnPlayerUpdate> playerAside;
+        UsfHooksAside<GameInteractor::OnPlayDestroy> destroyAside;
+        UsfHooksAside<GameInteractor::OnSceneFlagSet> sceneFlagSetAside;
+        UsfHooksAside<GameInteractor::OnSceneFlagUnset> sceneFlagUnsetAside;
+        UsfHooksAside<GameInteractor::OnFlagSet> flagSetAside;
+        UsfHooksAside<GameInteractor::OnFlagUnset> flagUnsetAside;
+        rc = UsfLakeWaterControlLegs();
+        gSaveContext.ship.quest.id = savedQuest;
+        UsfRunRegistrars("IS_RANDO", kUsfLakeFile);
+    }
+    OoT_LakeHyliaWaterControl_SetStateForTest(savedMain, savedIsland, savedLock, savedPrev);
+    sUsfPlay.sceneNum = savedScene;
+    sUsfPlay.actorCtx.flags.tempSwch = savedTempSwch;
+    sUsfPlay.interfaceCtx.mapSegment = savedMapSegment;
+    sUsfPlay.interfaceCtx.mapSegmentName[0] = savedMapName;
+    UsfRestoreInt(kUsfRandomizedEnemiesKey, savedRandomizedEnemies);
+    if (ownsActorDB) {
+        delete ActorDB::Instance;
+        ActorDB::Instance = nullptr;
+    }
+    gGameInfo = savedGameInfo;
+    OoT_gPlayState = prevPlay;
+    gSaveContext.linkAge = savedAge;
+    memcpy(gSaveContext.eventChkInf, savedEventChkInf, sizeof(savedEventChkInf));
+    Context_SetCurrentGame(prevGame);
+    if (rc == 0) {
+        printf("[TEST] oot-lake-hylia-water-control: PASS\n");
     }
     return rc;
 }
