@@ -2790,13 +2790,15 @@ golden re-pinned; seed packages written by generator 3 are refused, as designed)
   (#1483).
 - **Nothing to find first.** When the first batch attempt rolls back, one round with
   nothing assumed counts the empty hosts a player reaches before finding anything.
-  None in either game means the first item has nowhere to be, so no seed can start:
+  None in either game means the first item has nowhere to be, so the world cannot start:
   `RSBS_COMBO_LOGIC_ERR_NO_START_HOST` ("no-start-host"), no ladder rung, and the
   toast reads "Not generated: nothing can be found at the start." The case that
   showed it: Shuffle Open Chest with Closed Forest On and nothing else shuffled in
   Kokiri Forest, where every check is a chest; it ran the whole round budget
-  (about 160 s) and advised a new seed. A world whose first attempt proves runs
-  no round more than before.
+  (about 160 s) and advised a new seed. Another seed can only help when Link's Pocket
+  is Advancement and draws Open Chests; the ladder never draws the pocket again. The
+  round is not counted against the round budgets, so a fill that just fits them still
+  does, and a world whose first attempt proves never runs it.
 - **Home capacity (#1483), words only.** When a fill fails and a game's REQUIRED
   HOME_ONLY rows outnumber that game's empty hosts (counted after the roll-back,
   `Combo_SingleBag_HomeShortGames`), no seed can place them, so Generate's toast

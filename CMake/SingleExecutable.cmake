@@ -3598,7 +3598,7 @@ if(BUILD_TESTING)
         PROPERTIES RESOURCE_LOCK rsbs_default_seed_spoiler)
 
     # Ocarina of Time's Shuffle Open Chest and nothing else: with Closed Forest On every
-    # check a child can reach first is a chest, so no seed can start. Refused with its
+    # check a child can reach first is a chest, so the world cannot start. Refused with its
     # reason after one batch attempt; it used to grind through the whole round budget
     # (about 160 s) and end in "try a new seed".
     redship_add_test(NAME CreationNoStartRefused COMMAND redship --test debug-seed-forced-placements

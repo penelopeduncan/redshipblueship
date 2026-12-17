@@ -1700,10 +1700,10 @@ TestResult Test_ComboLogicFill(void) {
                   "`beatable` on the identical world must refuse: it draws from REACHED empties and there are none");
         CL_ASSERT(res.placed == 0, "and it placed nothing");
         CL_ASSERT(gClOoT.beginCalls > 0, "having actually run its rounds");
-        // NOTHING TO FIND FIRST: no empty host is reached with nothing held, so no seed
-        // can start. Told after the first roll-back, by one round more.
-        CL_ASSERT(res.attempts == 1 && res.rounds == 2,
-                  "one batch attempt and the start's round, never the other nine roll-backs");
+        // NOTHING TO FIND FIRST: no empty host is reached with nothing held, so this world
+        // cannot start. Told after the first roll-back, by one round the budgets do not see.
+        CL_ASSERT(res.attempts == 1 && res.rounds == 1,
+                  "one batch attempt, never the other nine roll-backs, and the start's round is not counted");
         CL_ASSERT(strcmp(Combo_Logic_StatusName(RSBS_COMBO_LOGIC_ERR_NO_START_HOST), "no-start-host") == 0,
                   "its own status name");
         CL_ASSERT(!Combo_SingleBag_StatusIsWorldDeadEnd(RSBS_COMBO_LOGIC_ERR_NO_START_HOST,

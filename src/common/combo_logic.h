@@ -288,11 +288,12 @@ extern "C" {
 #define RSBS_COMBO_LOGIC_ERR_HOME_CAPACITY 15
 /** NOTHING TO FIND FIRST, under both proving rungs: with no bag row held or placed
  *  (forced rows aside), no empty host of either game is reached. The first row a
- *  player collects has to lie on such a host, so no placement of any seed proves
- *  this bag (Shuffle Open Chest with Closed Forest On and nothing else shuffled in
- *  Kokiri Forest: its only checks are chests). A fact of the settings. Asked by ONE
- *  round after the first batch roll-back only, so a world whose first attempt
- *  proves runs no round more than before (`attempts` 1). Never a ladder rung. */
+ *  player collects has to lie on such a host, so no placement of this bag proves
+ *  (Shuffle Open Chest with Closed Forest On and nothing else shuffled in Kokiri
+ *  Forest: its only checks are chests). A fact of the settings, and under Link's
+ *  Pocket: Advancement of the item Ocarina of Time's half drew for the pocket, which
+ *  the ladder never draws again. Asked by ONE round after the first batch roll-back
+ *  only (`attempts` 1), not counted in `rounds`. Never a ladder rung. */
 #define RSBS_COMBO_LOGIC_ERR_NO_START_HOST 16
 
 /** Its name ("ok", "no-engine", ...), or "(unknown)". Never NULL. */

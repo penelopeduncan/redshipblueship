@@ -2856,6 +2856,8 @@ static void ComboLogicLogProofRollBack(const ComboLogicFillRequest* req, int att
  * assumed. An empty host it does not reach cannot hold the first row a player collects,
  * so a round that reaches none settles it for every seed. The caller asks after the first
  * dead end; the next attempt resets the tables, so an answer of "some" changes nothing.
+ * Its round is not counted in res->rounds: the round budgets read that, and a fill that
+ * ends on its last budgeted round must still end there.
  */
 static int ComboLogicCheckStart(const ComboLogicFillRequest* req, ComboLogicFillResult* res) {
     ComboLogicRoundResult round;
@@ -2870,7 +2872,6 @@ static int ComboLogicCheckStart(const ComboLogicFillRequest* req, ComboLogicFill
         return RSBS_COMBO_LOGIC_ERR_ABORTED;
     }
     const int st = ComboLogicRoundRun(NULL, 0, req->goal, req->triforceRequired, NULL, 0, false, &round);
-    res->rounds++;
     if (st != RSBS_COMBO_LOGIC_OK) {
         return st;
     }
@@ -2881,8 +2882,8 @@ static int ComboLogicCheckStart(const ComboLogicFillRequest* req, ComboLogicFill
     if (round.candidatesOoT + round.candidatesMM > 0) {
         return RSBS_COMBO_LOGIC_OK;
     }
-    fprintf(stderr, "[ComboLogic] fill refused: no check can be reached before some item is found, so no seed can "
-                    "start under these settings\n");
+    fprintf(stderr, "[ComboLogic] fill refused: no check can be reached before some item is found, so this world "
+                    "cannot start\n");
     res->requiredPlaced = 0;
     return RSBS_COMBO_LOGIC_ERR_NO_START_HOST;
 }

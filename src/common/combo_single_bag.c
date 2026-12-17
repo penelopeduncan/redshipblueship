@@ -875,9 +875,10 @@ int Combo_SingleBag_Run(const uint16_t* mmItems, const uint16_t* mmFlags, const 
                         "half %d with every required item assumed)\n",
                         sReport.fill.goalOoT, sReport.fill.goalMM);
             } else if (status == RSBS_COMBO_LOGIC_ERR_NO_START_HOST) {
-                fprintf(stderr, "[SingleBag] no seed can start under these settings: every check of both games needs "
-                                "an item first. Shuffle something that is free to take at the start, or open the "
-                                "start up (Shuffle Open Chest off, or Closed Forest set to Deku Only or Off)\n");
+                fprintf(stderr, "[SingleBag] this world cannot start: every check of both games needs an item first. "
+                                "Shuffle something that is free to take at the start, or open the start up (Shuffle "
+                                "Open Chest off, or Closed Forest set to Deku Only or Off). Another seed can only help "
+                                "with Link's Pocket on Advancement\n");
             }
             goto finish;
         }

@@ -3491,8 +3491,7 @@ void Rando::Foreign::RunPairedSingleBagFill(std::vector<RandoCheckId>& checkPool
                    std::to_string(report.fill.goalOoT) + ", Majora's Mask half " + std::to_string(report.fill.goalMM) +
                    " with every required item assumed)";
         } else if (status == RSBS_COMBO_LOGIC_ERR_NO_START_HOST) {
-            why += " - no check of either game can be reached before some item is found, so no seed can start under "
-                   "these settings";
+            why += " - no check of either game can be reached before some item is found, so this world cannot start";
         } else if (status == RSBS_COMBO_LOGIC_ERR_HOME_CAPACITY ||
                    (status == RSBS_COMBO_LOGIC_ERR_NO_CANDIDATE && Combo_SingleBag_HomeShortGames(&report) != 0u)) {
             // #1483: one game's own items outnumber its own checks, whatever the
