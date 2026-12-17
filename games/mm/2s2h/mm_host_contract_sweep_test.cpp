@@ -890,7 +890,7 @@ constexpr int kReasonRowTotal = 2642;
 
 // (c) The HOST_OK rows.
 constexpr int kHostOkRows = 165;
-constexpr uint32_t kHostOkNameDigest = 0x04FFB488u; // sum over the rows of FNV-1a-32(name), mod 2^32
+constexpr uint32_t kHostOkNameDigest = 0xDAA0675Eu; // sum over the rows of FNV-1a-32(name), mod 2^32
 struct MhrTypeCount {
     RandoCheckType type;
     int rows;
