@@ -3840,6 +3840,28 @@ typedef enum {
     // - `*PlayState play`
     VB_DRAW_PLAYER_MASK,
 
+    // [RSBS #1749] Appended last so no existing id shifts. Upstream SoH 695c05d33 (upstream PR 6461),
+    // BgSpot06Objects_GateWaitToOpen: the Water Temple gate's wait before it rises; upstream places it after
+    // VB_BG_BREAKWALL_BREAK.
+    // #### `result`
+    // ```c
+    // this->timer > 0 && this->timer <= 100
+    // ```
+    // #### `args`
+    // - `*BgSpot06Objects`
+    VB_BG_SPOT06_OBJECTS_GATE_SKIP,
+
+    // [RSBS #1749] Appended last so no existing id shifts. Upstream SoH 4122d8079 (upstream PR 6473),
+    // func_80B8FE00 (z_obj_bean.c) and OoT_Player_ActionHandler_13: the waits of a bean planting; upstream places it
+    // after VB_PHANTOM_GANON_DEATH_SCENE.
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // #### `args`
+    // - None
+    VB_PLAY_BEAN_PLANTING_CS,
+
     // [RSBS #1753] Appended last so no existing id shifts. Upstream SoH 97fb13cbe (upstream PR 7189), func_8084ABD8:
     // guards the left stick's share of first-person aiming; upstream places it after VB_PLAY_ZELDAS_LULLABY_CS.
     // #### `result`
