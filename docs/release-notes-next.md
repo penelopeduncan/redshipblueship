@@ -13,10 +13,10 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
 
 - **Seeds come from generator 8.** A seed package exported by `v0.5.3-alpha` is refused ("Seed package from another
   generator"), so generate the seed again. Expect a different world from the same seed and settings, also with the
-  default settings: the logic of both games is corrected, and an Ice Trap Percent of 0 no longer uses up random numbers
-  (issues #1917, #1749 and #1746; see Ocarina of Time randomizer and Majora's Mask randomizer below). A file you have
-  already made keeps its world. The save format is still 6, but see the point after next before you save an older file
-  in this version.
+  default settings: many more places can hold an item of the other game, the logic of both games is corrected, and an
+  Ice Trap Percent of 0 no longer uses up random numbers (issues #1600, #1917, #1749 and #1746; see Cross-game
+  randomizer, Ocarina of Time randomizer and Majora's Mask randomizer below). A file you have already made keeps its
+  world. The save format is still 6, but see the point after next before you save an older file in this version.
 - **New paired files no longer share bombs by default** (issue #1702). Two new rows, Shared Bomb Bags and Shared
   Bombchu, decide whether the two games share their Bomb Bags, bombs and bombchus, and both are off by default, as in
   OoTMM. Every paired file before this version shared all three, and a file created before this version keeps sharing
@@ -259,6 +259,20 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
     Skulltula in the Market's guard house by its old name. The Plandomizer shows "Invalid Spoiler Log Format" for one.
   - A save made by an older version still loads, but a saved hint in it that names one of the renamed checks loads
     disabled.
+- **Saving in Ocarina of Time no longer loses a shuffled item that is still on its way** (issue #1993). While Link
+  carries something, the item of a place he touches waits until his hands are free. That can happen with a Piece of
+  Heart, a small key, a boss Heart Container, a Gold Skulltula token, a freestanding rupee or heart, a fairy or a silver
+  rupee. Saving in that moment recorded the place as taken but not the item, so after loading the file the item was gone
+  for good. `v0.5.3-alpha` has this fault too.
+  - If you save from the pause menu or after a game over while an item waits, nothing is saved and a notice says "Save
+    held: an item is still on its way". Put down what Link carries, take the item and save again.
+  - The autosave tries again later. If you quit the game, or cross to Majora's Mask, while an item waits, that moment is
+    not saved either and your last save stands. After a quit, the place is open again in that save. After a crossing,
+    you get the item when you are back in Ocarina of Time; do not save in Majora's Mask and quit before that (see Known
+    issues).
+  - An item of Majora's Mask lying in Ocarina of Time was never lost this way.
+  - A file that has already lost an item does not get it back. All this comes from reading the code and from tests, not
+    from a playtest.
 
 ### Cross-game randomizer
 
@@ -590,6 +604,14 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
     Moon stone gives its mask hint instead of its random hint.
   - In a paired file, turning it on makes the same seed give a different world. With it off, this option changes no
     world.
+- **Majora's Mask: some shuffled items no longer vanish when you leave before taking them** (issue #1993). Until this
+  version they stayed away until the next Song of Time.
+  - Path to Mountain Village: four of the large snowballs disappear together once you have broken one of them and come
+    back. With Shuffle Snowball Drops on, the items you have not taken now lie where those snowballs stood.
+  - The rings of rupees in the Deku Palace and, on the second night, Beneath the Graveyard stay as long as one of their
+    shuffled rupees is not taken in this cycle (Shuffle Freestanding Items).
+  - With Shuffle Enemy Drops on, the item of Captain Keeta lies in its place again when you come back. The items of Igos
+    du Ikana and Gomess can still be lost until the next Song of Time (see Known issues).
 
 ### Options and quality of life
 
