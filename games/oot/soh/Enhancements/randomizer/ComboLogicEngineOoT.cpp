@@ -119,6 +119,7 @@
 #ifdef RSBS_SINGLE_EXECUTABLE
 
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -190,6 +191,12 @@ namespace {
  *  this, and it is that number a coordinator host buffer must be sized from. The
  *  lock measures it. */
 constexpr int kOoTCheckIdSpace = (int)RC_MAX;
+// #1600 step 6: every id this engine can offer fits one enumeration's host list
+// and the critical-renewables planner's bitset (both RSBS_COMBO_LOGIC_HOST_CAP,
+// combo_logic.h), so the coordinator's refusal on overrun can never fire for a
+// world of this table. A port that outgrows it fails here, at compile time.
+static_assert(kOoTCheckIdSpace <= RSBS_COMBO_LOGIC_HOST_CAP,
+              "OoT's RandomizerCheck id-space must fit RSBS_COMBO_LOGIC_HOST_CAP; raise that constant");
 
 /** The junk an MM-origin placement leaves physically in the OoT host. FIXED, not
  *  drawn: `GetJunkItem()` consumes the fill's RNG stream (`item_pool.cpp:70-77`)
@@ -1237,12 +1244,692 @@ int OoT_SongCheckIndex(RandomizerCheck rc) {
 }
 
 /**
+ * WHY AN OCARINA OF TIME CHECK MAY NOT HOST A MAJORA'S MASK ITEM (#1600 step 6).
+ * One reason per row of the static location table, computed once from the row's
+ * type, actor and scene and the by-name exceptions below; the host predicate
+ * accepts a row unless its reason denies it. Every live condition (the song
+ * checks' frozen Shuffle Songs and Skip Child Zelda, the song-host test
+ * override) stays in the predicate, outside this table.
+ *
+ * Beside each deny reason: what must be true before it may be lifted, and the
+ * #1600 step that lifts it (issue-1600 plan; lifting one moves worlds, so it
+ * needs a re-pin and the generator-version rule). A type or a shape this switch
+ * does not name is OOT_HOST_DENY_UNCLASSIFIED, so a new upstream type, a new
+ * merchant or a shelf on another actor is refused until someone traces it; so
+ * is a new upstream row of an accepted shape (a new chest), which is not in
+ * kOoTHostTracedRows.
+ * Row OoTHostReasons pins the count of every reason.
+ */
+enum OoTHostReason : uint8_t {
+    // Accepted: delivered by the RC-queue drain, traced class by class (#800 and
+    // the predicate's comment below): chests, plain shelves, Business Scrubs, the
+    // four traced merchants and the chest game's reward.
+    OOT_HOST_OK,
+    // Answered live by the predicate's song branch (#1542), never by this table.
+    OOT_HOST_SONG,
+    // Not a row of the table (a gap in the RandomizerCheck enum, RC_UNKNOWN_CHECK).
+    // Never lifted.
+    OOT_HOST_DENY_UNKNOWN_ROW,
+    // A world pickup (pots, grass, crates, trees, bushes, rocks, boulders, hives,
+    // icicles, red ice, wonder items, freestanding items, fairies, cows, skull
+    // tokens, Gerudo Fortress keys, collectible keys and heart pieces, boss
+    // hearts, the overworld fish). Lifted by step 7 (Flip W) once step 5's arming
+    // is proved and the visible cover is accepted; the overworld fish need the
+    // receive-only check fishsanity.cpp does for the pond traced first.
+    OOT_HOST_DENY_WORLD_PICKUP,
+    // A silver rupee. Stays denied at step 7 with its generation pin
+    // (OoTChestSilverPaired): its give path is untraced for a crossing.
+    OOT_HOST_DENY_SILVER_RUPEE,
+    // The chest game's room chests and shopkeeper (the reward is OK). Stays
+    // denied with its generation pin: the shopkeeper's give marks his check
+    // collected before his flag is set, so the drain never sees it
+    // (OoTHostContractSweep, exception 3).
+    OOT_HOST_DENY_CHEST_GAME,
+    // The fishing pond's fish and the Hyrule Loach. Several fish share one check,
+    // and the pond advances only on a native receive (Fishsanity::AdvancePond).
+    // Not lifted by any step of the plan.
+    OOT_HOST_DENY_POND_FISH,
+    // Given, or able to be given, at file creation through StartingItemGive
+    // (savefile.cpp, Randomizer_InitSaveFile), which has no crossing branch;
+    // denied by ruling. Link's Pocket is always a creation give: never lifted.
+    // The other three are creation gives only under a condition, and otherwise
+    // ordinary gives: the egg while Skip Child Zelda is on and the egg is
+    // shuffled (under Skip Waking Talon, or Skip Child Zelda with the egg not
+    // shuffled, its check is only marked, no give), else Malon's; the letter while
+    // Skip Child Zelda is on or the letter is started and not shuffled, else
+    // Zelda's; the Master Sword while Shuffle Master Sword is on and the start is
+    // adult, else the pedestal's. Lifting one needs a live condition in the
+    // predicate, as the song branch has for Impa, not a static row; step 8
+    // decides them with the named-before-give rows. Impa's song is the song
+    // branch's (refused there while Skip Child Zelda is in effect).
+    OOT_HOST_DENY_CREATION_GIVE,
+    // An NPC or minigame give whose item is named or priced before the give (the
+    // message builders, StaticHints): adult trade, frogs, the Ocarina of Time,
+    // the great fairies and every other unchested STANDARD row. Lifted by step 8
+    // once a name and price helper sits at each site.
+    OOT_HOST_DENY_NAMED_BEFORE_GIVE,
+    // A dungeon reward from a boss's blue warp. Lifted by step 9, and then only
+    // when rewards are shuffled anywhere (needs step 6's rewards golden).
+    OOT_HOST_DENY_REWARD,
+    // No collection flag arms it (SPOILER_CHK_NONE): gossip stones, the static
+    // hints, Ganon and the triforce hunt's goal. Not item checks; never lifted.
+    OOT_HOST_DENY_NO_FLAG,
+    // A type, a shape or a row nobody traced (the default; an accepted shape's
+    // row must also be in kOoTHostTracedRows). Lifted row by row, by tracing it.
+    OOT_HOST_DENY_UNCLASSIFIED,
+    OOT_HOST_REASON_COUNT,
+};
+
+const char* const kOoTHostReasonNames[OOT_HOST_REASON_COUNT] = {
+    "OK",
+    "SONG",
+    "DENY_UNKNOWN_ROW",
+    "DENY_WORLD_PICKUP",
+    "DENY_SILVER_RUPEE",
+    "DENY_CHEST_GAME",
+    "DENY_POND_FISH",
+    "DENY_CREATION_GIVE",
+    "DENY_NAMED_BEFORE_GIVE",
+    "DENY_REWARD",
+    "DENY_NO_FLAG",
+    "DENY_UNCLASSIFIED",
+};
+
+/**
+ * THE ROWS TRACED AS HOSTS, by name (#1600 step 6): every row whose shape is
+ * accepted today (a chest, a plain shelf, a Business Scrub, a traced merchant,
+ * the chest game's reward). A row of an accepted shape that is not listed here
+ * (a chest a later upstream update adds) is OOT_HOST_DENY_UNCLASSIFIED until it
+ * is traced and added, so a new upstream row is denied by default. Row
+ * OoTHostReasons pins the count and a digest of the accepted ids. 409 rows.
+ */
+const RandomizerCheck kOoTHostTracedRows[] = {
+    RC_KF_MIDOS_TOP_LEFT_CHEST,
+    RC_KF_MIDOS_TOP_RIGHT_CHEST,
+    RC_KF_MIDOS_BOTTOM_LEFT_CHEST,
+    RC_KF_MIDOS_BOTTOM_RIGHT_CHEST,
+    RC_KF_KOKIRI_SWORD_CHEST,
+    RC_KF_STORMS_GROTTO_CHEST,
+    RC_KF_SHOP_ITEM_1,
+    RC_KF_SHOP_ITEM_2,
+    RC_KF_SHOP_ITEM_3,
+    RC_KF_SHOP_ITEM_4,
+    RC_KF_SHOP_ITEM_5,
+    RC_KF_SHOP_ITEM_6,
+    RC_KF_SHOP_ITEM_7,
+    RC_KF_SHOP_ITEM_8,
+    RC_LW_NEAR_SHORTCUTS_GROTTO_CHEST,
+    RC_LW_DEKU_SCRUB_NEAR_BRIDGE,
+    RC_LW_DEKU_SCRUB_NEAR_DEKU_THEATER_LEFT,
+    RC_LW_DEKU_SCRUB_NEAR_DEKU_THEATER_RIGHT,
+    RC_LW_DEKU_SCRUB_GROTTO_FRONT,
+    RC_LW_DEKU_SCRUB_GROTTO_REAR,
+    RC_SFM_WOLFOS_GROTTO_CHEST,
+    RC_SFM_DEKU_SCRUB_GROTTO_FRONT,
+    RC_SFM_DEKU_SCRUB_GROTTO_REAR,
+    RC_HF_NEAR_MARKET_GROTTO_CHEST,
+    RC_HF_SOUTHEAST_GROTTO_CHEST,
+    RC_HF_OPEN_GROTTO_CHEST,
+    RC_HF_DEKU_SCRUB_GROTTO,
+    RC_MARKET_TREASURE_CHEST_GAME_REWARD,
+    RC_MARKET_BAZAAR_ITEM_1,
+    RC_MARKET_BAZAAR_ITEM_2,
+    RC_MARKET_BAZAAR_ITEM_3,
+    RC_MARKET_BAZAAR_ITEM_4,
+    RC_MARKET_BAZAAR_ITEM_5,
+    RC_MARKET_BAZAAR_ITEM_6,
+    RC_MARKET_BAZAAR_ITEM_7,
+    RC_MARKET_BAZAAR_ITEM_8,
+    RC_MARKET_POTION_SHOP_ITEM_1,
+    RC_MARKET_POTION_SHOP_ITEM_2,
+    RC_MARKET_POTION_SHOP_ITEM_3,
+    RC_MARKET_POTION_SHOP_ITEM_4,
+    RC_MARKET_POTION_SHOP_ITEM_5,
+    RC_MARKET_POTION_SHOP_ITEM_6,
+    RC_MARKET_POTION_SHOP_ITEM_7,
+    RC_MARKET_POTION_SHOP_ITEM_8,
+    RC_MARKET_BOMBCHU_SHOP_ITEM_1,
+    RC_MARKET_BOMBCHU_SHOP_ITEM_2,
+    RC_MARKET_BOMBCHU_SHOP_ITEM_3,
+    RC_MARKET_BOMBCHU_SHOP_ITEM_4,
+    RC_MARKET_BOMBCHU_SHOP_ITEM_5,
+    RC_MARKET_BOMBCHU_SHOP_ITEM_6,
+    RC_MARKET_BOMBCHU_SHOP_ITEM_7,
+    RC_MARKET_BOMBCHU_SHOP_ITEM_8,
+    RC_LLR_DEKU_SCRUB_GROTTO_LEFT,
+    RC_LLR_DEKU_SCRUB_GROTTO_CENTER,
+    RC_LLR_DEKU_SCRUB_GROTTO_RIGHT,
+    RC_KAK_OPEN_GROTTO_CHEST,
+    RC_KAK_REDEAD_GROTTO_CHEST,
+    RC_KAK_GRANNYS_SHOP,
+    RC_KAK_BAZAAR_ITEM_1,
+    RC_KAK_BAZAAR_ITEM_2,
+    RC_KAK_BAZAAR_ITEM_3,
+    RC_KAK_BAZAAR_ITEM_4,
+    RC_KAK_BAZAAR_ITEM_5,
+    RC_KAK_BAZAAR_ITEM_6,
+    RC_KAK_BAZAAR_ITEM_7,
+    RC_KAK_BAZAAR_ITEM_8,
+    RC_KAK_POTION_SHOP_ITEM_1,
+    RC_KAK_POTION_SHOP_ITEM_2,
+    RC_KAK_POTION_SHOP_ITEM_3,
+    RC_KAK_POTION_SHOP_ITEM_4,
+    RC_KAK_POTION_SHOP_ITEM_5,
+    RC_KAK_POTION_SHOP_ITEM_6,
+    RC_KAK_POTION_SHOP_ITEM_7,
+    RC_KAK_POTION_SHOP_ITEM_8,
+    RC_GRAVEYARD_SHIELD_GRAVE_CHEST,
+    RC_GRAVEYARD_HEART_PIECE_GRAVE_CHEST,
+    RC_GRAVEYARD_ROYAL_FAMILYS_TOMB_CHEST,
+    RC_GRAVEYARD_HOOKSHOT_CHEST,
+    RC_DMT_CHEST,
+    RC_DMT_STORMS_GROTTO_CHEST,
+    RC_GC_MEDIGORON,
+    RC_GC_MAZE_LEFT_CHEST,
+    RC_GC_MAZE_RIGHT_CHEST,
+    RC_GC_MAZE_CENTER_CHEST,
+    RC_GC_DEKU_SCRUB_GROTTO_LEFT,
+    RC_GC_DEKU_SCRUB_GROTTO_CENTER,
+    RC_GC_DEKU_SCRUB_GROTTO_RIGHT,
+    RC_GC_SHOP_ITEM_1,
+    RC_GC_SHOP_ITEM_2,
+    RC_GC_SHOP_ITEM_3,
+    RC_GC_SHOP_ITEM_4,
+    RC_GC_SHOP_ITEM_5,
+    RC_GC_SHOP_ITEM_6,
+    RC_GC_SHOP_ITEM_7,
+    RC_GC_SHOP_ITEM_8,
+    RC_DMC_UPPER_GROTTO_CHEST,
+    RC_DMC_DEKU_SCRUB,
+    RC_DMC_DEKU_SCRUB_GROTTO_LEFT,
+    RC_DMC_DEKU_SCRUB_GROTTO_CENTER,
+    RC_DMC_DEKU_SCRUB_GROTTO_RIGHT,
+    RC_ZR_MAGIC_BEAN_SALESMAN,
+    RC_ZR_OPEN_GROTTO_CHEST,
+    RC_ZR_DEKU_SCRUB_GROTTO_FRONT,
+    RC_ZR_DEKU_SCRUB_GROTTO_REAR,
+    RC_ZD_CHEST,
+    RC_ZD_SHOP_ITEM_1,
+    RC_ZD_SHOP_ITEM_2,
+    RC_ZD_SHOP_ITEM_3,
+    RC_ZD_SHOP_ITEM_4,
+    RC_ZD_SHOP_ITEM_5,
+    RC_ZD_SHOP_ITEM_6,
+    RC_ZD_SHOP_ITEM_7,
+    RC_ZD_SHOP_ITEM_8,
+    RC_LH_DEKU_SCRUB_GROTTO_LEFT,
+    RC_LH_DEKU_SCRUB_GROTTO_CENTER,
+    RC_LH_DEKU_SCRUB_GROTTO_RIGHT,
+    RC_GV_CHEST,
+    RC_GV_DEKU_SCRUB_GROTTO_FRONT,
+    RC_GV_DEKU_SCRUB_GROTTO_REAR,
+    RC_GF_CHEST,
+    RC_WASTELAND_BOMBCHU_SALESMAN,
+    RC_WASTELAND_CHEST,
+    RC_COLOSSUS_DEKU_SCRUB_GROTTO_FRONT,
+    RC_COLOSSUS_DEKU_SCRUB_GROTTO_REAR,
+    RC_DEKU_TREE_MAP_CHEST,
+    RC_DEKU_TREE_SLINGSHOT_ROOM_SIDE_CHEST,
+    RC_DEKU_TREE_SLINGSHOT_CHEST,
+    RC_DEKU_TREE_COMPASS_CHEST,
+    RC_DEKU_TREE_COMPASS_ROOM_SIDE_CHEST,
+    RC_DEKU_TREE_BASEMENT_CHEST,
+    RC_DEKU_TREE_MQ_MAP_CHEST,
+    RC_DEKU_TREE_MQ_SLINGSHOT_CHEST,
+    RC_DEKU_TREE_MQ_SLINGSHOT_ROOM_BACK_CHEST,
+    RC_DEKU_TREE_MQ_COMPASS_CHEST,
+    RC_DEKU_TREE_MQ_BASEMENT_CHEST,
+    RC_DEKU_TREE_MQ_BEFORE_SPINNING_LOG_CHEST,
+    RC_DEKU_TREE_MQ_AFTER_SPINNING_LOG_CHEST,
+    RC_DEKU_TREE_MQ_DEKU_SCRUB,
+    RC_DODONGOS_CAVERN_MAP_CHEST,
+    RC_DODONGOS_CAVERN_COMPASS_CHEST,
+    RC_DODONGOS_CAVERN_BOMB_FLOWER_PLATFORM_CHEST,
+    RC_DODONGOS_CAVERN_BOMB_BAG_CHEST,
+    RC_DODONGOS_CAVERN_END_OF_BRIDGE_CHEST,
+    RC_DODONGOS_CAVERN_DEKU_SCRUB_SIDE_ROOM_NEAR_DODONGOS,
+    RC_DODONGOS_CAVERN_DEKU_SCRUB_LOBBY,
+    RC_DODONGOS_CAVERN_DEKU_SCRUB_NEAR_BOMB_BAG_LEFT,
+    RC_DODONGOS_CAVERN_DEKU_SCRUB_NEAR_BOMB_BAG_RIGHT,
+    RC_DODONGOS_CAVERN_MQ_MAP_CHEST,
+    RC_DODONGOS_CAVERN_MQ_BOMB_BAG_CHEST,
+    RC_DODONGOS_CAVERN_MQ_TORCH_PUZZLE_ROOM_CHEST,
+    RC_DODONGOS_CAVERN_MQ_LARVAE_ROOM_CHEST,
+    RC_DODONGOS_CAVERN_MQ_COMPASS_CHEST,
+    RC_DODONGOS_CAVERN_MQ_UNDER_GRAVE_CHEST,
+    RC_DODONGOS_CAVERN_MQ_DEKU_SCRUB_LOBBY_FRONT,
+    RC_DODONGOS_CAVERN_MQ_DEKU_SCRUB_LOBBY_REAR,
+    RC_DODONGOS_CAVERN_MQ_DEKU_SCRUB_SIDE_ROOM_NEAR_LOWER_LIZALFOS,
+    RC_DODONGOS_CAVERN_MQ_DEKU_SCRUB_STAIRCASE,
+    RC_DODONGOS_CAVERN_BOSS_ROOM_CHEST,
+    RC_JABU_JABUS_BELLY_BOOMERANG_CHEST,
+    RC_JABU_JABUS_BELLY_MAP_CHEST,
+    RC_JABU_JABUS_BELLY_COMPASS_CHEST,
+    RC_JABU_JABUS_BELLY_DEKU_SCRUB,
+    RC_JABU_JABUS_BELLY_MQ_MAP_CHEST,
+    RC_JABU_JABUS_BELLY_MQ_FIRST_ROOM_SIDE_CHEST,
+    RC_JABU_JABUS_BELLY_MQ_SECOND_ROOM_LOWER_CHEST,
+    RC_JABU_JABUS_BELLY_MQ_COMPASS_CHEST,
+    RC_JABU_JABUS_BELLY_MQ_BASEMENT_NEAR_SWITCHES_CHEST,
+    RC_JABU_JABUS_BELLY_MQ_BASEMENT_NEAR_VINES_CHEST,
+    RC_JABU_JABUS_BELLY_MQ_BOOMERANG_ROOM_SMALL_CHEST,
+    RC_JABU_JABUS_BELLY_MQ_BOOMERANG_CHEST,
+    RC_JABU_JABUS_BELLY_MQ_FALLING_LIKE_LIKE_ROOM_CHEST,
+    RC_JABU_JABUS_BELLY_MQ_SECOND_ROOM_UPPER_CHEST,
+    RC_JABU_JABUS_BELLY_MQ_NEAR_BOSS_CHEST,
+    RC_BOTTOM_OF_THE_WELL_FRONT_LEFT_FAKE_WALL_CHEST,
+    RC_BOTTOM_OF_THE_WELL_FRONT_CENTER_BOMBABLE_CHEST,
+    RC_BOTTOM_OF_THE_WELL_BACK_LEFT_BOMBABLE_CHEST,
+    RC_BOTTOM_OF_THE_WELL_UNDERWATER_LEFT_CHEST,
+    RC_BOTTOM_OF_THE_WELL_COMPASS_CHEST,
+    RC_BOTTOM_OF_THE_WELL_CENTER_SKULLTULA_CHEST,
+    RC_BOTTOM_OF_THE_WELL_RIGHT_BOTTOM_FAKE_WALL_CHEST,
+    RC_BOTTOM_OF_THE_WELL_FIRE_KEESE_CHEST,
+    RC_BOTTOM_OF_THE_WELL_LIKE_LIKE_CHEST,
+    RC_BOTTOM_OF_THE_WELL_MAP_CHEST,
+    RC_BOTTOM_OF_THE_WELL_UNDERWATER_FRONT_CHEST,
+    RC_BOTTOM_OF_THE_WELL_INVISIBLE_CHEST,
+    RC_BOTTOM_OF_THE_WELL_LENS_OF_TRUTH_CHEST,
+    RC_BOTTOM_OF_THE_WELL_MQ_MAP_CHEST,
+    RC_BOTTOM_OF_THE_WELL_MQ_COMPASS_CHEST,
+    RC_BOTTOM_OF_THE_WELL_MQ_LENS_OF_TRUTH_CHEST,
+    RC_FOREST_TEMPLE_FIRST_ROOM_CHEST,
+    RC_FOREST_TEMPLE_FIRST_STALFOS_CHEST,
+    RC_FOREST_TEMPLE_RAISED_ISLAND_COURTYARD_CHEST,
+    RC_FOREST_TEMPLE_MAP_CHEST,
+    RC_FOREST_TEMPLE_WELL_CHEST,
+    RC_FOREST_TEMPLE_EYE_SWITCH_CHEST,
+    RC_FOREST_TEMPLE_BOSS_KEY_CHEST,
+    RC_FOREST_TEMPLE_FLOORMASTER_CHEST,
+    RC_FOREST_TEMPLE_RED_POE_CHEST,
+    RC_FOREST_TEMPLE_BOW_CHEST,
+    RC_FOREST_TEMPLE_BLUE_POE_CHEST,
+    RC_FOREST_TEMPLE_FALLING_CEILING_ROOM_CHEST,
+    RC_FOREST_TEMPLE_BASEMENT_CHEST,
+    RC_FOREST_TEMPLE_MQ_FIRST_ROOM_CHEST,
+    RC_FOREST_TEMPLE_MQ_WOLFOS_CHEST,
+    RC_FOREST_TEMPLE_MQ_WELL_CHEST,
+    RC_FOREST_TEMPLE_MQ_RAISED_ISLAND_COURTYARD_LOWER_CHEST,
+    RC_FOREST_TEMPLE_MQ_RAISED_ISLAND_COURTYARD_UPPER_CHEST,
+    RC_FOREST_TEMPLE_MQ_BOSS_KEY_CHEST,
+    RC_FOREST_TEMPLE_MQ_REDEAD_CHEST,
+    RC_FOREST_TEMPLE_MQ_MAP_CHEST,
+    RC_FOREST_TEMPLE_MQ_BOW_CHEST,
+    RC_FOREST_TEMPLE_MQ_COMPASS_CHEST,
+    RC_FOREST_TEMPLE_MQ_FALLING_CEILING_ROOM_CHEST,
+    RC_FOREST_TEMPLE_MQ_BASEMENT_CHEST,
+    RC_FIRE_TEMPLE_NEAR_BOSS_CHEST,
+    RC_FIRE_TEMPLE_FLARE_DANCER_CHEST,
+    RC_FIRE_TEMPLE_BOSS_KEY_CHEST,
+    RC_FIRE_TEMPLE_BIG_LAVA_ROOM_LOWER_OPEN_DOOR_CHEST,
+    RC_FIRE_TEMPLE_BIG_LAVA_ROOM_BLOCKED_DOOR_CHEST,
+    RC_FIRE_TEMPLE_BOULDER_MAZE_LOWER_CHEST,
+    RC_FIRE_TEMPLE_BOULDER_MAZE_SIDE_ROOM_CHEST,
+    RC_FIRE_TEMPLE_MAP_CHEST,
+    RC_FIRE_TEMPLE_BOULDER_MAZE_SHORTCUT_CHEST,
+    RC_FIRE_TEMPLE_BOULDER_MAZE_UPPER_CHEST,
+    RC_FIRE_TEMPLE_SCARECROW_CHEST,
+    RC_FIRE_TEMPLE_COMPASS_CHEST,
+    RC_FIRE_TEMPLE_MEGATON_HAMMER_CHEST,
+    RC_FIRE_TEMPLE_HIGHEST_GORON_CHEST,
+    RC_FIRE_TEMPLE_MQ_MAP_ROOM_SIDE_CHEST,
+    RC_FIRE_TEMPLE_MQ_MEGATON_HAMMER_CHEST,
+    RC_FIRE_TEMPLE_MQ_MAP_CHEST,
+    RC_FIRE_TEMPLE_MQ_NEAR_BOSS_CHEST,
+    RC_FIRE_TEMPLE_MQ_BIG_LAVA_ROOM_BLOCKED_DOOR_CHEST,
+    RC_FIRE_TEMPLE_MQ_BOSS_KEY_CHEST,
+    RC_FIRE_TEMPLE_MQ_LIZALFOS_MAZE_SIDE_ROOM_CHEST,
+    RC_FIRE_TEMPLE_MQ_COMPASS_CHEST,
+    RC_FIRE_TEMPLE_MQ_LIZALFOS_MAZE_UPPER_CHEST,
+    RC_FIRE_TEMPLE_MQ_LIZALFOS_MAZE_LOWER_CHEST,
+    RC_FIRE_TEMPLE_MQ_CHEST_ON_FIRE,
+    RC_WATER_TEMPLE_COMPASS_CHEST,
+    RC_WATER_TEMPLE_MAP_CHEST,
+    RC_WATER_TEMPLE_CRACKED_WALL_CHEST,
+    RC_WATER_TEMPLE_TORCHES_CHEST,
+    RC_WATER_TEMPLE_BOSS_KEY_CHEST,
+    RC_WATER_TEMPLE_CENTRAL_PILLAR_CHEST,
+    RC_WATER_TEMPLE_CENTRAL_BOW_TARGET_CHEST,
+    RC_WATER_TEMPLE_LONGSHOT_CHEST,
+    RC_WATER_TEMPLE_RIVER_CHEST,
+    RC_WATER_TEMPLE_DRAGON_CHEST,
+    RC_WATER_TEMPLE_MQ_LONGSHOT_CHEST,
+    RC_WATER_TEMPLE_MQ_MAP_CHEST,
+    RC_WATER_TEMPLE_MQ_COMPASS_CHEST,
+    RC_WATER_TEMPLE_MQ_CENTRAL_PILLAR_CHEST,
+    RC_WATER_TEMPLE_MQ_BOSS_KEY_CHEST,
+    RC_SHADOW_TEMPLE_MAP_CHEST,
+    RC_SHADOW_TEMPLE_HOVER_BOOTS_CHEST,
+    RC_SHADOW_TEMPLE_COMPASS_CHEST,
+    RC_SHADOW_TEMPLE_EARLY_SILVER_RUPEE_CHEST,
+    RC_SHADOW_TEMPLE_INVISIBLE_BLADES_VISIBLE_CHEST,
+    RC_SHADOW_TEMPLE_INVISIBLE_BLADES_INVISIBLE_CHEST,
+    RC_SHADOW_TEMPLE_FALLING_SPIKES_LOWER_CHEST,
+    RC_SHADOW_TEMPLE_FALLING_SPIKES_UPPER_CHEST,
+    RC_SHADOW_TEMPLE_FALLING_SPIKES_SWITCH_CHEST,
+    RC_SHADOW_TEMPLE_INVISIBLE_SPIKES_CHEST,
+    RC_SHADOW_TEMPLE_WIND_HINT_CHEST,
+    RC_SHADOW_TEMPLE_AFTER_WIND_ENEMY_CHEST,
+    RC_SHADOW_TEMPLE_AFTER_WIND_HIDDEN_CHEST,
+    RC_SHADOW_TEMPLE_SPIKE_WALLS_LEFT_CHEST,
+    RC_SHADOW_TEMPLE_BOSS_KEY_CHEST,
+    RC_SHADOW_TEMPLE_INVISIBLE_FLOORMASTER_CHEST,
+    RC_SHADOW_TEMPLE_MQ_EARLY_GIBDOS_CHEST,
+    RC_SHADOW_TEMPLE_MQ_MAP_CHEST,
+    RC_SHADOW_TEMPLE_MQ_NEAR_SHIP_INVISIBLE_CHEST,
+    RC_SHADOW_TEMPLE_MQ_COMPASS_CHEST,
+    RC_SHADOW_TEMPLE_MQ_HOVER_BOOTS_CHEST,
+    RC_SHADOW_TEMPLE_MQ_INVISIBLE_BLADES_INVISIBLE_CHEST,
+    RC_SHADOW_TEMPLE_MQ_INVISIBLE_BLADES_VISIBLE_CHEST,
+    RC_SHADOW_TEMPLE_MQ_BEAMOS_SILVER_RUPEES_CHEST,
+    RC_SHADOW_TEMPLE_MQ_FALLING_SPIKES_LOWER_CHEST,
+    RC_SHADOW_TEMPLE_MQ_FALLING_SPIKES_UPPER_CHEST,
+    RC_SHADOW_TEMPLE_MQ_FALLING_SPIKES_SWITCH_CHEST,
+    RC_SHADOW_TEMPLE_MQ_INVISIBLE_SPIKES_CHEST,
+    RC_SHADOW_TEMPLE_MQ_STALFOS_ROOM_CHEST,
+    RC_SHADOW_TEMPLE_MQ_WIND_HINT_CHEST,
+    RC_SHADOW_TEMPLE_MQ_AFTER_WIND_HIDDEN_CHEST,
+    RC_SHADOW_TEMPLE_MQ_AFTER_WIND_ENEMY_CHEST,
+    RC_SHADOW_TEMPLE_MQ_BOSS_KEY_CHEST,
+    RC_SHADOW_TEMPLE_MQ_SPIKE_WALLS_LEFT_CHEST,
+    RC_SHADOW_TEMPLE_MQ_BOMB_FLOWER_CHEST,
+    RC_SPIRIT_TEMPLE_CHILD_BRIDGE_CHEST,
+    RC_SPIRIT_TEMPLE_CHILD_EARLY_TORCHES_CHEST,
+    RC_SPIRIT_TEMPLE_CHILD_CLIMB_NORTH_CHEST,
+    RC_SPIRIT_TEMPLE_CHILD_CLIMB_EAST_CHEST,
+    RC_SPIRIT_TEMPLE_MAP_CHEST,
+    RC_SPIRIT_TEMPLE_SUN_BLOCK_ROOM_CHEST,
+    RC_SPIRIT_TEMPLE_MQ_ENTRANCE_FRONT_LEFT_CHEST,
+    RC_SPIRIT_TEMPLE_MQ_ENTRANCE_BACK_RIGHT_CHEST,
+    RC_SPIRIT_TEMPLE_MQ_ENTRANCE_FRONT_RIGHT_CHEST,
+    RC_SPIRIT_TEMPLE_MQ_ENTRANCE_BACK_LEFT_CHEST,
+    RC_SPIRIT_TEMPLE_MQ_MAP_CHEST,
+    RC_SPIRIT_TEMPLE_MQ_MAP_ROOM_ENEMY_CHEST,
+    RC_SPIRIT_TEMPLE_MQ_CHILD_CLIMB_NORTH_CHEST,
+    RC_SPIRIT_TEMPLE_MQ_CHILD_CLIMB_SOUTH_CHEST,
+    RC_SPIRIT_TEMPLE_MQ_COMPASS_CHEST,
+    RC_SPIRIT_TEMPLE_MQ_SILVER_BLOCK_HALLWAY_CHEST,
+    RC_SPIRIT_TEMPLE_MQ_SUN_BLOCK_ROOM_CHEST,
+    RC_SPIRIT_TEMPLE_SILVER_GAUNTLETS_CHEST,
+    RC_SPIRIT_TEMPLE_COMPASS_CHEST,
+    RC_SPIRIT_TEMPLE_EARLY_ADULT_RIGHT_CHEST,
+    RC_SPIRIT_TEMPLE_FIRST_MIRROR_LEFT_CHEST,
+    RC_SPIRIT_TEMPLE_FIRST_MIRROR_RIGHT_CHEST,
+    RC_SPIRIT_TEMPLE_STATUE_ROOM_NORTHEAST_CHEST,
+    RC_SPIRIT_TEMPLE_STATUE_ROOM_HAND_CHEST,
+    RC_SPIRIT_TEMPLE_NEAR_FOUR_ARMOS_CHEST,
+    RC_SPIRIT_TEMPLE_HALLWAY_RIGHT_INVISIBLE_CHEST,
+    RC_SPIRIT_TEMPLE_HALLWAY_LEFT_INVISIBLE_CHEST,
+    RC_SPIRIT_TEMPLE_MQ_CHILD_HAMMER_SWITCH_CHEST,
+    RC_SPIRIT_TEMPLE_MQ_STATUE_ROOM_LULLABY_CHEST,
+    RC_SPIRIT_TEMPLE_MQ_STATUE_ROOM_INVISIBLE_CHEST,
+    RC_SPIRIT_TEMPLE_MQ_LEEVER_ROOM_CHEST,
+    RC_SPIRIT_TEMPLE_MQ_SYMPHONY_ROOM_CHEST,
+    RC_SPIRIT_TEMPLE_MQ_BEAMOS_ROOM_CHEST,
+    RC_SPIRIT_TEMPLE_MQ_CHEST_SWITCH_CHEST,
+    RC_SPIRIT_TEMPLE_MQ_BOSS_KEY_CHEST,
+    RC_SPIRIT_TEMPLE_MIRROR_SHIELD_CHEST,
+    RC_SPIRIT_TEMPLE_BOSS_KEY_CHEST,
+    RC_SPIRIT_TEMPLE_TOPMOST_CHEST,
+    RC_SPIRIT_TEMPLE_MQ_MIRROR_PUZZLE_INVISIBLE_CHEST,
+    RC_ICE_CAVERN_MAP_CHEST,
+    RC_ICE_CAVERN_COMPASS_CHEST,
+    RC_ICE_CAVERN_IRON_BOOTS_CHEST,
+    RC_ICE_CAVERN_MQ_MAP_CHEST,
+    RC_ICE_CAVERN_MQ_COMPASS_CHEST,
+    RC_ICE_CAVERN_MQ_IRON_BOOTS_CHEST,
+    RC_GERUDO_TRAINING_GROUND_LOBBY_LEFT_CHEST,
+    RC_GERUDO_TRAINING_GROUND_LOBBY_RIGHT_CHEST,
+    RC_GERUDO_TRAINING_GROUND_STALFOS_CHEST,
+    RC_GERUDO_TRAINING_GROUND_BEFORE_HEAVY_BLOCK_CHEST,
+    RC_GERUDO_TRAINING_GROUND_HEAVY_BLOCK_FIRST_CHEST,
+    RC_GERUDO_TRAINING_GROUND_HEAVY_BLOCK_SECOND_CHEST,
+    RC_GERUDO_TRAINING_GROUND_HEAVY_BLOCK_THIRD_CHEST,
+    RC_GERUDO_TRAINING_GROUND_HEAVY_BLOCK_FOURTH_CHEST,
+    RC_GERUDO_TRAINING_GROUND_EYE_STATUE_CHEST,
+    RC_GERUDO_TRAINING_GROUND_NEAR_SCARECROW_CHEST,
+    RC_GERUDO_TRAINING_GROUND_HAMMER_ROOM_CLEAR_CHEST,
+    RC_GERUDO_TRAINING_GROUND_HAMMER_ROOM_SWITCH_CHEST,
+    RC_GERUDO_TRAINING_GROUND_MAZE_RIGHT_CENTRAL_CHEST,
+    RC_GERUDO_TRAINING_GROUND_MAZE_RIGHT_SIDE_CHEST,
+    RC_GERUDO_TRAINING_GROUND_UNDERWATER_SILVER_RUPEE_CHEST,
+    RC_GERUDO_TRAINING_GROUND_BEAMOS_CHEST,
+    RC_GERUDO_TRAINING_GROUND_HIDDEN_CEILING_CHEST,
+    RC_GERUDO_TRAINING_GROUND_MAZE_PATH_FIRST_CHEST,
+    RC_GERUDO_TRAINING_GROUND_MAZE_PATH_SECOND_CHEST,
+    RC_GERUDO_TRAINING_GROUND_MAZE_PATH_THIRD_CHEST,
+    RC_GERUDO_TRAINING_GROUND_MAZE_PATH_FINAL_CHEST,
+    RC_GERUDO_TRAINING_GROUND_MQ_LOBBY_LEFT_CHEST,
+    RC_GERUDO_TRAINING_GROUND_MQ_LOBBY_RIGHT_CHEST,
+    RC_GERUDO_TRAINING_GROUND_MQ_FIRST_IRON_KNUCKLE_CHEST,
+    RC_GERUDO_TRAINING_GROUND_MQ_BEFORE_HEAVY_BLOCK_CHEST,
+    RC_GERUDO_TRAINING_GROUND_MQ_HEAVY_BLOCK_CHEST,
+    RC_GERUDO_TRAINING_GROUND_MQ_EYE_STATUE_CHEST,
+    RC_GERUDO_TRAINING_GROUND_MQ_ICE_ARROWS_CHEST,
+    RC_GERUDO_TRAINING_GROUND_MQ_SECOND_IRON_KNUCKLE_CHEST,
+    RC_GERUDO_TRAINING_GROUND_MQ_FLAME_CIRCLE_CHEST,
+    RC_GERUDO_TRAINING_GROUND_MQ_MAZE_RIGHT_CENTRAL_CHEST,
+    RC_GERUDO_TRAINING_GROUND_MQ_MAZE_RIGHT_SIDE_CHEST,
+    RC_GERUDO_TRAINING_GROUND_MQ_UNDERWATER_SILVER_RUPEE_CHEST,
+    RC_GERUDO_TRAINING_GROUND_MQ_DINOLFOS_CHEST,
+    RC_GERUDO_TRAINING_GROUND_MQ_HIDDEN_CEILING_CHEST,
+    RC_GERUDO_TRAINING_GROUND_MQ_MAZE_PATH_FIRST_CHEST,
+    RC_GERUDO_TRAINING_GROUND_MQ_MAZE_PATH_THIRD_CHEST,
+    RC_GERUDO_TRAINING_GROUND_MQ_MAZE_PATH_SECOND_CHEST,
+    RC_GANONS_CASTLE_FOREST_TRIAL_CHEST,
+    RC_GANONS_CASTLE_WATER_TRIAL_LEFT_CHEST,
+    RC_GANONS_CASTLE_WATER_TRIAL_RIGHT_CHEST,
+    RC_GANONS_CASTLE_SHADOW_TRIAL_FRONT_CHEST,
+    RC_GANONS_CASTLE_SHADOW_TRIAL_GOLDEN_GAUNTLETS_CHEST,
+    RC_GANONS_CASTLE_LIGHT_TRIAL_FIRST_LEFT_CHEST,
+    RC_GANONS_CASTLE_LIGHT_TRIAL_SECOND_LEFT_CHEST,
+    RC_GANONS_CASTLE_LIGHT_TRIAL_THIRD_LEFT_CHEST,
+    RC_GANONS_CASTLE_LIGHT_TRIAL_FIRST_RIGHT_CHEST,
+    RC_GANONS_CASTLE_LIGHT_TRIAL_SECOND_RIGHT_CHEST,
+    RC_GANONS_CASTLE_LIGHT_TRIAL_THIRD_RIGHT_CHEST,
+    RC_GANONS_CASTLE_LIGHT_TRIAL_INVISIBLE_ENEMIES_CHEST,
+    RC_GANONS_CASTLE_LIGHT_TRIAL_LULLABY_CHEST,
+    RC_GANONS_CASTLE_SPIRIT_TRIAL_CRYSTAL_SWITCH_CHEST,
+    RC_GANONS_CASTLE_SPIRIT_TRIAL_INVISIBLE_CHEST,
+    RC_GANONS_CASTLE_DEKU_SCRUB_LEFT,
+    RC_GANONS_CASTLE_DEKU_SCRUB_CENTER_LEFT,
+    RC_GANONS_CASTLE_DEKU_SCRUB_CENTER_RIGHT,
+    RC_GANONS_CASTLE_DEKU_SCRUB_RIGHT,
+    RC_GANONS_CASTLE_MQ_FOREST_TRIAL_EYE_SWITCH_CHEST,
+    RC_GANONS_CASTLE_MQ_FOREST_TRIAL_FROZEN_EYE_SWITCH_CHEST,
+    RC_GANONS_CASTLE_MQ_WATER_TRIAL_CHEST,
+    RC_GANONS_CASTLE_MQ_SHADOW_TRIAL_BOMB_FLOWER_CHEST,
+    RC_GANONS_CASTLE_MQ_SHADOW_TRIAL_EYE_SWITCH_CHEST,
+    RC_GANONS_CASTLE_MQ_LIGHT_TRIAL_LULLABY_CHEST,
+    RC_GANONS_CASTLE_MQ_SPIRIT_TRIAL_FIRST_CHEST,
+    RC_GANONS_CASTLE_MQ_SPIRIT_TRIAL_INVISIBLE_CHEST,
+    RC_GANONS_CASTLE_MQ_SPIRIT_TRIAL_SUN_FRONT_LEFT_CHEST,
+    RC_GANONS_CASTLE_MQ_SPIRIT_TRIAL_SUN_BACK_LEFT_CHEST,
+    RC_GANONS_CASTLE_MQ_SPIRIT_TRIAL_SUN_BACK_RIGHT_CHEST,
+    RC_GANONS_CASTLE_MQ_SPIRIT_TRIAL_GOLDEN_GAUNTLETS_CHEST,
+    RC_GANONS_CASTLE_MQ_DEKU_SCRUB_LEFT,
+    RC_GANONS_CASTLE_MQ_DEKU_SCRUB_CENTER_LEFT,
+    RC_GANONS_CASTLE_MQ_DEKU_SCRUB_CENTER,
+    RC_GANONS_CASTLE_MQ_DEKU_SCRUB_CENTER_RIGHT,
+    RC_GANONS_CASTLE_MQ_DEKU_SCRUB_RIGHT,
+    RC_GANONS_TOWER_BOSS_KEY_CHEST,
+};
+
+/** Is `rc` one of kOoTHostTracedRows? */
+bool OoTHostRowTraced(RandomizerCheck rc) {
+    static const std::vector<bool> sTraced = [] {
+        std::vector<bool> traced((size_t)RC_MAX, false);
+        for (RandomizerCheck row : kOoTHostTracedRows) {
+            traced[(size_t)row] = true;
+        }
+        return traced;
+    }();
+    return rc >= 0 && rc < RC_MAX && sTraced[(size_t)rc];
+}
+
+/**
+ * The reason of the row `loc` describes for check `rc`. Pure: the row's type,
+ * actor and scene, and the by-name exceptions; no context, no option. A chest
+ * (ACTOR_EN_BOX) of a chest-holding type is accepted except in a shop scene
+ * (Location::IsShop) and in the chest-game room, whose reward alone is traced.
+ * The shape alone: OoTHostReasonClassify also asks kOoTHostTracedRows.
+ */
+OoTHostReason OoTHostReasonOfShape(RandomizerCheck rc, const Rando::Location& loc) {
+    if (OoT_SongCheckIndex(rc) >= 0) {
+        return OOT_HOST_SONG;
+    }
+    switch (rc) {
+        case RC_LINKS_POCKET:
+        case RC_HC_ZELDAS_LETTER:
+        case RC_HC_MALON_EGG:
+        case RC_TOT_MASTER_SWORD:
+            return OOT_HOST_DENY_CREATION_GIVE; // Randomizer_InitSaveFile's StartingItemGive rows (see the reason)
+        case RC_GANON:
+        case RC_TRIFORCE_COMPLETED:
+            return OOT_HOST_DENY_NO_FLAG; // the end of the game, the triforce hunt's goal
+        case RC_LH_HYRULE_LOACH:
+            return OOT_HOST_DENY_POND_FISH; // a STANDARD row, but the pond's
+        default:
+            break;
+    }
+    const ActorID actor = loc.GetActorID();
+    switch (loc.GetRCType()) {
+        case RCTYPE_SHOP:
+            // A plain shop shelf (#800 pass 1).
+            return actor == ACTOR_EN_GIRLA ? OOT_HOST_OK : OOT_HOST_DENY_UNCLASSIFIED;
+        case RCTYPE_SCRUB:
+            // A Business Scrub (#800 pass 2).
+            return actor == ACTOR_EN_DNS ? OOT_HOST_OK : OOT_HOST_DENY_UNCLASSIFIED;
+        case RCTYPE_MERCHANT:
+            // Named one by one: a merchant whose sale was traced (#800 pass 2).
+            return rc == RC_ZR_MAGIC_BEAN_SALESMAN || rc == RC_GC_MEDIGORON || rc == RC_KAK_GRANNYS_SHOP ||
+                           rc == RC_WASTELAND_BOMBCHU_SALESMAN
+                       ? OOT_HOST_OK
+                       : OOT_HOST_DENY_UNCLASSIFIED;
+        case RCTYPE_CHEST_GAME:
+            return OOT_HOST_DENY_CHEST_GAME;
+        case RCTYPE_SILVER:
+            return OOT_HOST_DENY_SILVER_RUPEE;
+        case RCTYPE_GOSSIP_STONE:
+        case RCTYPE_STATIC_HINT:
+            return OOT_HOST_DENY_NO_FLAG;
+        case RCTYPE_DUNGEON_REWARD:
+            return OOT_HOST_DENY_REWARD;
+        case RCTYPE_FISH:
+            return loc.GetScene() == SCENE_FISHING_POND ? OOT_HOST_DENY_POND_FISH : OOT_HOST_DENY_WORLD_PICKUP;
+        case RCTYPE_LINKS_POCKET:
+            return OOT_HOST_DENY_CREATION_GIVE;
+        case RCTYPE_ADULT_TRADE:
+        case RCTYPE_FROG_SONG:
+        case RCTYPE_OCARINA:
+            return OOT_HOST_DENY_NAMED_BEFORE_GIVE;
+        case RCTYPE_SKULL_TOKEN:
+        case RCTYPE_COW:
+        case RCTYPE_GF_KEY:
+        case RCTYPE_POT:
+        case RCTYPE_CRATE:
+        case RCTYPE_NLCRATE:
+        case RCTYPE_SMALL_CRATE:
+        case RCTYPE_TREE:
+        case RCTYPE_NLTREE:
+        case RCTYPE_BUSH:
+        case RCTYPE_BEEHIVE:
+        case RCTYPE_FREESTANDING:
+        case RCTYPE_FOUNTAIN_FAIRY:
+        case RCTYPE_STONE_FAIRY:
+        case RCTYPE_BEAN_FAIRY:
+        case RCTYPE_SONG_FAIRY:
+        case RCTYPE_GRASS:
+        case RCTYPE_BUTTERFLY_FAIRY:
+        case RCTYPE_WONDER_ITEM:
+        case RCTYPE_ICICLE:
+        case RCTYPE_RED_ICE:
+        case RCTYPE_ROCK:
+        case RCTYPE_BOULDER:
+            return OOT_HOST_DENY_WORLD_PICKUP;
+        case RCTYPE_STANDARD:
+        case RCTYPE_MAP:
+        case RCTYPE_COMPASS:
+        case RCTYPE_SMALL_KEY:
+        case RCTYPE_BOSS_KEY:
+        case RCTYPE_GANON_BOSS_KEY:
+        case RCTYPE_BOSS_HEART_OR_OTHER_REWARD:
+            if (actor == ACTOR_EN_BOX) {
+                if (loc.IsShop()) {
+                    return OOT_HOST_DENY_UNCLASSIFIED; // a chest in a shop scene: none today
+                }
+                // THE CHEST-GAME ROOM ADMITS ITS REWARD ONLY (see the predicate's comment).
+                return loc.GetScene() == SCENE_TREASURE_BOX_SHOP && rc != RC_MARKET_TREASURE_CHEST_GAME_REWARD
+                           ? OOT_HOST_DENY_CHEST_GAME
+                           : OOT_HOST_OK;
+            }
+            if (actor == ACTOR_EN_ITEM00 || actor == ACTOR_ITEM_B_HEART) {
+                return OOT_HOST_DENY_WORLD_PICKUP; // a collectible key, heart piece or boss heart
+            }
+            if (loc.GetRCType() == RCTYPE_STANDARD &&
+                (actor == ACTOR_ID_MAX || actor == ACTOR_BG_DY_YOSEIZO || actor == ACTOR_EN_FR)) {
+                return OOT_HOST_DENY_NAMED_BEFORE_GIVE; // an NPC, a great fairy, the frogs
+            }
+            return OOT_HOST_DENY_UNCLASSIFIED;
+        default:
+            return OOT_HOST_DENY_UNCLASSIFIED; // a type nobody named, a new upstream type
+    }
+}
+
+/**
+ * The reason of the row `loc` describes for check `rc`: its shape's reason, but
+ * an accepted shape on a row nobody traced (not in kOoTHostTracedRows, a new
+ * upstream row) is OOT_HOST_DENY_UNCLASSIFIED.
+ */
+OoTHostReason OoTHostReasonClassify(RandomizerCheck rc, const Rando::Location& loc) {
+    const OoTHostReason reason = OoTHostReasonOfShape(rc, loc);
+    return reason == OOT_HOST_OK && !OoTHostRowTraced(rc) ? OOT_HOST_DENY_UNCLASSIFIED : reason;
+}
+
+/** The table, built once the location table is filled; nullptr before that. */
+const OoTHostReason* OoTHostReasonTable() {
+    static std::atomic<const OoTHostReason*> sTable{ nullptr };
+    const OoTHostReason* table = sTable.load(std::memory_order_acquire);
+    if (table != nullptr) {
+        return table;
+    }
+    // Not built yet. A ROM-free process may ask before the location table is
+    // filled; then nothing is cached and the caller classifies the row itself.
+    if (Rando::StaticData::GetLocation(RC_LINKS_POCKET)->GetRandomizerCheck() != RC_LINKS_POCKET) {
+        return nullptr;
+    }
+    OoTHostReason* built = new OoTHostReason[(size_t)RC_MAX];
+    for (int i = 0; i < (int)RC_MAX; ++i) {
+        const RandomizerCheck rc = (RandomizerCheck)i;
+        built[i] = OoTComboLogicIsRealCheck(rc) ? OoTHostReasonClassify(rc, *Rando::StaticData::GetLocation(rc))
+                                                : OOT_HOST_DENY_UNKNOWN_ROW;
+    }
+    const OoTHostReason* expected = nullptr;
+    if (!sTable.compare_exchange_strong(expected, built, std::memory_order_acq_rel)) {
+        delete[] built; // another thread published the same table first
+        return expected;
+    }
+    return built;
+}
+
+/** The reason of check `rc` (any id; DENY_UNKNOWN_ROW outside the table). */
+OoTHostReason OoTHostReasonOf(RandomizerCheck rc) {
+    if (!OoTComboLogicIsRealCheck(rc)) {
+        return OOT_HOST_DENY_UNKNOWN_ROW;
+    }
+    const OoTHostReason* table = OoTHostReasonTable();
+    return table != nullptr ? table[rc] : OoTHostReasonClassify(rc, *Rando::StaticData::GetLocation(rc));
+}
+
+/**
  * May an MM-origin item be placed on this OoT host (combo_logic.h ABI 5)?
  *
- * ONLY WHERE OoT'S GIVE PATH CAN DELIVER ONE. A foreign item in an OoT check is
- * delivered by the RC-queue drain (hook_handlers.cpp), which consults the
- * placement table (and, behind it, the crossing store) before OoT's own give.
- * Two host classes go through that drain:
+ * ACCEPTED UNLESS A REASON DENIES IT (#1600 step 6). Every row of the static
+ * location table carries one OoTHostReason (above), computed once; the song
+ * checks are answered live below. The classes the table accepts are where OoT's
+ * give path can deliver a foreign item: the RC-queue drain (hook_handlers.cpp),
+ * which consults the placement table (and, behind it, the crossing store) before
+ * OoT's own give. These host classes go through that drain:
  *
  *  - OoT's TREASURE CHESTS: an `ACTOR_EN_BOX` row that is not a scrub, merchant
  *    or chest-game slot (the static half of the retired reverse pass's
@@ -1292,8 +1979,8 @@ int OoT_SongCheckIndex(RandomizerCheck rc) {
  * But Beans" the other three, "All" all four.
  *
  *  - OoT's TWELVE SONG CHECKS (#1542; OoTMM's `songLocations`): every song row is
- *    RCTYPE_SONG_LOCATION with ACTOR_ID_MAX (ShuffleSongs.cpp), so the actor test
- *    below would refuse it; the song branch first answers through
+ *    RCTYPE_SONG_LOCATION with ACTOR_ID_MAX (ShuffleSongs.cpp), and its reason is
+ *    OOT_HOST_SONG: the song branch answers through
  *    Combo_SongCheckAcceptsForeign, armed since #1542 S3 exactly under the frozen
  *    Shuffle Songs: Song Locations. Traced to the same drain as a shelf: under rando each
  *    song's vanilla give and cutscene are suppressed (VB_GIVE_ITEM_SONG and the
@@ -1317,13 +2004,13 @@ int OoT_SongCheckIndex(RandomizerCheck rc) {
  * (RandomizerOnCheckReceived, hook_handlers.cpp, #1602): the Silver Gauntlets
  * chest marks Nabooru captured, or arms the Colossus transition, either way.
  * A side effect that only a native receive can run keeps its check refused.
- * The POND FISH (fishsanity) are refused by the actor test below, and stay so
+ * The POND FISH (fishsanity) are refused (OOT_HOST_DENY_POND_FISH), and stay so
  * for two reasons: several fish of the pond share one check, and the pond
  * advances (Fishsanity::AdvancePond, fishsanity.cpp's OnItemReceive hook) only
  * on a native receive, which a Majora's Mask item never is.
  *
- * A pure function of the static location table and of settings frozen at file
- * creation (the song branch reads OoT's frozen Shuffle Songs and Skip Child
+ * A pure function of the static location table (through the reason table) and
+ * of settings frozen at file creation (the song branch reads OoT's frozen Shuffle Songs and Skip Child
  * Zelda): legal outside a round, no RNG, never session history.
  */
 int OoT_ComboLogic_HostAcceptsForeign(void* self, uint16_t hostCheck) {
@@ -1348,25 +2035,8 @@ int OoT_ComboLogic_HostAcceptsForeign(void* self, uint16_t hostCheck) {
                    ? 1
                    : 0;
     }
-    Rando::Location* loc = Rando::StaticData::GetLocation(rc);
-    const RandomizerCheckType checkType = loc->GetRCType();
-    if (checkType == RCTYPE_SHOP && loc->GetActorID() == ACTOR_EN_GIRLA) {
-        return 1; // a plain shop shelf (#800 pass 1)
-    }
-    if (checkType == RCTYPE_SCRUB && loc->GetActorID() == ACTOR_EN_DNS) {
-        return 1; // a Business Scrub (#800 pass 2)
-    }
-    if (checkType == RCTYPE_MERCHANT && (rc == RC_ZR_MAGIC_BEAN_SALESMAN || rc == RC_GC_MEDIGORON ||
-                                         rc == RC_KAK_GRANNYS_SHOP || rc == RC_WASTELAND_BOMBCHU_SALESMAN)) {
-        return 1; // a merchant whose sale was traced (#800 pass 2)
-    }
-    if (loc->GetActorID() != ACTOR_EN_BOX) {
-        return 0;
-    }
-    if (checkType == RCTYPE_SHOP || checkType == RCTYPE_SCRUB || checkType == RCTYPE_MERCHANT ||
-        checkType == RCTYPE_CHEST_GAME || loc->IsShop()) {
-        return 0;
-    }
+    // Every other row: accepted unless its static reason denies it (OoTHostReason,
+    // built once from the row's type, actor and scene).
     // THE CHEST-GAME ROOM ADMITS ITS REWARD ONLY (#800 pass 2; the room was
     // refused whole since PR #743's review, found by the category sweep below).
     // The reward, RC_MARKET_TREASURE_CHEST_GAME_REWARD (RCTYPE_STANDARD on an
@@ -1388,18 +2058,16 @@ int OoT_ComboLogic_HostAcceptsForeign(void* self, uint16_t hostCheck) {
     //    once the chest is open, and under rando it draws the item the check
     //    holds, now the MM model (ItemEtcetera_DrawRandomizedItem).
     // The room's other rows, RCTYPE_CHEST_GAME (the ten room chests and, from SoH
-    // 6706b49d1, the shopkeeper's paid item), stay refused (above) (#1364, #1530;
-    // the old reason, a per-play reset of their flags, is gone: Shuffle Chest
-    // Minigame keeps them): under the shuffle their give paths are untraced for a
-    // crossing — a room chest sets a RandomizerInf flag instead of its treasure
-    // flag (VB_CHEST_SET_TREASURE_FLAG, ShuffleTreasureChestGame.cpp), and the
-    // shopkeeper row is an ACTOR_EN_TAKARA_MAN give (refused by the actor test
-    // above as well). Refused, they hold only Ocarina of Time items. A row the
-    // room gains upstream is refused until someone traces it.
-    if (loc->GetScene() == SCENE_TREASURE_BOX_SHOP && rc != RC_MARKET_TREASURE_CHEST_GAME_REWARD) {
-        return 0;
-    }
-    return 1;
+    // 6706b49d1, the shopkeeper's paid item), stay refused as
+    // OOT_HOST_DENY_CHEST_GAME (#1364, #1530; the old reason, a per-play reset of
+    // their flags, is gone: Shuffle Chest Minigame keeps them). A room chest sets
+    // a RandomizerInf flag instead of its treasure flag (VB_CHEST_SET_TREASURE_FLAG,
+    // ShuffleTreasureChestGame.cpp) and drains once (OoTHostContractSweep, leg B);
+    // the shopkeeper's ACTOR_EN_TAKARA_MAN give marks his check collected before
+    // his flag is set, so the drain never sees it (the same row, exception 3).
+    // Refused, they hold only Ocarina of Time items. A row the room gains upstream
+    // is refused until someone traces it.
+    return OoTHostReasonOf(rc) == OOT_HOST_OK ? 1 : 0;
 }
 
 // ============================================================================
@@ -3080,7 +3748,8 @@ extern "C" int OoT_ComboLogic_CriticalRenewablesWorld(uint32_t* outPresent, uint
  * places nothing and draws nothing; it is here so the rule holds
  * in OoT's pass by construction and not only by that fact, and it says so loudly
  * if the fact ever stops holding.
- * @return the number of copies placed.
+ * @return the number of copies placed, or -1 when the plan was refused (nothing
+ *         placed; the caller fails the remainder).
  */
 static int OoTComboLogicDealCriticalRenewables(std::vector<RandomizerGet>& remaining) {
     if (!Combo_ComboSettingsFrozen() || !Combo_CriticalRenewablesArmed(gComboCtx.comboSettings.logicRung) ||
@@ -3108,6 +3777,8 @@ static int OoTComboLogicDealCriticalRenewables(std::vector<RandomizerGet>& remai
     const int planned = Combo_CriticalRenewablesPlanFirstCopies(
         (uint8_t)GAME_OOT, ids.data(), (int)ids.size(), hosts.data(), (int)hosts.size(), renewed, itemIdx.data(),
         hostIdx.data(), (int)remaining.size(), &unhosted);
+    // planned < 0: the plan was refused (logged there); nothing is placed and the
+    // caller fails the remainder.
     for (int k = 0; k < RSBS_CRIT_KIND_CAP; ++k) {
         if ((unhosted & (1u << k)) != 0u) {
             fprintf(stderr,
@@ -3731,8 +4402,9 @@ extern "C" int OoT_ComboLogic_FinishGeneralPass(int writeSpoiler) {
     const int remainingRows = (int)remaining.size();
     // All Locations' critical renewables (OoTMM solve.ts:1101/1149): a pending
     // first copy goes on a renewing host before traps and junk are dealt.
-    OoTComboLogicDealCriticalRenewables(remaining);
-    {
+    // A refused plan (critical_renewables.c logs why) is no world: never a plan cut short.
+    const bool renewablesRefused = OoTComboLogicDealCriticalRenewables(remaining) < 0;
+    if (!renewablesRefused) {
         // RAII: RsbsFinishPairedGeneralPass can throw (the fill's own
         // exceptions), and a flag left set would let a later hint pass read
         // this world's crossings.
@@ -3752,6 +4424,14 @@ extern "C" int OoT_ComboLogic_FinishGeneralPass(int writeSpoiler) {
         if (mine != nullptr && mine != &gSaveContext && mine != OoTComboLogicScratchSave(false)) {
             free(mine); // mirrors Logic::NewSaveContext, as the engine's endQuery does
         }
+    }
+    if (renewablesRefused) {
+        fprintf(stderr, "[OoT/ComboLogic] finish refused: the critical-renewables plan was refused\n");
+        if (languageGuard) {
+            gSaveContext.language = priorLanguage;
+        }
+        fflush(stderr);
+        return 1;
     }
     const int bagRowsTaken = (int)sBagExportRows.size();
     OoT_ComboLogic_SetGeneralPassDeferred(0);
@@ -3995,6 +4675,37 @@ extern "C" int OoT_ComboLogic_TestSongCheckIndex(uint16_t rc) {
 /** The REAL ABI-5 predicate, as the coordinator asks it. */
 extern "C" int OoT_ComboLogic_TestHostAcceptsForeign(uint16_t rc) {
     return OoT_ComboLogic_HostAcceptsForeign(nullptr, rc);
+}
+
+// #1600 step 6: the reason table, read-only (row OoTHostReasons).
+
+/** The reason of `rc` (an OoTHostReason as an int), as the predicate reads it:
+ *  DENY_UNKNOWN_ROW for any id that is not a real row. */
+extern "C" int OoT_ComboLogic_TestHostReason(uint16_t rc) {
+    return (int)OoTHostReasonOf((RandomizerCheck)rc);
+}
+
+/** The reason of check `rc` classified afresh from its live row, past the cached
+ *  table (DENY_UNKNOWN_ROW outside the table). */
+extern "C" int OoT_ComboLogic_TestHostReasonUncached(uint16_t rc) {
+    const RandomizerCheck check = (RandomizerCheck)rc;
+    return (int)(OoTComboLogicIsRealCheck(check) ? OoTHostReasonClassify(check, *Rando::StaticData::GetLocation(check))
+                                                 : OOT_HOST_DENY_UNKNOWN_ROW);
+}
+
+/** The name of reason `reason` ("OK", "DENY_WORLD_PICKUP", ...), NULL past the last. */
+extern "C" const char* OoT_ComboLogic_TestHostReasonName(int reason) {
+    return reason >= 0 && reason < (int)OOT_HOST_REASON_COUNT ? kOoTHostReasonNames[reason] : nullptr;
+}
+
+/** The classifier on a made-up row: check `rc` with the type, actor and scene
+ *  given (the scene must be one GetAreaFromScene knows). Builds nothing into the
+ *  table. */
+extern "C" int OoT_ComboLogic_TestHostReasonForShape(uint16_t rc, int type, int actor, int scene) {
+    const Rando::Location probe =
+        Rando::Location::Base((RandomizerCheck)rc, RCQUEST_BOTH, (RandomizerCheckType)type, (ActorID)actor,
+                              (SceneID)scene, 0, "Host reason probe", RHT_NONE, RG_NONE);
+    return (int)OoTHostReasonClassify((RandomizerCheck)rc, probe);
 }
 
 /**

@@ -10,7 +10,10 @@
 
 #include "critical_renewables.h"
 
+#include "combo_logic.h" // RSBS_COMBO_LOGIC_HOST_CAP, the hosts one engine may offer
+
 #include <stdio.h>
+#include <string.h>
 
 static const ComboCriticalRenewableSource* sCritSources[RSBS_FOREIGN_POOL_ORIGIN_COUNT];
 
@@ -121,12 +124,25 @@ int Combo_CriticalRenewablesPlanFirstCopies(uint8_t game, const uint16_t* items,
         return 0;
     }
     // Hosts already paired, one bit per host index. A pass's leftover hosts are a
-    // game's check pool at most (MM 2258, OoT 2528 checks), so a fixed bitset
-    // sized past both keeps this allocation-free.
-    enum { kHostBits = 4096 };
+    // game's check id-space at most (MM 2642 ids, OoT 3379; each engine
+    // static-asserts its RC_MAX fits RSBS_COMBO_LOGIC_HOST_CAP), so a fixed bitset
+    // of that cap keeps this allocation-free.
+    enum { kHostBits = RSBS_COMBO_LOGIC_HOST_CAP };
+    // #1600 step 6: a list that does not fit is REFUSED, never cut short. Hosts
+    // past the bitset would never be offered, so a kind they renew would be
+    // reported unhosted (or a later host chosen) for a reason with nothing to do
+    // with the world.
+    if (hostCount > kHostBits) {
+        fprintf(stderr,
+                "[CriticalRenewables] plan REFUSED for %s: %d hosts, more than RSBS_COMBO_LOGIC_HOST_CAP (%d)\n",
+                Game_ToString((GameId)game), hostCount, (int)kHostBits);
+        return -1;
+    }
+    uint32_t renewedBefore[RSBS_FOREIGN_POOL_ORIGIN_COUNT];
+    memcpy(renewedBefore, renewed, sizeof(renewedBefore));
     uint32_t used[kHostBits / 32] = { 0 };
     int pairs = 0;
-    for (int i = 0; i < itemCount && pairs < cap; ++i) {
+    for (int i = 0; i < itemCount; ++i) {
         SharedItem row;
         row.originGame = game;
         row.flags = 0u;
@@ -147,6 +163,14 @@ int Combo_CriticalRenewablesPlanFirstCopies(uint8_t game, const uint16_t* items,
         if (chosen < 0) {
             *outUnhosted |= 1u << kind;
             continue;
+        }
+        if (pairs >= cap) {
+            // A pair the caller has no room for: refused whole, `renewed` as it came.
+            fprintf(stderr, "[CriticalRenewables] plan REFUSED for %s: more than %d pairs, the caller's capacity\n",
+                    Game_ToString((GameId)game), cap);
+            memcpy(renewed, renewedBefore, sizeof(renewedBefore));
+            *outUnhosted = 0u;
+            return -1;
         }
         used[chosen / 32] |= 1u << (chosen % 32);
         outItemIdx[pairs] = i;

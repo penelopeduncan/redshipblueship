@@ -370,11 +370,12 @@ const char* Combo_Logic_StatusName(int status);
  *
  * The bound is A GAME'S CHECK ID-SPACE, not the bag: an engine enumerating "every
  * shuffled check I do not consider assigned" answers with its whole pool. Measured
- * today: OoT's `RandomizerCheck` has 2528 enumerators up to and including `RC_MAX`
- * and MM's has 2258, neither with an explicit initialiser, so the two id-spaces
- * are 0..2527 and 0..2257. 4096 carries either side whole with better than half
- * again of headroom, and both ports may add checks without anyone re-deriving this
- * number.
+ * (#1600 step 6, 2026-12): OoT's `RandomizerCheck` has 3380 enumerators up to and
+ * including `RC_MAX` and MM's `RandoCheckId` 2643, neither with an explicit
+ * initialiser, so the two id-spaces are 0..3378 and 0..2641. 4096 carries either
+ * side whole, OoT with 717 ids of headroom and MM with 1454; each engine
+ * static_asserts its `RC_MAX` fits, so a port that outgrows this fails to compile
+ * rather than anyone re-deriving this number.
  *
  * Exceeding it is still REFUSED (RSBS_COMBO_LOGIC_ERR_CAPACITY) and never
  * truncated: a truncated candidate list would silently narrow the world to a

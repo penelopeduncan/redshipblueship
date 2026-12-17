@@ -327,6 +327,12 @@ void MM_Sram_InitNewSave(void);
 // ForeignItemsSingleExe.cpp: the id an MM item found in Ocarina of Time is shown as (#1481).
 extern "C" uint16_t MM_ForeignItem_PresentItem(uint16_t riId, int ahead);
 
+// #1600 step 6: every id this engine can offer fits one enumeration's host list
+// and the critical-renewables planner's bitset (both RSBS_COMBO_LOGIC_HOST_CAP,
+// combo_logic.h). A port that outgrows it fails here, at compile time.
+static_assert((int)RC_MAX <= RSBS_COMBO_LOGIC_HOST_CAP,
+              "MM's RandoCheckId id-space must fit RSBS_COMBO_LOGIC_HOST_CAP; raise that constant");
+
 namespace {
 
 // ============================================================================
@@ -3653,6 +3659,15 @@ void Rando::Foreign::RunPairedSingleBagFill(std::vector<RandoCheckId>& checkPool
         renewPlanned = Combo_CriticalRenewablesPlanFirstCopies(
             (uint8_t)GAME_MM, restIds.data(), (int)restIds.size(), leftovers.data(), (int)leftovers.size(), renewed,
             itemIdx.data(), hostIdx.data(), (int)rest.size(), &unhosted);
+        if (renewPlanned < 0) {
+            // Refused (critical_renewables.c logs why): never a plan cut short.
+            // A list larger than the host cap, not a world dead end: another seed
+            // cannot change it, so this is not a ladder rung.
+            Combo_Logic_ResetPlacements();
+            throw Rando::Foreign::PairedFillRefused(
+                "single-bag fill refused: the critical-renewables plan does not fit its capacity (not a world dead "
+                "end; no re-seed can fix it)");
+        }
         if (unhosted != 0u) {
             // Every renewing host is taken (by the bag) and a first copy is still
             // pending: OoTMM's LogicSeedError. A world dead end, so the ladder

@@ -11911,6 +11911,17 @@ TestResult Test_OoTHostContractSweep(void) {
     return OoT_HostContractSweep_Run(RSBS_SOURCE_DIR) == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// #1600 step 6 (Ocarina of Time): the host predicate's reason table. Same bring-up
+// as oot-host-contract-sweep; body at the end of
+// games/oot/soh/oot_host_contract_sweep_test.cpp.
+extern "C" int OoT_HostReasons_Run(void);
+TestResult Test_OoTHostReasons(void) {
+    if (!TrackerReachabilityBringUp()) {
+        return TEST_FAIL;
+    }
+    return OoT_HostReasons_Run() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // ============================================================================
 // Test registry
 // ============================================================================
@@ -14669,6 +14680,10 @@ const TestDescriptor gTests[] = {
       "#1600 step 4: every Ocarina of Time check is armed by its own flag and delivered through the RC queue once, "
       "or is a listed exception with its reason",
       Test_OoTHostContractSweep },
+    { "oot-host-reasons",
+      "#1600 step 6: the Ocarina of Time host predicate is \"accepted unless a reason denies it\", answers as before "
+      "for every id, and its reason counts are literals",
+      Test_OoTHostReasons },
     { nullptr, nullptr, nullptr } // Sentinel
 };
 
@@ -14971,6 +14986,7 @@ int TestRunner_Run(const char* testName) {
                 strcmp(gTests[i].name, "mm-hint-sources-world") == 0 ||
                 // #1600 step 4: OTRGlobals' randomizer context, as oot-time-travel-sword.
                 strcmp(gTests[i].name, "oot-host-contract-sweep") == 0 ||
+                strcmp(gTests[i].name, "oot-host-reasons") == 0 ||
                 // A window and soh.o2r, and a run of its own: the `ui` CTest label.
                 strcmp(gTests[i].name, "ui-snapshot") == 0) {
                 if (listSkipsOnly) {
