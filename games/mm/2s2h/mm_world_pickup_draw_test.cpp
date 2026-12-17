@@ -200,7 +200,7 @@ int GeometryCommands(const Gfx* begin, const Gfx* end) {
             case G_DL_OTR_HASH:
             case (uint8_t)G_MTX:
             case G_MTX_OTR:
-            case G_MTX_OTR2:
+            case G_MTX_OTR_FILEPATH:
             case G_VTX:
             case G_VTX_OTR_FILEPATH:
             case G_VTX_OTR_HASH:
