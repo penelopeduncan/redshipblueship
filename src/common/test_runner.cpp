@@ -1591,6 +1591,10 @@ extern "C" int MM_VolumeLiveApply_RunHeadless(void);
 // cutscene alone, and the child Ruto skip keeps camera setting 2 whatever that CVar says.
 #include "tests/test_oot_big_octo_cs.c"
 
+// #1600 steps 3 and 5: ROM-free: Majora's Mask's host contract over every check id
+// and the arming hooks' respawn gates (games/mm/2s2h/mm_host_*_test.cpp).
+#include "tests/test_mm_host_contract.c"
+
 // MM scene-command EXECUTE regression (issue #344). Unlike the parse test, the
 // body runs the parsed commands against a PlayState, so it needs MM's global.h
 // — which lives in an MM TU (games/mm/2s2h/mm_scene_execute_test.cpp) to keep
@@ -11731,7 +11735,10 @@ static TestResult Test_OoTAutosaveLoadClock(void) {
 
 // games/oot/soh/oot_runtime_fixes_1749_test.cpp (#1749): spoken names for the
 // custom pause items, Infinite Ammo bombchus, the time-saver chime and hooks, the
-// credits blue warp and the container item categories. Display-free shared
+// credits blue warp, the container item categories, the one-point timers, bean
+// planting, an item given without an actor, the speed modifier
+// slider's range (the real Enhancements menu, built headless), the fishing
+// owner's no-record length and the dropped config's page refresh. Display-free shared
 // bring-up because the row reads, writes and clears the TimeSavers keys; the
 // source tree for the banks and the source legs.
 extern "C" int OoT_RuntimeFixes1749_RunHeadless(const char* sourceDir);
@@ -11748,6 +11755,26 @@ static TestResult Test_OoTRuntimeFixes1749(void) {
     const std::string sourceDir;
 #endif
     return OoT_RuntimeFixes1749_RunHeadless(sourceDir.c_str()) == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// #1600 step 7 (Task B): an OoT world pickup hosting an MM item draws and is
+// dressed by that item. Display-free shared bring-up because the row reads and
+// writes the Mysterious Shuffle key; the source tree for its source legs. Body
+// in games/oot/soh/oot_world_pickup_draw_test.cpp.
+extern "C" int OoT_WorldPickupDraw_RunHeadless(const char* sourceDir);
+
+static TestResult Test_OoTWorldPickupDraw(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+#ifdef RSBS_SOURCE_DIR
+    const std::string sourceDir = RSBS_SOURCE_DIR;
+#else
+    const std::string sourceDir;
+#endif
+    return OoT_WorldPickupDraw_RunHeadless(sourceDir.c_str()) == 0 ? TEST_PASS : TEST_FAIL;
 }
 
 // games/oot/soh/oot_older_save_meta_test.cpp (SoH #7434): the file select's
@@ -11808,24 +11835,33 @@ TestResult Test_OoTSaveStateRoundtrip(void) {
     return OoT_SaveStateRoundtrip_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
-// #1600 step 7 (Task B): an OoT world pickup hosting an MM item draws and is
-// dressed by that item. Display-free shared bring-up because the row reads and
-// writes the Mysterious Shuffle key; the source tree for its source legs. Body
-// in games/oot/soh/oot_world_pickup_draw_test.cpp.
-extern "C" int OoT_WorldPickupDraw_RunHeadless(const char* sourceDir);
-
-static TestResult Test_OoTWorldPickupDraw(void) {
+// #1600 step 3: MM's host contract sweep. OoT's item table (TestNamedItem) and
+// MM's rando registrars are brought up as mm-song-host-guard brings them up.
+TestResult Test_MmHostContractSweep(void) {
     auto ctx = CreateHarnessStyleContext();
-    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
-        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
         return TEST_FAIL;
     }
-#ifdef RSBS_SOURCE_DIR
-    const std::string sourceDir = RSBS_SOURCE_DIR;
-#else
-    const std::string sourceDir;
-#endif
-    return OoT_WorldPickupDraw_RunHeadless(sourceDir.c_str()) == 0 ? TEST_PASS : TEST_FAIL;
+    if (OoT_InitSharedContextSubsystems() != 0) {
+        printf("[TEST] FAIL: shared bring-up reported failure\n");
+        return TEST_FAIL;
+    }
+    return MmHostContractSweep_Run();
+}
+
+// #1600 step 5: delivered means spent, MM's respawn gates and arming hooks.
+TestResult Test_MmHostActorArming(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    if (OoT_InitSharedContextSubsystems() != 0) {
+        printf("[TEST] FAIL: shared bring-up reported failure\n");
+        return TEST_FAIL;
+    }
+    return MmHostActorArming_Run();
 }
 
 // ============================================================================
@@ -14347,7 +14383,11 @@ const TestDescriptor gTests[] = {
     { "oot-runtime-fixes-1749",
       "Text to speech speaks Roc's Feather and the Blast and Stone Masks and never throws on a missing key, Infinite "
       "Ammo holds bombchus at the progressive bag, the time-saver chime counts gameplay frames and resets on scene "
-      "init, the blue-warp skip leaves the credits alone, and containers share one item category adjustment (#1749)",
+      "init, the blue-warp skip leaves the credits alone, containers share one item category adjustment, skipped one "
+      "point cutscenes drop the waits of light switches and the Water Temple gate, planting a bean is quick, a "
+      "randomizer item is given during a cutscene, the speed modifier slider goes below 100%, with no record the "
+      "fishing owner quotes Customize Fishing's minimum, and a dropped config marks the Locations and Tricks pages for "
+      "a re-read (#1749)",
       Test_OoTRuntimeFixes1749 },
     { "oot-older-save-meta",
       "The file select reads an older OoT save (magicAcquired/doubleMagic, a numeric or absent isMasterQuest, no "
@@ -14508,6 +14548,10 @@ const TestDescriptor gTests[] = {
       "XML limb factory and through the loader over a staged loose-folder skeleton, whose limbs with a display list "
       "then number DisplayListCount (#1190)",
       Test_XmlSkeletonEmptyLimb },
+    { "oot-world-pickup-draw",
+      "An Ocarina of Time world pickup hosting a Majora's Mask item draws that item's model and is dressed by its "
+      "class, Mysterious Shuffle still draws the mystery item, and every drop and dressing site asks (#1600)",
+      Test_OoTWorldPickupDraw },
     { "combo-save-files-view",
       "The Dev Tools > Save Files page's model: every .redsave refusal reason has short player words, a refusal that "
       "posted a toast shows that toast's words, each slot state yields its row, one cached read serves every frame "
@@ -14553,10 +14597,15 @@ const TestDescriptor gTests[] = {
       "ROM-free: newly wired OoT savestate blocks (Barinade/Bongo/Morpha, OoT_sEffectContext, z_player, AudioOcarina, "
       "and transition actor IDs with live-count clamp) round-trip across Save/Load (#1752, #1735)",
       Test_OoTSaveStateRoundtrip },
-    { "oot-world-pickup-draw",
-      "An Ocarina of Time world pickup hosting a Majora's Mask item draws that item's model and is dressed by its "
-      "class, Mysterious Shuffle still draws the mystery item, and every drop and dressing site asks (#1600)",
-      Test_OoTWorldPickupDraw },
+    { "mm-host-contract-sweep",
+      "Every Majora's Mask check is a flag, pot, actor or direct-give host; every flagless type has an arming site; "
+      "every flag and pot check holding an Ocarina of Time item delivers one crossing and consumes a re-arm (#1600)",
+      Test_MmHostContractSweep },
+    { "mm-host-actor-arming",
+      "A Majora's Mask check that delivered its Ocarina of Time item is never offered again by a pot, crate, barrel, "
+      "snowball, grass, tree, hive, butterfly, freestanding item or the Treasure Chest Shop; native checks are "
+      "unchanged (#1600)",
+      Test_MmHostActorArming },
     { nullptr, nullptr, nullptr } // Sentinel
 };
 

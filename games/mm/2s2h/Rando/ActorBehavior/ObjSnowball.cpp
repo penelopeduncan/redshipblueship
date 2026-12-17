@@ -195,7 +195,8 @@ void IdentifySnowball(Actor* actor, bool* should) {
         randoCheckId = it->second;
     }
 
-    if (!RANDO_SAVE_CHECKS[randoCheckId].shuffled || RANDO_SAVE_CHECKS[randoCheckId].cycleObtained) {
+    if (!RANDO_SAVE_CHECKS[randoCheckId].shuffled || RANDO_SAVE_CHECKS[randoCheckId].cycleObtained ||
+        Rando::ActorBehavior::IsSpentForeignHost(randoCheckId)) {
         return;
     }
 

@@ -5399,6 +5399,12 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
                 "-DRED_LINK_OPTIONS=$<JOIN:$<TARGET_PROPERTY:redship,LINK_OPTIONS>,|>"
                 -P ${CMAKE_CURRENT_LIST_DIR}/CheckLinkMapConfig.cmake)
 
+    # #1600 step 7 (Task B): an Ocarina of Time world pickup hosting a Majora's
+    # Mask item draws that item's model and is dressed by its class, Mysterious
+    # Shuffle still draws the mystery item, and every drop and dressing site
+    # asks. ROM-free; games/oot/soh/oot_world_pickup_draw_test.cpp.
+    redship_add_test(NAME OoTWorldPickupDraw COMMAND redship --test oot-world-pickup-draw)
+
     # #785: a moon crash in a paired MM half restores the last whole .redsave
     # commit (the file as last saved, vanilla's flash reload; OoTMM's default
     # "Last Save"). This row is the never-saved case: a half whose only commit is
@@ -5541,11 +5547,22 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # Body in games/oot/soh/oot_savestate_roundtrip_test.cpp.
     redship_add_test(NAME OoTSaveStateRoundtrip COMMAND redship --test oot-savestate-roundtrip)
 
-    # #1600 step 7 (Task B): an Ocarina of Time world pickup hosting a Majora's
-    # Mask item draws that item's model and is dressed by its class, Mysterious
-    # Shuffle still draws the mystery item, and every drop and dressing site
-    # asks. ROM-free; games/oot/soh/oot_world_pickup_draw_test.cpp.
-    redship_add_test(NAME OoTWorldPickupDraw COMMAND redship --test oot-world-pickup-draw)
+    # #1600 step 3: Majora's Mask's host contract over every check id. Each row of
+    # the check table is FLAG, POT, ACTOR or GIVE_DIRECT (literal counts); every
+    # flagless type has an arming file and hook (read from source); every FLAG and
+    # POT check holding an OoT item through the real placement store arms through
+    # its real hook, delivers exactly one crossing and consumes a re-arm silently.
+    # ROM-free, generates nothing (games/mm/2s2h/mm_host_contract_sweep_test.cpp,
+    # src/common/tests/test_mm_host_contract.c).
+    redship_add_test(NAME MmHostContractSweep COMMAND redship --test mm-host-contract-sweep)
+    # #1600 step 5, delivered means spent: a foreign host that delivered its
+    # crossing is never offered again by a respawn gate (pots, crates, barrels,
+    # snowballs, grass, trees, hives, butterflies, freestanding items, the Treasure
+    # Chest Shop), read from source first; then the real hooks on side actors in six
+    # states, native checks exactly as before, and the cow, owl, fairy and song
+    # arming hooks. ROM-free, generates nothing
+    # (games/mm/2s2h/mm_host_actor_arming_test.cpp, src/common/tests/test_mm_host_contract.c).
+    redship_add_test(NAME MmHostActorArming COMMAND redship --test mm-host-actor-arming)
 
     # ========================================================================
     # Integration tests (requires display - use Xvfb in CI)

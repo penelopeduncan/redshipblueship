@@ -1,6 +1,6 @@
 /**
  * @file oot_runtime_fixes_1749_test.cpp
- * ROM-free, display-free lock for five small Ocarina of Time runtime fixes taken
+ * ROM-free, display-free lock for eight small Ocarina of Time runtime fixes taken
  * from Ship of Harkinian for #1749. CTest label "redship", row
  * OoTRuntimeFixes1749 in CMake/SingleExecutable.cmake, dispatch
  * "oot-runtime-fixes-1749" in src/common/test_runner.cpp. Generates nothing.
@@ -38,6 +38,50 @@
  *       Randomizer_AdjustItemCategory and keep no inline bombchu copy, and the
  *       chest keeps a foreign host's category; the helper itself dresses owned
  *       bombchus as lesser and a small key under the Skeleton Key as junk.
+ *   (g) One-point timers (695c05d33, upstream PR 6461), with Skip One Point
+ *       Cutscenes on and off, through the real GameInteractor_Should dispatch:
+ *       (g1) a light switch's VB_PLAY_ONEPOINT_ACTOR_CS zeroes its toggleDelay
+ *            in any scene (SkipTimerDelay.cpp did it only in two Spirit Temple
+ *            rooms, under Skip Misc Interactions);
+ *       (g2) the Spirit Temple sun on the floor jumps its timer to 9;
+ *       (g3) SkipWaterGateDelay.cpp registers under the One Point key, and the
+ *            real BgSpot06Objects_GateWaitToOpen opens the Water Temple gate on
+ *            the first frame (off: the timer counts down from 100);
+ *       (g4) the real ObjSwitch_SetOn and ObjSwitch_SetOff leave no cooldown
+ *            when the one-point cutscene is skipped (with the option off they
+ *            would start a camera cutscene, which a row without a camera cannot
+ *            run; the hook's own cooldownTimer write is the control);
+ *       (g5) with the key never set, a normal file keeps the gate's wait and a
+ *            randomizer file arms the skip on load, through the registrar's
+ *            IS_RANDO key (an [RSBS] departure: upstream keys it on One Point
+ *            only, so a default randomizer file kept the wait).
+ *   (h) Bean planting (4122d8079, upstream PR 6473), with Skip Misc
+ *       Interactions on and off: the real func_80B8FE00 (z_obj_bean.c) through
+ *       the real dispatch keeps the soil's 60-frame wait only with the option
+ *       off; from source, OoT_Player_ActionHandler_13 sets Link's 0x50-frame
+ *       planting wait only inside the VB_PLAY_BEAN_PLANTING_CS test (Link's
+ *       action handler cannot run without a ROM).
+ *   (i) A randomizer item given without an actor (806398a65, upstream PR 6556:
+ *       the Ganon's Castle Great Fairy's Double Defense under Skip Misc
+ *       Interactions outside rando): the real GiveItemEntryWithoutActor takes a
+ *       MOD_RANDOMIZER entry outside rando while Link is in a cutscene and holds
+ *       nothing; a vanilla entry there still waits (the control), and takes
+ *       when he holds an actor; in a randomizer file a vanilla entry now waits
+ *       too, as upstream has it. From source, OoT_Player_ActionHandler_2 always
+ *       shows the get-item cutscene for a MOD_RANDOMIZER entry and skips a
+ *       drop's only for a MOD_NONE one (Link's handler needs a ROM). The
+ *       TimeSaverQueueItem calls of the flag handler are a pure refactor.
+ *   (j) Speed modifier (b6f227961, upstream PR 6465): the real Enhancements >
+ *       Cheats page, built through AddMenuEnhancements, has the "Multiplier:"
+ *       slider on gCheats.SpeedModifier.Value starting above 0 and below 100%
+ *       (1%), up to 500%, default 100%.
+ *   (k) Fishing record (256ab0163, upstream PR 6523): from source, Fishing_Init's
+ *       no-record branch, child and adult, takes Customize Fishing's minimum
+ *       (Fishing_GetMinimumRequiredScore) before the vanilla 6 or 7 lbs length.
+ *   (l) Dropped config (ccfa31a24, upstream PR 6559): from source,
+ *       SoH_HandleConfigDrop calls SohGui::MarkRandomizerMenusDirty after
+ *       UpdateAllOptions, and that function marks both the Locations and the
+ *       Tricks page.
  *
  * Every global the row writes (gSaveContext, OoT_gPlayState, the TTS banks, the
  * TimeSavers keys, the chime cooldown, the hooks it registered, the Rando
@@ -62,10 +106,12 @@
 #include "soh/ShipInit.hpp"
 #include "soh/cvar_prefixes.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
+#include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 #include "soh/Enhancements/randomizer/randomizerTypes.h"
 #include "soh/Enhancements/randomizer/SeedContext.h"
 #include "soh/Enhancements/randomizer/logic.h"
 #include "soh/Enhancements/randomizer/item_category_adj.h"
+#include "soh/SohGui/SohMenu.h" // (j): the Cheats page's Speed Modifier slider
 
 #include <nlohmann/json.hpp>
 
@@ -87,6 +133,22 @@ extern SaveContext gSaveContext;
 extern PlayState* OoT_gPlayState;
 #include "variables.h"
 #include "macros.h"
+#include "src/overlays/actors/ovl_Obj_Lightswitch/z_obj_lightswitch.h"
+#include "src/overlays/actors/ovl_Bg_Jya_Bombchuiwa/z_bg_jya_bombchuiwa.h"
+#include "src/overlays/actors/ovl_Bg_Spot06_Objects/z_bg_spot06_objects.h"
+#include "src/overlays/actors/ovl_Obj_Switch/z_obj_switch.h"
+#include "src/overlays/actors/ovl_Obj_Bean/z_obj_bean.h"
+// z_bg_spot06_objects.c and z_obj_switch.c.
+void BgSpot06Objects_GateWaitToOpen(BgSpot06Objects* thisx, PlayState* play);
+void BgSpot06Objects_GateOpen(BgSpot06Objects* thisx, PlayState* play);
+void ObjSwitch_SetOn(ObjSwitch* thisx, PlayState* play);
+void ObjSwitch_SetOff(ObjSwitch* thisx, PlayState* play);
+// z_obj_bean.c: the soil starts its wait once the bean is in.
+void func_80B8FE00(ObjBean* thisx);
+// z_actor.c.
+s32 GiveItemEntryWithoutActor(PlayState* play, GetItemEntry getItemEntry);
+// z_camera.c: the one-point handler writes it (timesaver_hook_handlers.cpp).
+extern int32_t D_8011D3AC;
 // code_800F7260.c: the sound request ring's write index; one request per sound.
 extern u8 sSoundRequestWriteIndex;
 // tts.cpp test bridges.
@@ -136,6 +198,7 @@ const char* const kRf1749TimeSaverKeys[] = {
     CVAR_ENHANCEMENT("TimeSavers.SkipCutscene.LearnSong"),
 };
 const char* const kRf1749StoryKey = CVAR_ENHANCEMENT("TimeSavers.SkipCutscene.Story");
+const char* const kRf1749OnePointKey = CVAR_ENHANCEMENT("TimeSavers.SkipCutscene.OnePoint");
 
 std::string Rf1749ReadFile(const std::string& path) {
     std::ifstream in(path, std::ios::binary);
@@ -680,11 +743,357 @@ void Rf1749CategoryLegs(const std::string& sourceDir) {
                  (int)Randomizer_AdjustItemCategory(key), (int)ITEM_CATEGORY_JUNK);
 }
 
+// ---------------------------------------------------------------------------
+// (g) one-point timers
+
+bool Rf1749IsWaterGateSite(const ShipInitEntry& entry) {
+    return Rf1749BaseName(entry.registeredAt.file_name()) == "SkipWaterGateDelay.cpp";
+}
+
+int Rf1749CountWaterGateRegistrars(void) {
+    int found = 0;
+    for (const auto& entry : ShipInit::GetAll()[kRf1749OnePointKey]) {
+        if (Rf1749IsWaterGateSite(entry)) {
+            found++;
+        }
+    }
+    return found;
+}
+
+// Runs SkipWaterGateDelay.cpp's registrar as a change of its key does.
+void Rf1749RunWaterGateRegistrar(void) {
+    for (const auto& entry : ShipInit::GetAll()[kRf1749OnePointKey]) {
+        if (Rf1749IsWaterGateSite(entry)) {
+            entry.initFunc();
+        }
+    }
+}
+
+// Runs SkipWaterGateDelay.cpp's registrar as a file load does (ShipInit::Init("IS_RANDO")); returns how many ran.
+int Rf1749RunWaterGateLoadRegistrar(void) {
+    int ran = 0;
+    for (const auto& entry : ShipInit::GetAll()["IS_RANDO"]) {
+        if (Rf1749IsWaterGateSite(entry)) {
+            entry.initFunc();
+            ran++;
+        }
+    }
+    return ran;
+}
+
+// Opens a fresh gate at timer 100 for one frame; true when it rose at once.
+bool Rf1749GateOpensAtOnce(Rf1749Stage& s, int* timer) {
+    BgSpot06Objects gate;
+    memset(&gate, 0, sizeof(gate));
+    gate.dyna.actor.id = ACTOR_BG_SPOT06_OBJECTS;
+    gate.timer = 100;
+    BgSpot06Objects_GateWaitToOpen(&gate, s.play);
+    *timer = gate.timer;
+    return gate.actionFunc == BgSpot06Objects_GateOpen;
+}
+
+void Rf1749OnePointLegs(Rf1749Stage& s) {
+    for (int on = 1; on >= 0; on--) {
+        Rf1749ArmSave(s, QUEST_NORMAL);
+        CVarSetInteger(kRf1749OnePointKey, on);
+        const char* const state = on ? "on" : "off";
+
+        // (g1) a light switch outside the Spirit Temple.
+        ObjLightswitch light;
+        memset(&light, 0, sizeof(light));
+        light.actor.id = ACTOR_OBJ_LIGHTSWITCH;
+        light.actor.category = ACTORCAT_SWITCH;
+        light.toggleDelay = 100;
+        bool should = GameInteractor_Should(VB_PLAY_ONEPOINT_ACTOR_CS, true, &light);
+        const int wantDelay = on ? 0 : 100;
+        RF1749_CHECK(light.toggleDelay == wantDelay && should == !on,
+                     "(g1) One Point %s: a light switch's toggleDelay is %d and should %d, want %d and %d", state,
+                     (int)light.toggleDelay, should ? 1 : 0, wantDelay, on ? 0 : 1);
+
+        // (g2) the sun on the floor, hit on this frame.
+        BgJyaBombchuiwa sun;
+        memset(&sun, 0, sizeof(sun));
+        sun.actor.id = ACTOR_BG_JYA_BOMBCHUIWA;
+        sun.actor.category = ACTORCAT_BG;
+        should = GameInteractor_Should(VB_PLAY_ONEPOINT_ACTOR_CS, true, &sun);
+        const int wantTimer = on ? 9 : 0;
+        RF1749_CHECK(sun.timer == wantTimer && should == !on,
+                     "(g2) One Point %s: the sun on the floor's timer is %d and should %d, want %d and %d", state,
+                     (int)sun.timer, should ? 1 : 0, wantTimer, on ? 0 : 1);
+
+        // (g3) the Water Temple gate, one frame after the switch.
+        const int sites = Rf1749CountWaterGateRegistrars();
+        RF1749_CHECK(sites == 1, "(g3) %d SkipWaterGateDelay.cpp registrar(s) under %s, want 1", sites,
+                     kRf1749OnePointKey);
+        Rf1749RunWaterGateRegistrar();
+        BgSpot06Objects gate;
+        memset(&gate, 0, sizeof(gate));
+        gate.dyna.actor.id = ACTOR_BG_SPOT06_OBJECTS;
+        gate.timer = 100;
+        BgSpot06Objects_GateWaitToOpen(&gate, s.play);
+        const bool opened = gate.actionFunc == BgSpot06Objects_GateOpen;
+        RF1749_CHECK(on ? (gate.timer == 0 && opened) : (gate.timer == 99 && !opened),
+                     "(g3) One Point %s: the gate's timer is %d and it %s, want %d and %s", state, (int)gate.timer,
+                     opened ? "rises" : "waits", on ? 0 : 99, on ? "rises" : "waits");
+
+        if (on) {
+            // (g4) a floor switch pressed, then a toggle switch released.
+            ObjSwitch sw;
+            memset(&sw, 0, sizeof(sw));
+            sw.dyna.actor.id = ACTOR_OBJ_SWITCH;
+            sw.dyna.actor.category = ACTORCAT_SWITCH;
+            sw.dyna.actor.params = 5 << 8;
+            sw.cooldownTimer = 7;
+            ObjSwitch_SetOn(&sw, s.play);
+            RF1749_CHECK(sw.cooldownTimer == 0,
+                         "(g4) control: the one-point hook did not run for the switch "
+                         "(cooldownTimer %d), so the cooldown checks prove nothing",
+                         (int)sw.cooldownTimer);
+            RF1749_CHECK(!sw.cooldownOn, "(g4) ObjSwitch_SetOn with the cutscene skipped left a cooldown");
+            sw.dyna.actor.params = (5 << 8) | (1 << 4);
+            ObjSwitch_SetOff(&sw, s.play);
+            RF1749_CHECK(!sw.cooldownOn, "(g4) ObjSwitch_SetOff with the cutscene skipped left a cooldown");
+        }
+    }
+    CVarClear(kRf1749OnePointKey);
+
+    // (g5) the key never set: a normal file keeps the gate's wait, and loading a
+    // randomizer file arms the skip through the registrar's IS_RANDO key.
+    int timer = 0;
+    Rf1749ArmSave(s, QUEST_NORMAL);
+    Rf1749RunWaterGateRegistrar();
+    bool opened = Rf1749GateOpensAtOnce(s, &timer);
+    RF1749_CHECK(!opened && timer == 99,
+                 "(g5) key unset, normal file: the gate's timer is %d and it %s, want 99 and waits", timer,
+                 opened ? "rises" : "waits");
+    Rf1749ArmSave(s, QUEST_RANDOMIZER);
+    const int ran = Rf1749RunWaterGateLoadRegistrar();
+    RF1749_CHECK(ran == 1, "(g5) %d SkipWaterGateDelay.cpp registrar(s) under IS_RANDO, want 1", ran);
+    opened = Rf1749GateOpensAtOnce(s, &timer);
+    RF1749_CHECK(opened && timer == 0,
+                 "(g5) key unset, randomizer file loaded: the gate's timer is %d and it %s, want 0 and rises", timer,
+                 opened ? "rises" : "waits");
+    // Back to the normal-file state; the teardown re-derives the row's own.
+    Rf1749ArmSave(s, QUEST_NORMAL);
+    Rf1749RunWaterGateRegistrar();
+}
+
+// ---------------------------------------------------------------------------
+// (h) bean planting
+
+std::string Rf1749WithoutSpace(const std::string& text) {
+    std::string out;
+    for (char c : text) {
+        if (!isspace((unsigned char)c)) {
+            out.push_back(c);
+        }
+    }
+    return out;
+}
+
+void Rf1749BeanLegs(Rf1749Stage& s, const std::string& sourceDir) {
+    const char* const miscKey = kRf1749TimeSaverKeys[0];
+    for (int on = 1; on >= 0; on--) {
+        Rf1749ArmSave(s, QUEST_NORMAL);
+        CVarSetInteger(miscKey, on);
+        ObjBean bean;
+        memset(&bean, 0, sizeof(bean));
+        bean.dyna.actor.id = ACTOR_OBJ_BEAN;
+        bean.timer = 7;
+        func_80B8FE00(&bean);
+        const int want = on ? 7 : 60;
+        RF1749_CHECK(bean.timer == want, "(h) Skip Misc Interactions %s: the planted soil waits %d frame(s), want %d",
+                     on ? "on" : "off", (int)bean.timer, want);
+    }
+    CVarClear(miscKey);
+
+    const std::string body = Rf1749WithoutSpace(
+        Rf1749FunctionBody(Rf1749ReadFile(sourceDir + "/games/oot/src/overlays/actors/ovl_player_actor/z_player.c"),
+                           "s32 OoT_Player_ActionHandler_13(Player* this, PlayState* play) {"));
+    RF1749_CHECK(!body.empty(), "(h) cannot find OoT_Player_ActionHandler_13 in z_player.c");
+    RF1749_CHECK(body.find("if(GameInteractor_Should(VB_PLAY_BEAN_PLANTING_CS,true)){this->av2.actionVar2=0x50;}") !=
+                     std::string::npos,
+                 "(h) OoT_Player_ActionHandler_13 sets Link's bean planting wait outside VB_PLAY_BEAN_PLANTING_CS");
+}
+
+// ---------------------------------------------------------------------------
+// (i) a randomizer item given without an actor
+
+// GiveItemEntryWithoutActor's answer with Link in a cutscene, holding `held`.
+bool Rf1749GiveInCutscene(Rf1749Stage& s, u8 questId, u16 modIndex, s16 getItemId, Actor* held) {
+    Rf1749ArmSave(s, questId);
+    s.player->stateFlags1 = PLAYER_STATE1_IN_CUTSCENE;
+    s.player->heldActor = held;
+    GetItemEntry entry = {};
+    entry.modIndex = modIndex;
+    entry.getItemId = getItemId;
+    entry.itemId = (u16)getItemId;
+    const bool given = GiveItemEntryWithoutActor(s.play, entry) != 0;
+    if (given && (s.player->getItemEntry.getItemId != getItemId || s.player->getItemEntry.modIndex != modIndex)) {
+        Rf1749Fail("(i) GiveItemEntryWithoutActor answered yes but set mod %u item %d, want mod %u item %d",
+                   (unsigned)s.player->getItemEntry.modIndex, (int)s.player->getItemEntry.getItemId, (unsigned)modIndex,
+                   (int)getItemId);
+    }
+    return given;
+}
+
+void Rf1749GiveWithoutActorLegs(Rf1749Stage& s, const std::string& sourceDir) {
+    bool given = Rf1749GiveInCutscene(s, QUEST_NORMAL, MOD_RANDOMIZER, RG_DOUBLE_DEFENSE, nullptr);
+    RF1749_CHECK(given, "(i) outside rando, Link in a cutscene: the queued Double Defense (MOD_RANDOMIZER) is refused");
+    given = Rf1749GiveInCutscene(s, QUEST_NORMAL, MOD_NONE, GI_HEART_CONTAINER, nullptr);
+    RF1749_CHECK(!given, "(i) control: outside rando, Link in a cutscene holding nothing: a vanilla item is taken");
+    Actor held;
+    memset(&held, 0, sizeof(held));
+    given = Rf1749GiveInCutscene(s, QUEST_NORMAL, MOD_NONE, GI_HEART_CONTAINER, &held);
+    RF1749_CHECK(given, "(i) outside rando, Link in a cutscene holding an actor: a vanilla item is refused");
+    given = Rf1749GiveInCutscene(s, QUEST_RANDOMIZER, MOD_NONE, GI_HEART_CONTAINER, nullptr);
+    RF1749_CHECK(!given, "(i) a randomizer file, Link in a cutscene holding nothing: a vanilla item is taken (upstream "
+                         "waits for the cutscene to end)");
+    given = Rf1749GiveInCutscene(s, QUEST_RANDOMIZER, MOD_RANDOMIZER, RG_DOUBLE_DEFENSE, nullptr);
+    RF1749_CHECK(given, "(i) a randomizer file, Link in a cutscene: a MOD_RANDOMIZER item is refused");
+
+    const std::string body = Rf1749WithoutSpace(
+        Rf1749FunctionBody(Rf1749ReadFile(sourceDir + "/games/oot/src/overlays/actors/ovl_player_actor/z_player.c"),
+                           "s32 OoT_Player_ActionHandler_2(Player* this, PlayState* play) {"));
+    RF1749_CHECK(!body.empty(), "(i) cannot find OoT_Player_ActionHandler_2 in z_player.c");
+    RF1749_CHECK(body.find("IS_RANDO||giEntry.modIndex==MOD_RANDOMIZER||") != std::string::npos,
+                 "(i) OoT_Player_ActionHandler_2 can skip the get-item cutscene of a MOD_RANDOMIZER item");
+    RF1749_CHECK(body.find("skipItemCutsceneRando=IS_RANDO&&giEntry.modIndex==MOD_NONE&&") != std::string::npos,
+                 "(i) OoT_Player_ActionHandler_2 skips the get-item cutscene of a randomizer item from a drop");
+}
+
+// `text` with every // comment cut to the end of its line, so a call that is
+// commented out does not count as present.
+std::string Rf1749StripLineComments(const std::string& text) {
+    std::string out;
+    std::istringstream lines(text);
+    std::string line;
+    while (std::getline(lines, line)) {
+        const size_t slashes = line.find("//");
+        out += (slashes == std::string::npos) ? line : line.substr(0, slashes);
+        out += "\n";
+    }
+    return out;
+}
+
+// ---------------------------------------------------------------------------
+// (j) speed modifier below 100%
+
+// A real SohMenu whose pages the leg can read (soh_menu_capability_test.cpp).
+class Rf1749MenuProbe final : public SohGui::SohMenu {
+  public:
+    Rf1749MenuProbe() : SohGui::SohMenu("", "Runtime Fixes 1749 Probe") {
+    }
+
+    std::unordered_map<std::string, MainMenuEntry>& Entries() {
+        return menuEntries;
+    }
+};
+
+void Rf1749SpeedModifierLegs() {
+    Rf1749MenuProbe probe;
+    probe.AddMenuEnhancements();
+    auto& entries = probe.Entries();
+    if (!entries.contains("Enhancements") || !entries.at("Enhancements").sidebars.contains("Cheats")) {
+        Rf1749Fail("(j) AddMenuEnhancements registered no Enhancements > Cheats page");
+        return;
+    }
+    const WidgetInfo* slider = nullptr;
+    for (const std::vector<WidgetInfo>& column : entries.at("Enhancements").sidebars.at("Cheats").columnWidgets) {
+        for (const WidgetInfo& row : column) {
+            if (row.cVar != nullptr && std::string(row.cVar) == CVAR_CHEAT("SpeedModifier.Value")) {
+                slider = &row;
+            }
+        }
+    }
+    if (slider == nullptr || slider->type != WIDGET_CVAR_SLIDER_FLOAT || slider->options == nullptr) {
+        Rf1749Fail("(j) Cheats has no float slider bound to %s", CVAR_CHEAT("SpeedModifier.Value"));
+        return;
+    }
+    RF1749_CHECK(slider->name == "Multiplier:", "(j) the speed slider is labelled \"%s\", want \"Multiplier:\"",
+                 slider->name.c_str());
+    const auto opts = std::static_pointer_cast<UIWidgets::FloatSliderOptions>(slider->options);
+    // b6f227961: the slider reaches down to 1%, not 100%, so the modifier can slow Link as well as speed him up; it
+    // stops above 0, where holding the button would stand Link still.
+    RF1749_CHECK(opts->min > 0.0f && opts->min < 1.0f,
+                 "(j) the speed slider starts at %.0f%%; it must go below 100%% (and stay above 0%%)",
+                 opts->min * 100.0f);
+    RF1749_CHECK(opts->max == 5.0f && opts->defaultValue == 1.0f,
+                 "(j) the speed slider spans up to %.0f%% with default %.0f%%; want 500%% and 100%%",
+                 opts->max * 100.0f, opts->defaultValue * 100.0f);
+}
+
+// ---------------------------------------------------------------------------
+// (k) fishing record with a lowered minimum
+
+void Rf1749FishingLegs(const std::string& sourceDir) {
+    const std::string file = "games/oot/src/overlays/actors/ovl_Fishing/z_fishing.c";
+    const std::string body = Rf1749StripLineComments(Rf1749FunctionBody(
+        Rf1749ReadFile(sourceDir + "/" + file), "void Fishing_Init(Actor* thisx, PlayState* play2) {"));
+    if (body.empty()) {
+        Rf1749Fail("(k) cannot find Fishing_Init in %s", file.c_str());
+        return;
+    }
+    struct Age {
+        const char* name;
+        const char* record;   // the branch that keeps a caught record
+        const char* fallback; // the vanilla no-record length
+        const char* pounds;
+    };
+    const Age ages[] = {
+        { "child", "sFishingRecordLength = HIGH_SCORE(HS_FISHING) & HS_FISH_LENGTH_CHILD;",
+          "sFishingRecordLength = 40.0f;", "6" },
+        { "adult", "sFishingRecordLength = (HIGH_SCORE(HS_FISHING) & HS_FISH_LENGTH_ADULT) >> 0x18;",
+          "sFishingRecordLength = 45.0f;", "7" },
+    };
+    for (const Age& age : ages) {
+        const size_t record = body.find(age.record);
+        const size_t fallback = (record == std::string::npos) ? std::string::npos : body.find(age.fallback, record);
+        if (record == std::string::npos || fallback == std::string::npos) {
+            Rf1749Fail("(k) Fishing_Init has no %s record branch followed by the vanilla %s lbs length", age.name,
+                       age.pounds);
+            continue;
+        }
+        // 256ab0163: with no record caught, Customize Fishing's minimum weight is the length the owner quotes, so
+        // he no longer names the vanilla 6 or 7 lbs when the option lowers the bar.
+        const std::string between = body.substr(record, fallback - record);
+        RF1749_CHECK(between.find("CVarGetInteger(CVAR_ENHANCEMENT(\"CustomizeFishing\"), 0)") != std::string::npos &&
+                         between.find("sFishingRecordLength = Fishing_GetMinimumRequiredScore();") != std::string::npos,
+                     "(k) with no %s record Fishing_Init sets the vanilla %s lbs length even under Customize Fishing; "
+                     "the owner should quote the minimum weight",
+                     age.name, age.pounds);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// (l) a dropped config refreshes the Locations and Tricks pages
+
+void Rf1749ConfigDropLegs(const std::string& sourceDir) {
+    const std::string globals = Rf1749StripLineComments(Rf1749FunctionBody(
+        Rf1749ReadFile(sourceDir + "/games/oot/soh/OTRGlobals.cpp"), "\nbool SoH_HandleConfigDrop(char* filePath) {"));
+    const size_t options = globals.find("Rando::Settings::GetInstance()->UpdateAllOptions();");
+    const size_t dirty = globals.find("SohGui::MarkRandomizerMenusDirty();");
+    // ccfa31a24: the Locations and Tricks pages cache the lists they show and re-read the CVars only when marked
+    // dirty, so a dropped config that rewrites ExcludedLocations or EnabledTricks must mark them, or the page shows
+    // (and its next click writes back) the old list.
+    RF1749_CHECK(options != std::string::npos && dirty != std::string::npos && dirty > options,
+                 "(l) SoH_HandleConfigDrop does not mark the randomizer pages dirty after UpdateAllOptions "
+                 "(UpdateAllOptions at %d, MarkRandomizerMenusDirty at %d)",
+                 options == std::string::npos ? -1 : (int)options, dirty == std::string::npos ? -1 : (int)dirty);
+    const std::string mark = Rf1749StripLineComments(
+        Rf1749FunctionBody(Rf1749ReadFile(sourceDir + "/games/oot/soh/SohGui/SohMenuRandomizer.cpp"),
+                           "\nvoid MarkRandomizerMenusDirty() {"));
+    RF1749_CHECK(mark.find("locationsDirty = true;") != std::string::npos &&
+                     mark.find("tricksDirty = true;") != std::string::npos,
+                 "(l) MarkRandomizerMenusDirty does not mark both the Locations and the Tricks page");
+}
+
 } // namespace
 
 extern "C" int OoT_RuntimeFixes1749_RunHeadless(const char* sourceDir) {
     printf("[TEST] oot-runtime-fixes-1749: spoken names, Infinite Ammo bombchus, chime cooldown, time-saver hooks, "
-           "credits blue warp, item categories (#1749)\n");
+           "credits blue warp, item categories, one-point timers, bean planting, item given without an actor, speed "
+           "below 100%%, fishing minimum, dropped config (#1749)\n");
     sRf1749Failures = 0;
     if (sourceDir == nullptr || sourceDir[0] == '\0') {
         printf("[TEST] FAIL (oot-runtime-fixes-1749): no source directory\n");
@@ -717,6 +1126,9 @@ extern "C" int OoT_RuntimeFixes1749_RunHeadless(const char* sourceDir) {
         hadKey[i] = CVarGet(kRf1749TimeSaverKeys[i]) != nullptr;
         keyValue[i] = hadKey[i] ? CVarGetInteger(kRf1749TimeSaverKeys[i], 0) : 0;
     }
+    const bool hadOnePoint = CVarGet(kRf1749OnePointKey) != nullptr;
+    const int onePointValue = hadOnePoint ? CVarGetInteger(kRf1749OnePointKey, 0) : 0;
+    const int32_t prevCameraCategory = D_8011D3AC;
     u8 prevMuted[7];
     memcpy(prevMuted, gSoundBankMuted, sizeof(prevMuted));
     memset(gSoundBankMuted, 0, sizeof(prevMuted));
@@ -741,6 +1153,12 @@ extern "C" int OoT_RuntimeFixes1749_RunHeadless(const char* sourceDir) {
     Rf1749RegistrationLegs(stage);
     Rf1749BlueWarpLegs();
     Rf1749CategoryLegs(sourceDir);
+    Rf1749OnePointLegs(stage);
+    Rf1749BeanLegs(stage, sourceDir);
+    Rf1749GiveWithoutActorLegs(stage, sourceDir);
+    Rf1749SpeedModifierLegs();
+    Rf1749FishingLegs(sourceDir);
+    Rf1749ConfigDropLegs(sourceDir);
 
     // Teardown, on pass or fail. The keys and the save go back first, so a
     // restoring registrar pass sees the conditions the boot pass saw.
@@ -751,7 +1169,16 @@ extern "C" int OoT_RuntimeFixes1749_RunHeadless(const char* sourceDir) {
             CVarClear(kRf1749TimeSaverKeys[i]);
         }
     }
+    if (hadOnePoint) {
+        CVarSetInteger(kRf1749OnePointKey, onePointValue);
+    } else {
+        CVarClear(kRf1749OnePointKey);
+    }
     memcpy(&gSaveContext, savedSave, sizeof(SaveContext));
+    // The water gate's hook is a per-id one the snapshots do not cover: its
+    // registrar, run under the restored key and save, puts it back as it was.
+    Rf1749RunWaterGateRegistrar();
+    D_8011D3AC = prevCameraCategory;
     Rf1749HookSnapshot beforeRestore;
     beforeRestore.Take();
     if (timeSaversWereLive) {
