@@ -112,6 +112,7 @@ games/mm/2s2h/mm_wonder_items_test.cpp
 games/mm/2s2h/mm_hive_grass_shuffle_test.cpp
 games/mm/2s2h/mm_host_contract_sweep_test.cpp
 games/mm/2s2h/mm_host_actor_arming_test.cpp
+games/mm/2s2h/mm_world_pickup_draw_test.cpp
 games/mm/2s2h/mm_butterfly_shuffle_test.cpp
 games/mm/2s2h/mm_framebuffer_effects.c
 games/mm/2s2h/mm_gi_shim_test.cpp

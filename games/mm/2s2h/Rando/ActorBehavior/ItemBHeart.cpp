@@ -17,7 +17,7 @@ void ItemBHeart_DrawCustom(Actor* thisx, PlayState* play) {
 
     auto randoSaveCheck = RANDO_SAVE_CHECKS[randoStaticCheck.randoCheckId];
 
-    Rando::DrawItem(Rando::ConvertItem(randoSaveCheck.randoItemId, randoStaticCheck.randoCheckId), thisx);
+    Rando::ActorBehavior::DrawCheckItem(randoStaticCheck.randoCheckId, thisx);
 }
 
 void ItemBHeart_UpdateCustom(Actor* thisx, PlayState* play) {
@@ -45,6 +45,12 @@ void Rando::ActorBehavior::InitItemBHeartBehavior() {
         }
 
         auto randoSaveCheck = RANDO_SAVE_CHECKS[randoStaticCheck.randoCheckId];
+
+        // #1600: a spent foreign host spawns nothing (vanilla gives it once per file).
+        if (Rando::ActorBehavior::IsSpentForeignHost(randoStaticCheck.randoCheckId)) {
+            MM_Actor_Kill(actor);
+            return;
+        }
 
         actor->draw = ItemBHeart_DrawCustom;
         actor->update = ItemBHeart_UpdateCustom;

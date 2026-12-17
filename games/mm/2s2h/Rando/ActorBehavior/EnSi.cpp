@@ -19,7 +19,7 @@ void EnSi_DrawCustom(Actor* thisx, PlayState* play) {
 
     auto randoSaveCheck = RANDO_SAVE_CHECKS[randoStaticCheck.randoCheckId];
 
-    Rando::DrawItem(Rando::ConvertItem(randoSaveCheck.randoItemId, randoStaticCheck.randoCheckId), thisx);
+    Rando::ActorBehavior::DrawCheckItem(randoStaticCheck.randoCheckId, thisx);
 }
 
 void Rando::ActorBehavior::InitEnSiBehavior() {
@@ -35,6 +35,13 @@ void Rando::ActorBehavior::InitEnSiBehavior() {
         auto randoSaveCheck = RANDO_SAVE_CHECKS[randoStaticCheck.randoCheckId];
 
         if (!randoSaveCheck.shuffled) {
+            return;
+        }
+
+        // #1600: a spent foreign host spawns nothing (the check gives its item once per file; the reset cleared the
+        // token's flag).
+        if (Rando::ActorBehavior::IsSpentForeignHost(randoStaticCheck.randoCheckId)) {
+            MM_Actor_Kill(actor);
             return;
         }
 

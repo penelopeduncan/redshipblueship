@@ -30,10 +30,11 @@ void EnElforg_DrawCustom(Actor* thisx, PlayState* play) {
         return;
     }
 
-    Rando::DrawItem(Rando::ConvertItem(randoSaveCheck.randoItemId, (RandoCheckId)CUSTOM_PARAM));
+    Rando::ActorBehavior::DrawCheckItem((RandoCheckId)CUSTOM_PARAM, NULL);
 }
 
-void EnElforg_Setup(EnElforg* enElforg) {
+// #1600: true when the fairy's check is a spent foreign host, which leaves the fairy vanilla (no check, no custom draw).
+bool EnElforg_Setup(EnElforg* enElforg) {
     CUSTOM_PARAM = RC_UNKNOWN;
 
     if (STRAY_FAIRY_TYPE(&enElforg->actor) == STRAY_FAIRY_TYPE_CLOCK_TOWN) {
@@ -51,7 +52,12 @@ void EnElforg_Setup(EnElforg* enElforg) {
     }
 
     if (CUSTOM_PARAM == RC_UNKNOWN) {
-        return;
+        return false;
+    }
+    if (Rando::ActorBehavior::IsSpentForeignHost((RandoCheckId)CUSTOM_PARAM)) {
+        // A spent stray fairy is given once per file, as EnItem00 asks of a stray fairy drop.
+        CUSTOM_PARAM = RC_UNKNOWN;
+        return true;
     }
 
     auto randoSaveCheck = RANDO_SAVE_CHECKS[CUSTOM_PARAM];
@@ -77,13 +83,20 @@ void EnElforg_Setup(EnElforg* enElforg) {
             enElforg->area = STRAY_FAIRY_AREA_CLOCK_TOWN;
             break;
     }
+    return false;
 }
 
 // This handles the Stray fairy checks, as well as overriding the draw function for the Stray Fairies
 void Rando::ActorBehavior::InitEnElforgBehavior() {
     COND_ID_HOOK(OnActorInit, ACTOR_EN_ELFORG, IS_RANDO, [](Actor* actor) {
         bool invisible = actor->draw == NULL;
-        EnElforg_Setup((EnElforg*)actor);
+        // #1600: a spent free-floating or boxed fairy spawns nothing, as vanilla's init kills it once its flag is set
+        // (the reset cleared it). One an enemy or a bubble holds stays, vanilla.
+        if (EnElforg_Setup((EnElforg*)actor) && (STRAY_FAIRY_TYPE(actor) == STRAY_FAIRY_TYPE_FREE_FLOATING ||
+                                                 STRAY_FAIRY_TYPE(actor) == STRAY_FAIRY_TYPE_COLLECTIBLE)) {
+            MM_Actor_Kill(actor);
+            return;
+        }
         if (invisible) {
             actor->draw = NULL;
         }
@@ -93,7 +106,8 @@ void Rando::ActorBehavior::InitEnElforgBehavior() {
         *should = false;
         Actor* actor = va_arg(args, Actor*);
 
-        if (STRAY_FAIRY_TYPE(actor) == STRAY_FAIRY_TYPE_CLOCK_TOWN) {
+        if (STRAY_FAIRY_TYPE(actor) == STRAY_FAIRY_TYPE_CLOCK_TOWN &&
+            !Rando::ActorBehavior::IsSpentForeignHost(RC_CLOCK_TOWN_STRAY_FAIRY)) {
             auto& randoSaveCheck = RANDO_SAVE_CHECKS[RC_CLOCK_TOWN_STRAY_FAIRY];
             randoSaveCheck.eligible = true;
         }
@@ -101,14 +115,15 @@ void Rando::ActorBehavior::InitEnElforgBehavior() {
 
     COND_VB_SHOULD(VB_KILL_CLOCK_TOWN_STRAY_FAIRY, IS_RANDO, {
         auto& randoSaveCheck = RANDO_SAVE_CHECKS[RC_CLOCK_TOWN_STRAY_FAIRY];
-        *should = randoSaveCheck.cycleObtained;
+        // #1600: a spent foreign host stays gone, as when it was taken this cycle.
+        *should = randoSaveCheck.cycleObtained || Rando::ActorBehavior::IsSpentForeignHost(RC_CLOCK_TOWN_STRAY_FAIRY);
     });
 
     // Stray fairies that are trapped by enemies have their draw func set later on, so we need to override that as well
+    // #1600: a spent foreign host's fairy is vanilla again, so vanilla sets its draw.
     COND_VB_SHOULD(VB_SET_DRAW_FOR_SAVED_STRAY_FAIRY, IS_RANDO, {
-        *should = false;
         Actor* actor = va_arg(args, Actor*);
 
-        EnElforg_Setup((EnElforg*)actor);
+        *should = EnElforg_Setup((EnElforg*)actor);
     });
 }

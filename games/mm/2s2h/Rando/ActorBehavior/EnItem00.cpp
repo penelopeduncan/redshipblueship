@@ -58,7 +58,7 @@ EnItem00* spawnReplacementItem(Vec3f& pos, Rando::StaticData::RandoStaticCheck& 
         [](Actor* actor, PlayState* play) {
             auto& randoSaveCheck = RANDO_SAVE_CHECKS[CUSTOM_ITEM_PARAM];
             MM_Matrix_Scale(30.0f, 30.0f, 30.0f, MTXMODE_APPLY);
-            Rando::DrawItem(Rando::ConvertItem(randoSaveCheck.randoItemId, (RandoCheckId)CUSTOM_ITEM_PARAM), actor);
+            Rando::ActorBehavior::DrawCheckItem((RandoCheckId)CUSTOM_ITEM_PARAM, actor);
         });
 }
 
@@ -83,11 +83,19 @@ void Rando::ActorBehavior::InitEnItem00Behavior() {
                     spawnPos.x = (MM_Math_SinS(yRot) * 40.0f) + objMure3->actor.world.pos.x;
                     spawnPos.z = (MM_Math_CosS(yRot) * 40.0f) + objMure3->actor.world.pos.z;
                     objMure3->unk148[i] = spawnReplacementItem(spawnPos, randoStaticCheck);
+                    // RSBS: the actor table is full: vanilla spawns its own rupee.
+                    if (objMure3->unk148[i] == nullptr) {
+                        return;
+                    }
                     objMure3->unk148[i]->actor.room = actor->room;
                 } else { // Center Rupee
                     spawnPos.x = objMure3->actor.world.pos.x;
                     spawnPos.z = objMure3->actor.world.pos.z;
                     objMure3->unk160 = (Actor*)spawnReplacementItem(spawnPos, randoStaticCheck);
+                    // RSBS: the actor table is full: vanilla spawns its own rupee.
+                    if (objMure3->unk160 == nullptr) {
+                        return;
+                    }
                     objMure3->unk160->room = actor->room;
                 }
                 *should = false;
@@ -170,7 +178,8 @@ void Rando::ActorBehavior::InitEnItem00Behavior() {
 
         EnItem00* replacementItem = spawnReplacementItem(actor->world.pos, randoStaticCheck);
 
-        // RSBS: CustomItem::Spawn returns NULL when the actor table is full.
+        // RSBS: CustomItem::Spawn returns NULL when the actor table is full (it tests
+        // MM_Actor_Spawn's answer before touching the actor).
         if (replacementItem != nullptr && randoStaticCheck.randoCheckType == RCTYPE_WONDER_ITEM) {
             replacementItem->actor.draw = Rando::ActorBehavior::DrawWonderItemSparkle;
         }

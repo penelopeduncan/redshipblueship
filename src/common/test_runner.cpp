@@ -11691,6 +11691,20 @@ TestResult Test_PairingRefusalToastFit(void) {
     return OoT_NotificationFit_RunHeadless(fontPath.c_str()) == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// #1600 step 7: MM's world pickups show the item they host, never the junk cover.
+TestResult Test_MmWorldPickupDraw(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    if (OoT_InitSharedContextSubsystems() != 0) {
+        printf("[TEST] FAIL: shared bring-up reported failure\n");
+        return TEST_FAIL;
+    }
+    return MmWorldPickupDraw_Run();
+}
+
 // games/mm/2s2h/mm_paired_load_restore_test.cpp (#781): loading a paired file
 // whose rules the session changed at the title screen. MM-side because the MM
 // half is authored the way creation authors it and the arrival gate is MM's.
@@ -11877,7 +11891,6 @@ TestResult Test_MmHostReasons(void) {
     }
     return MmHostReasons_Run();
 }
-
 // #1600 step 3: MM's host contract sweep. OoT's item table (TestNamedItem) and
 // MM's rando registrars are brought up as mm-song-host-guard brings them up.
 TestResult Test_MmHostContractSweep(void) {
@@ -14583,6 +14596,10 @@ const TestDescriptor gTests[] = {
       "flag cleared, as the gear's Destroy leaves it on any non-cutscene exit; no gear, a cutscene, or no PlayState "
       "writes nothing (#770)",
       Test_OoTDepartureWindmillFlag },
+    { "mm-world-pickup-draw",
+      "A Majora's Mask pot, grass, crate, freestanding item, token, stray fairy or heart container that holds an "
+      "Ocarina of Time item shows that item, never the junk cover (#1600)",
+      Test_MmWorldPickupDraw },
     { "oot-departure-lake-flag",
       "A cross-game departure from a lowered Lake Hylia in rando after the Water Temple blue warp freezes the lake "
       "lowered and puts the river water box back, as the lake objects' Destroy does on any exit; vanilla, no blue "

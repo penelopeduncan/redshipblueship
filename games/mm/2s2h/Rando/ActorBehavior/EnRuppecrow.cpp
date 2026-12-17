@@ -26,8 +26,14 @@ void Rando::ActorBehavior::InitEnRuppecrowBehavior() {
             [](Actor* actor, PlayState* play) {
                 auto& randoSaveCheck = RANDO_SAVE_CHECKS[CUSTOM_ITEM_PARAM];
                 MM_Matrix_Scale(30.0f, 30.0f, 30.0f, MTXMODE_APPLY);
-                Rando::DrawItem(Rando::ConvertItem(randoSaveCheck.randoItemId, (RandoCheckId)CUSTOM_ITEM_PARAM), actor);
+                Rando::ActorBehavior::DrawCheckItem((RandoCheckId)CUSTOM_ITEM_PARAM, actor);
             });
+        // RSBS: the actor table is full. Vanilla's own spawn would answer NULL too and it writes through it, so
+        // skip this one drop: vanilla's !should path only advances rupeeIndex.
+        if (rupee == nullptr) {
+            *should = false;
+            return;
+        }
 
         // Apply rupee drop heavy gravity
         rupee->actor.gravity = -5.0f;
