@@ -346,8 +346,11 @@ static_assert(RO_HINTS_TRANSFORMATIONS == 70,
 static_assert(RO_SHUFFLE_TYCOON_WALLET == 71,
               "MM's #1702 C4 Tycoon's Wallet option is id 71, after RO_HINTS_TRANSFORMATIONS");
 // #1900: Majora's Mask's Start With Child's Wallet is id 72, after RO_SHUFFLE_TYCOON_WALLET.
-static_assert(RO_STARTING_CHILD_WALLET == 72 && RO_MAX == 73,
+static_assert(RO_STARTING_CHILD_WALLET == 72,
               "MM's #1900 Start With Child's Wallet option is id 72, after RO_SHUFFLE_TYCOON_WALLET");
+// #1754: the Moon Gossip Stones hint option is id 73, after RO_STARTING_CHILD_WALLET.
+static_assert(RO_HINTS_MOON_GOSSIP_STONES == 73 && RO_MAX == 74,
+              "MM's #1754 Moon Gossip Stones hint option is id 73, after RO_STARTING_CHILD_WALLET");
 // THE LAYOUT PINS (src/common/save_layout_pins.h): 0 until measured, then exact.
 RSBS_LAYOUT_PIN_ASSERT(RSBS_PIN_MM_SAVE_CONTEXT_SIZEOF, sizeof(SaveContext));
 RSBS_LAYOUT_PIN_ASSERT(RSBS_PIN_MM_RANDO_SAVE_INFO_SIZEOF, sizeof(RandoSaveInfo));

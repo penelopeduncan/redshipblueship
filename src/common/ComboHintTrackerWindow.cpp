@@ -598,7 +598,17 @@ void ComboGroupHintRows(const std::vector<ComboHintRowData>& rows, bool journal,
             continue;
         }
         const std::string& entryName = (journal && !row.journalLabel.empty()) ? row.journalLabel : row.name;
-        if (!filter.PassFilter(entryName.c_str()) && !filter.PassFilter(groupName.c_str())) {
+        const bool compact = journal && row.journalCompact;
+        // SoH's DrawHintList (upstream PR 7568): the box tests the entry's name, its
+        // group's name and, for a read hint drawn with its text, that text on one line.
+        // The read guard keeps an unread "???" row from answering a search.
+        std::string searchText = entryName + " " + groupName;
+        if (row.read && row.hasText && !compact) {
+            std::string hintText = row.text;
+            std::replace(hintText.begin(), hintText.end(), '\n', ' ');
+            searchText += " " + hintText;
+        }
+        if (!filter.PassFilter(searchText.c_str())) {
             continue;
         }
         ComboHintEntry entry;
@@ -607,7 +617,7 @@ void ComboGroupHintRows(const std::vector<ComboHintRowData>& rows, bool journal,
         entry.read = row.read;
         entry.hasText = row.hasText;
         entry.text = row.text;
-        entry.compact = journal && row.journalCompact;
+        entry.compact = compact;
         entry.sortRank = journal ? row.sortRank : 0;
         entry.colour = journal ? row.journalColour : (uint8_t)COMBO_HINT_COLOUR_NONE;
         entry.found = found;

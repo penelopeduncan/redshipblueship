@@ -50,9 +50,15 @@ void Anchor::HandlePacket_GiveItem(nlohmann::json payload) {
     }
 
     uint32_t clientId = payload.at("clientId").get<uint32_t>();
-    AnchorClient& client = clients[clientId];
     u16 modId = payload.at("modId").get<u16>();
     u16 getItemId = payload.at("getItemId").get<u16>();
+    // RSBS: Rando::StaticData::RetrieveItem indexes its RG_MAX-row table unchecked. Checked before clients[clientId],
+    // which would otherwise add a client entry for a dropped packet.
+    if (modId != MOD_NONE && getItemId >= RG_MAX) {
+        SPDLOG_ERROR("[Anchor] GIVE_ITEM: getItemId {} out of range", getItemId);
+        return;
+    }
+    AnchorClient& client = clients[clientId];
 
     GetItemEntry getItemEntry;
     if (modId == MOD_NONE) {
