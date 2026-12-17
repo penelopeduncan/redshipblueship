@@ -1451,6 +1451,18 @@ the gate. `SeedDeterminism` and `MMPairedAttemptDeterminism` are self-diffs, and
 `SeedPackageRoundTrip` writes both of its sides with one writer, so none of them
 moves.
 
+Three values kept by hand moved in the same re-pin. `RandoStaticHintOrder`'s
+`kStaticHintTextDigest` went from `B456D406` to `3EA8F5F5`, still 17 hints; with
+the opening switched off the same build reads `B456D406` again. `ComboSingleBag`'s
+leg G went from `RSBSSINGLEBAGSHOPS14` to `RSBSSINGLEBAGSHOPS18`, the next seed
+whose world has a crossing Majora's Mask item on a shop shelf, a Business Scrub
+and a merchant, and its leg F names one fixed content of Majora's Mask again, the
+Bomb Shop's third item. `OoTChestSilverPaired` pins no world, but its paired world
+now puts Bombs (10) on the Treasure Chest Game's shopkeeper, which a save without
+a Bomb Bag is given as a blue rupee; the row fills the vanilla item table it reads
+that rupee from, which its short boot leaves empty. `GoldenSeedsRoundBudget` and
+`CreationHeavyProfileBudget` pass as they were.
+
 The residual: a world made by an earlier build of generator 8 has the same
 identity as the one this build makes from the same seed and settings, and can
 differ from it wherever a crossing now lands on a world pickup. The fingerprint

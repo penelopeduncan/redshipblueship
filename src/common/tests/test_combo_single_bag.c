@@ -2242,7 +2242,7 @@ TestResult ComboSingleBag_Run(void) {
             }
         } restoreCVars{ &savedCVars };
 
-        const char* kCsbGPinnedSeed = "RSBSSINGLEBAGSHOPS14";
+        const char* kCsbGPinnedSeed = "RSBSSINGLEBAGSHOPS18";
         const char* csbGSeed = std::getenv("RSBS_CSB_G_SEED");
         if (csbGSeed == nullptr || csbGSeed[0] == '\0') {
             csbGSeed = kCsbGPinnedSeed;
@@ -2283,7 +2283,10 @@ TestResult ComboSingleBag_Run(void) {
         // default (#1671, PR #1673) moved every world: seed 11's world no longer has a
         // crossing MM item on each kind. It is RSBSSINGLEBAGSHOPS14 since the bomb sharing rows
         // (#1702 C6, PR #1890) moved every default world: seed 12's new world and seed
-        // 13's each have a kind of host whose MM items are all credited at pickup.
+        // 13's each have a kind of host whose MM items are all credited at pickup. It is
+        // RSBSSINGLEBAGSHOPS18 since world pickups host crossing items (#1600 step 7, PR
+        // #1998): seeds 14 and 15 now put no MM item on an OoT merchant, and the MM items
+        // on the merchants of seeds 16 and 17 are all credited at pickup.
         // When a re-pin moves this world again, pick the next suffix whose world has a
         // crossing MM item on each of the three kinds (RSBS_CSB_G_SEED scans without a
         // rebuild).

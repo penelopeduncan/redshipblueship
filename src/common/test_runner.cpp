@@ -3522,7 +3522,12 @@ extern "C" int OoT_HintArea_TestSetArea(uint16_t rc, int ra);
 // generator 8, was 0x2E5688A6): an Ice Trap Percent of 0 no longer draws a roll
 // per junk slot, so the same pinned seed is a different world with the same
 // identity (docs/determinism-goldens.md has the fields); the count stays 17.
-static const uint32_t kStaticHintTextDigest = 0xB456D406u;
+// Re-pinned again by the world pickups (#1600 step 7, PR #1998; generator 8, was
+// 0xB456D406): pots, grass, crates and the other pickups found in the world can hold
+// an item of the other game, so each pinned seed is a different world with the same
+// identity (docs/determinism-goldens.md has the fields); the count stays 17. With the
+// opening switched off the same build reads 0xB456D406 again.
+static const uint32_t kStaticHintTextDigest = 0x3EA8F5F5u;
 static const int kStaticHintCount = 17;
 static const char* const kStaticHintSeed = "RSBSUNIFIED1";
 
