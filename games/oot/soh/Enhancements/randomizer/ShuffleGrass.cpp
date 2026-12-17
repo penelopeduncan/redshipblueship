@@ -15,6 +15,21 @@ extern PlayState* OoT_gPlayState;
 }
 
 extern void EnItem00_DrawRandomizedItem(EnItem00* enItem00, PlayState* play);
+// ForeignModelHostOoT.cpp (#1600 step 7): a world pickup hosting an MM item;
+// nothing hosts one outside the single executable.
+#ifdef RSBS_SINGLE_EXECUTABLE
+extern "C" void OoT_WorldPickup_ArmDrop(EnItem00* item00, uint16_t rc);
+extern "C" void OoT_WorldPickup_NoteHost(const void* actor, uint16_t rc);
+extern "C" int OoT_WorldPickup_CsmcCategory(const void* actor, int category);
+#else
+static inline void OoT_WorldPickup_ArmDrop(EnItem00*, uint16_t) {
+}
+static inline void OoT_WorldPickup_NoteHost(const void*, uint16_t) {
+}
+static inline int OoT_WorldPickup_CsmcCategory(const void*, int category) {
+    return category;
+}
+#endif
 
 void DrawTypeOfGrass(EnKusa* grassActor, Gfx* bushDList, Gfx* grassDList, PlayState* play) {
     if ((grassActor->actor.params & 3) == 0) {
@@ -44,6 +59,7 @@ extern "C" void EnKusa_RandomizerDraw(Actor* thisx, PlayState* play) {
             auto itemEntry =
                 Rando::Context::GetInstance()->GetFinalGIEntry(grassIdentity->randomizerCheck, true, GI_NONE);
             GetItemCategory getItemCategory = Randomizer_AdjustItemCategory(itemEntry);
+            getItemCategory = (GetItemCategory)OoT_WorldPickup_CsmcCategory(thisx, getItemCategory); // #1600 step 7
 
             switch (getItemCategory) {
                 case ITEM_CATEGORY_JUNK:
@@ -113,6 +129,7 @@ void EnKusa_RandomizerSpawnCollectible(EnKusa* grassActor, PlayState* play) {
     item00->randoInf = grassIdentity->randomizerInf;
     item00->itemEntry = Rando::Context::GetInstance()->GetFinalGIEntry(grassIdentity->randomizerCheck, true, GI_NONE);
     item00->actor.draw = (ActorFunc)EnItem00_DrawRandomizedItem;
+    OoT_WorldPickup_ArmDrop(item00, (uint16_t)grassIdentity->randomizerCheck); // #1600 step 7
     item00->actor.velocity.y = 8.0f;
     item00->actor.speedXZ = 2.0f;
     item00->actor.world.rot.y = static_cast<int16_t>(OoT_Rand_CenteredFloat(65536.0f));
@@ -129,6 +146,7 @@ void EnKusa_RandomizerInit(void* actorRef) {
 
     auto grassIdentity = OTRGlobals::Instance->gRandomizer->IdentifyGrass(
         OoT_gPlayState->sceneNum, (s16)actor->world.pos.x, (s16)actor->world.pos.z, respawnData, OoT_gPlayState->linkAgeOnLoad);
+    OoT_WorldPickup_NoteHost(actor, (uint16_t)grassIdentity.randomizerCheck); // #1600 step 7
     ObjectExtension::GetInstance().Set<CheckIdentity>(actor, std::move(grassIdentity));
 }
 

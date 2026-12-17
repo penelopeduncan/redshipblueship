@@ -11785,6 +11785,26 @@ static TestResult Test_OoTRuntimeFixes1749(void) {
     return OoT_RuntimeFixes1749_RunHeadless(sourceDir.c_str()) == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// #1600 step 7 (Task B): an OoT world pickup hosting an MM item draws and is
+// dressed by that item. Display-free shared bring-up because the row reads and
+// writes the Mysterious Shuffle key; the source tree for its source legs. Body
+// in games/oot/soh/oot_world_pickup_draw_test.cpp.
+extern "C" int OoT_WorldPickupDraw_RunHeadless(const char* sourceDir);
+
+static TestResult Test_OoTWorldPickupDraw(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+#ifdef RSBS_SOURCE_DIR
+    const std::string sourceDir = RSBS_SOURCE_DIR;
+#else
+    const std::string sourceDir;
+#endif
+    return OoT_WorldPickupDraw_RunHeadless(sourceDir.c_str()) == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // games/oot/soh/oot_older_save_meta_test.cpp (SoH #7434): the file select's
 // meta read takes older OoT saves (old magic names, numeric or absent
 // isMasterQuest, no sohStats) instead of throwing.
@@ -14595,6 +14615,10 @@ const TestDescriptor gTests[] = {
       "XML limb factory and through the loader over a staged loose-folder skeleton, whose limbs with a display list "
       "then number DisplayListCount (#1190)",
       Test_XmlSkeletonEmptyLimb },
+    { "oot-world-pickup-draw",
+      "An Ocarina of Time world pickup hosting a Majora's Mask item draws that item's model and is dressed by its "
+      "class, Mysterious Shuffle still draws the mystery item, and every drop and dressing site asks (#1600)",
+      Test_OoTWorldPickupDraw },
     { "combo-save-files-view",
       "The Dev Tools > Save Files page's model: every .redsave refusal reason has short player words, a refusal that "
       "posted a toast shows that toast's words, each slot state yields its row, one cached read serves every frame "

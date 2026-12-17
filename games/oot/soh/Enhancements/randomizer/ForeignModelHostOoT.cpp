@@ -55,6 +55,7 @@
 #include "soh/Enhancements/randomizer/randomizerTypes.h"        // MOD_RANDOMIZER, RG_BLUE_RUPEE
 #include "soh/Enhancements/randomizer/draw.h"                   // Randomizer_DrawRocsFeather (the M13 refusal)
 #include "soh/Enhancements/randomizer/static_data.h"            // RetrieveItem (the chest-game prize bridge)
+#include "soh/ObjectExtension/ObjectExtension.h"                // the world pickups' host record (#1600)
 #include "ForeignModelHostOoT.h"
 #include "game.h"            // src/common: GAME_MM
 #include "warp_song_items.h" // src/common: Combo_ForeignGameTag, one tag after the name (#1169 XW11)
@@ -84,6 +85,9 @@ void OoT_SkelAnime_GetFrameData(AnimationHeader* animation, s32 frame, s32 limbC
 // ForeignModelOoT.cpp: OoT's own draw row for a HOST_NATIVE answer, as a
 // descriptor of the lists OoT's own recipe draws for it.
 extern "C" int OoT_ComboModel_DrawRowModel(int drawId, ComboModel* out);
+// ForeignItemsSingleExe.cpp (#800, #577 M5): the world pickups' host record (#1600).
+extern "C" int OoT_Rando_Foreign_HostsForeign(uint16_t rc);
+extern "C" int OoT_Rando_Foreign_ChestCategory(uint16_t rc, int coverCategory);
 
 namespace {
 
@@ -448,6 +452,92 @@ extern "C" int OoT_ForeignModel_DrawForeignItem(PlayState* play, uint8_t originG
     }
     OoTHostModel_Draw(play, model);
     return 1;
+}
+
+// ============================================================================
+// #1600 STEP 7: A WORLD PICKUP HOSTING AN MM ITEM
+// ============================================================================
+//
+// A world pickup (a pot, a crate, grass, a tree, a rock, an icicle, red ice, a
+// wonder spot, a hive, a freestanding item, a collectible heart or key, a boss
+// heart, a token, a fairy, an overworld fish) draws, and "Chest Size & Texture
+// Matches Contents" dresses its container, from the entry the OoT table holds at
+// its check. A check hosting an MM item holds OoT's junk cover there
+// (kOoTForeignJunkCover, a blue rupee), so both would show junk. They show the
+// MM item instead, as the shelf does: its model (hook_handlers.cpp,
+// OoT_DrawForeignWorldItem) and its class (OoT_WorldPickup_CsmcCategory).
+//
+// THE HOST RECORD. Whether a check hosts an MM item is a scan of the placement
+// table and the crossing store (Combo_GetForeignPlacementForOoTCheck), and these
+// draws run every frame for every pot and blade of grass. So it is asked once,
+// when the actor learns its check (its OnActorInit, or the spawn of the dropped
+// item), and only a host gets a record, which also holds the class it is
+// dressed by. A native pickup carries none: its draw finds nothing and goes on
+// exactly as before. A placement is fixed for the file, and the record goes
+// with the actor (ObjectExtension_Free in Actor_Delete, ClearAll on a
+// departure).
+
+namespace {
+
+struct OoTForeignWorldHost {
+    uint16_t rc = 0;
+    int category = (int)ITEM_CATEGORY_MAJOR;
+};
+ObjectExtension::Register<OoTForeignWorldHost> sForeignWorldHostRegister;
+
+/** The MM item's class on OoT's world containers: the pot, crate and grass sets
+ *  have no fairy and no mask texture, so the two single-exe classes rank as the
+ *  particles rank them (particle_cmc.cpp): a mask is major, a stray fairy lesser. */
+int WorldPickupCategory(int category) {
+    if (category == (int)ITEM_CATEGORY_MM_MASK) {
+        return (int)ITEM_CATEGORY_MAJOR;
+    }
+    if (category == (int)ITEM_CATEGORY_MM_STRAY_FAIRY) {
+        return (int)ITEM_CATEGORY_LESSER;
+    }
+    return category;
+}
+
+} // namespace
+
+/** Record whether `actor`, the pickup of OoT check `rc`, hosts an MM item. */
+extern "C" void OoT_WorldPickup_NoteHost(const void* actor, uint16_t rc) {
+    if (actor == nullptr) {
+        return;
+    }
+    if (rc == 0 || OoT_Rando_Foreign_HostsForeign(rc) == 0) {
+        ObjectExtension::GetInstance().Remove<OoTForeignWorldHost>(actor);
+        return;
+    }
+    OoTForeignWorldHost host;
+    host.rc = rc;
+    host.category = WorldPickupCategory(OoT_Rando_Foreign_ChestCategory(rc, (int)ITEM_CATEGORY_MAJOR));
+    ObjectExtension::GetInstance().Set<OoTForeignWorldHost>(actor, std::move(host));
+}
+
+/** A dropped item's check (the dummy item00 a pot, crate, grass and the rest
+ *  spawn): EnItem00's own randoCheck field, and the host record. */
+extern "C" void OoT_WorldPickup_ArmDrop(EnItem00* item00, uint16_t rc) {
+    if (item00 == nullptr) {
+        return;
+    }
+    item00->randoCheck = (RandomizerCheck)rc;
+    OoT_WorldPickup_NoteHost(&item00->actor, rc);
+}
+
+/** The OoT check whose MM item `actor` shows; 0 for a native pickup. */
+extern "C" uint16_t OoT_WorldPickup_ForeignCheck(const void* actor) {
+    const OoTForeignWorldHost* host = ObjectExtension::GetInstance().Get<OoTForeignWorldHost>(actor);
+    return host != nullptr ? host->rc : 0;
+}
+
+/** The class a world container `actor` is dressed by, given the class of the
+ *  entry the OoT table holds at its check (`category`, after
+ *  Randomizer_AdjustItemCategory): the MM item's class for a host, as a chest
+ *  hosting one is dressed (z_en_box.c), and `category` itself otherwise. */
+extern "C" int OoT_WorldPickup_CsmcCategory(const void* actor, int category) {
+    const OoTForeignWorldHost* host = ObjectExtension::GetInstance().Get<OoTForeignWorldHost>(actor);
+    return host != nullptr ? host->category : category;
 }
 
 // ============================================================================
@@ -1213,6 +1303,65 @@ extern "C" int OoT_ForeignModel_TestShowOnlyGetItem(uint16_t rc, int wantEntry, 
         }
         if (!expected.empty() && !matrixFirst) {
             std::printf("[TEST]   M13 no matrix loaded before the first model list\n");
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/**
+ * TEST BRIDGE (row OoTWorldPickupDraw, #1600 step 7): world pickup draw function
+ * `draw` run on `actor` into a real OoT GraphicsContext, every path mounted
+ * (test override), animations unmounted, each part emitted as its path; both
+ * layers read back. With `want` each layer must emit exactly its lists, after a
+ * matrix; with `want` null, no "__OTR__" list at all. The matrix stack must come
+ * back balanced. 0 on success; prints what it saw, labelled `what`.
+ */
+extern "C" int OoT_WorldPickup_TestDraw(void (*draw)(Actor*, PlayState*), Actor* actor, const ComboModel* want,
+                                        const char* what) {
+    if (draw == nullptr || actor == nullptr) {
+        return 1;
+    }
+    OoTFakeDrawPlay fake;
+    // The hilite the draws set up reads the eye and the sun: away from the actor
+    // and lit from above, so its look-at is a real one.
+    fake.play->view.eye.z = 100.0f;
+    fake.play->envCtx.dirLight1.params.dir.y = 127;
+    const int savedMount = sHostMountOverride;
+    const int savedAnim = sHostAnimMountOverride;
+    sHostMountOverride = 1;
+    sHostAnimMountOverride = 0;
+    sHostEmitUnresolved = true;
+    draw(actor, fake.play);
+    sHostEmitUnresolved = false;
+    sHostAnimMountOverride = savedAnim;
+    sHostMountOverride = savedMount;
+    if (OoT_sCurrentMatrix != fake.stack) {
+        std::printf("[TEST]   %s: the draw left OoT's matrix stack unbalanced\n", what);
+        return 1;
+    }
+    for (uint8_t layer : { kHostOpa, kHostXlu }) {
+        const Gfx* begin = layer == kHostOpa ? fake.opa.data() : fake.xlu.data();
+        const Gfx* end = layer == kHostOpa ? fake.gfxCtx->polyOpa.p : fake.gfxCtx->polyXlu.p;
+        bool matrixFirst = false;
+        const std::vector<const char*> parts = OoTHostReadParts(begin, end, &matrixFirst);
+        std::vector<const char*> expected;
+        if (want != nullptr) {
+            for (uint8_t i = 0; i < want->partCount; i++) {
+                if (want->parts[i].layer == layer) {
+                    expected.push_back(want->parts[i].dl);
+                }
+            }
+        }
+        std::printf("[TEST]   %s %s: %zu model list(s) emitted, %zu expected%s%s\n", what,
+                    layer == kHostOpa ? "OPA" : "XLU", parts.size(), expected.size(), parts.empty() ? "" : ", first ",
+                    parts.empty() ? "" : parts[0]);
+        if (parts != expected) {
+            std::printf("[TEST]   %s: the draw emitted the wrong model lists on this layer\n", what);
+            return 1;
+        }
+        if (!expected.empty() && !matrixFirst) {
+            std::printf("[TEST]   %s: no matrix loaded before the first model list\n", what);
             return 1;
         }
     }

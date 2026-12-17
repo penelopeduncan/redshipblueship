@@ -22,6 +22,21 @@ extern Vec3f sTagPointsOrdered[9];
 }
 
 extern void EnItem00_DrawRandomizedItem(EnItem00* enItem00, PlayState* play);
+// ForeignModelHostOoT.cpp (#1600 step 7): a world pickup hosting an MM item;
+// nothing hosts one outside the single executable.
+#ifdef RSBS_SINGLE_EXECUTABLE
+extern "C" void OoT_WorldPickup_ArmDrop(EnItem00* item00, uint16_t rc);
+extern "C" void OoT_WorldPickup_NoteHost(const void* actor, uint16_t rc);
+extern "C" int OoT_WorldPickup_CsmcCategory(const void* actor, int category);
+#else
+static inline void OoT_WorldPickup_ArmDrop(EnItem00*, uint16_t) {
+}
+static inline void OoT_WorldPickup_NoteHost(const void*, uint16_t) {
+}
+static inline int OoT_WorldPickup_CsmcCategory(const void*, int category) {
+    return category;
+}
+#endif
 
 // Many wonder items spawn on top of each other, offset position to make them all distinct
 static std::unordered_map<RandomizerCheck, Vec3f> sStackedWonderOffsets = {
@@ -114,6 +129,7 @@ uint8_t EnWonderItem_RandomizerHoldsItem(EnWonderItem* wonderActor, PlayState* p
                                           : OTRGlobals::Instance->gRandomizer->IdentifyWonderItem(
                                                 play->sceneNum, (s16)actor->world.pos.x, (s16)actor->world.pos.z);
 
+        OoT_WorldPickup_NoteHost(actor, (uint16_t)newIdentity.randomizerCheck); // #1600 step 7
         ObjectExtension::GetInstance().Set<CheckIdentity>(actor, std::move(newIdentity));
         wonderIdentity = ObjectExtension::GetInstance().Get<CheckIdentity>(actor);
         if (wonderIdentity == nullptr) {
@@ -204,6 +220,7 @@ void EnWonderItem_RandomizerDrawSetup(void* refActor) {
     GetItemEntry wonderItem =
         Rando::Context::GetInstance()->GetFinalGIEntry(wonderIdentity->randomizerCheck, true, GI_NONE);
     getItemCategory = Randomizer_AdjustItemCategory(wonderItem);
+    getItemCategory = (GetItemCategory)OoT_WorldPickup_CsmcCategory(refActor, getItemCategory); // #1600 step 7
 
     if (isNotCMC) {
         getItemCategory = ITEM_CATEGORY_MAJOR;
@@ -238,6 +255,7 @@ void EnWonderItem_RandomizerSpawnCollectible(EnWonderItem* wonderActor, PlayStat
         item00->itemEntry =
             Rando::Context::GetInstance()->GetFinalGIEntry(wonderIdentity->randomizerCheck, true, GI_NONE);
         item00->actor.draw = (ActorFunc)EnItem00_DrawRandomizedItem;
+        OoT_WorldPickup_ArmDrop(item00, (uint16_t)wonderIdentity->randomizerCheck); // #1600 step 7
         if (gPlayState->sceneNum != SCENE_INSIDE_GANONS_CASTLE) {
             item00->actor.velocity.y = 3.0f;
             item00->actor.speedXZ = 3.0f;
@@ -256,6 +274,7 @@ void WonderHeishi_RandomizerSpawnCollectible(PlayState* play, Vec3f pos, f32 rot
     item00->itemEntry =
         Rando::Context::GetInstance()->GetFinalGIEntry(RC_HC_WONDER_COURTYARD_LEFT_WINDOW, true, GI_NONE);
     item00->actor.draw = (ActorFunc)EnItem00_DrawRandomizedItem;
+    OoT_WorldPickup_ArmDrop(item00, (uint16_t)RC_HC_WONDER_COURTYARD_LEFT_WINDOW); // #1600 step 7
     item00->actor.velocity.y = OoT_Rand_CenteredFloat(5.0f) + 10.0f;
     item00->actor.speedXZ = OoT_Rand_CenteredFloat(5.0f) + 10.0f;
     item00->actor.world.rot.y = rotY;
