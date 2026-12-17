@@ -295,6 +295,12 @@ void Anchor::HandlePacket_UpdateTeamState(nlohmann::json payload) {
         std::lock_guard<std::mutex> lock(incomingPacketQueueMutex);
         for (auto& item : payload["queue"]) {
             nlohmann::json itemPayload = nlohmann::json::parse(item.get<std::string>());
+            // RSBS: ProcessIncomingPacketQueue reads "type" as a string before its try block, so a queued packet
+            // without one would throw out of the game-frame hook. OnIncomingJson's own check, applied here.
+            if (!itemPayload.contains("type") || !itemPayload["type"].is_string()) {
+                SPDLOG_ERROR("[Anchor] UPDATE_TEAM_STATE: dropping a queued packet without a string type");
+                continue;
+            }
             incomingPacketQueue.push(itemPayload);
         }
     }

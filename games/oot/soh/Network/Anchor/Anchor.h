@@ -92,6 +92,9 @@ class Anchor : public Network {
     void RegisterHooks();
     void RefreshClientActors();
     void SetDummyPlayerClientId(const Actor* actor, uint32_t clientId);
+    // RSBS: whether a global flag (SET_FLAG / UNSET_FLAG with the SCENE_ID_MAX sentinel) indexes inside its
+    // gSaveContext array; GameInteractor::RawAction indexes them unchecked (SetFlag.cpp).
+    static bool IsGlobalFlagInSave(s16 flagType, s16 flag);
 
     void HandlePacket_AllClientState(nlohmann::json payload);
     void HandlePacket_ConsumeAdultTradeItem(nlohmann::json payload);
@@ -118,6 +121,8 @@ class Anchor : public Network {
 
   public:
     uint32_t ownClientId;
+    // RSBS: whether a PLAYER_SFX id's bank is one of gSoundBanks; the sound engine indexes by it unchecked.
+    static bool IsSfxInSoundBanks(u16 sfxId);
 
     /**
      * Anchor's compatibility interlock. This MUST stay RedShipBlueShip-distinct —

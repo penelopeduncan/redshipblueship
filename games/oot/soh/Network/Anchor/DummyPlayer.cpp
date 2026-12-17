@@ -137,8 +137,9 @@ void DummyPlayer_Update(Actor* actor, PlayState* play) {
     // unk_862 is the get-item draw id + 1 (OoT_Player_DrawGetItemImpl draws row unk_862 - 1). RSBS divergence
     // from SoH 1ee0f5a65, which bounds it by GID_MAXIMUM: this tree's OoT_sDrawItemTable is one row short of
     // GID_MAXIMUM (GID_FISHING_POLE has no row, z_draw.c), so the bound is the table's own row count.
-    player->unk_862 = (client.unk_862 > (s16)OoT_GetItem_DrawTableCount()) ? (s16)GID_STONE_OF_AGONY
-                                                                           : client.unk_862; // prevent OOB, show SoA
+    // The draw uses ABS(unk_862) (a negative value is a get-item that is not drawn yet), so bound the magnitude.
+    player->unk_862 = (ABS(client.unk_862) > (s16)OoT_GetItem_DrawTableCount()) ? (s16)GID_STONE_OF_AGONY
+                                                                                : client.unk_862; // prevent OOB, show SoA
     player->unk_85C = client.unk_85C;
     player->av1.actionVar1 = client.actionVar1;
 
