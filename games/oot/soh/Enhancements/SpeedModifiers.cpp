@@ -95,6 +95,14 @@ static void RegisterSpeedModifiers() {
         *speedTarget *= GetBunnyHoodRunFactor(player) * GetSpeedModifierFactor(true);
     });
 
+    // [RSBS #1753] SoH bd8a5825f (its BunnyHood.cpp): same speed boost as running, for the "Move in first person"
+    // setting
+    COND_VB_SHOULD(VB_PLAYER_MODIFY_FIRST_PERSON_SPEED, bunnyHoodActive, {
+        Player* player = va_arg(args, Player*);
+        f32* movementSpeed = va_arg(args, f32*);
+        *movementSpeed *= GetBunnyHoodRunFactor(player);
+    });
+
     // Faster running can reach a grotto before scene fade-in ends, breaking entrance. Wait for fade to finish.
     COND_VB_SHOULD(VB_DOOR_ANA_GRAB_PLAYER, bunnyHoodActive, {
         if (OoT_gPlayState->transitionTrigger != TRANS_TRIGGER_OFF) {

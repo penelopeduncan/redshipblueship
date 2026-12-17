@@ -2273,6 +2273,11 @@ if(BUILD_TESTING)
     # with Player* arg, Text Speed / Slow Text Speed crawl + quicktext +
     # softlock hooks, and Better Owl hook. Runs the four registrars out of
     # ShipInit's map and drives GameInteractor_Should. Display-free and ROM-free.
+    # Also #1753 Move in First Person (SoH 97fb13cbe, upstream PR 7189;
+    # 3e0225272, upstream PR 6104; bd8a5825f): FirstPerson.cpp's hooks over a
+    # zeroed first-person Player (Right Stick Aiming off -> nothing; land speed,
+    # swim cap, Bunny Hood factor), and z_player.c / the Bindings window read
+    # from the checkout (RSBS_SOURCE_DIR).
     redship_add_test(NAME OoTItemsTextHookify COMMAND redship --test oot-items-text-hookify)
 
     # Backport #1923 (SoH 228f9fece, upstream PR 6642): adult mask display lists
@@ -5433,6 +5438,19 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # ROM-free (default tier); games/mm/2s2h/mm_creation_new_file_test.cpp.
     redship_add_test(NAME MMMoonCrashStorySkipIcons COMMAND redship --test mm-moon-crash-story-skip-icons)
 
+    # SoH 8bc72638c, upstream PR 6568, and 847e3cd32, upstream PR 6884 (#1747):
+    # the randomizer's Lake Hylia water switch moved from z_bg_spot06_objects.c
+    # into LakeHyliaWaterControl.cpp, with a second switch on the fishing island
+    # and the floating Water Temple lock following the water. The row drives the
+    # REAL hooks on fake actors: both switches drive one flag, the lock follows,
+    # no switch works before the blue warp, a vanilla file is untouched, and a
+    # departure (which skips Play_Destroy) forgets the switches. Display-free and
+    # ROM-free; games/oot/soh/oot_upstream_small_fixes_test.cpp.
+    # SKIPs (77) when soh.o2r is not resolvable (netplay-relay's archive-less
+    # control run): the switch hook loads the minimap texture by name.
+    redship_add_test(NAME OoTLakeHyliaWaterControl COMMAND redship --test oot-lake-hylia-water-control)
+    set_tests_properties(OoTLakeHyliaWaterControl PROPERTIES SKIP_RETURN_CODE 77)
+
     # #1175: a Powder Keg found in Hyrule arrives in Termina as one keg (the real
     # crossing redemption and a suspend/resume round trip); MM's frozen "Keep Items
     # on Cycle Reset" (OoTMM's keepItemsReset, off by default) keeps it and the
@@ -5538,18 +5556,22 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # Body in games/oot/soh/oot_savestate_roundtrip_test.cpp.
     redship_add_test(NAME OoTSaveStateRoundtrip COMMAND redship --test oot-savestate-roundtrip)
 
-    # SoH 8bc72638c, upstream PR 6568, and 847e3cd32, upstream PR 6884 (#1747):
-    # the randomizer's Lake Hylia water switch moved from z_bg_spot06_objects.c
-    # into LakeHyliaWaterControl.cpp, with a second switch on the fishing island
-    # and the floating Water Temple lock following the water. The row drives the
-    # REAL hooks on fake actors: both switches drive one flag, the lock follows,
-    # no switch works before the blue warp, a vanilla file is untouched, and a
-    # departure (which skips Play_Destroy) forgets the switches. Display-free and
-    # ROM-free; games/oot/soh/oot_upstream_small_fixes_test.cpp.
-    # SKIPs (77) when soh.o2r is not resolvable (netplay-relay's archive-less
-    # control run): the switch hook loads the minimap texture by name.
-    redship_add_test(NAME OoTLakeHyliaWaterControl COMMAND redship --test oot-lake-hylia-water-control)
-    set_tests_properties(OoTLakeHyliaWaterControl PROPERTIES SKIP_RETURN_CODE 77)
+    # #1600 step 3: Majora's Mask's host contract over every check id. Each row of
+    # the check table is FLAG, POT, ACTOR or GIVE_DIRECT (literal counts); every
+    # flagless type has an arming file and hook (read from source); every FLAG and
+    # POT check holding an OoT item through the real placement store arms through
+    # its real hook, delivers exactly one crossing and consumes a re-arm silently.
+    # ROM-free, generates nothing (games/mm/2s2h/mm_host_contract_sweep_test.cpp,
+    # src/common/tests/test_mm_host_contract.c).
+    redship_add_test(NAME MmHostContractSweep COMMAND redship --test mm-host-contract-sweep)
+    # #1600 step 5, delivered means spent: a foreign host that delivered its
+    # crossing is never offered again by a respawn gate (pots, crates, barrels,
+    # snowballs, grass, trees, hives, butterflies, freestanding items, the Treasure
+    # Chest Shop), read from source first; then the real hooks on side actors in six
+    # states, native checks exactly as before, and the cow, owl, fairy and song
+    # arming hooks. ROM-free, generates nothing
+    # (games/mm/2s2h/mm_host_actor_arming_test.cpp, src/common/tests/test_mm_host_contract.c).
+    redship_add_test(NAME MmHostActorArming COMMAND redship --test mm-host-actor-arming)
 
     # ========================================================================
     # Integration tests (requires display - use Xvfb in CI)

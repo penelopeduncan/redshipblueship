@@ -80,7 +80,8 @@ void Rando::ActorBehavior::InitObjCombBehavior() {
             }
         }
 
-        if (!RANDO_SAVE_CHECKS[randoCheckId].shuffled || RANDO_SAVE_CHECKS[randoCheckId].cycleObtained) {
+        if (!RANDO_SAVE_CHECKS[randoCheckId].shuffled || RANDO_SAVE_CHECKS[randoCheckId].cycleObtained ||
+            Rando::ActorBehavior::IsSpentForeignHost(randoCheckId)) {
             return;
         }
 
@@ -122,7 +123,7 @@ void Rando::ActorBehavior::InitObjCombBehavior() {
         }
 
         if (randoCheckId == RC_UNKNOWN || !RANDO_SAVE_CHECKS[randoCheckId].shuffled ||
-            RANDO_SAVE_CHECKS[randoCheckId].cycleObtained) {
+            RANDO_SAVE_CHECKS[randoCheckId].cycleObtained || Rando::ActorBehavior::IsSpentForeignHost(randoCheckId)) {
             return;
         }
 

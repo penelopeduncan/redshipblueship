@@ -719,8 +719,8 @@ bool ComboItemCountFor(const ComboItemRow& row, const ComboItemTrackerKeys& keys
         // The amount and its slash take the amount's tone; the ceiling, and a
         // full amount, the row's accent (red for the skulltula tokens).
         const ComboUiTone accent = row.countAccent == COMBO_ITEM_ACCENT_RED ? COMBO_UI_TONE_RED : COMBO_UI_TONE_GREEN;
-        // A capacity that never grows (capacityMax 0: SoH's bombchus, beans,
-        // tokens and hearts) shows the amount in every mode.
+        // A capacity that never grows (capacityMax 0: SoH's beans, tokens and
+        // hearts, MM's bombchus) shows the amount in every mode.
         const bool showAmmo =
             mode == kComboItemTrackerCountAmmo || mode == kComboItemTrackerCountAmmoOnly || row.capacityMax <= 0;
         const bool showMax = mode != kComboItemTrackerCountCapacityOnly && mode != kComboItemTrackerCountAmmoOnly;

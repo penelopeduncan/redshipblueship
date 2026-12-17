@@ -241,7 +241,7 @@ std::map<RandoCheckId, RandoStaticCheck> Checks = {
     RC(RC_ROMANI_RANCH_FIELD_COW_NEAR_HOUSE_BACK,                        RCTYPE_COW,              SCENE_F01,                      FLAG_NONE,                   0x0,                                                                 RI_MILK_REFILL),
     RC(RC_ROMANI_RANCH_FIELD_COW_NEAR_HOUSE_FRONT,                       RCTYPE_COW,              SCENE_F01,                      FLAG_NONE,                   0x0,                                                                 RI_MILK_REFILL),
     RC(RC_ROMANI_RANCH_GROG,                                             RCTYPE_NPC,              SCENE_F01C,                     FLAG_WEEK_EVENT_REG,         WEEKEVENTREG_25_08,                                                  RI_MASK_BUNNY),
-    RC(RC_SECRET_SHRINE_DINALFOS_CHEST,                                  RCTYPE_CHEST,            SCENE_RANDOM,                   FLAG_CYCL_SCENE_CHEST,       0x00,                                                                RI_RUPEE_SILVER),
+    RC(RC_SECRET_SHRINE_DINOLFOS_CHEST,                                  RCTYPE_CHEST,            SCENE_RANDOM,                   FLAG_CYCL_SCENE_CHEST,       0x00,                                                                RI_RUPEE_SILVER),
     RC(RC_SECRET_SHRINE_GARO_MASTER_CHEST,                               RCTYPE_CHEST,            SCENE_RANDOM,                   FLAG_CYCL_SCENE_CHEST,       0x03,                                                                RI_RUPEE_SILVER),
     RC(RC_SECRET_SHRINE_PIECE_OF_HEART_CHEST,                            RCTYPE_CHEST,            SCENE_RANDOM,                   FLAG_CYCL_SCENE_CHEST,       0x0a,                                                                RI_HEART_PIECE),
     RC(RC_SECRET_SHRINE_WART_CHEST,                                      RCTYPE_CHEST,            SCENE_RANDOM,                   FLAG_CYCL_SCENE_CHEST,       0x02,                                                                RI_RUPEE_SILVER),
@@ -2706,12 +2706,26 @@ RandoStaticCheck GetCheckFromFlag(FlagType flagType, s32 flag, s16 sceneId) {
     return Checks[RC_UNKNOWN];
 }
 
+#ifdef RSBS_SINGLE_EXECUTABLE
+const std::array<LegacyCheckName, 1> LegacyCheckNames = { {
+    { "RC_SECRET_SHRINE_DINALFOS_CHEST", RC_SECRET_SHRINE_DINOLFOS_CHEST },
+} };
+#endif
+
 RandoCheckId GetCheckIdFromName(const char* name) {
     for (auto& [randoCheckId, randoStaticCheck] : Checks) {
         if (strcmp(name, randoStaticCheck.name) == 0) {
             return randoCheckId;
         }
     }
+#ifdef RSBS_SINGLE_EXECUTABLE
+    // #1754: a name from before a rename.
+    for (const LegacyCheckName& legacy : LegacyCheckNames) {
+        if (strcmp(name, legacy.name) == 0) {
+            return legacy.randoCheckId;
+        }
+    }
+#endif
     return RC_UNKNOWN;
 }
 

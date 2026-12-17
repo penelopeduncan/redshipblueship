@@ -6,6 +6,7 @@
 
 extern "C" {
 #include "functions.h"
+#include "macros.h"
 
 extern PlayState* OoT_gPlayState;
 }
@@ -32,6 +33,31 @@ void Anchor::SendPacket_SetFlag(s16 sceneNum, s16 flagType, s16 flag) {
     SendJsonToRemote(payload);
 }
 
+bool Anchor::IsGlobalFlagInSave(s16 flagType, s16 flag) {
+    if (flag < 0) {
+        return false;
+    }
+    switch (flagType) {
+        case FLAG_EVENT_CHECK_INF:
+            return (flag >> 4) < ARRAY_COUNT(gSaveContext.eventChkInf);
+        case FLAG_ITEM_GET_INF:
+            return (flag >> 4) < ARRAY_COUNT(gSaveContext.itemGetInf);
+        case FLAG_INF_TABLE:
+            return (flag >> 4) < ARRAY_COUNT(gSaveContext.infTable);
+        case FLAG_EVENT_INF:
+            return (flag >> 4) < ARRAY_COUNT(gSaveContext.eventInf);
+        case FLAG_RANDOMIZER_INF:
+            // The array holds RSBS_OOT_RAND_INF_CAP flags; the accessors ignore every one at or past RAND_INF_MAX.
+            return flag < RAND_INF_MAX;
+        case FLAG_GS_TOKEN:
+            // SET_GS_FLAGS((flag & 0x1F00) >> 8, ...) writes gsFlags[index >> 2].
+            return (((flag & 0x1F00) >> 8) >> 2) < ARRAY_COUNT(gSaveContext.gsFlags);
+        default:
+            // GameInteractor::RawAction ignores every other type.
+            return true;
+    }
+}
+
 void Anchor::HandlePacket_SetFlag(nlohmann::json payload) {
     if (!IsSaveLoaded() || !roomState.syncItemsAndFlags) {
         return;
@@ -41,7 +67,19 @@ void Anchor::HandlePacket_SetFlag(nlohmann::json payload) {
     s16 flagType = payload.at("flagType").get<s16>();
     s16 flag = payload.at("flag").get<s16>();
 
+    // sceneNum == SCENE_ID_MAX is a sentinel meaning "global flag" (handled below); only larger
+    // values would index gSaveContext.sceneFlags out of bounds.
+    if (sceneNum < 0 || sceneNum > SCENE_ID_MAX) {
+        SPDLOG_ERROR("[Anchor] SET_FLAG: sceneNum {} out of range", sceneNum);
+        return;
+    }
+
     if (sceneNum == SCENE_ID_MAX) {
+        // RSBS: the flag number indexes a gSaveContext array unchecked (GameInteractor::RawAction).
+        if (!IsGlobalFlagInSave(flagType, flag)) {
+            SPDLOG_ERROR("[Anchor] SET_FLAG: flag {} of type {} out of range", flag, flagType);
+            return;
+        }
         auto effect = new GameInteractionEffect::SetFlag();
         effect->parameters[0] = flagType;
         effect->parameters[1] = flag;

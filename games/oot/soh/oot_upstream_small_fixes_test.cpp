@@ -18,8 +18,10 @@
 #include "context.h"
 #include "soh/ActorDB.h"
 #include "soh/ShipInit.hpp"
+#include "soh/ShipUtils.h"
 #include "soh/cvar_prefixes.h"
 #include "soh/Enhancements/cosmetics/cosmeticsTypes.h"
+#include "soh/Enhancements/enhancementTypes.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Enhancements/game-interactor/GameInteractor_Hooks.h"
 #include "soh/Enhancements/custom-message/CustomMessageManager.h"
@@ -27,6 +29,8 @@
 #include "src/overlays/actors/ovl_Fishing/z_fishing.h"
 #include "src/overlays/actors/ovl_Bg_Spot06_Objects/z_bg_spot06_objects.h"
 #include "src/overlays/actors/ovl_En_Arrow/z_en_arrow.h"
+
+#include <imgui.h>
 
 #include <cstdint>
 #include <cstdio>
@@ -399,7 +403,14 @@ extern "C" int OoT_TitleCardCvars_RunHeadless(void) {
 
 // ---- OoTBowBodyCosmetic (SoH 11fd0e0e7, #1750) ----
 
-void OoT_CosmeticsEditor_ApplySideEffectsById(const char* id); // CosmeticsEditor.cpp
+void OoT_CosmeticsEditor_ApplySideEffectsById(const char* id);            // CosmeticsEditor.cpp
+void OoT_CosmeticsEditor_RandomizeColorById(const char* id, bool manual); // CosmeticsEditor.cpp
+ImVec4 GetRandomValue(uint64_t* state);                                   // SohGui/UIWidgets.cpp
+extern "C" {
+extern MtxF* OoT_sCurrentMatrix; // sys_matrix.c; no header declares it
+s32 OoT_Player_OverrideLimbDrawGameplayCommon(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot,
+                                              void* data); // z_player_lib.c
+}
 
 namespace {
 
@@ -471,6 +482,101 @@ int UsfBowBodyLegs(void) {
     return 0;
 }
 
+// ---- Link Sword Scale (SoH d09cd4ffc, #1749) ----
+
+// A zeroed Player: the left-hand branch of the limb draw reads none of its fields.
+Player sUsfLimbPlayer;
+
+// The sword-scale matrix of one left-hand limb draw, from the identity, for an age and a slider value.
+bool UsfSwordScaleMatrix(s32 age, f32 scale, MtxF* out) {
+    MtxF storage[2] = {};
+    MtxF* const prevCurrent = OoT_sCurrentMatrix;
+    storage[0].xx = storage[0].yy = storage[0].zz = storage[0].ww = 1.0f;
+    OoT_sCurrentMatrix = &storage[0];
+    gSaveContext.linkAge = age;
+    CVarSetInteger(CVAR_COSMETIC("Link.SwordScale.Changed"), 1);
+    CVarSetFloat(CVAR_COSMETIC("Link.SwordScale.Value"), scale);
+    Gfx* dList = nullptr;
+    Vec3f pos = {};
+    Vec3s rot = {};
+    const s32 rc =
+        OoT_Player_OverrideLimbDrawGameplayCommon(nullptr, PLAYER_LIMB_L_HAND, &dList, &pos, &rot, &sUsfLimbPlayer);
+    *out = storage[0];
+    OoT_sCurrentMatrix = prevCurrent;
+    return rc == 0;
+}
+
+bool UsfIsIdentity(const MtxF& m) {
+    return m.xx == 1.0f && m.yy == 1.0f && m.zz == 1.0f && m.ww == 1.0f && m.xw == 0.0f && m.yw == 0.0f && m.zw == 0.0f;
+}
+
+int UsfSwordScaleLegs(void) {
+    CVarClear(CVAR_ENHANCEMENT("EquipmentAlwaysVisible"));
+    CVarClear(CVAR_ENHANCEMENT("ScaleAdultEquipmentAsChild"));
+    MtxF m;
+    // (d) a slider left at 1.0x, adult and child: the sword is not moved (the old code shifted it 320 / 200 units).
+    USF_ASSERT(UsfSwordScaleMatrix(LINK_AGE_ADULT, 1.0f, &m), "(d): the limb draw stopped the limb");
+    printf("[TEST] (d) adult sword at 1.0x: xw = %.1f\n", m.xw);
+    USF_ASSERT(UsfIsIdentity(m), "(d): an adult sword at 1.0x is moved or scaled");
+    USF_ASSERT(UsfSwordScaleMatrix(LINK_AGE_CHILD, 1.0f, &m), "(d): the limb draw stopped the limb");
+    printf("[TEST] (d) child sword at 1.0x: xw = %.1f\n", m.xw);
+    USF_ASSERT(UsfIsIdentity(m), "(d): a child sword at 1.0x is moved or scaled");
+    // (e) at 2.0x the sword is scaled and shifted by (scale - 1) units of 320 / 200, not by scale units.
+    USF_ASSERT(UsfSwordScaleMatrix(LINK_AGE_ADULT, 2.0f, &m), "(e): the limb draw stopped the limb");
+    printf("[TEST] (e) adult sword at 2.0x: xx = %.1f, xw = %.1f\n", m.xx, m.xw);
+    USF_ASSERT(m.xx == 2.0f && m.xw == -640.0f, "(e): an adult sword at 2.0x is not scaled 2 and shifted -320 * 2");
+    USF_ASSERT(UsfSwordScaleMatrix(LINK_AGE_CHILD, 2.0f, &m), "(e): the limb draw stopped the limb");
+    printf("[TEST] (e) child sword at 2.0x: xx = %.1f, xw = %.1f\n", m.xx, m.xw);
+    USF_ASSERT(m.xx == 2.0f && m.xw == -400.0f, "(e): a child sword at 2.0x is not scaled 2 and shifted -200 * 2");
+    return 0;
+}
+
+// ---- Seeded random colours (SoH 8513fd880, #1749) ----
+
+// The colour the seeded mode gives the Kokiri Tunic: its default (30, 105, 27, 255) plus the file's creation time
+// seeds a fresh state, and three draws make red, green and blue, as RandomizeColor converts them.
+Color_RGBA8 UsfSeededTunicColour(void) {
+    uint64_t state = 0;
+    ShipUtils::RandInit(30 + 105 + 27 + 255 + static_cast<uint32_t>(gSaveContext.ship.stats.fileCreatedAt), &state);
+    Color_RGBA8 c = {};
+    c.r = static_cast<uint8_t>((float)ShipUtils::RandomDouble(&state) * 255.0f);
+    c.g = static_cast<uint8_t>((float)ShipUtils::RandomDouble(&state) * 255.0f);
+    c.b = static_cast<uint8_t>((float)ShipUtils::RandomDouble(&state) * 255.0f);
+    return c;
+}
+
+int UsfSeededColourLegs(void) {
+    const char* const tunic = CVAR_COSMETIC("Link.KokiriTunic.Value");
+    CVarClear(CVAR_COSMETIC("AdvancedMode"));
+    CVarSetInteger(CVAR_COSMETIC("RandomizeCosmeticsGenModes"), RANDOMIZE_ON_FILE_LOAD_SEEDED);
+    gSaveContext.ship.quest.id = QUEST_NORMAL;
+    gSaveContext.ship.stats.fileCreatedAt = 1765843200;
+    const Color_RGBA8 want = UsfSeededTunicColour();
+    // (f) the seeded mode gives the colour the file's seed gives.
+    OoT_CosmeticsEditor_RandomizeColorById("Link.KokiriTunic", false);
+    UsfPrintColor("(f) seeded Kokiri Tunic", tunic);
+    USF_ASSERT(UsfColorIs(tunic, want.r, want.g, want.b), "(f): the seeded Kokiri Tunic is not the file seed's colour");
+    // (g) unseeded draws in between (the manual button and a picker's Random) do not move the seeded colour.
+    OoT_CosmeticsEditor_RandomizeColorById("Link.KokiriTunic", true);
+    (void)GetRandomValue(nullptr);
+    OoT_CosmeticsEditor_RandomizeColorById("Link.KokiriTunic", false);
+    UsfPrintColor("(g) seeded Kokiri Tunic again", tunic);
+    USF_ASSERT(UsfColorIs(tunic, want.r, want.g, want.b), "(g): an unseeded draw moved the seeded colour");
+    // (h) the state a caller passes is the only state a seeded draw reads and advances.
+    // The unseeded draws above and below advance ShipUtils' device-seeded default state and are not undone: nothing
+    // reads that state deterministically, and its init flag is file static, so restoring the state alone could not
+    // put it back.
+    uint64_t state = 0;
+    ShipUtils::RandInit(7, &state);
+    const ImVec4 first = GetRandomValue(&state);
+    ShipUtils::RandInit(7, &state);
+    (void)GetRandomValue(nullptr);
+    const ImVec4 again = GetRandomValue(&state);
+    USF_ASSERT(first.x == again.x && first.y == again.y && first.z == again.z,
+               "(h): the same seed gave two colours with an unseeded draw in between");
+    return 0;
+}
+
 } // namespace
 
 extern "C" int OoT_BowBodyCosmetic_RunHeadless(void) {
@@ -486,11 +592,48 @@ extern "C" int OoT_BowBodyCosmetic_RunHeadless(void) {
     }
     saved[count++] = UsfSaveCvar(CVAR_COSMETIC("AdvancedMode"), false);
 
-    const int rc = UsfBowBodyLegs();
+    // The sword-scale and seeded-colour legs (#1749) share the row: their keys and save fields go back too.
+    const char* const tunicKeys[] = { CVAR_COSMETIC("Link.KokiriTunic.Value"),
+                                      CVAR_COSMETIC("Link.KokiriTunic.Changed"),
+                                      CVAR_COSMETIC("Link.KokiriTunic.Rainbow") };
+    UsfSavedCvar extra[] = {
+        UsfSaveCvar(tunicKeys[0], true),
+        UsfSaveCvar(tunicKeys[1], false),
+        UsfSaveCvar(tunicKeys[2], false),
+        UsfSaveCvar(CVAR_COSMETIC("RandomizeCosmeticsGenModes"), false),
+        UsfSaveCvar(CVAR_COSMETIC("Link.SwordScale.Changed"), false),
+        UsfSaveCvar(CVAR_ENHANCEMENT("EquipmentAlwaysVisible"), false),
+        UsfSaveCvar(CVAR_ENHANCEMENT("ScaleAdultEquipmentAsChild"), false),
+    };
+    const char* const swordValue = CVAR_COSMETIC("Link.SwordScale.Value");
+    const bool hadSwordValue = CVarGet(swordValue) != nullptr;
+    const float swordValueWas = CVarGetFloat(swordValue, 1.0f);
+    const s32 savedAge = gSaveContext.linkAge;
+    const u8 savedQuest = gSaveContext.ship.quest.id;
+    const auto savedCreatedAt = gSaveContext.ship.stats.fileCreatedAt;
+
+    int rc = UsfBowBodyLegs();
+    if (rc == 0) {
+        rc = UsfSwordScaleLegs();
+    }
+    if (rc == 0) {
+        rc = UsfSeededColourLegs();
+    }
 
     for (int i = 0; i < count; i++) {
         UsfRestoreCvar(saved[i]);
     }
+    for (const UsfSavedCvar& cvar : extra) {
+        UsfRestoreCvar(cvar);
+    }
+    if (hadSwordValue) {
+        CVarSetFloat(swordValue, swordValueWas);
+    } else {
+        CVarClear(swordValue);
+    }
+    gSaveContext.linkAge = savedAge;
+    gSaveContext.ship.quest.id = savedQuest;
+    gSaveContext.ship.stats.fileCreatedAt = savedCreatedAt;
     if (rc == 0) {
         printf("[TEST] oot-bow-body-cosmetic: PASS\n");
     }

@@ -3839,6 +3839,74 @@ typedef enum {
     // - `PlayerMask currentMask`
     // - `*PlayState play`
     VB_DRAW_PLAYER_MASK,
+
+    // [RSBS #1749] Appended last so no existing id shifts. Upstream SoH 695c05d33 (upstream PR 6461),
+    // BgSpot06Objects_GateWaitToOpen: the Water Temple gate's wait before it rises; upstream places it after
+    // VB_BG_BREAKWALL_BREAK.
+    // #### `result`
+    // ```c
+    // this->timer > 0 && this->timer <= 100
+    // ```
+    // #### `args`
+    // - `*BgSpot06Objects`
+    VB_BG_SPOT06_OBJECTS_GATE_SKIP,
+
+    // [RSBS #1749] Appended last so no existing id shifts. Upstream SoH 4122d8079 (upstream PR 6473),
+    // func_80B8FE00 (z_obj_bean.c) and OoT_Player_ActionHandler_13: the waits of a bean planting; upstream places it
+    // after VB_PHANTOM_GANON_DEATH_SCENE.
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // #### `args`
+    // - None
+    VB_PLAY_BEAN_PLANTING_CS,
+
+    // [RSBS #1753] Appended last so no existing id shifts. Upstream SoH 97fb13cbe (upstream PR 7189), func_8084ABD8:
+    // guards the left stick's share of first-person aiming; upstream places it after VB_PLAY_ZELDAS_LULLABY_CS.
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // Whether the left stick aims in first person. Off when it moves Link instead.
+    // #### `args`
+    // - `*Player`
+    VB_PLAYER_AIM_WITH_LEFT_STICK,
+
+    // [RSBS #1753] Appended last so no existing id shifts. Upstream SoH 97fb13cbe (upstream PR 7189),
+    // Player_Action_8084B1D8; upstream places it after VB_PLAYER_DRAW_BOTTLE.
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // Whether Link's movement direction is set to where he faces in first person.
+    // #### `args`
+    // - `*Player`
+    VB_PLAYER_FIRST_PERSON_ALIGN_YAW,
+
+    // [RSBS #1753] Appended last so no existing id shifts. Upstream SoH 97fb13cbe (upstream PR 7189),
+    // Player_Action_8084B1D8; upstream places it after VB_PLAYER_FIRST_PERSON_ALIGN_YAW.
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // Whether Link slows to a stop in first person. Hooks may set his speed instead.
+    // #### `args`
+    // - `*Player`
+    VB_PLAYER_FIRST_PERSON_DECELERATE,
+
+    // [RSBS #1753] Appended last so no existing id shifts. Upstream SoH bd8a5825f, asked by FirstPerson.cpp's
+    // movement and answered by the Bunny Hood (SpeedModifiers.cpp here, BunnyHood.cpp upstream); upstream places it
+    // after VB_DISABLE_TRADE_ITEM_BUTTON.
+    // #### `result`
+    // ```c
+    // true
+    // ```
+    // Movement speed for the "Move in first person" setting, multiplied in place.
+    // #### `args`
+    // - `*Player`
+    // - `f32*` movementSpeed
+    VB_PLAYER_MODIFY_FIRST_PERSON_SPEED,
 } GIVanillaBehavior;
 
 #endif

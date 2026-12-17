@@ -155,8 +155,8 @@ void AddMmDifficultyRows(SohMenu& menu, WidgetPath& path) {
         .Options(ComboboxOptions()
                      .ComboMap(ammoBuybackOptions)
                      .DefaultIndex(0)
-                     .Tooltip("Lets the Curiosity Shop owner buy your ammo, Magic Beans and Powder Kegs at full or "
-                              "half price. Arrows always sell at full price. Majora's Mask only."));
+                     .Tooltip("Lets the Curiosity Shop owner buy your ammo, Magic Beans, Powder Kegs and a bottled "
+                              "Seahorse at full or half price. Arrows always sell at full price. Majora's Mask only."));
     // 2Ship upstream PR 1465 / 1518 / 1523 / 1752: Curiosity Shop Refills.
     AddHostedMmWidget(menu, path, kHostedMmBlockLabel, "Curiosity Shop Refills", WIDGET_CVAR_CHECKBOX)
         .CVar(RSBS_CVAR_MM_SHOPS_CURIOSITY_SHOP_REFILLS)
