@@ -78,10 +78,9 @@
  * row red until someone looks at it.
  *
  * TIMING (E). Leg B times every check; the row prints one summary line per
- * flag class (checks, failures, milliseconds) and the whole row's time. Its
- * run time is UNMEASURED until the first gate run: the budget is well under
- * 60 s (TIMEOUT 300 is only a ceiling); replace this with the measured Release
- * and Debug times once the row has run.
+ * flag class (checks, failures, milliseconds) and the whole row's time.
+ * Measured on the local gate of 2026-12-16 (Windows, the gate's own build
+ * type): 0.7 to 0.9 s. TIMEOUT 300 is only a ceiling.
  *
  * Red before: the row did not exist. Every leg reads the real tables and the
  * real resolvers, so a table edit that breaks the contract turns it red.
