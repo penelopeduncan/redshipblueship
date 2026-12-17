@@ -64,7 +64,9 @@
  *   the play and game state, the matrix stack, the model mount answer, the
  *   unloaded-emit switch, the effect table, MM's random seed, which the
  *   fairy's sparkles advance, the dressing CVar) is restored before the row
- *   returns.
+ *   returns, and the junk item of the moment is forgotten. The randomizer's
+ *   own stream (Ship_Random), which picking a visible junk item advances, is
+ *   left where it is.
  */
 
 #include "global.h"
@@ -102,6 +104,8 @@ extern "C" {
 void MM_ForeignModel_TestSetMountOverride(int value);
 // ... and 1 emits each model part's path as its list, unloaded, so the row reads the lists back.
 void MM_ForeignModel_TestSetEmitUnresolved(int value);
+// Rando/ConvertItem.cpp: the junk item of the moment, forgotten as at process start.
+void MM_Rando_TestColdJunkCache(void);
 // z_effect_soft_sprite.c: the effect table (NoEffectSlot).
 extern EffectSsInfo MM_sEffectSsInfo;
 }
@@ -224,6 +228,7 @@ struct DrawRestore {
     ~DrawRestore() {
         MM_ForeignModel_TestSetMountOverride(-1);
         MM_ForeignModel_TestSetEmitUnresolved(0);
+        MM_Rando_TestColdJunkCache();
         memcpy(&gSaveContext, save.get(), sizeof(SaveContext));
         Combo_ClearForeignPlacements();
         Combo_Crossings_Clear();
@@ -419,6 +424,11 @@ int DrawLegs() {
                         mounted ? 'm' : 'd', c.name);
             FakeDrawPlay fake;
             fake.play->sceneId = c.sceneId;
+            // The cover, RI_JUNK, draws the junk item of the moment, and one of those is "nothing", which would
+            // pass as the stand-in. This stores one that has a model, for the draw below too (same frame).
+            MWPD_ASSERT(Rando::CurrentPaidJunkItem() != RI_NONE && Rando::CurrentJunkItem() != RI_NONE,
+                        "(%c) %s: the junk cover would draw nothing, so it could not be told from the stand-in\n",
+                        mounted ? 'm' : 'd', c.name);
             void* block = calloc(1, 0x1000);
             MWPD_ASSERT(block != nullptr, "(%c) %s: no actor block\n", mounted ? 'm' : 'd', c.name);
             Actor* actor = (Actor*)block;
