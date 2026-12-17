@@ -333,7 +333,7 @@ void SpawnGrassDrop(Vec3f pos, RandoCheckId randoCheckId) {
             auto& randoSaveCheck = RANDO_SAVE_CHECKS[CUSTOM_ITEM_PARAM];
             RandoItemId randoItemId = Rando::ConvertItem(randoSaveCheck.randoItemId);
             MM_Matrix_Scale(30.0f, 30.0f, 30.0f, MTXMODE_APPLY);
-            Rando::DrawItem(Rando::ConvertItem(randoSaveCheck.randoItemId, (RandoCheckId)CUSTOM_ITEM_PARAM), actor);
+            Rando::ActorBehavior::DrawCheckItem((RandoCheckId)CUSTOM_ITEM_PARAM, actor);
         });
 }
 
@@ -342,8 +342,7 @@ Gfx* GetObjGrassDList(RandoCheckId randoCheckId) {
         return (Gfx*)gRandoBushDL;
     }
 
-    RandoItemId randoItemId = Rando::ConvertItem(RANDO_SAVE_CHECKS[randoCheckId].randoItemId, randoCheckId);
-    RandoItemType randoItemType = Rando::StaticData::Items[randoItemId].randoItemType;
+    RandoItemType randoItemType = Rando::ActorBehavior::DressingTypeForCheck(randoCheckId);
 
     switch (randoItemType) {
         case RITYPE_BOSS_KEY:
@@ -384,8 +383,7 @@ Gfx* GetObjGrassXluDList(RandoCheckId randoCheckId) {
         return (Gfx*)gRandoBushXluDL;
     }
 
-    RandoItemId randoItemId = Rando::ConvertItem(RANDO_SAVE_CHECKS[randoCheckId].randoItemId, randoCheckId);
-    RandoItemType randoItemType = Rando::StaticData::Items[randoItemId].randoItemType;
+    RandoItemType randoItemType = Rando::ActorBehavior::DressingTypeForCheck(randoCheckId);
 
     switch (randoItemType) {
         case RITYPE_BOSS_KEY:
@@ -427,8 +425,7 @@ Gfx* GetCuttableGrassDList(RandoCheckId randoCheckId) {
         return (Gfx*)gRandoCuttableGrassRandomDL;
     }
 
-    RandoItemId randoItemId = Rando::ConvertItem(RANDO_SAVE_CHECKS[randoCheckId].randoItemId, randoCheckId);
-    RandoItemType randoItemType = Rando::StaticData::Items[randoItemId].randoItemType;
+    RandoItemType randoItemType = Rando::ActorBehavior::DressingTypeForCheck(randoCheckId);
 
     switch (randoItemType) {
         case RITYPE_BOSS_KEY:

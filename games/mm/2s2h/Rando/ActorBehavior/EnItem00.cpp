@@ -58,7 +58,7 @@ EnItem00* spawnReplacementItem(Vec3f& pos, Rando::StaticData::RandoStaticCheck& 
         [](Actor* actor, PlayState* play) {
             auto& randoSaveCheck = RANDO_SAVE_CHECKS[CUSTOM_ITEM_PARAM];
             MM_Matrix_Scale(30.0f, 30.0f, 30.0f, MTXMODE_APPLY);
-            Rando::DrawItem(Rando::ConvertItem(randoSaveCheck.randoItemId, (RandoCheckId)CUSTOM_ITEM_PARAM), actor);
+            Rando::ActorBehavior::DrawCheckItem((RandoCheckId)CUSTOM_ITEM_PARAM, actor);
         });
 }
 
@@ -83,14 +83,54 @@ void Rando::ActorBehavior::InitEnItem00Behavior() {
                     spawnPos.x = (MM_Math_SinS(yRot) * 40.0f) + objMure3->actor.world.pos.x;
                     spawnPos.z = (MM_Math_CosS(yRot) * 40.0f) + objMure3->actor.world.pos.z;
                     objMure3->unk148[i] = spawnReplacementItem(spawnPos, randoStaticCheck);
+                    // RSBS: the actor table is full: vanilla spawns its own rupee.
+                    if (objMure3->unk148[i] == nullptr) {
+                        return;
+                    }
                     objMure3->unk148[i]->actor.room = actor->room;
                 } else { // Center Rupee
                     spawnPos.x = objMure3->actor.world.pos.x;
                     spawnPos.z = objMure3->actor.world.pos.z;
                     objMure3->unk160 = (Actor*)spawnReplacementItem(spawnPos, randoStaticCheck);
+                    // RSBS: the actor table is full: vanilla spawns its own rupee.
+                    if (objMure3->unk160 == nullptr) {
+                        return;
+                    }
                     objMure3->unk160->room = actor->room;
                 }
                 *should = false;
+            } else if (randoSaveCheck.shuffled && MM_Flags_GetSwitch(MM_gPlayState, OBJMURE3_GET_SWITCH_FLAG(actor))) {
+                // [RSBS] A ring kept with its flag set (VB_OBJ_MURE3_ALREADY_COLLECTED, below) gives
+                // no vanilla rupee for a slot already taken: vanilla never gives those back.
+                *should = false;
+            }
+        }
+    });
+
+    // [RSBS] A ring sets its switch flag when one of its VANILLA rupees is taken (a slot whose
+    // check is already obtained this cycle spawns one), and removes itself at its Init while
+    // the flag is set, with its untaken shuffled rupees. Keep the ring while any of its slots
+    // holds a shuffled check not obtained this cycle; the flag stays as vanilla sets it.
+    COND_VB_SHOULD(VB_OBJ_MURE3_ALREADY_COLLECTED, IS_RANDO, {
+        if (!(*should)) {
+            return;
+        }
+
+        Actor* actor = va_arg(args, Actor*);
+        auto it = freestandingMap.find({ MM_gPlayState->sceneId, actor->room, GetActorListIndex(actor) });
+        if (it == freestandingMap.end()) {
+            return;
+        }
+
+        for (s32 i = 0; i <= 6; i++) { // the six of the ring and the center rupee, as above
+            RandoCheckId randoCheckId = static_cast<RandoCheckId>(it->second + i);
+            auto& randoSaveCheck = RANDO_SAVE_CHECKS[randoCheckId];
+            if (randoSaveCheck.cycleObtained || Rando::ActorBehavior::IsSpentForeignHost(randoCheckId)) {
+                continue; // taken this cycle, or its OoT item was delivered before (#1600 step 5)
+            }
+            if (randoSaveCheck.shuffled) {
+                *should = false;
+                return;
             }
         }
     });
@@ -138,7 +178,8 @@ void Rando::ActorBehavior::InitEnItem00Behavior() {
 
         EnItem00* replacementItem = spawnReplacementItem(actor->world.pos, randoStaticCheck);
 
-        // RSBS: CustomItem::Spawn returns NULL when the actor table is full.
+        // RSBS: CustomItem::Spawn returns NULL when the actor table is full (it tests
+        // MM_Actor_Spawn's answer before touching the actor).
         if (replacementItem != nullptr && randoStaticCheck.randoCheckType == RCTYPE_WONDER_ITEM) {
             replacementItem->actor.draw = Rando::ActorBehavior::DrawWonderItemSparkle;
         }

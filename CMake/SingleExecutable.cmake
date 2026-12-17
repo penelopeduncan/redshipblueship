@@ -5428,6 +5428,12 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
                 "-DRED_LINK_OPTIONS=$<JOIN:$<TARGET_PROPERTY:redship,LINK_OPTIONS>,|>"
                 -P ${CMAKE_CURRENT_LIST_DIR}/CheckLinkMapConfig.cmake)
 
+    # #1600 step 7 (Task B): an Ocarina of Time world pickup hosting a Majora's
+    # Mask item draws that item's model and is dressed by its class, Mysterious
+    # Shuffle still draws the mystery item, and every drop and dressing site
+    # asks. ROM-free; games/oot/soh/oot_world_pickup_draw_test.cpp.
+    redship_add_test(NAME OoTWorldPickupDraw COMMAND redship --test oot-world-pickup-draw)
+
     # #785: a moon crash in a paired MM half restores the last whole .redsave
     # commit (the file as last saved, vanilla's flash reload; OoTMM's default
     # "Last Save"). This row is the never-saved case: a half whose only commit is
@@ -5608,6 +5614,14 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # nothing (games/mm/2s2h/mm_host_contract_sweep_test.cpp,
     # src/common/tests/test_mm_host_contract.c).
     redship_add_test(NAME MmHostReasons COMMAND redship --test mm-host-reasons)
+    # #1600 step 7: an MM world pickup (pot, grass, crate, barrel, snowball, tree,
+    # hive, butterfly, freestanding item, token, stray fairy, heart container) that
+    # hosts an OoT item draws that item through Rando::ActorBehavior::DrawCheckItem,
+    # never the junk cover (read from source first, then the real draws), and is
+    # dressed by it under Chest Size & Texture Matches Contents. ROM-free,
+    # generates nothing (games/mm/2s2h/mm_world_pickup_draw_test.cpp,
+    # src/common/tests/test_mm_host_contract.c).
+    redship_add_test(NAME MmWorldPickupDraw COMMAND redship --test mm-world-pickup-draw)
 
     # #1600 step 4 (Ocarina of Time): the host contract, swept over every check of
     # the static location table: rcToRandomizerInf and the arming handlers find

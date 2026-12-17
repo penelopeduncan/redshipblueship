@@ -19,6 +19,21 @@ extern PlayState* OoT_gPlayState;
 }
 
 extern void EnItem00_DrawRandomizedItem(EnItem00* enItem00, PlayState* play);
+// ForeignModelHostOoT.cpp (#1600 step 7): a world pickup hosting an MM item;
+// nothing hosts one outside the single executable.
+#ifdef RSBS_SINGLE_EXECUTABLE
+extern "C" void OoT_WorldPickup_ArmDrop(EnItem00* item00, uint16_t rc);
+extern "C" void OoT_WorldPickup_NoteHost(const void* actor, uint16_t rc);
+extern "C" int OoT_WorldPickup_CsmcCategory(const void* actor, int category);
+#else
+static inline void OoT_WorldPickup_ArmDrop(EnItem00*, uint16_t) {
+}
+static inline void OoT_WorldPickup_NoteHost(const void*, uint16_t) {
+}
+static inline int OoT_WorldPickup_CsmcCategory(const void*, int category) {
+    return category;
+}
+#endif
 
 extern "C" void ObjKibako2_RandomizerDraw(Actor* thisx, PlayState* play) {
     GetItemCategory getItemCategory;
@@ -42,6 +57,7 @@ extern "C" void ObjKibako2_RandomizerDraw(Actor* thisx, PlayState* play) {
     GetItemEntry crateItem =
         Rando::Context::GetInstance()->GetFinalGIEntry(crateIdentity->randomizerCheck, true, GI_NONE);
     getItemCategory = Randomizer_AdjustItemCategory(crateItem);
+    getItemCategory = (GetItemCategory)OoT_WorldPickup_CsmcCategory(thisx, getItemCategory); // #1600 step 7
 
     // Change texture
     switch (getItemCategory) {
@@ -92,6 +108,7 @@ extern "C" void ObjKibako_RandomizerDraw(Actor* thisx, PlayState* play) {
     GetItemEntry smallCrateItem =
         Rando::Context::GetInstance()->GetFinalGIEntry(crateIdentity->randomizerCheck, true, GI_NONE);
     getItemCategory = Randomizer_AdjustItemCategory(smallCrateItem);
+    getItemCategory = (GetItemCategory)OoT_WorldPickup_CsmcCategory(thisx, getItemCategory); // #1600 step 7
 
     // Change texture
     switch (getItemCategory) {
@@ -170,6 +187,7 @@ void ObjKibako2_RandomizerSpawnCollectible(ObjKibako2* crateActor, PlayState* pl
     item00->randoInf = crateIdentity->randomizerInf;
     item00->itemEntry = Rando::Context::GetInstance()->GetFinalGIEntry(crateIdentity->randomizerCheck, true, GI_NONE);
     item00->actor.draw = (ActorFunc)EnItem00_DrawRandomizedItem;
+    OoT_WorldPickup_ArmDrop(item00, (uint16_t)crateIdentity->randomizerCheck); // #1600 step 7
     item00->actor.velocity.y = 8.0f;
     item00->actor.speedXZ = 2.0f;
     item00->actor.world.rot.y = static_cast<int16_t>(OoT_Rand_CenteredFloat(65536.0f));
@@ -185,6 +203,7 @@ void ObjKibako_RandomizerSpawnCollectible(ObjKibako* smallCrateActor, PlayState*
     item00->randoInf = crateIdentity->randomizerInf;
     item00->itemEntry = Rando::Context::GetInstance()->GetFinalGIEntry(crateIdentity->randomizerCheck, true, GI_NONE);
     item00->actor.draw = (ActorFunc)EnItem00_DrawRandomizedItem;
+    OoT_WorldPickup_ArmDrop(item00, (uint16_t)crateIdentity->randomizerCheck); // #1600 step 7
     item00->actor.velocity.y = 8.0f;
     item00->actor.speedXZ = 2.0f;
     item00->actor.world.rot.y = static_cast<int16_t>(OoT_Rand_CenteredFloat(65536.0f));
@@ -216,6 +235,7 @@ void ObjKibako2_RandomizerInit(void* actorRef) {
 
     auto crateIdentity = OTRGlobals::Instance->gRandomizer->IdentifyCrate(OoT_gPlayState->sceneNum, (s16)actor->world.pos.x,
                                                                           (s16)actor->world.pos.z);
+    OoT_WorldPickup_NoteHost(actor, (uint16_t)crateIdentity.randomizerCheck); // #1600 step 7
     ObjectExtension::GetInstance().Set<CheckIdentity>(actor, std::move(crateIdentity));
 }
 
@@ -229,6 +249,7 @@ void ObjKibako_RandomizerInit(void* actorRef) {
 
     auto crateIdentity = OTRGlobals::Instance->gRandomizer->IdentifySmallCrate(
         OoT_gPlayState->sceneNum, (s16)actor->home.pos.x, (s16)actor->home.pos.z);
+    OoT_WorldPickup_NoteHost(actor, (uint16_t)crateIdentity.randomizerCheck); // #1600 step 7
     ObjectExtension::GetInstance().Set<CheckIdentity>(actor, std::move(crateIdentity));
 }
 

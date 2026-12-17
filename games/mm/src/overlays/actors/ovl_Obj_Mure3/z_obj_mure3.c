@@ -146,7 +146,9 @@ void func_8098F438(ObjMure3* this, PlayState* play) {
 void MM_ObjMure3_Init(Actor* thisx, PlayState* play) {
     ObjMure3* this = (ObjMure3*)thisx;
 
-    if (MM_Flags_GetSwitch(play, OBJMURE3_GET_SWITCH_FLAG(&this->actor))) {
+    // [RSBS] asked so Freestanding Shuffle keeps a ring whose shuffled rupees are not all taken
+    if (GameInteractor_Should(VB_OBJ_MURE3_ALREADY_COLLECTED,
+                              MM_Flags_GetSwitch(play, OBJMURE3_GET_SWITCH_FLAG(&this->actor)), this)) {
         MM_Actor_Kill(&this->actor);
         return;
     }

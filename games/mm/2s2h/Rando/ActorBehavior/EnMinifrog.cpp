@@ -69,7 +69,8 @@ void Rando::ActorBehavior::InitEnMinifrogBehavior() {
         if (frogCheck == RC_UNKNOWN) {
             return;
         }
-        *should = RANDO_SAVE_CHECKS[frogCheck].cycleObtained;
+        // #1600: a spent foreign host stays away, as a frog taken this cycle does.
+        *should = RANDO_SAVE_CHECKS[frogCheck].cycleObtained || Rando::ActorBehavior::IsSpentForeignHost(frogCheck);
     });
 
     COND_ID_HOOK(OnActorInit, ACTOR_EN_MINIFROG, SHUFFLED_FROGS, [](Actor* actor) {

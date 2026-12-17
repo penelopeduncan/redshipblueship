@@ -33,7 +33,9 @@ void Rando::ActorBehavior::InitEnCowBehavior() {
                 randoCheckId = (RandoCheckId)(randoCheckId + (RC_TERMINA_FIELD_COW_BACK - RC_GREAT_BAY_COAST_COW_BACK));
             }
 
-            if (!RANDO_SAVE_CHECKS[randoCheckId].shuffled || RANDO_SAVE_CHECKS[randoCheckId].cycleObtained) {
+            // #1600: a spent foreign host is a cow already milked for its check: it gives milk.
+            if (!RANDO_SAVE_CHECKS[randoCheckId].shuffled || RANDO_SAVE_CHECKS[randoCheckId].cycleObtained ||
+                Rando::ActorBehavior::IsSpentForeignHost(randoCheckId)) {
                 return;
             }
 

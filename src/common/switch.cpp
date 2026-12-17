@@ -65,6 +65,9 @@ int MM_Combo_DepartureIsLiveFile(void);
 // Whether the shared bring-up found an OoT game archive and ran OoT's
 // asset-dependent init (games/oot/soh/OTRGlobals.cpp, #330).
 int OoT_GameAssetsInitialized(void);
+// Whether a check of OoT's own item has its flag set while the item still waits to be given
+// (games/oot/soh/Enhancements/randomizer/hook_handlers.cpp).
+int OoT_Rando_SaveWouldStrandGive(void);
 
 /**
  * Where a hot-swapped game should spawn when the player comes back to it.
@@ -265,6 +268,14 @@ int Switch_CommitCrossing(GameId departing, GameId target) {
                 "[Switch] crossing commit skipped (%s -> %s): slot %d is not writable this session (latched: not "
                 "loaded, created or erased here, or not paired)\n",
                 from, to, slot);
+        return 0;
+    }
+    // A check whose flag OoT's freeze holds still waits for its own item, which only OoT's RAM
+    // queue holds (it is given when OoT resumes): a commit now would keep the flag and, after a
+    // quit in the other game, lose the item for good. The last commit stands, as at a quit.
+    if (departing == GAME_OOT && OoT_Rando_SaveWouldStrandGive()) {
+        fprintf(stderr, "[Switch] crossing commit skipped (%s -> %s): a check's item still waits to be given\n", from,
+                to);
         return 0;
     }
 

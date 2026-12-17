@@ -30,7 +30,7 @@ static void DrawButterfly(Actor* actor, PlayState* play) {
     OPEN_DISPS(MM_gPlayState->state.gfxCtx);
     RandoCheckId randoCheckId = Rando::ActorBehavior::GetObjectRandoCheckId(actor);
     MM_Matrix_Scale(8.0f, 8.0f, 8.0f, MTXMODE_APPLY);
-    Rando::DrawItem(Rando::ConvertItem(RANDO_SAVE_CHECKS[randoCheckId].randoItemId, randoCheckId), actor);
+    Rando::ActorBehavior::DrawCheckItem(randoCheckId, actor);
     CLOSE_DISPS(MM_gPlayState->state.gfxCtx);
 }
 

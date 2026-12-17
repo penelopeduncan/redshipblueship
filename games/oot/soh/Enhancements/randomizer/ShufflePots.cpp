@@ -14,6 +14,21 @@ extern PlayState* OoT_gPlayState;
 }
 
 extern void EnItem00_DrawRandomizedItem(EnItem00* enItem00, PlayState* play);
+// ForeignModelHostOoT.cpp (#1600 step 7): a world pickup hosting an MM item;
+// nothing hosts one outside the single executable.
+#ifdef RSBS_SINGLE_EXECUTABLE
+extern "C" void OoT_WorldPickup_ArmDrop(EnItem00* item00, uint16_t rc);
+extern "C" void OoT_WorldPickup_NoteHost(const void* actor, uint16_t rc);
+extern "C" int OoT_WorldPickup_CsmcCategory(const void* actor, int category);
+#else
+static inline void OoT_WorldPickup_ArmDrop(EnItem00*, uint16_t) {
+}
+static inline void OoT_WorldPickup_NoteHost(const void*, uint16_t) {
+}
+static inline int OoT_WorldPickup_CsmcCategory(const void*, int category) {
+    return category;
+}
+#endif
 
 extern "C" void ObjTsubo_RandomizerDraw(Actor* thisx, PlayState* play) {
     OPEN_DISPS(play->state.gfxCtx);
@@ -33,6 +48,7 @@ extern "C" void ObjTsubo_RandomizerDraw(Actor* thisx, PlayState* play) {
             auto itemEntry =
                 Rando::Context::GetInstance()->GetFinalGIEntry(potIdentity->randomizerCheck, true, GI_NONE);
             GetItemCategory getItemCategory = Randomizer_AdjustItemCategory(itemEntry);
+            getItemCategory = (GetItemCategory)OoT_WorldPickup_CsmcCategory(thisx, getItemCategory); // #1600 step 7
 
             switch (getItemCategory) {
                 case ITEM_CATEGORY_LESSER:
@@ -97,6 +113,7 @@ void ObjTsubo_RandomizerSpawnCollectible(ObjTsubo* potActor, PlayState* play) {
     item00->randoInf = potIdentity->randomizerInf;
     item00->itemEntry = Rando::Context::GetInstance()->GetFinalGIEntry(potIdentity->randomizerCheck, true, GI_NONE);
     item00->actor.draw = (ActorFunc)EnItem00_DrawRandomizedItem;
+    OoT_WorldPickup_ArmDrop(item00, (uint16_t)potIdentity->randomizerCheck); // #1600 step 7
     item00->actor.velocity.y = 8.0f;
     item00->actor.speedXZ = 2.0f;
     item00->actor.world.rot.y = static_cast<int16_t>(OoT_Rand_CenteredFloat(65536.0f));
@@ -111,6 +128,7 @@ void RegisterShufflePots() {
 
         auto potIdentity = OTRGlobals::Instance->gRandomizer->IdentifyPot(OoT_gPlayState->sceneNum, (s16)actor->world.pos.x,
                                                                           (s16)actor->world.pos.z);
+        OoT_WorldPickup_NoteHost(actor, (uint16_t)potIdentity.randomizerCheck); // #1600 step 7
         ObjectExtension::GetInstance().Set<CheckIdentity>(actor, std::move(potIdentity));
     });
 

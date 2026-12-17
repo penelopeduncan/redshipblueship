@@ -11707,6 +11707,20 @@ TestResult Test_PairingRefusalToastFit(void) {
     return OoT_NotificationFit_RunHeadless(fontPath.c_str()) == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// #1600 step 7: MM's world pickups show the item they host, never the junk cover.
+TestResult Test_MmWorldPickupDraw(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    if (OoT_InitSharedContextSubsystems() != 0) {
+        printf("[TEST] FAIL: shared bring-up reported failure\n");
+        return TEST_FAIL;
+    }
+    return MmWorldPickupDraw_Run();
+}
+
 // games/mm/2s2h/mm_paired_load_restore_test.cpp (#781): loading a paired file
 // whose rules the session changed at the title screen. MM-side because the MM
 // half is authored the way creation authors it and the arrival gate is MM's.
@@ -11799,6 +11813,26 @@ static TestResult Test_OoTRuntimeFixes1749(void) {
     const std::string sourceDir;
 #endif
     return OoT_RuntimeFixes1749_RunHeadless(sourceDir.c_str()) == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// #1600 step 7 (Task B): an OoT world pickup hosting an MM item draws and is
+// dressed by that item. Display-free shared bring-up because the row reads and
+// writes the Mysterious Shuffle key; the source tree for its source legs. Body
+// in games/oot/soh/oot_world_pickup_draw_test.cpp.
+extern "C" int OoT_WorldPickupDraw_RunHeadless(const char* sourceDir);
+
+static TestResult Test_OoTWorldPickupDraw(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+#ifdef RSBS_SOURCE_DIR
+    const std::string sourceDir = RSBS_SOURCE_DIR;
+#else
+    const std::string sourceDir;
+#endif
+    return OoT_WorldPickupDraw_RunHeadless(sourceDir.c_str()) == 0 ? TEST_PASS : TEST_FAIL;
 }
 
 // games/oot/soh/oot_older_save_meta_test.cpp (SoH #7434): the file select's
@@ -14578,6 +14612,10 @@ const TestDescriptor gTests[] = {
       "flag cleared, as the gear's Destroy leaves it on any non-cutscene exit; no gear, a cutscene, or no PlayState "
       "writes nothing (#770)",
       Test_OoTDepartureWindmillFlag },
+    { "mm-world-pickup-draw",
+      "A Majora's Mask pot, grass, crate, freestanding item, token, stray fairy or heart container that holds an "
+      "Ocarina of Time item shows that item, never the junk cover (#1600)",
+      Test_MmWorldPickupDraw },
     { "oot-departure-lake-flag",
       "A cross-game departure from a lowered Lake Hylia in rando after the Water Temple blue warp freezes the lake "
       "lowered and puts the river water box back, as the lake objects' Destroy does on any exit; vanilla, no blue "
@@ -14610,6 +14648,10 @@ const TestDescriptor gTests[] = {
       "XML limb factory and through the loader over a staged loose-folder skeleton, whose limbs with a display list "
       "then number DisplayListCount (#1190)",
       Test_XmlSkeletonEmptyLimb },
+    { "oot-world-pickup-draw",
+      "An Ocarina of Time world pickup hosting a Majora's Mask item draws that item's model and is dressed by its "
+      "class, Mysterious Shuffle still draws the mystery item, and every drop and dressing site asks (#1600)",
+      Test_OoTWorldPickupDraw },
     { "combo-save-files-view",
       "The Dev Tools > Save Files page's model: every .redsave refusal reason has short player words, a refusal that "
       "posted a toast shows that toast's words, each slot state yields its row, one cached read serves every frame "

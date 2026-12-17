@@ -11,6 +11,11 @@ extern PlayState* OoT_gPlayState;
 #include "variables.h"
 }
 
+#ifdef RSBS_SINGLE_EXECUTABLE
+// hook_handlers.cpp: a check whose flag is set still waits for its item.
+extern "C" int OoT_Rando_SaveWouldStrandGive(void);
+#endif
+
 static uint64_t lastSaveTimestamp;
 
 #define CVAR_AUTOSAVE_NAME CVAR_ENHANCEMENT("Autosave")
@@ -35,6 +40,11 @@ static bool Autosave_CanSave() {
     // interval save's per-frame re-check never asks SaveManager for slot 255 (it
     // did, 113,123 times in one session's log).
     if (!GameInteractor::IsSaveLoaded(false)) {
+        return false;
+    }
+    // A check's item still waits to be given (hook_handlers.cpp): the interval save retries
+    // once it is, instead of saving the flag without the item.
+    if (OoT_Rando_SaveWouldStrandGive()) {
         return false;
     }
 #endif

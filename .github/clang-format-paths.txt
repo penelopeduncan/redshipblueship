@@ -112,7 +112,7 @@ games/mm/2s2h/mm_wonder_items_test.cpp
 games/mm/2s2h/mm_hive_grass_shuffle_test.cpp
 games/mm/2s2h/mm_host_contract_sweep_test.cpp
 games/mm/2s2h/mm_host_actor_arming_test.cpp
-games/oot/soh/oot_host_contract_sweep_test.cpp
+games/mm/2s2h/mm_world_pickup_draw_test.cpp
 games/mm/2s2h/mm_butterfly_shuffle_test.cpp
 games/mm/2s2h/mm_framebuffer_effects.c
 games/mm/2s2h/mm_gi_shim_test.cpp
@@ -210,6 +210,7 @@ games/oot/soh/oot_diving_zora_talon_cucco_test.cpp
 games/oot/soh/oot_has_item_fold_test.cpp
 games/oot/soh/oot_shuffled_fairy_test.cpp
 games/oot/soh/oot_butterfly_fairy_test.cpp
+games/oot/soh/oot_host_contract_sweep_test.cpp
 games/oot/soh/oot_mask_shop_night_door_test.cpp
 games/oot/soh/oot_dark_link_fixes_test.cpp
 games/oot/soh/oot_enemy_rando_cleanup_test.cpp
@@ -423,6 +424,7 @@ games/oot/soh/oot_shuffle_silver_test.cpp
 games/oot/soh/oot_shuffle_wonder_items_test.cpp
 games/oot/soh/oot_gameplay_stats_test.cpp
 games/oot/soh/oot_wonder_items_paired_test.cpp
+games/oot/soh/oot_world_pickup_draw_test.cpp
 games/oot/soh/oot_shuffle_ice_test.cpp
 games/mm/2s2h/mm_text_mods_test.cpp
 games/mm/2s2h/mm_small_options_1755_test.cpp
