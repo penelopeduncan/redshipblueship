@@ -85,9 +85,10 @@
  *    set, still stands after its REAL Init (MM_ObjMure3_Init) while one of its
  *    shuffled rupees is open this cycle, and is removed when all are taken or
  *    none is shuffled, and while kept with its flag set gives no vanilla rupee
- *    for a slot already taken; the snowball's and Captain Keeta's closed
- *    branches keep the vanilla answer and spawn nothing, and neither does one
- *    of the 17 body parts Keeta's death cutscene spawns as EnBsb.
+ *    for a slot already taken; the snowball and Captain Keeta each ask for
+ *    their drop once while their check is open, and for none while it is taken
+ *    or spent, the flag is clear, or the actor is one of the 17 body parts
+ *    Keeta's death cutscene spawns as EnBsb. The vanilla answer stays.
  *
  * The legs that would spawn a custom item or draw a display list (a hive or
  * bush with a live check through VB_BEEHIVE_SPAWN_ACTOR, VB_BEEHIVE_ALREADY_
@@ -165,6 +166,8 @@ extern "C" {
 void MM_Rando_Init(void);
 // z_obj_mure3.c: a ring's own Init (leg 5).
 void MM_ObjMure3_Init(Actor* thisx, PlayState* play);
+// CustomItem.cpp: how many spawns were asked for.
+int MM_CustomItem_TestSpawnRequests(void);
 // The MM engine's pool seam and diagnostics (ComboLogicEngineSingleExe.cpp).
 void MM_ComboLogic_SetHostPool(const uint16_t* checks, int count);
 int MM_ComboLogic_HeldPlacementCount(void);
@@ -1013,9 +1016,10 @@ struct PlacementsRestore {
  * Leg 5: a host that removes itself at its Init once a vanilla flag is set keeps its open
  * checks (the rupee rings, the Path to Mountain Village snowballs, Captain Keeta). The
  * providers arm from ActorBehavior::OnFileLoad like the rest of this row; the ring is driven
- * through its REAL Init. The snowball's and Keeta's open branches spawn a custom item and
- * need a real play state (see the file header); their closed branches are driven. A host that
- * delivered its OoT item on an earlier cycle is spent for the file: it is no open check.
+ * through its REAL Init. The snowball's and Keeta's drops are counted where they are asked
+ * for (CustomItem::Spawn), with the actor table full so none is made: a ROM-free row cannot
+ * spawn an item. A host that delivered its OoT item on an earlier cycle is spent for the
+ * file: it is no open check.
  */
 int RunKeptHostLegs(Fixtures& fx, PlayState* play) {
     PlacementsRestore placements;
@@ -1119,7 +1123,14 @@ int RunKeptHostLegs(Fixtures& fx, PlayState* play) {
                     takenFlagSet ? 1 : 0, unshuffledFlagSet ? 1 : 0, takenFlagClear ? 1 : 0);
     }
 
-    // ---- 5c: the snowball's and Keeta's closed branches ----------------------
+    // ---- 5c: the snowball's and Keeta's drops --------------------------------
+    play->actorCtx.totalLoadedActors = 255; // MM_Actor_Spawn's first test answers NULL
+    int asked = MM_CustomItem_TestSpawnRequests();
+    const auto drops = [&asked]() {
+        const int before = asked;
+        asked = MM_CustomItem_TestSpawnRequests();
+        return asked - before;
+    };
     ObjSnowball* ball = fx.Make<ObjSnowball>(ACTOR_OBJ_SNOWBALL, 0x12);
     Actor* keeta = fx.Make<Actor>(ACTOR_EN_BSB, 0);
     if (ball == nullptr || keeta == nullptr) {
@@ -1138,16 +1149,26 @@ int RunKeptHostLegs(Fixtures& fx, PlayState* play) {
                     "vanilla's and the snowball stays removed",
                     takenBall ? 1 : 0, flagClear ? 1 : 0);
     }
-    // A snowball that delivered its OoT item on an earlier cycle drops nothing. A drop would reach
-    // CustomItem::Spawn on this zeroed play state and fault there.
+    const int closedBallDrops = drops();
+    const bool openBall = GameInteractor_Should(VB_SNOWBALL_ALREADY_BROKEN, true, ball);
+    const int openBallDrops = drops();
+    // A snowball that delivered its OoT item on an earlier cycle drops nothing.
     if (!ArmSpentHost(pathBall)) {
         return Fail(78, "the snowball could not be made a host that delivered its OoT item");
     }
     const bool spentBall = GameInteractor_Should(VB_SNOWBALL_ALREADY_BROKEN, true, ball);
     Combo_ClearForeignPlacements();
     ArmCheck(pathBall, true, false, false);
-    if (!spentBall) {
-        return Fail(75, "VB_SNOWBALL_ALREADY_BROKEN changed the answer for a spent host");
+    const int spentBallDrops = drops();
+    if (!spentBall || !openBall) {
+        return Fail(75, "VB_SNOWBALL_ALREADY_BROKEN changed the answer for an open (%d) or a spent (%d) host",
+                    openBall ? 1 : 0, spentBall ? 1 : 0);
+    }
+    if (closedBallDrops != 0 || openBallDrops != 1 || spentBallDrops != 0) {
+        return Fail(80,
+                    "a snowball whose flag is set asked for %d drop(s) with its check open, want 1; %d with its "
+                    "check taken or its flag clear and %d with its OoT item delivered earlier, want none",
+                    openBallDrops, closedBallDrops, spentBallDrops);
     }
     // The bit is written directly: Flags_SetWeekEventReg would fire the beaten-Keeta drop itself.
     const u8 keetaBit = WEEKEVENTREG_23_04 & 0xFF;
@@ -1157,9 +1178,12 @@ int RunKeptHostLegs(Fixtures& fx, PlayState* play) {
     WEEKEVENTREG(WEEKEVENTREG_23_04 >> 8) |= keetaBit;
     ArmCheck(keetaDrop, true, true, true);
     RunIdKeyedInit(keeta); // beaten and taken: no spawn
+    const int closedKeetaDrops = drops();
+    ArmCheck(keetaDrop, true, false, false);
+    RunIdKeyedInit(keeta); // beaten, not taken, and his Init removed him: his drop is asked for again
+    const int openKeetaDrops = drops();
     // One of the 17 body parts his death cutscene spawns as EnBsb (ENBSB_PARAMS2(limb)), with the
-    // flag set and the check open: its Init keeps it, it is not the captain, and it drops
-    // nothing. A drop would reach CustomItem::Spawn on this zeroed play state and fault there.
+    // flag set and the check open: its Init keeps it, it is not the captain, and it drops nothing.
     Actor* part = fx.Make<Actor>(ACTOR_EN_BSB, (s16)(0x8000 | 3));
     if (part == nullptr) {
         return Fail(74, "could not allocate the Keeta body part fixture");
@@ -1167,9 +1191,20 @@ int RunKeptHostLegs(Fixtures& fx, PlayState* play) {
     part->update = RingNoUpdate; // a live actor: the body part's Init does not remove it
     ArmCheck(keetaDrop, true, false, false);
     RunIdKeyedInit(part);
+    const int partDrops = drops();
     ArmCheck(keetaDrop, false, false, false);
     WEEKEVENTREG(WEEKEVENTREG_23_04 >> 8) &= (u8)~keetaBit;
     RANDO_SAVE_OPTIONS[RO_SHUFFLE_ENEMY_DROPS] = 0;
+    play->actorCtx.totalLoadedActors = 0;
+    printf("[TEST] mm-hive-grass-shuffle-hooks: 5c: drops asked for: snowball open %d, closed %d, spent %d; Keeta "
+           "open %d, closed %d, body part %d\n",
+           openBallDrops, closedBallDrops, spentBallDrops, openKeetaDrops, closedKeetaDrops, partDrops);
+    if (closedKeetaDrops != 0 || openKeetaDrops != 1 || partDrops != 0) {
+        return Fail(81,
+                    "Captain Keeta, beaten and removed by his Init, asked for %d drop(s) with his check open, want "
+                    "1; %d with it taken or him not beaten and %d from one of his 17 body parts, want none",
+                    openKeetaDrops, closedKeetaDrops, partDrops);
+    }
     return 0;
 }
 
