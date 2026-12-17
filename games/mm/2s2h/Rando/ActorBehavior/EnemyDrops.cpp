@@ -6,6 +6,7 @@ extern "C" {
 #include "variables.h"
 #include "functions.h"
 
+#include "overlays/actors/ovl_En_Bsb/z_en_bsb.h"
 #include "overlays/actors/ovl_En_Mkk/z_en_mkk.h"
 #include "overlays/actors/ovl_En_Slime/z_en_slime.h"
 #include "overlays/actors/ovl_En_Sw/z_en_sw.h"
@@ -193,6 +194,21 @@ void Rando::ActorBehavior::InitEnemyDropBehavior() {
     COND_HOOK(OnFlagSet, shouldRegister, [](FlagType flagType, u32 flag) {
         if (flagType == FLAG_WEEK_EVENT_REG && flag == WEEKEVENTREG_23_04) {
             // Spawn near where Link ends up after the fight
+            SpawnDropItem({ -100.0f, 525.0f, -2330.0f }, RC_ENEMY_DROP_CAPTAIN_KEETA);
+        }
+    });
+
+    // [RSBS] Captain Keeta removes himself at his Init once that flag is set (z_en_bsb.c), and
+    // nothing above fires again, so a drop left on the ground would be gone until the Song of
+    // Time. Drop it again there, while its check is open, each time his room loads.
+    COND_ID_HOOK(OnActorInit, ACTOR_EN_BSB, shouldRegister, [](Actor* actor) {
+        // Only the captain his Init removed: his death cutscene spawns his 17 body parts as
+        // EnBsb too (ENBSB_PARAMS2), with the flag already set, and each would drop it again.
+        if (ENBSB_GET_PARAMS_8000(actor) || actor->update != NULL) {
+            return;
+        }
+        if (CHECK_WEEKEVENTREG(WEEKEVENTREG_23_04) && RANDO_SAVE_CHECKS[RC_ENEMY_DROP_CAPTAIN_KEETA].shuffled &&
+            !RANDO_SAVE_CHECKS[RC_ENEMY_DROP_CAPTAIN_KEETA].cycleObtained) {
             SpawnDropItem({ -100.0f, 525.0f, -2330.0f }, RC_ENEMY_DROP_CAPTAIN_KEETA);
         }
     });

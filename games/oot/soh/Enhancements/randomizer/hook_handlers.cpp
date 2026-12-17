@@ -280,6 +280,54 @@ static void RandomizerLogGiveAttemptsDone() {
 static bool RandomizerGiveInFlight() {
     return randomizerQueuedCheck != RC_UNKNOWN_CHECK || !randomizerQueuedChecks.empty();
 }
+
+// A check whose flag is already set and whose own OoT item is not given yet: queued, or in
+// the give slot. Both wait while Link carries something, and pausing does not, so a heart
+// piece, key, token, freestanding item or silver rupee touched while carrying can reach a
+// save before its item does. The queue is RAM only, and the flag-set hooks never fire for a
+// flag that is already set, so after that save the item could never be given. A host of an
+// MM item is left out: its pending bit (#1635) is saved with it and requeues it at the load.
+static bool RandomizerNativeCheckPending(RandomizerCheck rc) {
+    auto ctx = Rando::Context::GetInstance();
+    auto loc = ctx != nullptr ? ctx->GetItemLocation(rc) : nullptr;
+    return loc != nullptr && !loc->HasObtained() && Combo_GetForeignPlacementForOoTCheck((uint16_t)rc) == nullptr;
+}
+
+// TEST BRIDGE (crossing-commit): a forced answer for the predicate below; negative = real.
+static int sSaveWouldStrandGiveForTest = -1;
+extern "C" void OoT_Rando_SetSaveWouldStrandGiveForTest(int answer) {
+    sSaveWouldStrandGiveForTest = answer;
+}
+
+extern "C" int OoT_Rando_SaveWouldStrandGive(void) {
+    if (sSaveWouldStrandGiveForTest >= 0) {
+        return sSaveWouldStrandGiveForTest;
+    }
+    if (randomizerQueuedCheck != RC_UNKNOWN_CHECK && RandomizerNativeCheckPending(randomizerQueuedCheck)) {
+        return 1;
+    }
+    std::queue<RandomizerCheck> queued = randomizerQueuedChecks;
+    for (; !queued.empty(); queued.pop()) {
+        if (RandomizerNativeCheckPending(queued.front())) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// The pause menu's and the game over's save: refused, with a toast, while a give is pending
+// (above). The player saves again once Link has put down what he carries and has the item.
+extern "C" int OoT_Rando_RefuseSaveForGive(void) {
+    if (!OoT_Rando_SaveWouldStrandGive()) {
+        return 0;
+    }
+    SPDLOG_INFO("Save refused: a check's item is still waiting to be given");
+    Notification::Emit({
+        .prefix = "Save held:",
+        .message = "an item is still on its way",
+    });
+    return 1;
+}
 #endif
 
 void RandomizerOnFlagSetHandler(int16_t flagType, int16_t flag) {

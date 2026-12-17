@@ -512,7 +512,10 @@ void ObjSnowball_Init(Actor* thisx, PlayState* play) {
 
     func_80B04338(this, play);
 
-    if ((sp40 == 5) && MM_Flags_GetSwitch(play, OBJSNOWBALL_GET_SWITCH_FLAG(&this->actor))) {
+    // [RSBS] asked so Snowball Shuffle drops an open check's item where this snowball stood
+    if ((sp40 == 5) &&
+        GameInteractor_Should(VB_SNOWBALL_ALREADY_BROKEN,
+                              MM_Flags_GetSwitch(play, OBJSNOWBALL_GET_SWITCH_FLAG(&this->actor)), this)) {
         MM_Actor_Kill(&this->actor);
     }
 }

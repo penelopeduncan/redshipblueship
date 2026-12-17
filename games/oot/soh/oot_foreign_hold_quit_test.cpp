@@ -42,7 +42,10 @@
  *     each, R no row and the hookshot pool stepped exactly once (0 to 1);
  *   5 a second save and load queues nothing, the outbox holds one row each for
  *     C and H, and the pool still holds 1 after the reload's drain (a pool host
- *     handed back again would step it to 2, the Longshot).
+ *     handed back again would step it to 2, the Longshot);
+ *   6 (no save on disk) a check of its own OoT item, queued or in the give slot
+ *     and not obtained, holds the save: the pause menu's Play_PerformSave does
+ *     nothing; a crossing host alone, or an obtained check, holds nothing.
  * Every leg runs before any verdict, so a red run shows them all.
  */
 
@@ -63,6 +66,7 @@
 #include "soh/Enhancements/randomizer/item_location.h"
 #include "soh/Enhancements/randomizer/logic.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
+#include "soh/SaveManager.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -83,6 +87,14 @@ extern "C" int OoT_Rando_TestResetQueuesForLoad(void);
 extern "C" int OoT_Rando_TestTakeQueuedChecks(uint16_t* out, int cap);
 // games/mm/2s2h/Rando/Foreign.cpp: an MM half that is the given pair's world.
 extern "C" int MM_Rando_AuthorPairHalfForTest(void* mmHalf, size_t mmHalfSize, uint32_t masterSeed);
+// Leg 6 (hook_handlers.cpp, z_play.c, SaveManager.cpp): the save gate for a check whose flag is
+// set while its own OoT item waits in the queue or the give slot, the playtest queue bridge, the
+// give-slot bridge, the pause menu's save, and the sav directory a row may set.
+extern "C" int OoT_Rando_SaveWouldStrandGive(void);
+extern "C" int OoT_Rando_Foreign_PlaytestQueueCheck(uint16_t rc);
+extern "C" void OoT_Rando_TestQueueGive(uint16_t rc, const GetItemEntry* entry);
+extern "C" void Play_PerformSave(PlayState* play);
+extern "C" void OoT_SaveManager_SetSavDirectoryForTest(const char* dir);
 
 namespace {
 
@@ -99,6 +111,9 @@ constexpr RandomizerCheck kChest = RC_KF_KOKIRI_SWORD_CHEST;  // SCENE_KOKIRI_FO
 constexpr RandomizerCheck kRupee = RC_KF_BRIDGE_RUPEE;        // RAND_INF_KF_BRIDGE_RUPEE
 constexpr RandomizerCheck kHeld = RC_KF_MIDOS_TOP_LEFT_CHEST; // SCENE_MIDOS_HOUSE chest 0x00
 constexpr RandomizerCheck kUnset = RC_LH_FREESTANDING_POH;    // SCENE_LAKE_HYLIA collectible 0x1E
+// Leg 6: a host of its own OoT item (no crossing), and a play state for the pause menu's save.
+constexpr RandomizerCheck kNative = RC_KF_MIDOS_TOP_RIGHT_CHEST;
+PlayState sPlay;
 constexpr uint32_t kChestBit = 1u << 0x00;
 constexpr uint32_t kHeldBit = 1u << 0x00;
 constexpr uint32_t kUnsetBit = 1u << 0x1E;
@@ -448,6 +463,67 @@ int RunLegs(void) {
     return 0;
 }
 
+/**
+ * Leg 6, A CHECK OF ITS OWN OoT ITEM. The same queue holds it from its flag hook until the
+ * drain gives it, and the drain waits while Link carries something; pausing does not wait,
+ * and nothing saves its pending state, so a save in that window kept the flag and lost the
+ * item for good (the flag hooks never fire again for a set flag). While it waits, the
+ * pause menu's save (Play_PerformSave, the game over's beside it, the autosave and the quit
+ * snapshot) is refused; a host of an MM item in the same queue is not held (its #1635 bit
+ * is saved with it), and nothing is held once the check is obtained.
+ */
+void RunNativePendingLeg(void) {
+    if (SaveManager::Instance == nullptr) {
+        SaveManager::Instance = new SaveManager(); // kept alive, like every other *::Instance singleton
+    }
+    OoT_SaveManager_SetSavDirectoryForTest(kSaveDir());
+    (void)OoT_Rando_TestTakeQueuedChecks(nullptr, 0);
+    OoT_Rando_TestQueueGive(0, nullptr);
+    Loc(kNative)->SetPlacedItem(RG_LENS_OF_TRUTH);
+    Loc(kNative)->SetCheckStatus(RCSHOW_UNCHECKED);
+    Loc(kChest)->SetCheckStatus(RCSHOW_UNCHECKED); // a crossing host, not obtained
+
+    const int empty = OoT_Rando_SaveWouldStrandGive();
+    (void)OoT_Rando_Foreign_PlaytestQueueCheck((uint16_t)kChest);
+    const int foreignOnly = OoT_Rando_SaveWouldStrandGive();
+    (void)OoT_Rando_Foreign_PlaytestQueueCheck((uint16_t)kNative);
+    const int nativeQueued = OoT_Rando_SaveWouldStrandGive();
+
+    // The pause menu's save with the native host queued. fileNum 0xFE: SaveManager writes
+    // nothing for it, so even a save that goes through only marks the save in RAM.
+    std::memset(&sPlay, 0, sizeof(PlayState));
+    sPlay.sceneNum = SCENE_KOKIRI_FOREST;
+    gSaveContext.fileNum = 0xFE;
+    gSaveContext.savedSceneNum = SCENE_LAKE_HYLIA;
+    Play_PerformSave(&sPlay);
+    const int refusedScene = gSaveContext.savedSceneNum;
+
+    (void)OoT_Rando_TestTakeQueuedChecks(nullptr, 0);
+    // A plain item: a progressive one asks OTRGlobals for its next tier, which no headless row has.
+    const GetItemEntry entry = Rando::StaticData::RetrieveItem(RG_LENS_OF_TRUTH).GetGIEntry_Copy();
+    OoT_Rando_TestQueueGive((uint16_t)kNative, &entry);
+    const int inSlot = OoT_Rando_SaveWouldStrandGive();
+    Loc(kNative)->SetCheckStatus(RCSHOW_COLLECTED);
+    const int obtained = OoT_Rando_SaveWouldStrandGive();
+    OoT_Rando_TestQueueGive(0, nullptr);
+    Play_PerformSave(&sPlay);
+    const int allowedScene = gSaveContext.savedSceneNum;
+    printf("[TEST] foreign-hold-survives-quit-oot: leg 6: stranded empty %d, crossing host %d, native queued %d, in "
+           "the slot %d, obtained %d; saved scene refused %d / allowed %d\n",
+           empty, foreignOnly, nativeQueued, inSlot, obtained, refusedScene, allowedScene);
+    FHQ_CHECK(empty == 0 && foreignOnly == 0,
+              "leg 6: an empty queue, or one holding only a host of an MM item (#1635 saves it), holds no save");
+    FHQ_CHECK(nativeQueued == 1 && inSlot == 1,
+              "leg 6: a queued or slotted check of its own OoT item, not yet obtained, holds the save");
+    FHQ_CHECK(refusedScene == SCENE_LAKE_HYLIA,
+              "leg 6: the pause menu's save went through while a check's item waited: the save keeps the flag and "
+              "the item is lost for good");
+    FHQ_CHECK(obtained == 0 && allowedScene == SCENE_KOKIRI_FOREST,
+              "leg 6: once the check is obtained the save is not held, and goes through");
+    Loc(kNative)->SetPlacedItem(RG_NONE);
+    OoT_SaveManager_SetSavDirectoryForTest(nullptr);
+}
+
 } // namespace
 
 extern "C" int OoT_ForeignHoldSurvivesQuit_RunHeadless(void) {
@@ -459,6 +535,7 @@ extern "C" int OoT_ForeignHoldSurvivesQuit_RunHeadless(void) {
         return 1;
     }
     const int setup = RunLegs();
+    RunNativePendingLeg();
 
     // Leave process state clean for whatever runs next, on pass or fail.
     (void)OoT_Rando_TestTakeQueuedChecks(nullptr, 0);

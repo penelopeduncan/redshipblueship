@@ -257,4 +257,25 @@ void Rando::ActorBehavior::InitObjSnowballBehavior() {
             SpawnSnowballDrop(actor->world.pos, randoCheckId);
         }
     });
+
+    // [RSBS] The four rotY 5 snowballs (Path to Mountain Village) share one switch flag, set
+    // when any of them breaks, and each removes itself at its Init while it is set. A drop
+    // left on the ground, or a snowball not broken yet, would be gone until the Song of Time.
+    // As VB_BEEHIVE_ALREADY_BROKEN does for a hive (ObjComb.cpp), drop an open check's item
+    // where its snowball stood. The flag stays as vanilla sets it.
+    COND_VB_SHOULD(VB_SNOWBALL_ALREADY_BROKEN, IS_RANDO, {
+        if (!(*should)) {
+            return;
+        }
+
+        Actor* actor = va_arg(args, Actor*);
+        auto it = snowballActorIdMap.find(
+            { MM_gPlayState->sceneId, MM_gPlayState->roomCtx.curRoom.num, GetActorListIndex(actor) });
+        if (it == snowballActorIdMap.end() || !RANDO_SAVE_CHECKS[it->second].shuffled ||
+            RANDO_SAVE_CHECKS[it->second].cycleObtained || Rando::ActorBehavior::IsSpentForeignHost(it->second)) {
+            return;
+        }
+
+        SpawnSnowballDrop(actor->home.pos, it->second);
+    });
 }
