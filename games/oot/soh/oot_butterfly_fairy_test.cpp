@@ -11,7 +11,7 @@
  *     reads Off with its key cleared, and is not greyed out: in a paired world it
  *     is handled by the paths the other four fairy shuffles use (see the PR's
  *     paired-world notes and ComboLogicEngineOoT.cpp's OoT_ComboLogic_HostAcceptsForeign,
- *     which refuses an ACTOR_EN_BUTTE host as it refuses every non-chest fairy).
+ *     which since #1600 step 7 accepts a butterfly host as it accepts every fairy).
  *  F  THE FOLD AT DEFAULT SETTINGS. A real generation with the key cleared: the
  *     settings fold reads none of the lines #1407 added (the option's rows in
  *     Shuffle Settings and the Basic Shuffles menu section, and the 20 butterfly

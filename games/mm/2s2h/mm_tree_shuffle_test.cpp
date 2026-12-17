@@ -15,8 +15,8 @@
  *  (3) The check table holds exactly the 53 trees (upstream's 78 minus the 25
  *      Gorman Track trees "Remove Gorman Track trees from shuffle" took out), all
  *      of one check type that no other check carries, every one listed by some
- *      logic region, none a cross-game host class (an Ocarina of Time item never
- *      lands on a tree, as it never lands on a pot, crate or grass), and every
+ *      logic region, every one a cross-game host class (#1600 step 7: an Ocarina
+ *      of Time item may land on a tree, as on a pot, crate or grass), and every
  *      one a row of Randomizer > MM Locations.
  *  (4) Pool generation: with the option off no tree enters the check pool and
  *      the pool is exactly the pool with it on minus the trees, in the same
@@ -266,8 +266,8 @@ int RunOptionAndPool() {
             return Fail(10, "%s is in no logic region, so no seed can ever place on it",
                         Rando::StaticData::Checks.at(id).name);
         }
-        if (Rando::Foreign::IsForeignHostClass(id)) {
-            return Fail(11, "%s is a cross-game host class: an Ocarina of Time item would wait on a tree drop",
+        if (!Rando::Foreign::IsForeignHostClass(id)) {
+            return Fail(11, "%s is not a cross-game host class: no Ocarina of Time item can land on a tree drop",
                         Rando::StaticData::Checks.at(id).name);
         }
     }

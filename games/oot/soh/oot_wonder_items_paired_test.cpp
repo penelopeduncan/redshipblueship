@@ -27,10 +27,10 @@
  *     finished worlds' placed-location count grew by exactly the wonder checks
  *     shuffled (the placed counts and the location counts are both printed).
  *  C  THE SHUFFLE MIXES THEM: at least one wonder check holds an item other than its
- *     vanilla item. Crossings: OoT_ComboLogic_HostAcceptsForeign admits only chests
- *     (ACTOR_EN_BOX), song checks, shop shelves, scrubs and four merchants, so no
- *     wonder check (ACTOR_EN_WONDER_ITEM) accepts a Majora's Mask item and none is in
- *     the crossing store; both counts are asserted 0 and printed.
+ *     vanilla item. Crossings: since #1600 step 7 OoT_ComboLogic_HostAcceptsForeign
+ *     admits the world pickups, so every wonder check (ACTOR_EN_WONDER_ITEM) in the
+ *     world accepts a Majora's Mask item, and the crossing store holds one on no
+ *     more of them than that (how many is the seed's); both counts are printed.
  *  D  OFF: no wonder check is a location (so none is a host) and the world's location
  *     set is the baseline B compares against.
  *  E  MAJORA'S MASK'S OWN OPTION (RO_SHUFFLE_WONDER_ITEMS, #1406) stays at its
@@ -46,9 +46,8 @@
  * under All); with it made never-true D fails (wonder locations under Off) and B's
  * set equality fails; with a paired pin of RSK_SHUFFLE_WONDER_ITEMS in
  * Playthrough_Init B fails (the world generated Off); with
- * OoT_ComboLogic_HostAcceptsForeign admitting every host C fails if the bag crosses
- * onto a wonder check (not certain on one seed; the acceptance count fails
- * certainly); with MM's GeneratePools wonder skip removed, or reading the OoT
+ * OoT_ComboLogic_HostAcceptsForeign refusing wonder checks again C's acceptance
+ * count fails; with MM's GeneratePools wonder skip removed, or reading the OoT
  * option, E fails.
  *
  * Every key and the OoT save are put back; the combo record and the single bag are
@@ -287,8 +286,8 @@ bool WpCheckFinished(const WpRun& r, const char* leg) {
  */
 extern "C" int OoT_WonderItemsPairedTest_Run(void) {
     printf("[TEST] oot-wonder-items-paired: a paired world with Shuffle Wonder Items on places every wonder check "
-           "it selects, mixes them, keeps them off the crossing hosts and leaves MM's own option alone; off, none "
-           "is a location (#1405, QC #1558)\n");
+           "it selects, mixes them, opens them to crossings and leaves MM's own option alone; off, none "
+           "is a location (#1405, QC #1558, #1600 step 7)\n");
     if (OTRGlobals::Instance == nullptr || OTRGlobals::Instance->gRandoContext == nullptr) {
         printf("[TEST] FAIL: oot-wonder-items-paired needs OTRGlobals' randomizer context\n");
         return 1;
@@ -348,13 +347,14 @@ extern "C" int OoT_WonderItemsPairedTest_Run(void) {
                  "ON B: the placed count grew by %d, the wonder checks shuffled are %d", on.placed - off.placed,
                  on.wonderLocations);
 
-        // C: mixed, and off the crossing hosts.
+        // C: mixed, and hosts for a crossing (#1600 step 7).
         WP_CHECK(on.wonderMixed > 0, "ON C: every one of the %d wonder checks holds its vanilla item",
                  on.wonderLocations);
-        WP_CHECK(on.wonderAccepts == 0 && on.wonderCrossed == 0,
-                 "ON C: %d wonder check(s) accept an MM item and %d hold one in the crossing store (the host rule "
-                 "admits no ACTOR_EN_WONDER_ITEM; if it now does, the sparkle-colour question is live)",
-                 on.wonderAccepts, on.wonderCrossed);
+        WP_CHECK(on.wonderAccepts == on.wonderLocations && on.wonderCrossed >= 0 &&
+                     on.wonderCrossed <= on.wonderAccepts,
+                 "ON C: %d of %d wonder check(s) accept an MM item and %d hold one in the crossing store (the host "
+                 "rule admits every ACTOR_EN_WONDER_ITEM check since #1600 step 7)",
+                 on.wonderAccepts, on.wonderLocations, on.wonderCrossed);
 
         // E: MM's own option.
         WP_CHECK(off.mmOption == 0 && on.mmOption == 0,

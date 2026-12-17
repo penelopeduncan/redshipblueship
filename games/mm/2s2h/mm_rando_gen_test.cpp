@@ -106,6 +106,8 @@ void OoT_ComboLogic_TestExcludableSongChecks(uint16_t* first, uint16_t* second);
 // #1542 S4: which song check an id is, per game (ComboLogicEngineOoT.cpp, Rando/Foreign.cpp); -1 for none.
 int OoT_ComboLogic_TestSongCheckIndex(uint16_t rc);
 int MM_Rando_Foreign_TestSongCheckIndex(uint16_t randoCheckId);
+// #1600 step 7: is an OoT check a world pickup that hosts (ComboLogicEngineOoT.cpp)?
+int OoT_ComboLogic_HostIsWorldPickup(uint16_t rc);
 }
 
 #include "test_scratch.h"        // src/common — a scratch directory per process (#1641)
@@ -813,7 +815,10 @@ PairedMMWorldHashes ComputePairedMMWorldHashes() {
  * gRando.Tricks.* assignment RSBS_DIAG_CVARS turns on must name an MM trick that
  * froze on: a misspelled CVar names none, and a trick later flagged reserved
  * resolves off (ResolveTrickFromCVar), so either would otherwise let a re-pin
- * record a smaller profile. Logs each MM key it checks, so a re-pin reader sees
+ * record a smaller profile. Every gRando.Options.RO_* assignment must, the same
+ * way, name an MM option that froze at the value asked (#1600 step 7), except the
+ * two rows a paired world derives from elsewhere (kDerivedMMOptions below). Logs
+ * each MM key it checks, so a re-pin reader sees
  * them by name. With neither variable naming an MM key it checks nothing.
  * @return false (after a FAIL line) when a requested MM key did not take.
  */
@@ -858,10 +863,91 @@ bool GoldenMMProfileTook() {
             ok = ok && took;
         }
     }
+    // #1600 step 7: every gRando.Options.RO_* assignment must name an MM option and
+    // have frozen at its value (RANDO_SAVE_OPTIONS). A misspelled key names none, and
+    // a row the paired profile resets (PARTIAL, Foreign.cpp's (1a)) freezes at its
+    // default, so either would otherwise let a re-pin record a smaller world while
+    // the other keys keep the REQUIRE_POSITIVE counts positive. Zero values are
+    // compared too. The keys a paired world deliberately derives from elsewhere are
+    // named, still required to exist, and not compared:
+    struct DerivedMMOption {
+        const char* cvar;
+        const char* why;
+    };
+    static const DerivedMMOption kDerivedMMOptions[] = {
+        // GoldenSeedDigestMMConfined keeps its dead RO_SHUFFLE_SONGS=1.
+        { "gRando.Options.RO_SHUFFLE_SONGS", "follows Ocarina of Time's Shuffle Songs in a paired world (#1542)" },
+        // GoldenSeedDigestMMNearlyNoLogic sets it to prove the key moves nothing.
+        { "gRando.Options.RO_LOGIC", "follows [Both Games] Logic in a paired world (#1367)" },
+    };
+    if (const char* cvars = std::getenv("RSBS_DIAG_CVARS")) {
+        static const std::string kOptionPrefix = "gRando.Options.RO_";
+        std::stringstream ss(cvars);
+        std::string pair;
+        while (std::getline(ss, pair, ',')) {
+            const size_t eq = pair.find('=');
+            if (eq == std::string::npos || pair.rfind(kOptionPrefix, 0) != 0) {
+                continue;
+            }
+            const std::string cvar = pair.substr(0, eq);
+            const uint32_t want = (uint32_t)std::atoi(pair.c_str() + eq + 1);
+            int id = -1;
+            for (auto& [randoOptionId, randoStaticOption] : Rando::StaticData::Options) {
+                if (cvar == randoStaticOption.cvar) {
+                    id = (int)randoOptionId;
+                    break;
+                }
+            }
+            const char* derived = nullptr;
+            for (const DerivedMMOption& row : kDerivedMMOptions) {
+                if (cvar == row.cvar) {
+                    derived = row.why;
+                    break;
+                }
+            }
+            if (id < 0) {
+                fprintf(stderr, "[golden-profile] MM option %s NAMES NO MM OPTION\n", cvar.c_str());
+                ok = false;
+                continue;
+            }
+            const uint32_t froze = RANDO_SAVE_OPTIONS[id];
+            if (derived != nullptr) {
+                fprintf(stderr, "[golden-profile] MM option %d = %s=%u derived, not compared: %s (froze %u)\n", id,
+                        cvar.c_str(), (unsigned)want, derived, (unsigned)froze);
+                continue;
+            }
+            const bool took = froze == want;
+            const bool partial = MM_RandoOptionsUi_RowIsPartial((uint16_t)id) != 0;
+            fprintf(stderr, "[golden-profile] MM option %d = %s=%u %s (froze %u%s)\n", id, cvar.c_str(), (unsigned)want,
+                    took ? "took" : "DID NOT TAKE", (unsigned)froze,
+                    !took && partial ? ", a PARTIAL row a paired world resets" : "");
+            ok = ok && took;
+        }
+    }
     if (!ok) {
         fprintf(stderr, "[golden-profile] FAIL: a golden profile's MM key did not reach MM's world (lines above)\n");
     }
     return ok;
+}
+
+/**
+ * #1600 step 7 (Flip W): how many of @p host's crossings sit on a world pickup
+ * (OoT_ComboLogic_HostIsWorldPickup, Rando::Foreign::IsWorldPickupHost): the
+ * digests' crossingsOnWorldPickupsInOoT / ...InMM lines, so a golden says whether
+ * its world crossed onto a pot, a patch of grass or a skulltula at all.
+ */
+int CrossingsOnWorldPickups(GameId host) {
+    int count = 0;
+    for (int i = 0; i < Combo_Crossings_Count(host); i++) {
+        ComboCrossing row;
+        if (!Combo_Crossings_At(host, i, &row)) {
+            continue;
+        }
+        const bool world = host == GAME_OOT ? OoT_ComboLogic_HostIsWorldPickup(row.hostCheck) != 0
+                                            : Rando::Foreign::IsWorldPickupHost((RandoCheckId)row.hostCheck);
+        count += world ? 1 : 0;
+    }
+    return count;
 }
 
 /**
@@ -910,12 +996,16 @@ int WritePairedHalfDigest(const char* outPath, const PairedMMWorldHashes& mm, co
             "ootFinalPlacedCount=%zu\n"
             "crossingDigest=%08X\n"
             "crossingsInOoT=%d\n"
-            "crossingsInMM=%d\n",
+            "crossingsInMM=%d\n"
+            // #1600 step 7: the crossings on world pickups (pots, grass, tokens, ...).
+            "crossingsOnWorldPickupsInOoT=%d\n"
+            "crossingsOnWorldPickupsInMM=%d\n",
             gSaveContext.save.shipSaveInfo.rando.finalSeed, mm.placementHash,
             (unsigned)gComboCtx.mmPairedAttempt, bag.seed, bag.bagCount, bag.trimmedOoT, bag.trimmedMM, bag.homeOnlyRows, bag.fill.requiredPlaced,
             bag.fill.surplusPlaced, bag.fill.surplusDropped, bag.fill.attempts, bag.fill.rounds,
             bag.fill.leftoverHostsOoT, bag.fill.leftoverHostsMM, coordinatorDigest, ootFinalHash, ootFinalPlaced,
-            Combo_Crossings_Digest(), Combo_Crossings_Count(GAME_OOT), Combo_Crossings_Count(GAME_MM));
+            Combo_Crossings_Digest(), Combo_Crossings_Count(GAME_OOT), Combo_Crossings_Count(GAME_MM),
+            CrossingsOnWorldPickups(GAME_OOT), CrossingsOnWorldPickups(GAME_MM));
     WriteContentDigest(out); // #949: hints, prices, starting items, entrances
     // Every crossing, row by row, so a golden diff names WHICH host moved:
     // host:origin:id, in the coordinator's order.
@@ -2585,11 +2675,13 @@ extern "C" int MM_Rando_HeadlessPairedAttemptDigest(const char* outPath) {
             "ootFinalPlacementHash=%08X\n"
             "crossingDigest=%08X\n"
             "crossingsInOoT=%d\n"
-            "crossingsInMM=%d\n",
+            "crossingsInMM=%d\n"
+            "crossingsOnWorldPickupsInOoT=%d\n" // #1600 step 7
+            "crossingsOnWorldPickupsInMM=%d\n",
             gComboCtx.sharedRandoSeed, gSaveContext.save.shipSaveInfo.rando.finalSeed, attempts - 1,
             (unsigned)gComboCtx.mmPairedAttempt, placementHash, attemptBag.seed, attemptBag.bagCount,
             attemptBag.fill.rounds, attemptOoTHash, Combo_Crossings_Digest(), Combo_Crossings_Count(GAME_OOT),
-            Combo_Crossings_Count(GAME_MM));
+            Combo_Crossings_Count(GAME_MM), CrossingsOnWorldPickups(GAME_OOT), CrossingsOnWorldPickups(GAME_MM));
     WriteContentDigest(out); // #949: hints, prices, starting items, entrances
     for (const GameId host : { GAME_OOT, GAME_MM }) {
         for (int i = 0; i < Combo_Crossings_Count(host); i++) {
@@ -3716,6 +3808,7 @@ int SpkWriteWorldReport(const char* outPath, const uint8_t* mmHalf, size_t mmHal
             "comboSettingsHash=%08X\ncomboSettings=%s\ncomboTriforce=%s\ncomboItemRules=%s\n"
             "foreignPlacements=%s\nforeignPlacementsOoT=%s\n"
             "ootPlacementHash=%08X\nootPlacedCount=%zu\ncrossingDigest=%08X\ncrossingsInOoT=%d\ncrossingsInMM=%d\n"
+            "crossingsOnWorldPickupsInOoT=%d\ncrossingsOnWorldPickupsInMM=%d\n" // #1600 step 7
             "giveCapsMM=%04X/%d\n",
             gComboCtx.sourceIsRando ? 1 : 0, (unsigned)gComboCtx.sharedRandoSeed,
             (unsigned)gComboCtx.sharedRandoSettingsHash, (unsigned)gComboCtx.mmProfileDigest,
@@ -3726,7 +3819,8 @@ int SpkWriteWorldReport(const char* outPath, const uint8_t* mmHalf, size_t mmHal
             SpkHexBytes(gComboCtx.foreignPlacements, sizeof(gComboCtx.foreignPlacements)).c_str(),
             SpkHexBytes(gComboCtx.foreignPlacementsOoT, sizeof(gComboCtx.foreignPlacementsOoT)).c_str(),
             (unsigned)ootPlacement, ootPlaced, (unsigned)Combo_Crossings_Digest(), Combo_Crossings_Count(GAME_OOT),
-            Combo_Crossings_Count(GAME_MM), (unsigned)Combo_ForeignGiveCaps((uint8_t)GAME_MM),
+            Combo_Crossings_Count(GAME_MM), CrossingsOnWorldPickups(GAME_OOT), CrossingsOnWorldPickups(GAME_MM),
+            (unsigned)Combo_ForeignGiveCaps((uint8_t)GAME_MM),
             Combo_ForeignGiveCapsPublished((uint8_t)GAME_MM) ? 1 : 0);
     if (includeHalfBytes) {
         fprintf(out, "mmHalfBytes=%zu/%08X\n", mmHalfSize, (unsigned)SeedPackage_Fnv1a(mmHalf, mmHalfSize));

@@ -1263,7 +1263,9 @@ int OoT_SongCheckIndex(RandomizerCheck rc) {
 enum OoTHostReason : uint8_t {
     // Accepted: delivered by the RC-queue drain, traced class by class (#800 and
     // the predicate's comment below): chests, plain shelves, Business Scrubs, the
-    // four traced merchants and the chest game's reward.
+    // four traced merchants and the chest game's reward, and since step 7 (Flip
+    // W) every world pickup (OoTHostReasonOfShape's `world` answer), which
+    // kOoTHostTracedRows does not list.
     OOT_HOST_OK,
     // Answered live by the predicate's song branch (#1542), never by this table.
     OOT_HOST_SONG,
@@ -1273,9 +1275,11 @@ enum OoTHostReason : uint8_t {
     // A world pickup (pots, grass, crates, trees, bushes, rocks, boulders, hives,
     // icicles, red ice, wonder items, freestanding items, fairies, cows, skull
     // tokens, Gerudo Fortress keys, collectible keys and heart pieces, boss
-    // hearts, the overworld fish). Lifted by step 7 (Flip W) once step 5's arming
-    // is proved and the visible cover is accepted; the overworld fish need the
-    // receive-only check fishsanity.cpp does for the pond traced first.
+    // hearts, the overworld fish). Lifted by step 7 (Flip W): no row carries it
+    // any more, they are OOT_HOST_OK; the value stays so the names and counts
+    // keep their places. The overworld fish open with them: each is one fish on
+    // one check, and fishsanity.cpp's receive-only step is the pond's
+    // (Fishsanity::AdvancePond), which the overworld fish never run.
     OOT_HOST_DENY_WORLD_PICKUP,
     // A silver rupee. Stays denied at step 7 with its generation pin
     // (OoTChestSilverPaired): its give path is untraced for a crossing.
@@ -1305,8 +1309,9 @@ enum OoTHostReason : uint8_t {
     OOT_HOST_DENY_CREATION_GIVE,
     // An NPC or minigame give whose item is named or priced before the give (the
     // message builders, StaticHints): adult trade, frogs, the Ocarina of Time,
-    // the great fairies and every other unchested STANDARD row. Lifted by step 8
-    // once a name and price helper sits at each site.
+    // the great fairies and every other unchested STANDARD row, and Dampé's paid
+    // gravedigging tour by name (a world-pickup shape, but a paid minigame).
+    // Lifted by step 8 once a name and price helper sits at each site.
     OOT_HOST_DENY_NAMED_BEFORE_GIVE,
     // A dungeon reward from a boss's blue warp. Lifted by step 9, and then only
     // when rewards are shuffled anywhere (needs step 6's rewards golden).
@@ -1772,9 +1777,22 @@ bool OoTHostRowTraced(RandomizerCheck rc) {
  * actor and scene, and the by-name exceptions; no context, no option. A chest
  * (ACTOR_EN_BOX) of a chest-holding type is accepted except in a shop scene
  * (Location::IsShop) and in the chest-game room, whose reward alone is traced.
- * The shape alone: OoTHostReasonClassify also asks kOoTHostTracedRows.
+ * The shape alone: OoTHostReasonClassify also asks kOoTHostTracedRows, but not
+ * for a world pickup (#1600 step 7, Flip W): `world`, when given, is set for
+ * the shapes that answer OK as a world pickup, and only for those.
  */
-OoTHostReason OoTHostReasonOfShape(RandomizerCheck rc, const Rando::Location& loc) {
+OoTHostReason OoTHostReasonOfShape(RandomizerCheck rc, const Rando::Location& loc, bool* world = nullptr) {
+    if (world != nullptr) {
+        *world = false;
+    }
+    // The world pickups' answer (#1600 step 7): OK, and marked so the traced-row
+    // list is not asked.
+    const auto worldPickup = [world]() {
+        if (world != nullptr) {
+            *world = true;
+        }
+        return OOT_HOST_OK;
+    };
     if (OoT_SongCheckIndex(rc) >= 0) {
         return OOT_HOST_SONG;
     }
@@ -1789,6 +1807,10 @@ OoTHostReason OoTHostReasonOfShape(RandomizerCheck rc, const Rando::Location& lo
             return OOT_HOST_DENY_NO_FLAG; // the end of the game, the triforce hunt's goal
         case RC_LH_HYRULE_LOACH:
             return OOT_HOST_DENY_POND_FISH; // a STANDARD row, but the pond's
+        case RC_GRAVEYARD_DAMPE_GRAVEDIGGING_TOUR:
+            // A STANDARD row on ACTOR_EN_ITEM00, but a paid minigame: denied with the
+            // other paid minigames until step 8 (Flip N) prices and names it.
+            return OOT_HOST_DENY_NAMED_BEFORE_GIVE;
         default:
             break;
     }
@@ -1816,7 +1838,7 @@ OoTHostReason OoTHostReasonOfShape(RandomizerCheck rc, const Rando::Location& lo
         case RCTYPE_DUNGEON_REWARD:
             return OOT_HOST_DENY_REWARD;
         case RCTYPE_FISH:
-            return loc.GetScene() == SCENE_FISHING_POND ? OOT_HOST_DENY_POND_FISH : OOT_HOST_DENY_WORLD_PICKUP;
+            return loc.GetScene() == SCENE_FISHING_POND ? OOT_HOST_DENY_POND_FISH : worldPickup();
         case RCTYPE_LINKS_POCKET:
             return OOT_HOST_DENY_CREATION_GIVE;
         case RCTYPE_ADULT_TRADE:
@@ -1846,7 +1868,7 @@ OoTHostReason OoTHostReasonOfShape(RandomizerCheck rc, const Rando::Location& lo
         case RCTYPE_RED_ICE:
         case RCTYPE_ROCK:
         case RCTYPE_BOULDER:
-            return OOT_HOST_DENY_WORLD_PICKUP;
+            return worldPickup();
         case RCTYPE_STANDARD:
         case RCTYPE_MAP:
         case RCTYPE_COMPASS:
@@ -1864,7 +1886,7 @@ OoTHostReason OoTHostReasonOfShape(RandomizerCheck rc, const Rando::Location& lo
                            : OOT_HOST_OK;
             }
             if (actor == ACTOR_EN_ITEM00 || actor == ACTOR_ITEM_B_HEART) {
-                return OOT_HOST_DENY_WORLD_PICKUP; // a collectible key, heart piece or boss heart
+                return worldPickup(); // a collectible key, heart piece or boss heart
             }
             if (loc.GetRCType() == RCTYPE_STANDARD &&
                 (actor == ACTOR_ID_MAX || actor == ACTOR_BG_DY_YOSEIZO || actor == ACTOR_EN_FR)) {
@@ -1879,11 +1901,14 @@ OoTHostReason OoTHostReasonOfShape(RandomizerCheck rc, const Rando::Location& lo
 /**
  * The reason of the row `loc` describes for check `rc`: its shape's reason, but
  * an accepted shape on a row nobody traced (not in kOoTHostTracedRows, a new
- * upstream row) is OOT_HOST_DENY_UNCLASSIFIED.
+ * upstream row) is OOT_HOST_DENY_UNCLASSIFIED. A world pickup (#1600 step 7) is
+ * not listed there: a new upstream world row opens with its type, and
+ * OoTHostReasons' per-type counts and accepted-id digest turn red on it.
  */
 OoTHostReason OoTHostReasonClassify(RandomizerCheck rc, const Rando::Location& loc) {
-    const OoTHostReason reason = OoTHostReasonOfShape(rc, loc);
-    return reason == OOT_HOST_OK && !OoTHostRowTraced(rc) ? OOT_HOST_DENY_UNCLASSIFIED : reason;
+    bool world = false;
+    const OoTHostReason reason = OoTHostReasonOfShape(rc, loc, &world);
+    return reason == OOT_HOST_OK && !world && !OoTHostRowTraced(rc) ? OOT_HOST_DENY_UNCLASSIFIED : reason;
 }
 
 /** The table, built once the location table is filled; nullptr before that. */
@@ -1919,6 +1944,17 @@ OoTHostReason OoTHostReasonOf(RandomizerCheck rc) {
     }
     const OoTHostReason* table = OoTHostReasonTable();
     return table != nullptr ? table[rc] : OoTHostReasonClassify(rc, *Rando::StaticData::GetLocation(rc));
+}
+
+/** Is check `rc` a world pickup that hosts (#1600 step 7)? Static, as the
+ *  reason table is; read by the golden digests' world-pickup crossing count. */
+bool OoTHostIsWorldPickup(RandomizerCheck rc) {
+    if (!OoTComboLogicIsRealCheck(rc) || OoTHostReasonOf(rc) != OOT_HOST_OK) {
+        return false;
+    }
+    bool world = false;
+    OoTHostReasonOfShape(rc, *Rando::StaticData::GetLocation(rc), &world);
+    return world;
 }
 
 /**
@@ -1962,6 +1998,16 @@ OoTHostReason OoTHostReasonOf(RandomizerCheck rc) {
  *    chest-game room, RC_MARKET_TREASURE_CHEST_GAME_REWARD, delivered as a
  *    chest is (see the room's comment below); the Lens of Truth display above
  *    it draws the MM model (ItemEtcetera_DrawRandomizedItem, hook_handlers.cpp).
+ *  - OoT's WORLD PICKUPS (#1600 step 7, Flip W): pots, grass, crates, trees,
+ *    bushes, rocks, boulders, hives, icicles, red ice, wonder items, freestanding
+ *    items, fairies, cows, skull tokens, Gerudo Fortress keys, collectible keys,
+ *    heart pieces and boss hearts, and the overworld fish. Each sets its
+ *    check's collection flag when picked up (step 5 proved every arming site,
+ *    OoTHostContractSweep), the flag handler queues the check, and the drain's
+ *    foreign branch records the crossing; a spent host does not respawn its
+ *    item. Each is a location only under its own shuffle option, so an
+ *    unshuffled one is never offered. Dampé's paid tour is a world shape but a
+ *    paid minigame, denied by name until step 8.
  *
  * The chest game's other rows (RCTYPE_CHEST_GAME: the ten room chests and the
  * shopkeeper's paid item) stay refused: their give paths are untraced for a
@@ -4483,6 +4529,54 @@ extern "C" void OoT_ComboLogic_TestSetWritingSingleBagSpoiler(int on) {
     sWritingSingleBagSpoiler = on != 0;
 }
 
+/** The sweep's own world-pickup shape (#1600 step 7), restated from the type lists, not asked of the engine. */
+static bool OoTSweepWorldShape(RandomizerCheck rc, const Rando::Location& loc) {
+    // Dampe's paid tour, the pond's loach, the creation gives and the end of the game.
+    if (rc == RC_GRAVEYARD_DAMPE_GRAVEDIGGING_TOUR || rc == RC_LH_HYRULE_LOACH || rc == RC_LINKS_POCKET ||
+        rc == RC_HC_ZELDAS_LETTER || rc == RC_HC_MALON_EGG || rc == RC_TOT_MASTER_SWORD || rc == RC_GANON ||
+        rc == RC_TRIFORCE_COMPLETED) {
+        return false;
+    }
+    switch (loc.GetRCType()) {
+        case RCTYPE_SKULL_TOKEN:
+        case RCTYPE_COW:
+        case RCTYPE_GF_KEY:
+        case RCTYPE_POT:
+        case RCTYPE_CRATE:
+        case RCTYPE_NLCRATE:
+        case RCTYPE_SMALL_CRATE:
+        case RCTYPE_TREE:
+        case RCTYPE_NLTREE:
+        case RCTYPE_BUSH:
+        case RCTYPE_BEEHIVE:
+        case RCTYPE_FREESTANDING:
+        case RCTYPE_FOUNTAIN_FAIRY:
+        case RCTYPE_STONE_FAIRY:
+        case RCTYPE_BEAN_FAIRY:
+        case RCTYPE_SONG_FAIRY:
+        case RCTYPE_GRASS:
+        case RCTYPE_BUTTERFLY_FAIRY:
+        case RCTYPE_WONDER_ITEM:
+        case RCTYPE_ICICLE:
+        case RCTYPE_RED_ICE:
+        case RCTYPE_ROCK:
+        case RCTYPE_BOULDER:
+            return true;
+        case RCTYPE_FISH:
+            return loc.GetScene() != SCENE_FISHING_POND;
+        case RCTYPE_STANDARD:
+        case RCTYPE_MAP:
+        case RCTYPE_COMPASS:
+        case RCTYPE_SMALL_KEY:
+        case RCTYPE_BOSS_KEY:
+        case RCTYPE_GANON_BOSS_KEY:
+        case RCTYPE_BOSS_HEART_OR_OTHER_REWARD:
+            return loc.GetActorID() == ACTOR_EN_ITEM00 || loc.GetActorID() == ACTOR_ITEM_B_HEART;
+        default:
+            return false;
+    }
+}
+
 /**
  * TEST BRIDGE (combo-single-bag; PR #743 review): sweep EVERY OoT location through
  * the ABI-5 foreign-host predicate, by category, from facts the predicate does not
@@ -4523,6 +4617,15 @@ extern "C" void OoT_ComboLogic_TestSetWritingSingleBagSpoiler(int on) {
  * of [0], scrubs of [1] or merchants of [2]; the chests among them are the
  * non-vacuity half of [3]-[5] (the caller asserts more rows are accepted than
  * [0], [1], [2] and [7] hold).
+ * The world pickups (#1600 step 7), restated here by shape rather than asked of
+ * the engine (OoTSweepWorldShape): the 23 world types, a fish outside the
+ * fishing pond, and a collectible-family row (STANDARD, map, compass, small,
+ * boss or Ganon's boss key, boss heart) on ACTOR_EN_ITEM00 or ACTOR_ITEM_B_HEART,
+ * less Dampe's digging tour, the loach and the creation and end-of-game rows.
+ * Each must be ACCEPTED, at least one must be seen, and they are left out of
+ * [4], [5] and [6] (a pot "Near Bazaar", the wonder spot in the Kokiri Shop): those
+ * describe the other host classes, and [6]'s chest count stays a chest count. No
+ * slot counts them: the caller's array holds 8.
  *
  * @param outCounts 8 ints: the rows seen per category.
  * @return the number of rows the predicate answered against its category.
@@ -4532,6 +4635,7 @@ extern "C" int OoT_ComboLogic_TestSweepForeignHostRule(int* outCounts) {
         outCounts[i] = 0;
     }
     int violations = 0;
+    int worldRows = 0;
     // #1542: the categories below are production's. A song-host override left set
     // by an earlier row would move the song checks, so it is a violation. Since
     // S3 the twelve song checks are their own category (not counted): each must
@@ -4568,6 +4672,17 @@ extern "C" int OoT_ComboLogic_TestSweepForeignHostRule(int* outCounts) {
                         "frozen songs value %u says %s (#1542)\n",
                         name.c_str(), c, accepted ? "accepted" : "REJECTED", (unsigned)OoT_Combo_FrozenShuffleSongs(),
                         want ? "accepted" : "rejected");
+                violations++;
+            }
+            continue;
+        }
+        if (OoTSweepWorldShape(rc, *loc)) {
+            worldRows++;
+            if (!accepted) {
+                fprintf(stderr,
+                        "[OoT/ComboLogic] host-rule sweep: world pickup '%s' (check %d, type %d, actor %d) is "
+                        "REJECTED; every world pickup must be accepted (#1600 step 7)\n",
+                        name.c_str(), c, (int)type, (int)loc->GetActorID());
                 violations++;
             }
             continue;
@@ -4646,6 +4761,11 @@ extern "C" int OoT_ComboLogic_TestSweepForeignHostRule(int* outCounts) {
                 violations++;
             }
         }
+    }
+    if (worldRows == 0) {
+        fprintf(stderr, "[OoT/ComboLogic] host-rule sweep: no world pickup was seen, so the world rule proves "
+                        "nothing (#1600 step 7)\n");
+        violations++;
     }
     return violations;
 }
@@ -4735,6 +4855,140 @@ extern "C" int OoT_ComboLogic_TestHostFacts(uint16_t hostCheck, int* outFacts) {
     outFacts[1] = actor == ACTOR_EN_GIRLA ? 1 : actor == ACTOR_EN_DNS ? 2 : actor == ACTOR_EN_BOX ? 3 : 0;
     outFacts[2] = loc->IsShop() ? 1 : 0;
     outFacts[3] = loc->GetScene() == SCENE_TREASURE_BOX_SHOP ? 1 : 0;
+    return 1;
+}
+
+/** Is check `rc` a world pickup that hosts an MM item (#1600 step 7, Flip W)?
+ *  Static (the reason table); 0 for any id that is not a real row. Read by the
+ *  golden digests' world-pickup crossing count (mm_rando_gen_test.cpp). */
+extern "C" int OoT_ComboLogic_HostIsWorldPickup(uint16_t rc) {
+    return OoTHostIsWorldPickup((RandomizerCheck)rc) ? 1 : 0;
+}
+
+/** The enumerator spelling of an OoT check type, for the test bridge below; a
+ *  type added upstream reads "?" until it is listed here. */
+static const char* OoTCheckTypeSpelling(RandomizerCheckType type) {
+    switch (type) {
+        case RCTYPE_STANDARD:
+            return "RCTYPE_STANDARD";
+        case RCTYPE_SKULL_TOKEN:
+            return "RCTYPE_SKULL_TOKEN";
+        case RCTYPE_COW:
+            return "RCTYPE_COW";
+        case RCTYPE_ADULT_TRADE:
+            return "RCTYPE_ADULT_TRADE";
+        case RCTYPE_FROG_SONG:
+            return "RCTYPE_FROG_SONG";
+        case RCTYPE_MAP:
+            return "RCTYPE_MAP";
+        case RCTYPE_COMPASS:
+            return "RCTYPE_COMPASS";
+        case RCTYPE_SMALL_KEY:
+            return "RCTYPE_SMALL_KEY";
+        case RCTYPE_GF_KEY:
+            return "RCTYPE_GF_KEY";
+        case RCTYPE_BOSS_KEY:
+            return "RCTYPE_BOSS_KEY";
+        case RCTYPE_GANON_BOSS_KEY:
+            return "RCTYPE_GANON_BOSS_KEY";
+        case RCTYPE_SHOP:
+            return "RCTYPE_SHOP";
+        case RCTYPE_SCRUB:
+            return "RCTYPE_SCRUB";
+        case RCTYPE_MERCHANT:
+            return "RCTYPE_MERCHANT";
+        case RCTYPE_CHEST_GAME:
+            return "RCTYPE_CHEST_GAME";
+        case RCTYPE_LINKS_POCKET:
+            return "RCTYPE_LINKS_POCKET";
+        case RCTYPE_GOSSIP_STONE:
+            return "RCTYPE_GOSSIP_STONE";
+        case RCTYPE_STATIC_HINT:
+            return "RCTYPE_STATIC_HINT";
+        case RCTYPE_SONG_LOCATION:
+            return "RCTYPE_SONG_LOCATION";
+        case RCTYPE_BOSS_HEART_OR_OTHER_REWARD:
+            return "RCTYPE_BOSS_HEART_OR_OTHER_REWARD";
+        case RCTYPE_POT:
+            return "RCTYPE_POT";
+        case RCTYPE_CRATE:
+            return "RCTYPE_CRATE";
+        case RCTYPE_NLCRATE:
+            return "RCTYPE_NLCRATE";
+        case RCTYPE_SMALL_CRATE:
+            return "RCTYPE_SMALL_CRATE";
+        case RCTYPE_TREE:
+            return "RCTYPE_TREE";
+        case RCTYPE_NLTREE:
+            return "RCTYPE_NLTREE";
+        case RCTYPE_BUSH:
+            return "RCTYPE_BUSH";
+        case RCTYPE_DUNGEON_REWARD:
+            return "RCTYPE_DUNGEON_REWARD";
+        case RCTYPE_OCARINA:
+            return "RCTYPE_OCARINA";
+        case RCTYPE_BEEHIVE:
+            return "RCTYPE_BEEHIVE";
+        case RCTYPE_FISH:
+            return "RCTYPE_FISH";
+        case RCTYPE_FREESTANDING:
+            return "RCTYPE_FREESTANDING";
+        case RCTYPE_FOUNTAIN_FAIRY:
+            return "RCTYPE_FOUNTAIN_FAIRY";
+        case RCTYPE_STONE_FAIRY:
+            return "RCTYPE_STONE_FAIRY";
+        case RCTYPE_BEAN_FAIRY:
+            return "RCTYPE_BEAN_FAIRY";
+        case RCTYPE_SONG_FAIRY:
+            return "RCTYPE_SONG_FAIRY";
+        case RCTYPE_GRASS:
+            return "RCTYPE_GRASS";
+        case RCTYPE_BUTTERFLY_FAIRY:
+            return "RCTYPE_BUTTERFLY_FAIRY";
+        case RCTYPE_SILVER:
+            return "RCTYPE_SILVER";
+        case RCTYPE_WONDER_ITEM:
+            return "RCTYPE_WONDER_ITEM";
+        case RCTYPE_ICICLE:
+            return "RCTYPE_ICICLE";
+        case RCTYPE_RED_ICE:
+            return "RCTYPE_RED_ICE";
+        case RCTYPE_ROCK:
+            return "RCTYPE_ROCK";
+        case RCTYPE_BOULDER:
+            return "RCTYPE_BOULDER";
+        default:
+            return "?";
+    }
+}
+
+/**
+ * TEST BRIDGE (#1600 step 7), read-only: the shape facts step 7's world rule is
+ * written in, for `rc`, read off the location table and not through the
+ * predicate. A separate bridge, so OoT_ComboLogic_TestHostFacts keeps its
+ * four-slot contract (both of its callers pass int facts[4]).
+ *   outTypeName: the row's RandomizerCheckType, spelled as its enumerator;
+ *   outPickupActor: 1 ACTOR_EN_ITEM00, 2 ACTOR_ITEM_B_HEART, 0 any other;
+ *   outPondScene: the scene is SCENE_FISHING_POND.
+ * @return 1 for a real row, 0 otherwise (outputs untouched).
+ */
+extern "C" int OoT_ComboLogic_TestHostShape(uint16_t hostCheck, const char** outTypeName, int* outPickupActor,
+                                            int* outPondScene) {
+    const RandomizerCheck rc = (RandomizerCheck)hostCheck;
+    if (!OoTComboLogicIsRealCheck(rc)) {
+        return 0;
+    }
+    Rando::Location* loc = Rando::StaticData::GetLocation(rc);
+    const ActorID actor = loc->GetActorID();
+    if (outTypeName != nullptr) {
+        *outTypeName = OoTCheckTypeSpelling(loc->GetRCType());
+    }
+    if (outPickupActor != nullptr) {
+        *outPickupActor = actor == ACTOR_EN_ITEM00 ? 1 : actor == ACTOR_ITEM_B_HEART ? 2 : 0;
+    }
+    if (outPondScene != nullptr) {
+        *outPondScene = loc->GetScene() == SCENE_FISHING_POND ? 1 : 0;
+    }
     return 1;
 }
 

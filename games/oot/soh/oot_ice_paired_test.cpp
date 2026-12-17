@@ -23,10 +23,11 @@
  *     location (and hosts > 0). After the finish none is empty. The ON world's location
  *     set minus RCTYPE_ICICLE | RCTYPE_RED_ICE equals the OFF world's, and placed count
  *     grew by exactly those checks.
- *  C  THE SHUFFLE MIXES THEM AND KEEPS THEM OFF CROSSING HOSTS: at least one #1408
- *     check holds an item other than its vanilla item (RG_NONE); neither
- *     OoT_ComboLogic_TestHostAcceptsForeign nor Combo_Crossings_Lookup admits or crosses
- *     an icicle (ACTOR_BG_ICE_TURARA) or red ice (ACTOR_BG_ICE_SHELTER) check (both 0).
+ *  C  THE SHUFFLE MIXES THEM AND OPENS THEM TO CROSSINGS (#1600 step 7): at least one
+ *     #1408 check holds an item other than its vanilla item (RG_NONE);
+ *     OoT_ComboLogic_TestHostAcceptsForeign admits every icicle (ACTOR_BG_ICE_TURARA)
+ *     and red ice (ACTOR_BG_ICE_SHELTER) check in the world, and the crossing store
+ *     holds an MM item on no more of them than that (how many is the seed's; printed).
  *  D  OFF: both options are RO_GENERIC_OFF, the pool is non-empty, and 0 icicle or red
  *     ice checks are in it.
  *  E  MAJORA'S MASK'S OWN OPTIONS stay untouched (via MM_WonderItemsTest_LiveShuffled and
@@ -35,7 +36,8 @@
  * RED HALVES, derived, not run (this lane had no build): with SeedContext.cpp's icicle
  * or red ice skip made unconditional B fails; with either made never-true D fails and
  * B's set equality fails; with a paired pin in Playthrough_Init B fails (generated Off);
- * with OoT_ComboLogic_HostAcceptsForeign admitting every host C's accepts == 0 fails;
+ * with OoT_ComboLogic_HostAcceptsForeign refusing the ice again C's accepts == locations
+ * fails;
  * if an MM option CVar were mutated E fails.
  *
  * Every key and the OoT save are put back; the combo record and the single bag are
@@ -305,8 +307,8 @@ bool IpCheckFinished(const IpRun& r, const char* leg) {
  */
 extern "C" int OoT_IcePairedTest_Run(void) {
     printf("[TEST] oot-ice-paired: a paired world with Shuffle Icicles and Shuffle Red Ice on places every check they "
-           "select, mixes them, keeps them off the crossing hosts and leaves MM's own options alone; off, none is a "
-           "location (#1408, #1562)\n");
+           "select, mixes them, opens them to crossings and leaves MM's own options alone; off, none is a "
+           "location (#1408, #1562, #1600 step 7)\n");
     if (OTRGlobals::Instance == nullptr || OTRGlobals::Instance->gRandoContext == nullptr) {
         printf("[TEST] FAIL: oot-ice-paired needs OTRGlobals' randomizer context\n");
         return 1;
@@ -375,13 +377,13 @@ extern "C" int OoT_IcePairedTest_Run(void) {
                  "ON B: the placed count grew by %d, the #1408 checks shuffled are %d", on.placed - off.placed,
                  on.iceLocations);
 
-        // C: mixed, and off the crossing hosts.
+        // C: mixed, and hosts for a crossing (#1600 step 7).
         IP_CHECK(on.iceMixed > 0, "ON C: none of the %d #1408 checks holds an item other than its vanilla RG_NONE",
                  on.iceLocations);
-        IP_CHECK(on.iceAccepts == 0 && on.iceCrossed == 0,
-                 "ON C: %d #1408 check(s) accept an MM item and %d hold one in the crossing store (the host rule "
-                 "admits no ACTOR_BG_ICE_TURARA / ACTOR_BG_ICE_SHELTER)",
-                 on.iceAccepts, on.iceCrossed);
+        IP_CHECK(on.iceAccepts == on.iceLocations && on.iceCrossed >= 0 && on.iceCrossed <= on.iceAccepts,
+                 "ON C: %d of %d #1408 check(s) accept an MM item and %d hold one in the crossing store (the host "
+                 "rule admits every ACTOR_BG_ICE_TURARA / ACTOR_BG_ICE_SHELTER check since #1600 step 7)",
+                 on.iceAccepts, on.iceLocations, on.iceCrossed);
 
         // E: MM's own options.
         IP_CHECK(off.mmOption == 0 && on.mmOption == 0,

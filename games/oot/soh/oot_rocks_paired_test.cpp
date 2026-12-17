@@ -30,10 +30,10 @@
  *     location moves), and the finished worlds' placed-location count grew by
  *     exactly the rock and boulder checks shuffled.
  *  C  THE SHUFFLE MIXES THEM: at least one rock or boulder check holds an item other
- *     than its vanilla item. Crossings: OoT_ComboLogic_HostAcceptsForeign admits only
- *     chests (ACTOR_EN_BOX), song checks, shop shelves, scrubs and four merchants,
- *     so no rock or boulder check (ACTOR_EN_ISHI) accepts a Majora's Mask item and
- *     none is in the crossing store; both counts are asserted 0 and printed.
+ *     than its vanilla item. Crossings: since #1600 step 7 OoT_ComboLogic_HostAcceptsForeign
+ *     admits the world pickups, so every rock and boulder check (ACTOR_EN_ISHI) in
+ *     the world accepts a Majora's Mask item, and the crossing store holds one on no
+ *     more of them than that (how many is the seed's); both counts are printed.
  *  D  OFF: no rock or boulder check is a location (so none is a host), the pool is
  *     non-empty, and the world's location set is the baseline B compares against.
  *  E  MAJORA'S MASK'S OWN OPTIONS stay untouched: every MM gRando.Options.RO_* CVar
@@ -396,8 +396,8 @@ bool RpCheckFinished(const RpRun& r, const char* leg) {
  */
 extern "C" int OoT_RocksPairedTest_Run(void) {
     printf("[TEST] oot-rocks-paired: a paired world with Shuffle Rocks On and Shuffle Boulders All places every "
-           "rock and boulder check it selects, mixes them, keeps them off the crossing hosts and leaves MM's options "
-           "untouched; off, none is a location (#1409)\n");
+           "rock and boulder check it selects, mixes them, opens them to crossings and leaves MM's options "
+           "untouched; off, none is a location (#1409, #1600 step 7)\n");
     if (OTRGlobals::Instance == nullptr || OTRGlobals::Instance->gRandoContext == nullptr) {
         printf("[TEST] FAIL: oot-rocks-paired needs OTRGlobals' randomizer context\n");
         return 1;
@@ -481,15 +481,16 @@ extern "C" int OoT_RocksPairedTest_Run(void) {
                  "ON B: the placed count grew by %d, the rock+boulder checks shuffled are %d", on.placed - off.placed,
                  on.rockBoulderLocations);
 
-        // C: mixed, and off the crossing hosts.
+        // C: mixed, and hosts for a crossing (#1600 step 7).
         RP_CHECK(on.rockBoulderMixed > 0,
                  "ON C: every one of the %d rock/boulder checks holds its vanilla item (rocks %d mixed, boulders %d "
                  "mixed)",
                  on.rockBoulderLocations, on.rockMixed, on.boulderMixed);
-        RP_CHECK(on.rockBoulderAccepts == 0 && on.rockBoulderCrossed == 0,
-                 "ON C: %d rock/boulder check(s) accept an MM item and %d hold one in the crossing store (the host "
-                 "rule admits no ACTOR_EN_ISHI)",
-                 on.rockBoulderAccepts, on.rockBoulderCrossed);
+        RP_CHECK(on.rockBoulderAccepts == on.rockBoulderLocations && on.rockBoulderCrossed >= 0 &&
+                     on.rockBoulderCrossed <= on.rockBoulderAccepts,
+                 "ON C: %d of %d rock/boulder check(s) accept an MM item and %d hold one in the crossing store (the "
+                 "host rule admits every ACTOR_EN_ISHI check since #1600 step 7)",
+                 on.rockBoulderAccepts, on.rockBoulderLocations, on.rockBoulderCrossed);
 
         // E: MM's own options and half untouched.
         RP_CHECK(off.mmWonderOption == 0 && on.mmWonderOption == 0,

@@ -45,6 +45,7 @@
 
 #include "soh/OTRGlobals.h"
 #include "soh/cvar_prefixes.h"
+#include "soh/Enhancements/item-tables/ItemTableManager.h"
 #include "soh/Enhancements/randomizer/randomizerTypes.h"
 #include "soh/Enhancements/randomizer/static_data.h"
 #include "soh/Enhancements/randomizer/SeedContext.h"
@@ -77,6 +78,8 @@ extern "C" int OoT_Creation_FinishPairedHalf(int writeSpoiler);
 extern "C" int OoT_ComboLogic_TestHostAcceptsForeign(uint16_t rc);
 
 void RegisterShuffleTreasureChestGame();
+// OTRGlobals.cpp: fills the table GetFinalGIEntry takes the blue rupee from.
+void VanillaItemTable_Init();
 void RandomizerOnFlagSetHandler(int16_t flagType, int16_t flag);
 
 namespace {
@@ -404,7 +407,20 @@ void CspCheckPairedShopkeeper(Rando::Context& world) {
     std::memset(&gSaveContext, 0, sizeof(SaveContext));
     gSaveContext.ship.quest.id = QUEST_RANDOMIZER;
     shopkeeper->SetCheckStatus(RCSHOW_UNCHECKED);
+    // An item this blank save cannot take yet (ammo without its bag) is given as the blue rupee, which
+    // GetFinalGIEntry reads from the vanilla item table. This row boots with RSBS_DISABLE_OTR_INIT=1, which skips
+    // VanillaItemTable_Init, so the table is filled here as the full game fills it; it is emptied again below.
+    const bool filledItemTable =
+        ItemTableManager::Instance->RetrieveItemEntry(MOD_NONE, GI_RUPEE_BLUE).getItemId != GI_RUPEE_BLUE;
+    if (filledItemTable) {
+        VanillaItemTable_Init();
+    }
     const GetItemEntry seedEntry = world.GetFinalGIEntry(RC_MARKET_TREASURE_CHEST_GAME_SHOPKEEPER, true, GI_DOOR_KEY);
+    printf("[TEST] oot-chest-silver-paired: H: the shopkeeper holds %s; the blank save is offered getItemId %d of "
+           "table %d\n",
+           Rando::StaticData::RetrieveItem(placed).GetName().GetEnglish().c_str(), (int)seedEntry.getItemId,
+           (int)seedEntry.modIndex);
+    CSP_CHECK(seedEntry.getItemId != GI_NONE, "H: the shopkeeper's item %d resolves to no item at all", (int)placed);
     OoT_gPlayState = s.play;
     (void)OoT_Rando_TestTakeQueuedChecks(nullptr, 0);
     {
@@ -461,6 +477,9 @@ void CspCheckPairedShopkeeper(Rando::Context& world) {
     OoT_gPlayState = priorPlay;
     Context_SetCurrentGame(priorGame);
     std::memcpy(&gSaveContext, savedSave.get(), sizeof(SaveContext));
+    if (filledItemTable) {
+        ItemTableManager::Instance->ClearItemTable(MOD_NONE);
+    }
 
     free(s.play);
     free(s.player);
