@@ -7,7 +7,7 @@ them was tested:
 | Property | Question | Enforced by |
 |---|---|---|
 | **Reproducibility** | does the same seed produce the same world *twice in a row*? | `SeedDeterminism`, `MMPairedAttemptDeterminism` (self-diff rows) |
-| **Stability** | does the same seed still produce *the world we shipped*? | `GoldenSeedDigestDefault`, `GoldenSeedDigestProfileV1`, `GoldenPairedAttemptDigest`, `GoldenSeedDigestArmedCaps`, `GoldenSeedDigestEntrances`, `GoldenSeedDigestExcludesTricks`, `GoldenSeedDigestShopsanity`, `GoldenSeedDigestDirectionForward`, `GoldenSeedDigestAllMasks` (golden rows), `GoldenSeedDigestPlayerPath` (the player's path against the default golden), and `GoldenSeedDigestMMNearlyNoLogic` (an explicit MM Logic against the default golden, #1367) |
+| **Stability** | does the same seed still produce *the world we shipped*? | `GoldenSeedDigestDefault`, `GoldenSeedDigestProfileV1`, `GoldenPairedAttemptDigest`, `GoldenSeedDigestArmedCaps`, `GoldenSeedDigestEntrances`, `GoldenSeedDigestExcludesTricks`, `GoldenSeedDigestShopsanity`, `GoldenSeedDigestDirectionForward`, `GoldenSeedDigestAllMasks`, `GoldenSeedDigestBeatableOnly`, `GoldenSeedDigestNoLogic`, `GoldenSeedDigestMMConfined`, `GoldenSeedDigestNewOptions`, `GoldenSeedDigestOoTConfined`, `GoldenSeedDigestWorldPickups` (golden rows), `GoldenSeedDigestPlayerPath` (the player's path against the default golden), and `GoldenSeedDigestMMNearlyNoLogic` (an explicit MM Logic against the default golden, #1367) |
 
 The self-diff rows run one seed twice and compare the two runs **against each
 other**. Nothing in them compares anything to a stored value, so a change that
@@ -35,8 +35,10 @@ tests/golden/seed-digest-direction-forward.txt   # --test rando-determinism, RSB
 tests/golden/seed-digest-all-masks.txt           # --test rando-determinism, every mask option on: the five shared masks (#978), the Blast and Stone Masks in OoT and their shared variants (#979), the Gerudo, Skull and Spooky Masks in MM and their shared variants (#980)
 tests/golden/seed-digest-beatable-only.txt       # --test rando-determinism, RSBS_DIAG_CVARS=gCombo.Rando.Logic=2 (#1367 R5)
 tests/golden/seed-digest-no-logic.txt            # --test rando-determinism, RSBS_DIAG_CVARS=gCombo.Rando.Logic=1 (#1367 R5)
+tests/golden/seed-digest-mm-confined.txt         # --test rando-determinism, MM's Small Keys, Boss Keys, chest and freestanding Stray Fairies at Own Dungeon, and its dead RO_SHUFFLE_SONGS=1 (#1502, #1548)
 tests/golden/seed-digest-new-options.txt         # --test rando-determinism, the clean save break's options on: MM Wonder Items, Hive Drops, Grass Drops, Butterflies; OoT Butterfly Fairies (#1406, #1410, #1407; generated at #1363's gate)
 tests/golden/seed-digest-oot-confined.txt        # --test rando-determinism, RSBS_DIAG_CVARS=gRandoSettings.ShuffleChestMinigame=1,gRandoSettings.ShuffleSilver=1 (#1530; generated at its gate)
+tests/golden/seed-digest-world-pickups.txt       # --test rando-determinism, every world-pickup shuffle of both games on; REQUIRE_POSITIVE crossingsOnWorldPickupsInOoT,crossingsOnWorldPickupsInMM (#1600 step 7)
 ```
 
 Every golden without `gCombo.Rando.Logic` in its profile is an **All Locations**
@@ -110,6 +112,24 @@ per-slot `crossingMM<n>` lines (MM checks hosting OoT items) are in every one of
 these digests. (Before ADR 0010 increment 3 retired the overlay passes these were
 `foreignOoTHash`/`foreignOoT<n>` and `foreignCount`/`foreign<n>`; a digest older than
 that reads with those names.)
+
+Since #1600 step 7 every digest of a filled paired world (all of them but
+`seed-digest-armed-caps`, which stops before the fill) also carries
+`crossingsOnWorldPickupsInOoT` and `crossingsOnWorldPickupsInMM`, after
+`crossingsInMM`: how many of each game's
+crossings sit on a world pickup (a pot, grass, a crate, a tree, a hive, a wonder
+spot, a freestanding item, a heart piece or boss heart, a fairy, a butterfly, a
+cow, a skull token, and in Majora's Mask also a barrel, a snowball, an owl statue or
+a frog; in Ocarina of Time also a rock, a boulder, a bush, an icicle, red ice, a
+freestanding small key, a Gerudo Fortress key or an overworld fish). The engines
+answer it (`OoT_ComboLogic_HostIsWorldPickup`, `Rando::Foreign::IsWorldPickupHost`),
+and all three writers in `mm_rando_gen_test.cpp` print both lines. Heart pieces
+and boss hearts are always shuffled, so the counts can be above 0 even in a
+default world. A golden row may name these fields in its optional seventh field,
+`REQUIRE_POSITIVE` (see "Adding a golden"): the row and both re-pin targets then
+refuse, before they compare or write, a digest in which either is absent or 0.
+`seed-digest-world-pickups` names both, so it can never be re-pinned from a world
+in which world pickups stopped hosting the other game's items.
 
 ### What a player reads, pays and starts with (#949)
 
@@ -200,6 +220,7 @@ capabilities. Four more profiles, on the same seed and dispatch as
 | `seed-digest-no-logic` (#1367 R5) | `[Both Games] Logic` No Logic | the base rung: no round (`bagRounds=0`), every row drawn from every empty host, OoT generated No Logic with All Locations Reachable off (`comboSettings=.../r1`) |
 | `seed-digest-new-options` (#1363's gate) | MM Shuffle Wonder Items, Shuffle Hive Drops, Shuffle Grass Drops and Shuffle Butterflies, OoT Shuffle Butterfly Fairies, all on | a world holding the checks the clean save break's backports added (#1406, #1410, #1407). OoT Shuffle Silver Rupees is not in it: #1530 gave it and Shuffle Chest Minigame a profile of their own (next row), so this file did not move |
 | `seed-digest-oot-confined` (#1530's gate) | OoT Shuffle Chest Minigame and Shuffle Silver Rupees, both On | a world whose chest-game keys and silver rupees are bag rows confined to Ocarina of Time's hosts (OoT's local group), with the room's 11 checks and the 80 vanilla silver rupee checks as locations |
+| `seed-digest-world-pickups` (#1600 step 7) | OoT pots, grass, crates and boulders All, trees, bushes, rocks, hives, icicles, red ice, the five fairy shuffles (fountain, stone, bean, fairy spots and butterfly) and cows on, wonder items, freestanding items and tokens All, Gerudo Fortress keys Anywhere, Fishsanity Overworld; MM's pot, grass, crate, barrel, snowball, tree and hive drops, butterflies, wonder items, freestanding items, cows, Gold Skulltulas, owl statues and frogs on, freestanding fairies Anywhere | a world whose world pickups host the other game's items in both games, refused unless `crossingsOnWorldPickupsInOoT` and `crossingsOnWorldPickupsInMM` are both positive (`REQUIRE_POSITIVE`). Shuffle Butterfly Fairies is on: `RSBS_OOT_BUTTERFLY_FAIRIES_PAIRED_PIN` is 0, so a paired world generates it as set |
 
 **How a profile names its sets.** The harness (`Rando_HeadlessSeedTest`,
 `ReadGoldenProfileSets` in `3drando/menu.cpp`) reads three variables:
@@ -221,7 +242,7 @@ capabilities. Four more profiles, on the same seed and dispatch as
 MM's tricks need no variable of their own: they are their `gRando.Tricks.MMRT_*`
 CVars, set through `RSBS_DIAG_CVARS` like any other option.
 
-**A profile never shrinks silently.** Three checks refuse to write a digest:
+**A profile never shrinks silently.** Four checks refuse to write a digest:
 
 - The parse must keep every requested key. The visibility filter drops an exclude
   on a location the profile does not show, such as a shop item with Shop Shuffle
@@ -234,7 +255,24 @@ CVars, set through `RSBS_DIAG_CVARS` like any other option.
   with junk, and each `gRando.Tricks.*` CVar that `RSBS_DIAG_CVARS` turns on must
   name an MM trick that froze on in the save. A misspelled CVar names no trick, and
   a trick later flagged reserved resolves off (`ResolveTrickFromCVar`); either one
-  refuses rather than letting a re-pin record the smaller set.
+  refuses rather than letting a re-pin record the smaller set. Since #1600 step 7
+  each `gRando.Options.RO_*` CVar in `RSBS_DIAG_CVARS` must also name an MM option
+  that froze at the value asked (`RANDO_SAVE_OPTIONS`; zero values too), so a
+  misspelled key and a PARTIAL row the paired profile resets to its default
+  (`Foreign.cpp`) both refuse, and the log says which. Two keys a paired world
+  derives from elsewhere must exist but are not compared (`kDerivedMMOptions`):
+  `RO_SHUFFLE_SONGS`, which follows OoT's Shuffle Songs (#1542; the dead key of
+  `seed-digest-mm-confined`), and `RO_LOGIC`, which follows `[Both Games] Logic`
+  (#1367; the key `GoldenSeedDigestMMNearlyNoLogic` sets to show it moves nothing).
+- Since #1600 step 7 each `gRandoSettings.*` CVar in `RSBS_DIAG_CVARS` must name an
+  OoT setting, and the generation's context must hold the value asked
+  (`GoldenOoTSettingsTook` in `3drando/menu.cpp`, rc 7 of
+  `Rando_HeadlessSeedDeterminismDigest`, before the head writer runs). Generate's
+  paired completion calls the head writer directly and is not checked, so a
+  package's digest never depends on `RSBS_DIAG_CVARS`. Only
+  Shuffle Butterfly Fairies is exempt, and only while
+  `RSBS_OOT_BUTTERFLY_FAIRIES_PAIRED_PIN` pins it off. `gCombo.*` keys are not
+  checked here.
 
 The ids are enum positions. An upstream import that inserts an enumerator moves
 this golden. Before re-pinning, read the `[golden-profile]` log lines, which name
@@ -556,7 +594,8 @@ build would turn the oracle back into a no-op.
    `v0.5.3-alpha` shipped generator 7, for the carpet merchant's Jabber Nut
    term of #1798, which moves worlds only with Shuffle Speak on. The bomb
    sharing rows of #1702 (PR #1890) move every new default paired world and
-   ride generator 8, which has not shipped. See
+   ride generator 8, which has not shipped; so do the world pickups of #1600
+   step 7, which move every paired world. See
    "The generator version" below.
 
 ## The generator version (#1003)
@@ -1379,6 +1418,58 @@ commits and the old names that stay load keys.
 The residual: the new option raises `RSK_MAX` to 289, which every save records, so
 a build from before this change refuses a file that this build has written.
 
+2026-12-16: world pickups host cross-game items (Flip W, #1600 step 7), still
+version 8, in the same unreleased window. A world pickup whose shuffle is on may
+now hold the other game's item. In both games: pots, grass, crates, trees, hives,
+wonder spots, freestanding items, heart pieces, boss heart containers, fairies
+(Shuffle Butterfly Fairies included), butterflies, cows and skull tokens; in
+Majora's Mask also barrels, snowballs, owl statues and frogs; in Ocarina of Time
+also rocks, boulders, bushes, icicles, red ice, freestanding small keys, Gerudo
+Fortress keys and the overworld fish. Silver rupees, the Treasure Chest Game's
+other chests, the fishing pond, enemy drops, NPC and minigame prizes (Ocarina of
+Time's frogs and Dampé's digging tour included) and dungeon rewards still never
+host. No option, pool row or settings line changes: the bag is composed with no
+host input, so `bagSeed`, `bagRows` and the trim and home-only counts keep their
+values, and `comboSettingsHash` does not move. OoT's head (`seed`,
+`settingsHash`, `placementHash`, `placedCount`) is written at OoT's general pass,
+which never asks the host predicate, so it does not move either. What moves is
+where the single bag places: heart pieces and boss hearts are shuffled in every
+world, so every paired world, the default one included, gains hosts, and
+`mmPlacementHash`, `ootFinalPlacementHash`, `coordinatorDigest`, the crossings and
+the hints built from the placements can move in every seed digest.
+
+Every digest of a filled paired world gains two lines,
+`crossingsOnWorldPickupsInOoT` and `crossingsOnWorldPickupsInMM` (see the
+crossing keys above), so the 13 golden files that pin one are regenerated in one
+re-pin, and the new `seed-digest-world-pickups` is generated in it for the first
+time, under `REQUIRE_POSITIVE` on both lines. `seed-digest-armed-caps` stops
+before the fill and carries neither line; its bag has no host input, so it is not
+expected to move. The re-pin commit names the fields that moved in each file. The
+rows without a file of their own that compare against `seed-digest-default` (the
+host-scale, MM Logic, player-path and package-path rows) follow it.
+`CreationHeavyProfileBudget` turns most world-pickup shuffles of both games on, so
+it creates a different world than before, and its rounds and time are measured at
+the gate. `SeedDeterminism` and `MMPairedAttemptDeterminism` are self-diffs, and
+`SeedPackageRoundTrip` writes both of its sides with one writer, so none of them
+moves.
+
+Three values kept by hand moved in the same re-pin. `RandoStaticHintOrder`'s
+`kStaticHintTextDigest` went from `B456D406` to `3EA8F5F5`, still 17 hints; with
+the opening switched off the same build reads `B456D406` again. `ComboSingleBag`'s
+leg G went from `RSBSSINGLEBAGSHOPS14` to `RSBSSINGLEBAGSHOPS18`, the next seed
+whose world has a crossing Majora's Mask item on a shop shelf, a Business Scrub
+and a merchant, and its leg F names one fixed content of Majora's Mask again, the
+Bomb Shop's third item. `OoTChestSilverPaired` pins no world, but its paired world
+now puts Bombs (10) on the Treasure Chest Game's shopkeeper, which a save without
+a Bomb Bag is given as a blue rupee; the row fills the vanilla item table it reads
+that rupee from, which its short boot leaves empty. `GoldenSeedsRoundBudget` and
+`CreationHeavyProfileBudget` pass as they were.
+
+The residual: a world made by an earlier build of generator 8 has the same
+identity as the one this build makes from the same seed and settings, and can
+differ from it wherever a crossing now lands on a world pickup. The fingerprint
+does not tell the two apart.
+
 ## Comparing two binaries by hand: never read a file a bare `--test` did not write
 
 The golden rows answer one question: does *this* binary still produce the pinned
@@ -1782,11 +1873,19 @@ is in the tree and its frozen item rules equal to the ones its profile names
 ## Adding a golden
 
 Add one line to `REDSHIP_GOLDEN_DIGESTS` in `CMake/SingleExecutable.cmake`. The
-format is **six** pipe-separated fields:
+format is **six** pipe-separated fields, and an optional seventh:
 
 ```
-<ctest-name>|<golden-name>|<dispatch>|<digest-env-var>|<archive-free-only>|<extra-env>
+<ctest-name>|<golden-name>|<dispatch>|<digest-env-var>|<archive-free-only>|<extra-env>[|<require-positive>]
 ```
+
+`<require-positive>` (#1600 step 7) names digest fields, separated by `,`, that
+must be present and a positive count in the generated digest. `CheckGoldenDigest`
+checks it as `REQUIRE_POSITIVE`, on the archive-free digest, before the comparison
+and before a re-pin writes, so a golden whose point is that something happened
+cannot be pinned from a world where it did not. A row without it ends at the sixth
+field (a line ending in `|` splits to six fields); all three consumers read the
+seventh only when the line has one.
 
 `<extra-env>` holds one or more `VAR=value` assignments, separated by `^` (#982). It
 can never contain `;`, because the line is split into a CMake list on `|`. Commas

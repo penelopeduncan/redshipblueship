@@ -15,8 +15,9 @@
  *      "Shuffle Hive Drops" under "Shuffle Items", right after "Shuffle
  *      Butterflies" (#1407), which follows "Shuffle Tree Drops".
  *  (3) The check table holds exactly the 19 hives as the only RCTYPE_BEEHIVE
- *      rows; each has a name, sits in EXACTLY one logic region, is not a
- *      cross-game host class, and is a row of Randomizer > MM Locations.
+ *      rows; each has a name, sits in EXACTLY one logic region, is a
+ *      cross-game host class (#1600 step 7), and is a row of Randomizer > MM
+ *      Locations.
  *  (4) Pool generation: with the option off no hive enters the check pool and
  *      the pool is exactly the pool with it on minus the hives, in the same
  *      order; with it on every hive enters it, with one item each.
@@ -26,8 +27,8 @@
  * ============================================================================
  *
  *  (1) Each of the 171 grass rows dd5a36d60 added is an RCTYPE_GRASS row with a
- *      name, in EXACTLY one logic region, not a cross-game host class, and a
- *      row of Randomizer > MM Locations.
+ *      name, in EXACTLY one logic region, a cross-game host class (#1600 step
+ *      7), and a row of Randomizer > MM Locations.
  *  (2) The three Keaton grass rings own nine CONTIGUOUS ids each
  *      (<ring>_KEATON_GRASS_01 + i for i in 0..8): ObjGrass.cpp's
  *      VB_KEATON_GRASS_ATTACH_CHILD derives a bush's check as base + index.
@@ -430,7 +431,7 @@ int RegionCount(const std::map<RandoCheckId, int>& listed, RandoCheckId id) {
 }
 
 /** The table legs both table rows share: the type, a name, exactly one region,
- *  no cross-game host class, a row of Randomizer > MM Locations. */
+ *  a cross-game host class (#1600 step 7), a row of Randomizer > MM Locations. */
 int CheckRows(const std::set<RandoCheckId>& ids, RandoCheckType type, const char* what, int code) {
     MM_Rando_Init(); // fills Rando::Logic::Regions (irreversible; ShipInit::InitAll)
     const std::map<RandoCheckId, int> listed = RegionListings();
@@ -451,8 +452,8 @@ int CheckRows(const std::set<RandoCheckId>& ids, RandoCheckType type, const char
         if (regions != 1) {
             return Fail(code + 2, "%s is listed by %d logic regions, expected exactly one", check.name, regions);
         }
-        if (Rando::Foreign::IsForeignHostClass(id)) {
-            return Fail(code + 3, "%s is a cross-game host class: an Ocarina of Time item would wait on it",
+        if (!Rando::Foreign::IsForeignHostClass(id)) {
+            return Fail(code + 3, "%s is not a cross-game host class: no Ocarina of Time item can land on it",
                         check.name);
         }
         if (located.count(id) == 0) {

@@ -15,9 +15,9 @@
  *      Drops" (upstream's menu order), whose tooltip says what MM's butterflies
  *      do (no fairy spawns; the item is given at the Deku Stick's tip).
  *  (3) The check table holds exactly the 25 butterflies, all of one check type no
- *      other check carries, each listed by some logic region, none a cross-game
- *      host class (an Ocarina of Time item never lands on a butterfly, as it never
- *      lands on a tree), and each a row of Randomizer > MM Locations.
+ *      other check carries, each listed by some logic region, each a cross-game
+ *      host class (#1600 step 7: an Ocarina of Time item may land on a butterfly,
+ *      as on a tree), and each a row of Randomizer > MM Locations.
  *  (4) Hint areas: each of the 12 grotto butterflies (SCENE_KAKUSIANA, which has
  *      no default area) names the area its grotto opens from, exactly as listed
  *      below, and each of the 13 overworld butterflies its scene's area; every
@@ -265,8 +265,8 @@ int RunOptionAndPool() {
             return Fail(10, "%s is in no logic region, so no seed can ever place on it",
                         Rando::StaticData::Checks.at(id).name);
         }
-        if (Rando::Foreign::IsForeignHostClass(id)) {
-            return Fail(11, "%s is a cross-game host class: an Ocarina of Time item would wait on a butterfly",
+        if (!Rando::Foreign::IsForeignHostClass(id)) {
+            return Fail(11, "%s is not a cross-game host class: no Ocarina of Time item can land on a butterfly",
                         Rando::StaticData::Checks.at(id).name);
         }
     }

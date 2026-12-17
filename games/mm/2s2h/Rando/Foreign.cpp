@@ -1508,6 +1508,16 @@ static int MM_SongCheckIndex(RandoCheckId randoCheckId) {
 // hooks register under "Shuffle Tingle Maps", the same option without which
 // GeneratePools leaves these rows out of the host pool.
 //
+// TIER W — the world pickups (#1600 step 7, Flip W): pots, grass, crates,
+// barrels, snowballs, trees, hives, butterflies, wonder items, freestanding
+// items, collectible heart pieces and containers, skull tokens, stray fairies,
+// cows, owls and frogs (IsWorldPickupRow). Each is armed for CheckQueue's
+// foreign branch by its flag or its actor hook (MmHostContractSweep,
+// MmHostActorArming), and every respawn gate of these types asks
+// IsSpentForeignHost, so a delivered host stays spent on later cycles. Each
+// row hosts only under its own shuffle option: GeneratePools leaves an
+// unshuffled row out of the host pool.
+//
 // TIER SG — the eleven RCTYPE_SONG rows (#1542 S0; OoTMM's `songLocations`,
 // where a song of either game may sit on a song check of either game). ARMED by
 // #1542 S3 exactly under OoT's frozen Shuffle Songs: Song Locations, and only
@@ -1570,27 +1580,13 @@ static bool IsScrubSale(RandoCheckId randoCheckId) {
     }
 }
 
-// One row's reason, from its id, type and flag type alone.
-static HostReason ClassifyHostRow(RandoCheckId randoCheckId, RandoCheckType checkType, FlagType flagType) {
-    if (randoCheckId <= RC_UNKNOWN || randoCheckId >= RC_MAX) {
-        return HostReason::DENY_UNKNOWN_ROW;
-    }
-    // Tier SG: keyed on the check id, never on the type (the Tier B trap).
-    if (MM_SongCheckIndex(randoCheckId) >= 0) {
-        return HostReason::HOST_SONG_RULE;
-    }
-    if (IsScrubSale(randoCheckId)) {
-        return HostReason::DENY_PRICED_BEFORE_GIVE;
-    }
+// The world pickups (#1600 step 5 made them ready, step 7, Flip W, opened them):
+// the actor-armed and flag-armed types, and a heart piece or container lying in
+// the world. The three hearts flagged otherwise (the postbox, the gossip stone
+// grotto, Evan) are given by someone no step has traced yet; the two the
+// business scrubs sell are IsScrubSale's, asked first.
+static bool IsWorldPickupRow(RandoCheckType checkType, FlagType flagType) {
     switch (checkType) {
-        case RCTYPE_TINGLE_SHOP:
-            return HostReason::HOST_OK; // Tier T: Tingle's map slots
-        // Tier A: a chest row, only with the chest flag its arming chain runs on.
-        case RCTYPE_CHEST:
-            return flagType == FLAG_CYCL_SCENE_CHEST ? HostReason::HOST_OK : HostReason::DENY_UNCLASSIFIED;
-        case RCTYPE_SHOP:
-            return HostReason::HOST_OK; // Tier S: every shop slot
-        // The actor-armed and flag-armed world pickups #1600 step 5 made ready.
         case RCTYPE_BARREL:
         case RCTYPE_BEEHIVE:
         case RCTYPE_BUTTERFLY:
@@ -1606,13 +1602,45 @@ static HostReason ClassifyHostRow(RandoCheckId randoCheckId, RandoCheckType chec
         case RCTYPE_STRAY_FAIRY:
         case RCTYPE_TREE:
         case RCTYPE_WONDER_ITEM:
-            return HostReason::DENY_WORLD_PICKUP;
-        // A heart piece or container lying in the world is a pickup; the three
-        // flagged otherwise (the postbox, the gossip stone grotto, Evan) are
-        // given by someone no step has traced yet.
+            return true;
         case RCTYPE_HEART:
-            return flagType == FLAG_CYCL_SCENE_COLLECTIBLE ? HostReason::DENY_WORLD_PICKUP
-                                                           : HostReason::DENY_UNCLASSIFIED;
+            return flagType == FLAG_CYCL_SCENE_COLLECTIBLE;
+        default:
+            return false;
+    }
+}
+
+// One row's reason, from its id, type and flag type alone.
+static HostReason ClassifyHostRow(RandoCheckId randoCheckId, RandoCheckType checkType, FlagType flagType) {
+    if (randoCheckId <= RC_UNKNOWN || randoCheckId >= RC_MAX) {
+        return HostReason::DENY_UNKNOWN_ROW;
+    }
+    // Tier SG: keyed on the check id, never on the type (the Tier B trap).
+    if (MM_SongCheckIndex(randoCheckId) >= 0) {
+        return HostReason::HOST_SONG_RULE;
+    }
+    if (IsScrubSale(randoCheckId)) {
+        return HostReason::DENY_PRICED_BEFORE_GIVE;
+    }
+    // Tier W (#1600 step 7): every world pickup hosts as soon as its shuffle is
+    // on; an unshuffled one is never offered (GeneratePools leaves it out of the
+    // host pool). Its arming is the step 3 sweep's and MmHostActorArming's, its
+    // spent gates MmHostActorArming's (r), (s) and (k).
+    if (IsWorldPickupRow(checkType, flagType)) {
+        return HostReason::HOST_OK;
+    }
+    switch (checkType) {
+        case RCTYPE_TINGLE_SHOP:
+            return HostReason::HOST_OK; // Tier T: Tingle's map slots
+        // Tier A: a chest row, only with the chest flag its arming chain runs on.
+        case RCTYPE_CHEST:
+            return flagType == FLAG_CYCL_SCENE_CHEST ? HostReason::HOST_OK : HostReason::DENY_UNCLASSIFIED;
+        case RCTYPE_SHOP:
+            return HostReason::HOST_OK; // Tier S: every shop slot
+        // A heart flagged otherwise than a collectible (IsWorldPickupRow took the
+        // rest): the postbox, the gossip stone grotto, Evan.
+        case RCTYPE_HEART:
+            return HostReason::DENY_UNCLASSIFIED;
         case RCTYPE_NPC:
             return HostReason::DENY_NAMED_BEFORE_GIVE;
         case RCTYPE_MINIGAME:
@@ -1655,6 +1683,14 @@ HostReason HostReasonFor(RandoCheckId randoCheckId) {
     return HostReasonTable()[randoCheckId];
 }
 
+bool IsWorldPickupHost(RandoCheckId randoCheckId) {
+    if (randoCheckId <= RC_UNKNOWN || randoCheckId >= RC_MAX || HostReasonFor(randoCheckId) != HostReason::HOST_OK) {
+        return false;
+    }
+    const auto it = Rando::StaticData::Checks.find(randoCheckId);
+    return it != Rando::StaticData::Checks.end() && IsWorldPickupRow(it->second.randoCheckType, it->second.flagType);
+}
+
 static bool IsAllowedHostClass(const Rando::StaticData::RandoStaticCheck& randoStaticCheck) {
     // Tier SG (#1542), HOST_SONG_RULE: armed under Song Locations since S3, and
     // only in a paired world: the unpaired spoiler-load gate (Spoiler/Apply.cpp)
@@ -1666,7 +1702,7 @@ static bool IsAllowedHostClass(const Rando::StaticData::RandoStaticCheck& randoS
                Combo_SongCheckAcceptsForeign(song, OoT_Combo_FrozenShuffleSongs(), false);
     }
 
-    // Tiers T, A and S: the table's HOST_OK rows.
+    // Tiers T, A, S and W (#1600 step 7): the table's HOST_OK rows.
     if (HostReasonFor(randoStaticCheck.randoCheckId) == HostReason::HOST_OK) {
         return true;
     }
@@ -3717,6 +3753,84 @@ extern "C" int MM_Rando_Foreign_TestCheckShopClass(uint16_t randoCheckId, int* o
     }
     if (outIsTingleShop != nullptr) {
         *outIsTingleShop = (it->second.randoCheckType == RCTYPE_TINGLE_SHOP) ? 1 : 0;
+    }
+    return 1;
+}
+
+/** The enumerator spelling of an MM check type, for the test bridge below; a type
+ *  added upstream reads "?" until it is listed here. */
+static const char* CheckTypeSpelling(RandoCheckType type) {
+    switch (type) {
+        case RCTYPE_UNKNOWN:
+            return "RCTYPE_UNKNOWN";
+        case RCTYPE_BARREL:
+            return "RCTYPE_BARREL";
+        case RCTYPE_CHEST:
+            return "RCTYPE_CHEST";
+        case RCTYPE_COW:
+            return "RCTYPE_COW";
+        case RCTYPE_CRATE:
+            return "RCTYPE_CRATE";
+        case RCTYPE_ENEMY_DROP:
+            return "RCTYPE_ENEMY_DROP";
+        case RCTYPE_FREESTANDING:
+            return "RCTYPE_FREESTANDING";
+        case RCTYPE_FROG:
+            return "RCTYPE_FROG";
+        case RCTYPE_GRASS:
+            return "RCTYPE_GRASS";
+        case RCTYPE_HEART:
+            return "RCTYPE_HEART";
+        case RCTYPE_MINIGAME:
+            return "RCTYPE_MINIGAME";
+        case RCTYPE_NPC:
+            return "RCTYPE_NPC";
+        case RCTYPE_OWL:
+            return "RCTYPE_OWL";
+        case RCTYPE_POT:
+            return "RCTYPE_POT";
+        case RCTYPE_REMAINS:
+            return "RCTYPE_REMAINS";
+        case RCTYPE_SHOP:
+            return "RCTYPE_SHOP";
+        case RCTYPE_SKULL_TOKEN:
+            return "RCTYPE_SKULL_TOKEN";
+        case RCTYPE_SNOWBALL:
+            return "RCTYPE_SNOWBALL";
+        case RCTYPE_SONG:
+            return "RCTYPE_SONG";
+        case RCTYPE_STRAY_FAIRY:
+            return "RCTYPE_STRAY_FAIRY";
+        case RCTYPE_TINGLE_SHOP:
+            return "RCTYPE_TINGLE_SHOP";
+        case RCTYPE_TREE:
+            return "RCTYPE_TREE";
+        case RCTYPE_WONDER_ITEM:
+            return "RCTYPE_WONDER_ITEM";
+        case RCTYPE_BEEHIVE:
+            return "RCTYPE_BEEHIVE";
+        case RCTYPE_BUTTERFLY:
+            return "RCTYPE_BUTTERFLY";
+        default:
+            return "?";
+    }
+}
+
+/** TEST BRIDGE (#1600 step 7), read-only: a check row's type, spelled as its
+ *  enumerator (so a test restates a rule over type names without sharing
+ *  ClassifyHostRow's source), and whether its flag type is
+ *  FLAG_CYCL_SCENE_COLLECTIBLE. Returns 0 for an id with no row. */
+extern "C" int MM_Rando_Foreign_TestCheckTypeAndFlag(uint16_t randoCheckId, const char** outTypeName,
+                                                     int* outCollectibleFlag) {
+    const auto it = Rando::StaticData::Checks.find((RandoCheckId)randoCheckId);
+    if (it == Rando::StaticData::Checks.end() || it->second.randoCheckId == RC_UNKNOWN) {
+        return 0;
+    }
+    if (outTypeName != nullptr) {
+        *outTypeName = CheckTypeSpelling(it->second.randoCheckType);
+    }
+    if (outCollectibleFlag != nullptr) {
+        *outCollectibleFlag = (it->second.flagType == FLAG_CYCL_SCENE_COLLECTIBLE) ? 1 : 0;
     }
     return 1;
 }

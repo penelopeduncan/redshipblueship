@@ -1309,13 +1309,13 @@ TestResult ComboSingleBag_Run(void) {
         // Listed by check name, and required both ways below: sufficient (no OTHER fixed
         // progression content is load-bearing) and necessary (an exception the world
         // stops needing must be dropped here, so the claim stays exact). When a re-pin
-        // moves the world, the single-content probe lines name the candidates. Empty
-        // under the one songs setting (#1542 D2): with Majora's Mask's songs on its own
-        // song locations, remains and renewables alone restore goalMM=1, as they did
-        // under the OoT logic P3 re-pin (#1396, #1397). (The MM logic P3 re-pin, #1398,
-        // and the D wave 2 worlds needed RC_BOMB_SHOP_ITEM_03, the Bomb Shop's
-        // Progressive Bomb Bag.)
-        static const std::vector<const char*> kCsbFLoadBearingFixedChecks = {};
+        // moves the world, the single-content probe lines name the candidates. Today it
+        // is RC_BOMB_SHOP_ITEM_03, the Bomb Shop's Progressive Bomb Bag, since world
+        // pickups hold crossing items (#1600 step 7); the MM logic P3 re-pin (#1398) and
+        // the D wave 2 worlds needed it too. It was empty in between, under the one songs
+        // setting (#1542 D2) and the OoT logic P3 re-pin (#1396, #1397): there, remains
+        // and renewables alone restored goalMM=1.
+        static const std::vector<const char*> kCsbFLoadBearingFixedChecks = { "RC_BOMB_SHOP_ITEM_03" };
         const int namedCount = (int)kCsbFLoadBearingFixedChecks.size();
         std::vector<ComboLogicBagItem> remainsRenewablesAndNamed = remainsAndRenewables;
         int namedFound = 0;
@@ -2242,7 +2242,7 @@ TestResult ComboSingleBag_Run(void) {
             }
         } restoreCVars{ &savedCVars };
 
-        const char* kCsbGPinnedSeed = "RSBSSINGLEBAGSHOPS14";
+        const char* kCsbGPinnedSeed = "RSBSSINGLEBAGSHOPS18";
         const char* csbGSeed = std::getenv("RSBS_CSB_G_SEED");
         if (csbGSeed == nullptr || csbGSeed[0] == '\0') {
             csbGSeed = kCsbGPinnedSeed;
@@ -2283,7 +2283,10 @@ TestResult ComboSingleBag_Run(void) {
         // default (#1671, PR #1673) moved every world: seed 11's world no longer has a
         // crossing MM item on each kind. It is RSBSSINGLEBAGSHOPS14 since the bomb sharing rows
         // (#1702 C6, PR #1890) moved every default world: seed 12's new world and seed
-        // 13's each have a kind of host whose MM items are all credited at pickup.
+        // 13's each have a kind of host whose MM items are all credited at pickup. It is
+        // RSBSSINGLEBAGSHOPS18 since world pickups host crossing items (#1600 step 7, PR
+        // #1998): seeds 14 and 15 now put no MM item on an OoT merchant, and the MM items
+        // on the merchants of seeds 16 and 17 are all credited at pickup.
         // When a re-pin moves this world again, pick the next suffix whose world has a
         // crossing MM item on each of the three kinds (RSBS_CSB_G_SEED scans without a
         // rebuild).
@@ -2547,8 +2550,8 @@ TestResult ComboSingleBag_Run(void) {
 
     // A2's verdict (swept above, before the worlds of legs B-G).
     CSB_ASSERT(hostRuleViolations == 0,
-               "OoT's foreign-host predicate rejects a plain shop shelf, a Business Scrub, a merchant or the chest "
-               "game's reward, or accepts a chest-game room chest or other non-chest location");
+               "OoT's foreign-host predicate rejects a plain shop shelf, a Business Scrub, a merchant, the chest "
+               "game's reward or a world pickup, or accepts a chest-game room chest or other non-chest location");
     CSB_ASSERT(hostRuleCounts[0] > 0 && hostRuleCounts[1] > 0 && hostRuleCounts[2] > 0 && hostRuleCounts[3] > 0 &&
                    hostRuleCounts[4] > 0 && hostRuleCounts[5] > 0 && hostRuleCounts[7] > 0,
                "a category of the host-rule sweep is empty, so it proves nothing about that category");

@@ -64,6 +64,7 @@ int MM_Rando_Foreign_TestIsForeignHostClass(uint16_t randoCheckId);
 int MM_Rando_Foreign_TestCheckIdMax(void);
 int MM_Rando_Foreign_TestCheckClass(uint16_t randoCheckId, int* outIsChestType, int* outHasChestFlag);
 int MM_Rando_Foreign_TestCheckShopClass(uint16_t randoCheckId, int* outIsShop, int* outIsTingleShop);
+int MM_Rando_Foreign_TestCheckTypeAndFlag(uint16_t randoCheckId, const char** outTypeName, int* outCollectibleFlag);
 void MM_Rando_Foreign_TestItemSentinels(uint16_t* outJunk, uint16_t* outNone, uint16_t* outUnknown);
 
 // MM's give id predicate (games/mm/2s2h/Rando/ForeignItemsSingleExe.cpp): the
@@ -753,7 +754,28 @@ TestResult Test_ForeignItemGiveReverse(void) {
 // and skipped checks are not in its host pool at all. This drives the REAL
 // predicate over MM's REAL static check table and restates the class
 // independently through the inspection bridge, so the two cannot drift.
+//
+// #1600 step 7 (Flip W) added the world pickups: the fifteen types below by
+// name, and every heart piece or container with a collectible flag except the
+// two the business scrubs sell (kFiScrubHeartRows: their price is read before
+// the give, a later step's reason).
 // ============================================================================
+static const char* const kFiWorldPickupTypes[] = {
+    "RCTYPE_BARREL",       "RCTYPE_BEEHIVE",  "RCTYPE_BUTTERFLY",   "RCTYPE_COW",  "RCTYPE_CRATE",
+    "RCTYPE_FREESTANDING", "RCTYPE_FROG",     "RCTYPE_GRASS",       "RCTYPE_OWL",  "RCTYPE_POT",
+    "RCTYPE_SKULL_TOKEN",  "RCTYPE_SNOWBALL", "RCTYPE_STRAY_FAIRY", "RCTYPE_TREE", "RCTYPE_WONDER_ITEM",
+};
+enum { kFiScrubHeartRows = 2 };
+
+static int FiIsWorldPickupTypeName(const char* typeName) {
+    for (size_t i = 0; i < sizeof(kFiWorldPickupTypes) / sizeof(kFiWorldPickupTypes[0]); i++) {
+        if (strcmp(typeName, kFiWorldPickupTypes[i]) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 TestResult Test_ForeignHostEligibility(void) {
     printf("[TEST] foreign-host-eligibility: only game-armed check classes can host a crossing (#488)\n");
 
@@ -773,8 +795,13 @@ TestResult Test_ForeignHostEligibility(void) {
     int shopRowsAccepted = 0;
     int tingleRowCount = 0;
     int tingleRowsAccepted = 0;
+    int worldRowCount = 0;
+    int worldRowsAccepted = 0;
+    int heartRowCount = 0;
+    int heartRowsAccepted = 0;
     int firstOtherAcceptedId = 0;
     int firstRejectedOtherId = 0;
+    int firstRejectedWorldId = 0;
     for (int id = 1; id < checkIdMax; id++) {
         int isChestType = 0;
         int hasChestFlag = 0;
@@ -785,6 +812,10 @@ TestResult Test_ForeignHostEligibility(void) {
             continue;
         }
         FI_ASSERT(MM_Rando_Foreign_TestCheckShopClass((uint16_t)id, &isShop, &isTingleShop) == 1);
+        const char* typeName = NULL;
+        int collectibleFlag = 0;
+        FI_ASSERT(MM_Rando_Foreign_TestCheckTypeAndFlag((uint16_t)id, &typeName, &collectibleFlag) == 1);
+        FI_ASSERT(typeName != NULL && strcmp(typeName, "?") != 0);
         const int accepted = MM_Rando_Foreign_TestIsForeignHostClass((uint16_t)id) ? 1 : 0;
         acceptedCount += accepted;
         if (isChestType) {
@@ -798,6 +829,15 @@ TestResult Test_ForeignHostEligibility(void) {
         } else if (isTingleShop) {
             tingleRowCount++;
             tingleRowsAccepted += accepted;
+        } else if (FiIsWorldPickupTypeName(typeName)) {
+            worldRowCount++;
+            worldRowsAccepted += accepted;
+            if (!accepted && firstRejectedWorldId == 0) {
+                firstRejectedWorldId = id;
+            }
+        } else if (strcmp(typeName, "RCTYPE_HEART") == 0 && collectibleFlag) {
+            heartRowCount++;
+            heartRowsAccepted += accepted;
         } else if (accepted && firstOtherAcceptedId == 0) {
             firstOtherAcceptedId = id;
         } else if (!accepted && firstRejectedOtherId == 0) {
@@ -805,16 +845,23 @@ TestResult Test_ForeignHostEligibility(void) {
         }
     }
     printf("[TEST] foreign-host-eligibility: %d host-class checks over %d chest rows + %d shop rows (%d shop rows "
-           "accepted; %d of %d Tingle map rows accepted; table has %d check ids)\n",
+           "accepted; %d of %d Tingle map rows accepted; %d of %d world pickup rows and %d of %d collectible hearts "
+           "accepted; table has %d check ids)\n",
            acceptedCount, chestRowCount, shopRowCount, shopRowsAccepted, tingleRowsAccepted, tingleRowCount,
-           checkIdMax - 1);
+           worldRowsAccepted, worldRowCount, heartRowsAccepted, heartRowCount, checkIdMax - 1);
 
     // Tier A (chests), Tier S (#800 pass 1: RCTYPE_SHOP, whose purchase
     // delivers through the foreign give) and Tier T (#800 pass 2: Tingle's map
-    // slots, whose purchase arms `.eligible` for CheckQueue's foreign branch) and
-    // nothing else; the sweep must actually have met a row of every category it
-    // asserts about.
+    // slots, whose purchase arms `.eligible` for CheckQueue's foreign branch),
+    // Tier W (#1600 step 7: every world pickup row, and every collectible heart
+    // but the two scrub sales) and nothing else; the sweep must actually have met
+    // a row of every category it asserts about.
     FI_ASSERT(firstOtherAcceptedId == 0);
+    FI_ASSERT(worldRowCount > 0);
+    FI_ASSERT(firstRejectedWorldId == 0);
+    FI_ASSERT(worldRowsAccepted == worldRowCount);
+    FI_ASSERT(heartRowCount > kFiScrubHeartRows);
+    FI_ASSERT(heartRowsAccepted == heartRowCount - kFiScrubHeartRows);
     FI_ASSERT(firstRejectedOtherId != 0);
     FI_ASSERT(shopRowCount > 0);
     FI_ASSERT(shopRowsAccepted == shopRowCount);
@@ -824,14 +871,14 @@ TestResult Test_ForeignHostEligibility(void) {
     // FLAG_NONE chest row would have no vanilla setter and would strand.
     FI_ASSERT(chestRowCount > 0);
     FI_ASSERT(chestRowsMissingFlag == 0);
-    // Acceptance is exactly the chest, shop and Tingle rows: an inequality means
-    // the class rule and the table have drifted apart.
-    FI_ASSERT(acceptedCount == chestRowCount + shopRowCount + tingleRowCount);
+    // Acceptance is exactly the chest, shop, Tingle and world rows: an inequality
+    // means the class rule and the table have drifted apart.
+    FI_ASSERT(acceptedCount == chestRowCount + shopRowCount + tingleRowCount + worldRowsAccepted + heartRowsAccepted);
     // RC_UNKNOWN and an out-of-range id are never hosts.
     FI_ASSERT(MM_Rando_Foreign_TestIsForeignHostClass(0) == 0);
     FI_ASSERT(MM_Rando_Foreign_TestIsForeignHostClass((uint16_t)checkIdMax) == 0);
 
-    printf("[TEST] PASS: only chest-class, shop-slot and Tingle map checks can host a crossing\n");
+    printf("[TEST] PASS: only chest-class, shop-slot, Tingle map and world pickup checks can host a crossing\n");
     return TEST_PASS;
 }
 

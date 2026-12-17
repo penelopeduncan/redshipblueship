@@ -2877,6 +2877,9 @@ extern "C" int MM_Rando_HeadlessPlayerPathDigest(const char* seedStr, const char
 // rando-tier locks -- the two-process round trip, the settings changed between
 // Generate and file creation, and the golden of a file created from a package.
 extern "C" int MM_SeedPackage_TestWrite(const char* seed, const char* pkgPath, const char* reportPath);
+// ForeignItemsSingleExe.cpp (#1044): the completed paired world's parts, the digest among them.
+extern "C" int OoT_PairedGen_CompletedWorld(const uint8_t** outHalf, size_t* outHalfSize, const char** outDigest,
+                                            const char** outMMProfile, uint32_t* outUnprovedHalves, unsigned* outGoal);
 extern "C" int MM_SeedPackage_TestLoad(const char* pkgPath, const char* reportPath);
 extern "C" int MM_SeedPackage_TestCVarsFrozen(const char* seed, const char* scratchDir);
 // #1542 (review): MM's Shuffle Songs is the freeze's at both completions.
@@ -3519,7 +3522,12 @@ extern "C" int OoT_HintArea_TestSetArea(uint16_t rc, int ra);
 // generator 8, was 0x2E5688A6): an Ice Trap Percent of 0 no longer draws a roll
 // per junk slot, so the same pinned seed is a different world with the same
 // identity (docs/determinism-goldens.md has the fields); the count stays 17.
-static const uint32_t kStaticHintTextDigest = 0xB456D406u;
+// Re-pinned again by the world pickups (#1600 step 7, PR #1998; generator 8, was
+// 0xB456D406): pots, grass, crates and the other pickups found in the world can hold
+// an item of the other game, so each pinned seed is a different world with the same
+// identity (docs/determinism-goldens.md has the fields); the count stays 17. With the
+// opening switched off the same build reads 0xB456D406 again.
+static const uint32_t kStaticHintTextDigest = 0x3EA8F5F5u;
 static const int kStaticHintCount = 17;
 static const char* const kStaticHintSeed = "RSBSUNIFIED1";
 
@@ -5363,6 +5371,14 @@ TestResult Test_DebugSeedForcedPlacements(void) {
         return TEST_FAIL;
     }
     int failures = 0;
+    // #1600 step 7 review: the package carries its world's digest whatever
+    // RSBS_DIAG_CVARS names; a golden profile's key check is no part of Generate.
+    const char* packageDigest = nullptr;
+    if (OoT_PairedGen_CompletedWorld(nullptr, nullptr, &packageDigest, nullptr, nullptr, nullptr) != 1 ||
+        packageDigest == nullptr || packageDigest[0] == '\0') {
+        printf("[TEST] FAIL: the completed world of seed '%s' carries no digest\n", seed.c_str());
+        failures++;
+    }
     const ComboSingleBagReport* bag = Combo_SingleBag_LastReport();
     if (bag->status != RSBS_COMBO_LOGIC_OK || !bag->fill.goalProven) {
         printf("[TEST] FAIL: the single-bag fill did not prove the GOAL (status %s, goalProven %d)\n",
@@ -14701,7 +14717,6 @@ const TestDescriptor gTests[] = {
       "snowball, grass, tree, hive, butterfly, freestanding item or the Treasure Chest Shop; native checks are "
       "unchanged (#1600)",
       Test_MmHostActorArming },
-
     { "oot-host-contract-sweep",
       "#1600 step 4: every Ocarina of Time check is armed by its own flag and delivered through the RC queue once, "
       "or is a listed exception with its reason",
