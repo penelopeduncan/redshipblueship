@@ -12,6 +12,7 @@
 
 #ifdef RSBS_SINGLE_EXECUTABLE
 
+#include <cstdint>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -255,6 +256,62 @@ bool ConsumeForcedLadderRung();
 void ForceLadderRungAfterFill(int attempts);
 /** Consume one ForceLadderRungAfterFill rung: true when one was armed. */
 bool ConsumeForcedLadderRungAfterFill();
+
+/** Why an MM check may or may not hold an Ocarina of Time item (#1600 step 6).
+ *  Every check row carries exactly one reason, computed once from its type and
+ *  a few by-name exceptions (Foreign.cpp, ClassifyHostRow). Beside each DENY_
+ *  reason: what must be true before it is lifted, and the #1600 step that lifts
+ *  it. Lifting a reason moves worlds (a re-pin and the generator-version rule);
+ *  taking one back does too, because the spoiler load (Spoiler/Apply.cpp)
+ *  drops crossings already placed on a row the rule now refuses. The values are
+ *  read by the MmHostReasons row; append, never renumber.
+ *  The table classifies by type: a new TYPE upstream adds is DENY_UNCLASSIFIED,
+ *  but a new row of a known type takes that type's reason (a new chest with its
+ *  chest flag, shop or Tingle row is HOST_OK in a shipping build). What catches
+ *  such a row is MmHostReasons' freeze: its per-reason counts (b) and the
+ *  HOST_OK name digest (c) turn red until someone reviews it. */
+enum class HostReason : uint8_t {
+    // Hosts: Tier A (a chest with its chest flag), Tier S (a shop slot) and
+    // Tier T (a Tingle map slot).
+    HOST_OK = 0,
+    // Tier SG, the eleven song checks: hosts only while the pair is active and
+    // the song rule (Combo_SongCheckAcceptsForeign on OoT's frozen Shuffle
+    // Songs) says so. That rule is live, so it stays outside the table.
+    HOST_SONG_RULE = 1,
+    // RC_UNKNOWN, an id with no row, or an id outside the table. Never lifted.
+    DENY_UNKNOWN_ROW = 2,
+    // Nobody has classified the row: a type upstream adds, a chest without the
+    // chest flag, a song row that is not one of the eleven, and the three heart
+    // pieces someone gives (the postbox, the gossip stone grotto, Evan). Lifted
+    // only by tracing the row and giving it a reason in ClassifyHostRow.
+    DENY_UNCLASSIFIED = 3,
+    // World pickups: pots, grass, crates, barrels, snowballs, trees, hives,
+    // butterflies, wonder items, freestanding items and heart pieces, skull
+    // tokens, stray fairies, cows, owls and frogs. Before: every type's arming
+    // hook is driven (MmHostContractSweep, MmHostActorArming) and every respawn
+    // gate treats a delivered host as spent (step 5). Lifted by step 7, Flip W.
+    DENY_WORLD_PICKUP = 4,
+    // NPC rows: several name the junk cover before the give (EnGo, EnIn, EnKgy,
+    // EnKujiya, EnTab, DmChar05 and others). Before: a helper at each site that
+    // names the crossing instead. Lifted by step 8, Flip N.
+    DENY_NAMED_BEFORE_GIVE = 5,
+    // Minigames and the business scrubs' sales: played for or priced before
+    // the give. Before: a price and name helper at each site, the spent gate
+    // on every paid minigame, and EnAkindonuts' junk-class branch checks for a
+    // foreign host first (the six scrub sales). Lifted by step 8, Flip N.
+    DENY_PRICED_BEFORE_GIVE = 6,
+    // Boss remains. Before: rewards shuffled anywhere and a golden world that
+    // shuffles them (step 6's profile). Lifted by step 9, Flip R.
+    DENY_REWARD = 7,
+    // Enemy drops: several enemies share one check, and EnemyDrops.cpp's gates
+    // do not treat a delivered host as spent (MmHostActorArming's
+    // kSpentHostGaps). No step of #1600 lifts it.
+    DENY_MULTI_INSTANCE = 8,
+};
+
+/** The check's reason (DENY_UNKNOWN_ROW outside the table). Static: no option
+ *  or save state is read; IsForeignHostClass adds the live conditions. */
+HostReason HostReasonFor(RandoCheckId randoCheckId);
 
 /** Is this check of a class MM's foreign give path delivers from? Tier A: a
  *  cycle-reset chest, whose `.eligible` bit game code arms on the ordinary

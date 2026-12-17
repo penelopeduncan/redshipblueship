@@ -282,9 +282,11 @@ extern "C" int MM_SpoilerIdentity_RunHeadless(void) {
     // name a future table edit could remove nor paraphrases the host rule. Only
     // the winner is left shuffled, so the staged spoiler describes exactly one
     // check.
+    // A chest, by name of class (#1600 step 6): the first accepted row of any
+    // class moves with the song rule's state and as later steps open new types.
     RandoCheckId host = RC_UNKNOWN;
     for (auto& [randoCheckId, randoStaticCheck] : Rando::StaticData::Checks) {
-        if (randoStaticCheck.randoCheckId == RC_UNKNOWN) {
+        if (randoStaticCheck.randoCheckId == RC_UNKNOWN || randoStaticCheck.randoCheckType != RCTYPE_CHEST) {
             continue;
         }
         const RandoSaveCheck previous = RANDO_SAVE_CHECKS[randoCheckId];
@@ -768,7 +770,7 @@ extern "C" int MM_SpoilerIdentity_RunHeadless(void) {
         RandoCheckId host2 = RC_UNKNOWN;
         for (auto& [randoCheckId, randoStaticCheck] : Rando::StaticData::Checks) {
             if (randoStaticCheck.randoCheckId != RC_UNKNOWN && randoCheckId != host &&
-                Rando::Foreign::IsForeignHostClass(randoCheckId)) {
+                randoStaticCheck.randoCheckType == RCTYPE_CHEST && Rando::Foreign::IsForeignHostClass(randoCheckId)) {
                 host2 = randoCheckId;
                 break;
             }
@@ -809,7 +811,10 @@ extern "C" int MM_SpoilerIdentity_RunHeadless(void) {
     {
         RandoCheckId stale = RC_UNKNOWN;
         for (auto& [randoCheckId, randoStaticCheck] : Rando::StaticData::Checks) {
-            if (randoStaticCheck.randoCheckId != RC_UNKNOWN && !Rando::Foreign::IsForeignHostClass(randoCheckId)) {
+            // An enemy drop, by name of class (#1600 step 6): DENY_MULTI_INSTANCE,
+            // which no step of #1600 lifts.
+            if (randoStaticCheck.randoCheckId != RC_UNKNOWN && randoStaticCheck.randoCheckType == RCTYPE_ENEMY_DROP &&
+                !Rando::Foreign::IsForeignHostClass(randoCheckId)) {
                 stale = randoCheckId;
                 break;
             }
@@ -867,9 +872,11 @@ extern "C" int MM_ForeignPickupGate_RunHeadless(void) {
         return Fail(70, "OoT's item table cannot name the fixture item in this build");
     }
 
+    // A chest, by name of class (#1600 step 6): the first accepted row of any
+    // class moves with the song rule's state and as later steps open new types.
     RandoCheckId host = RC_UNKNOWN;
     for (auto& [randoCheckId, randoStaticCheck] : Rando::StaticData::Checks) {
-        if (randoStaticCheck.randoCheckId == RC_UNKNOWN) {
+        if (randoStaticCheck.randoCheckId == RC_UNKNOWN || randoStaticCheck.randoCheckType != RCTYPE_CHEST) {
             continue;
         }
         const RandoSaveCheck previous = RANDO_SAVE_CHECKS[randoCheckId];

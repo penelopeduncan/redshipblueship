@@ -5572,6 +5572,14 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # arming hooks. ROM-free, generates nothing
     # (games/mm/2s2h/mm_host_actor_arming_test.cpp, src/common/tests/test_mm_host_contract.c).
     redship_add_test(NAME MmHostActorArming COMMAND redship --test mm-host-actor-arming)
+    # #1600 step 6: every MM check carries one host reason (Rando::Foreign::
+    # HostReason). The predicate before the reasons, restated, answers the same
+    # for every id in every state it read; rows per reason, the HOST_OK rows and
+    # the song rows are frozen; a made-up type is DENY_UNCLASSIFIED; every row
+    # that can host is in a class the step 3 sweep covers. ROM-free, generates
+    # nothing (games/mm/2s2h/mm_host_contract_sweep_test.cpp,
+    # src/common/tests/test_mm_host_contract.c).
+    redship_add_test(NAME MmHostReasons COMMAND redship --test mm-host-reasons)
 
     # #1600 step 4 (Ocarina of Time): the host contract, swept over every check of
     # the static location table: rcToRandomizerInf and the arming handlers find

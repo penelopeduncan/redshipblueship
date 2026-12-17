@@ -867,12 +867,16 @@ TestResult Test_ForeignHostGossipHint(void) {
     MM_Rando_Foreign_TestItemSentinels(&riJunk, NULL, NULL);
 
     // Three real host-class checks: the crossing host, a plain junk holder, and
-    // a native major item. All three are rows the fill can really write.
+    // a native major item. All three are rows the fill can really write. Chests,
+    // by name of class (#1600 step 6): the first accepted ids of any class would
+    // move as later steps open new types.
     uint16_t rows[3] = { 0, 0, 0 };
     int found = 0;
     const int checkIdMax = MM_Rando_Foreign_TestCheckIdMax();
     for (int id = 1; id < checkIdMax && found < 3; id++) {
-        if (MM_Rando_Foreign_TestIsForeignHostClass((uint16_t)id)) {
+        int isChestType = 0;
+        if (MM_Rando_Foreign_TestCheckClass((uint16_t)id, &isChestType, NULL) == 1 && isChestType &&
+            MM_Rando_Foreign_TestIsForeignHostClass((uint16_t)id)) {
             rows[found++] = (uint16_t)id;
         }
     }
