@@ -5586,12 +5586,21 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # every check back from its own flag, and its findings are literals. ROM-free;
     # rando tier for the bring-up the flag handlers need (OTRGlobals' randomizer
     # context answers which dungeons are Master Quest).
-    # games/oot/soh/oot_host_contract_sweep_test.cpp. Budget: well under 60 s;
-    # TIMEOUT 300 is a ceiling, not the budget, and the row's run time is
-    # unmeasured until its first gate run (the row prints it).
+    # games/oot/soh/oot_host_contract_sweep_test.cpp. Runs in under a
+    # second (local gate, 2026-12-16); TIMEOUT 300 is a ceiling, not the budget.
     redship_add_test(NAME OoTHostContractSweep COMMAND redship --test oot-host-contract-sweep
         LABEL rando
         TIMEOUT 300
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+
+    # #1600 step 6 (Ocarina of Time): the host predicate is "accepted unless a
+    # reason denies it"; its reason table answers as the predicate did before,
+    # for every id in every option state it read, and its counts are literals.
+    # ROM-free; rando tier for OoTHostContractSweep's bring-up (OTRGlobals'
+    # randomizer context holds the options). Body at the end of
+    # games/oot/soh/oot_host_contract_sweep_test.cpp.
+    redship_add_test(NAME OoTHostReasons COMMAND redship --test oot-host-reasons
+        LABEL rando
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
 
     # ========================================================================
