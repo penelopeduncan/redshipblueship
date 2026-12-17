@@ -1755,4 +1755,12 @@ std::vector<Migration> version13Migrations = {
       "gEnhancements.TimeSavers.SleeplessWaterfall" },
     { MigrationAction::RenameIfAbsent, "gRandoSettings.SleepingWaterfall", "gRandoSettings.SleeplessWaterfall" },
 };
+
+/**
+ * RSBS version 14 — 2Ship upstream PR 1933 (#1755): Majora's Mask's Persistent Bunny Hood keeps its on/off state in
+ * the file (RandoSaveInfo::persistentBunnyHood), so the process-wide key that held it is retired. Nothing reads it.
+ */
+std::vector<Migration> version14Migrations = {
+    { MigrationAction::Remove, "gEnhancements.Masks.PersistentBunnyHood.State" },
+};
 } // namespace SOH
