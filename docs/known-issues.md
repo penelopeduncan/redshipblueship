@@ -28,6 +28,16 @@ Everything below passed the automated gates. None of it has been checked by a pe
 
 ### Merged after v0.5.3-alpha, not released yet
 
+- World pickups that hold the other game's items (issue #1600). Nobody has played a file with such a pickup in either
+  game. Tests cover which places take part, the drawing, the giving and what the three-day reset does. The size and
+  height of the other game's models in pots, grass and trees, and how smoothly a room full of shuffled grass runs with
+  Containers Match Contents on, can only be judged by looking.
+- Shuffled items that a save or a return could lose (issue #1993). The held save, with its notice, and the items that
+  now lie in their place again in Majora's Mask were checked by tests only. Two cases are left:
+  - Majora's Mask, Shuffle Enemy Drops on: the items of Igos du Ikana and Gomess appear once, when they are beaten.
+    Leave the room without taking one and it is gone until the next Song of Time.
+  - If you cross from Ocarina of Time to Majora's Mask while an item is still on its way, save there, and quit before
+    you return, the place counts as taken and the item is lost.
 - Shared Bomb Bags and Shared Bombchu (issue #1702). Nobody has played a file with either row off, which is now how
   every new paired file starts. Tests cover the sharing, the pool, the pickups, the Song of Time and the loading of
   files made before and after the change. In such a file Majora's Mask's own bombs and bombchus are lost at the Song of
@@ -45,11 +55,11 @@ Everything below passed the automated gates. None of it has been checked by a pe
 - Three Ship of Harkinian generation changes (issue #1736) were tested without a running game only. With a Bombchu Bag
   setting other than None, Bombchus packs are now junk (with Bombchu Drops on they can fill any junk spot): in a new
   world they stay in Ocarina of Time and never cross into Majora's Mask, and one found before the bag gives a blue
-  rupee, as before. In a file made before this change, an Ocarina of Time Bombchus pack placed in Majora's Mask, or
-  one sent by netplay, that arrives before Ocarina of Time's Bombchu Bag also gives a blue rupee now, unless it goes
-  to a shared Bombchu count. The new Swordless Epona Items option (Randomizer > Logic/Access, off by default) has not
-  been played: nobody has ridden Epona without a sword with it on. A world made without Majora's Mask can list a
-  different spoiler playthrough and give different Way of the Hero and foolish hints than before.
+  rupee, as before. In a file made before this change, an Ocarina of Time Bombchus pack placed in Majora's Mask, or one
+  sent by netplay, that arrives before Ocarina of Time's Bombchu Bag also gives a blue rupee now, unless it goes to a
+  shared Bombchu count. The new Swordless Epona Items option (Randomizer > Logic/Access, off by default) has not been
+  played: nobody has ridden Epona without a sword with it on. The spoiler log of a world made without Majora's Mask can
+  list more or other items in its playthrough than before; the world and its hints are the same.
 - Each game's top wallet in the shared wallet (issues #1932, #1933, #1936). Nobody has played a paired file with
   Ocarina of Time's Include Tycoon Wallet on, Majora's Mask's off and a starting wallet, or with Infinite Upgrades;
   tests cover the pool, the pickups and the tracker rows. In such a world (for Infinite Upgrades: set to Progressive,
@@ -135,8 +145,25 @@ Everything below passed the automated gates. None of it has been checked by a pe
   quests hidden, and no test drives the skip to the one quest left visible.
 - Ocarina of Time's save states on Ship of Harkinian's newer code (issue #1752). A test saves and restores part of the
   data directly; no test makes or loads a state with F5 and F7 in a running game.
-- First-person custom equipment (issue #1750). It can only be seen with a mod pack that has those models, and no test
-  loads one.
+- Custom models for Ocarina of Time (issue #1750): the rewritten drawing of custom equipment, its first-person, tunic
+  and bottle models, and adult Link's masks. They can only be seen with a mod pack that has those models, and no test
+  loads one. Without a pack, nobody has watched Link finish a full bottle of Lon Lon Milk. Turning mods off or on with
+  the TAB key, instead of with Enable Mods under Settings > OoT Mods, may leave some models of a pack in place, or not
+  show them, until Enable Mods is clicked there; this comes from reading the code.
+- Enemy Randomizer's new room rules and Enemies Walk over Voidout Pits (issue #1748). Tests ask the rules directly; no
+  run has an enemy over a real pit.
+- These were tested without a running game only: Remote Bombchu (issue #1747), Pause Warp's new rules, One-Hit Gold
+  Skulltulas, the shop camera and the Market's weather and sky, streamed music through a battle, Crowd Control's queue
+  and the name entry's END cursor (issue #1917), Bombchu Bowling's First Prize (issue #1753), Majora's Mask's Boss
+  Health Multiplier, Goron Spikes Require Shield and Curiosity Shop Refills (issue #1755), stray fairies with MM No
+  Random Drops (issue #1917), the removal of outdated archives (issue #1732), the Curiosity Shop's answer when you have
+  no empty bottle (issue #1755), the Hint Tracker's search of hint text (issue #1937), Ocarina of Time's Bombchus in the
+  Item Tracker and Link Sword Scale at 1.0x (issue #1749), and Anchor's checks of numbers from other players (issue
+  #1917). Nothing tests the health bar of a boss with extra health, the sword fix of Ask to Equip New Items, the Ganon
+  fix of Skip Boss Introductions, the lighter ice of Twinrova, the Freezards and frozen enemies, or the sound the
+  Curiosity Shop plays when you have no empty bottle.
+- Majora's Mask's Curiosity Shop Refills (issue #1755): in a paired file, Gold Dust and Chateau Romani are never offered
+  when their bottle was placed in Ocarina of Time.
 - Ivan the Fairy's actor (issue #1751), carried over from Ship of Harkinian. Until Ivan has first appeared since the
   game started, his actor is not in the game's actor list. If the Actor Viewer's spawn panel (with Advanced mode off)
   is opened before then, it later shows a plain params field for Ivan instead of his Controller Port choice until the
@@ -351,9 +378,9 @@ Everything below passed the automated gates. None of it has been checked by a pe
   save. Active Item on B replaces Great Fairy Sword B-Button Attack, and the old setting is not carried over. Fix
   Owl Save Scene Layers is on by default: to try it, load an owl save at Great Bay Coast after Gyorg from Majora's
   Mask's own file select.
-- Ocarina of Time's dev-tool and Boss Rush changes (Actor Viewer, Mod Menu Clear List, Collision Viewer Scarecrow
-  Spawn, the debug warp screen's time savers, Boss Rush's PAL name) and the ruined Market's fog and sky with
-  Disable 2D Pre-Rendered Scenes have no automated test and have not been seen in a running game.
+- Ocarina of Time's dev-tool and Boss Rush changes (Actor Viewer, Mod Menu Clear List, Collision Viewer Scarecrow Spawn,
+  the debug warp screen's time savers, Boss Rush's PAL name) and the ruined Market's sky with Disable 2D Pre-Rendered
+  Scenes have no automated test. None of them, nor the ruined Market's fog, has been seen in a running game.
 - The exit autosave fix (issue #1689) was tested without a running game only. With Autosave on, quit a randomizer
   file after entering a dungeon, load it again, and look at whether the check tracker still shows that dungeon's
   checks.
@@ -446,7 +473,10 @@ game's pool.
   placed on MM checks and MM items on OoT checks, and **a crossed item is no longer also
   in its home pool** (PR [#743](https://github.com/penelopeduncan/redshipblueship/pull/743)). Crossings land on chests, on shop shelves, on Ocarina of Time's Business Scrubs and
   merchants, on the Treasure Chest Game's prize, on Tingle's maps and, under Song Locations, on song checks (see
-  the shops entry below). There is no limit on how many land in one game. Which items may cross depends on the
+  the shops entry below). After v0.5.3-alpha (issue [#1600](https://github.com/penelopeduncan/redshipblueship/issues/1600), not released yet) they also
+  land on pickups lying in the world: always on Pieces of Heart lying in the open and boss Heart Containers, on Ocarina of
+  Time's loose small keys unless Small Key Shuffle is Vanilla, and on pots, grass, crates, trees, beehives, cows, Gold
+  Skulltula tokens and the like when their own shuffle is on. The release notes list every place. There is no limit on how many land in one game. Which items may cross depends on the
   item and on the Crossing Direction you choose.
 - **Hearts and capacity upgrades are counted once for the pair.** Health is one shared
   bar. On the shipped profile the two pools hold 76 Pieces of Heart, 15 Heart Containers
@@ -801,9 +831,7 @@ names. (Refreshed 2026-11-09 at `bc09231c`, the code of `v0.5.0-alpha` plus PRs 
 - [#1398](https://github.com/penelopeduncan/redshipblueship/issues/1398) (raised 2026-11-09): Majora's Mask logic fixes from 2Ship2Harkinian (the Blast Mask's explosive rule, water enemies under Shuffle Swim, the Peahat by night, the postbox, the fisherman's game and others). ~~Not in this build.~~ In `v0.5.1-alpha` (PR [#1516](https://github.com/penelopeduncan/redshipblueship/pull/1516)); the Peahat's entry under "Majora's Mask specific" is resolved.
 - [#1393](https://github.com/penelopeduncan/redshipblueship/issues/1393) and [#1394](https://github.com/penelopeduncan/redshipblueship/issues/1394) (after launch): Majora's Mask's transformation masks in Ocarina of Time, and Roc's Feather in Majora's Mask. Scoped only.
 - [#1417](https://github.com/penelopeduncan/redshipblueship/issues/1417) to [#1419](https://github.com/penelopeduncan/redshipblueship/issues/1419) (parked): 2Ship2Harkinian mechanics and Ship of Harkinian quality-of-life rows and shuffles that the backport review set aside. Nothing scheduled.
-- [#1452](https://github.com/penelopeduncan/redshipblueship/issues/1452): what the Gerudo, Skull and Spooky Masks in Majora's Mask still lack: their display in a borrowed spot ([#1500](https://github.com/penelopeduncan/redshipblueship/issues/1500)), Item Tracker rows, their model when Ocarina of Time draws one that crossed (a stand-in), being taken off at some respawns, and some of the logic credit OoTMM gives them (the logic asks for more, never less).
 - [#1453](https://github.com/penelopeduncan/redshipblueship/issues/1453): in Majora's Mask's logic a night-only gate also lets the day half of a region through. With the Spooky Mask (MM) rule on (off by default), a day-only check past a Gibdo could be counted as reachable at night. Not seen in play.
-- [#1467](https://github.com/penelopeduncan/redshipblueship/issues/1467): a very large Majora's Mask custom music pack can run out of sound font slots (its music goes silent, no crash), and some of Majora's Mask's file writers are not yet crash-safe.
 - [#1475](https://github.com/penelopeduncan/redshipblueship/issues/1475): one Hint Tracker for both games. ~~Today the Hint Tracker window lists Ocarina of Time's hints only; Majora's Mask's hints are recorded (PR [#1480](https://github.com/penelopeduncan/redshipblueship/pull/1480)) but not shown.~~ Resolved by PR [#1528](https://github.com/penelopeduncan/redshipblueship/pull/1528): the window has an Ocarina of Time pane and a Majora's Mask pane and works in either game.
 - [#1479](https://github.com/penelopeduncan/redshipblueship/issues/1479) (cosmetic): the "Restored from file" toast shortens rule names to "..." in the default 640x480 window, and a long list is cut short.
 - [#1481](https://github.com/penelopeduncan/redshipblueship/issues/1481): a Progressive Time found in Ocarina of Time is shown as "Progressive Time" with the Day 1 clock; OoTMM names the half-day it grants.
@@ -1766,7 +1794,7 @@ Since the merges after `v0.2.0-prealpha` every row the #966 audit filed works in
 - **Fast Chests** does nothing in a Majora's Mask randomizer file: the chest contents belong to the randomizer, as in
   2Ship2Harkinian (PR [#1086](https://github.com/penelopeduncan/redshipblueship/pull/1086)).
 - **Permanent Heart Loss** turned off restores lost heart containers in Ocarina of Time only (PR [#1099](https://github.com/penelopeduncan/redshipblueship/pull/1099)).
-- **Free Look** in Majora's Mask ignores the remote bombchu's camera focus (PR [#1089](https://github.com/penelopeduncan/redshipblueship/pull/1089)).
+- **Free Look** in Majora's Mask ignores the camera focus of its Remote Bombchu Control (PR [#1089](https://github.com/penelopeduncan/redshipblueship/pull/1089)).
 - **Skip Get Item Animations** (Randomizer > General) now decides Majora's Mask's get-item scenes too; Majora's Mask's
   own Skip Item Get Cutscene key is no longer read, and a value set by hand in `shipofharkinian.json` is ignored
   (PR [#1100](https://github.com/penelopeduncan/redshipblueship/pull/1100)).
