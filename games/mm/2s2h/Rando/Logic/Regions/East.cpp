@@ -141,6 +141,9 @@ static RegisterShipInitFunc initFunc([]() {
         .connections = {
             CONNECTION(RR_IKANA_CANYON_LOWER, true), // TODO: Grotto mapping
         },
+        .events = {
+            EVENT(RE_ACCESS_STICK_AMMO, CanKillEnemy(ACTOR_EN_KAREBABA)),
+        },
     };
     Regions[RR_IKANA_CANYON_LOWER] = RandoRegion{ .name = "Lower", .sceneId = SCENE_IKANA,
         .checks = {
@@ -228,6 +231,9 @@ static RegisterShipInitFunc initFunc([]() {
         },
         .connections = {
             CONNECTION(RR_IKANA_GRAVEYARD_LOWER, true), // TODO: Grotto mapping
+        },
+        .events = {
+            EVENT(RE_ACCESS_STICK_AMMO, CanKillEnemy(ACTOR_EN_KAREBABA)),
         },
     };
     Regions[RR_IKANA_GRAVEYARD_LOWER] = RandoRegion{ .name = "Lower", .sceneId = SCENE_BOTI,
@@ -374,6 +380,9 @@ static RegisterShipInitFunc initFunc([]() {
         },
         .connections = {
             CONNECTION(RR_ROAD_TO_IKANA_FIELD_SIDE, true), // TODO: Grotto mapping
+        },
+        .events = {
+            EVENT(RE_ACCESS_STICK_AMMO, CanKillEnemy(ACTOR_EN_KAREBABA)),
         },
     };
     Regions[RR_SAKON_HIDEOUT] = RandoRegion{ .sceneId = SCENE_SECOM,

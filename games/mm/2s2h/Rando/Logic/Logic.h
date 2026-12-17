@@ -10,6 +10,7 @@
 #include "Rando/WarpSongsMM.h" // #1169 XW5: CAN_PLAY_OOT_WARP_SONG
 #include "combo_mm_hookshot_anywhere.h" // #1574: SHORT_HOOK_ANYWHERE
 #include "Rando/WalletChuGate.h" // #1702 C3: MM_HAS_WALLET
+#include "Rando/StickNutBagGate.h" // MM_Combo_StickGated, for CAN_GET_DEKU_STICK
 #endif
 
 #include <functional>
@@ -585,6 +586,18 @@ void ValidateRegionTimeOwnership(RandoRegionId regionId, RandoCheckId checkId, u
 // Requires magic beans and (Day 2 OR manual watering)
 #define CAN_USE_DAY2_RAIN_BEAN (CAN_GROW_BEAN_PLANT || (HAS_ITEM(ITEM_MAGIC_BEANS) && CLOCK_DAY2()))
 #define CAN_USE_MAGIC_ARROW(arrowType) (HAS_ITEM(ITEM_BOW) && HAS_ITEM(ITEM_ARROW_##arrowType) && HAS_MAGIC)
+#ifdef RSBS_SINGLE_EXECUTABLE
+// RedShipBlueShip: a Deku Stick to hold out, for the butterflies. HAS_ITEM alone is not enough: a
+// stick is junk to the fill (RITYPE_JUNK), so no proof ever counts on one that a check holds. With
+// pots and shops shuffled no vanilla stick is left to count on either, and All Locations refused
+// the world ("25 location(s) unreachable by construction"). In the game a Deku Baba still leaves
+// one, as often as it is cut: RE_ACCESS_STICK_AMMO (2Ship's id, which its regions never set) is
+// set where one that leaves a stick grows, as OoTMM's STICKS event is (macros_mm.yml, has_sticks).
+// While the pair's Deku Stick Bag is shuffled and not found, no baba gives one (EnItem00.cpp).
+#define CAN_GET_DEKU_STICK (HAS_ITEM(ITEM_DEKU_STICK) || (CAN_ACCESS(STICK_AMMO) && !MM_Combo_StickGated()))
+#else
+#define CAN_GET_DEKU_STICK (HAS_ITEM(ITEM_DEKU_STICK))
+#endif
 #define CAN_LIGHT_TORCH_NEAR_ANOTHER (HAS_ITEM(ITEM_DEKU_STICK) || CAN_USE_MAGIC_ARROW(FIRE))
 #define KEY_COUNT(dungeon) (gSaveContext.save.shipSaveInfo.rando.foundDungeonKeys[DUNGEON_SCENE_INDEX_##dungeon])
 #ifdef RSBS_SINGLE_EXECUTABLE
