@@ -1151,7 +1151,9 @@ static int RandomizerTestBeanSalesmanSells(); // defined after RandomizerOnVanil
 // drives his two REAL sale hooks, see RandomizerTestBeanSalesmanSells); 0 once
 // it would fall back to its vanilla behavior; 2 (bean salesman only) when his
 // sale is refused but his eligibility hook still answers "not enough rupees";
-// -2 (bean salesman only) for any other outcome of his sale; -1 when `rc` is not
+// -3 (bean salesman only) when his sale hook leaves the native give to run with
+// no charge and no flag; -2 (bean salesman only) for any other outcome of his
+// sale; -1 when `rc` is not
 // one of the four merchants. Granny's own trade-quest precondition (the claim
 // check, or the odd mushroom traded under adult trade shuffle) is met for the
 // duration of the call and restored after, so her verdict reads her sale gate
@@ -2701,7 +2703,9 @@ extern "C" int OoT_Rando_TestItem00Give(EnItem00* item00) {
 // refused with no charge and no flag, he is sold out again (BEANS_BOUGHT 10),
 // and with no rupees the eligibility hook still lets his "Yes" reach the sale,
 // which says "sold out" rather than "not enough rupees". 2: refused, but the
-// eligibility hook answers "not enough rupees". -2: anything else. Everything
+// eligibility hook answers "not enough rupees". -3: the hook left the native
+// give to run (should stays true) with no charge and no flag, as when he is not
+// shuffled. -2: anything else. Everything
 // it touches is restored, including the check queue the flag's set hook feeds.
 static int RandomizerTestBeanSalesmanSells() {
     static EnMs sEnMs; // the sale hook writes his actionFunc
@@ -2737,6 +2741,8 @@ static int RandomizerTestBeanSalesmanSells() {
         verdict = 1;
     } else if (!flagSet && charged == 0 && soldOutAgain && !give) {
         verdict = eligibleWithNoRupees ? 0 : 2;
+    } else if (!flagSet && charged == 0 && give) {
+        verdict = -3;
     }
 
     if (flagWas) {

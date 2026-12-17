@@ -16,11 +16,19 @@
  *    An F10 out of the windmill froze the flag SET, so the gear (and
  *    Kakariko's sails) came back spinning fast where any door exit stops them.
  *  - BgSpot06Objects_Destroy (z_bg_spot06_objects.c): in rando, once the Water
- *    Temple blue warp is used, every Lake Hylia object sets
+ *    Temple blue warp was used, every Lake Hylia object set
  *    EVENTCHKINF_RAISED_LAKE_HYLIA_WATER on exit (the water-control switch
- *    lowers the lake for one visit only), and it writes the lower river water
+ *    lowered the lake for one visit only), and it writes the lower river water
  *    box's zMin back on the cached collision header. An F10 out of a lowered
  *    lake froze it lowered for good.
+ *
+ * #1747 TURNED THE LAKE ROW AROUND. SoH 8bc72638c (upstream PR 6568) moved the
+ * water switch into LakeHyliaWaterControl.cpp and made the lowered lake stay
+ * lowered across exits: the Destroy no longer raises it, so neither may the
+ * seam. The row now proves a departure from a lowered lake freezes it LOWERED,
+ * as a door exit leaves it, while the river water box's zMin is still put back,
+ * and, since SoH 847e3cd32 (upstream PR 6884), the raised surfaces of the river
+ * box and the two main boxes too.
  *
  * THE FIX UNDER TEST. Combo_FlushLiveStateForFreeze (src/common/switch.cpp),
  * called by both freeze drivers right before the blob is captured, runs
@@ -96,6 +104,12 @@ const int kRiverLowerBox = 1;
 const s16 kRiverLowerZMin = 2203;
 // What BgSpot06Objects_Init leaves after one lowered-lake load (zMin -= 50).
 const s16 kRiverLowerZMinLowered = kRiverLowerZMin - 50;
+// The surfaces a lowered lake leaves (WATER_LEVEL_RIVER_LOWERED, WATER_LEVEL_LOWERED) and the raised ones the
+// Destroy writes back (WATER_LEVEL_RIVER_RAISED, WATER_LEVEL_RAISED).
+const s16 kRiverLoweredSurface = -1193;
+const s16 kLakeLoweredSurface = -1993;
+const s16 kRiverRaisedSurface = -1113;
+const s16 kLakeRaisedSurface = -1313;
 
 constexpr size_t kEventWords = sizeof(gSaveContext.eventChkInf) / sizeof(gSaveContext.eventChkInf[0]);
 constexpr int kMaxActors = 4;
@@ -299,7 +313,7 @@ int RunWindmill(Scene* scene) {
 const s32 kRaised = EVENTCHKINF_RAISED_LAKE_HYLIA_WATER;
 const s32 kBlueWarp = EVENTCHKINF_USED_WATER_TEMPLE_BLUE_WARP;
 
-// Arm Lake Hylia, lowered for this visit, with the given quest and blue warp.
+// Arm Lake Hylia, lowered, with the given quest and blue warp.
 void ArmLake(Scene* scene, WaterBox* boxes, bool rando, bool blueWarp) {
     ArmLiveOoTSession();
     ClearActors(scene);
@@ -310,9 +324,24 @@ void ArmLake(Scene* scene, WaterBox* boxes, bool rando, bool blueWarp) {
     }
     for (int i = 0; i < 4; i++) {
         boxes[i].zMin = (s16)(1000 + i);
+        boxes[i].ySurface = kLakeLoweredSurface;
     }
     boxes[kRiverLowerBox].zMin = kRiverLowerZMinLowered;
+    boxes[kRiverLowerBox].ySurface = kRiverLoweredSurface;
     Snapshot();
+}
+
+// The Destroy's water box writes (847e3cd32): the river box and the two main boxes back at their raised surfaces, the
+// upper river box (0) untouched.
+bool LakeSurfacesRaised(const WaterBox* boxes) {
+    return boxes[kRiverLowerBox].ySurface == kRiverRaisedSurface && boxes[2].ySurface == kLakeRaisedSurface &&
+           boxes[3].ySurface == kLakeRaisedSurface && boxes[0].ySurface == kLakeLoweredSurface;
+}
+
+// No water box write at all.
+bool LakeSurfacesUntouched(const WaterBox* boxes) {
+    return boxes[kRiverLowerBox].ySurface == kRiverLoweredSurface && boxes[2].ySurface == kLakeLoweredSurface &&
+           boxes[3].ySurface == kLakeLoweredSurface && boxes[0].ySurface == kLakeLoweredSurface;
 }
 
 int RunLake(Scene* scene) {
@@ -338,24 +367,27 @@ int RunLake(Scene* scene) {
             printf("[TEST] FAIL: the hot-swap driver must record and read back a fresh OoT blob\n");
             break;
         }
-        if (!OnlyFlagMoved(&sScratch, kRaised, true)) {
+        if (!OnlyFlagMoved(&sScratch, -1, true)) {
             printf("[TEST] FAIL: an F10 out of Lake Hylia after the Water Temple blue warp (rando) must freeze the "
-                   "lake RAISED, as every Lake Hylia object's Destroy leaves it, and move no other bit (#770)\n");
+                   "lake as the water switch left it, LOWERED, as a door exit keeps it, and move no bit (#1747)\n");
             break;
         }
         if (boxes[kRiverLowerBox].zMin != kRiverLowerZMin || boxes[0].zMin != 1000 || boxes[2].zMin != 1002 ||
-            boxes[3].zMin != 1003) {
-            printf("[TEST] FAIL: the Destroy's river water box write (zMin back to %d, others untouched) must be "
-                   "applied on the cached collision header: box1=%d box0=%d box2=%d box3=%d (#770)\n",
-                   kRiverLowerZMin, boxes[1].zMin, boxes[0].zMin, boxes[2].zMin, boxes[3].zMin);
+            boxes[3].zMin != 1003 || !LakeSurfacesRaised(boxes)) {
+            printf("[TEST] FAIL: the Destroy's water box writes (river zMin back to %d, others untouched; river and "
+                   "main surfaces back to raised) must be applied on the cached collision header: box1=%d box0=%d "
+                   "box2=%d box3=%d, surfaces %d %d %d %d (#770, #1747)\n",
+                   kRiverLowerZMin, boxes[1].zMin, boxes[0].zMin, boxes[2].zMin, boxes[3].zMin, boxes[0].ySurface,
+                   boxes[1].ySurface, boxes[2].ySurface, boxes[3].ySurface);
             break;
         }
 
         // ---- 2. The door driver ------------------------------------------
         ArmLake(scene, boxes, true, true);
         (void)AddActor(scene, ACTOR_BG_SPOT06_OBJECTS, kLakeWaterPlane, ACTORCAT_PROP, true);
-        if (!DepartDoor() || !OnlyFlagMoved(&sScratch, kRaised, true)) {
-            printf("[TEST] FAIL: a cross-game door departure with the lake objects live must freeze it raised\n");
+        if (!DepartDoor() || !OnlyFlagMoved(&sScratch, -1, true) || boxes[kRiverLowerBox].zMin != kRiverLowerZMin) {
+            printf("[TEST] FAIL: a cross-game door departure with the lake objects live must freeze it lowered and put "
+                   "the river water box back (#1747)\n");
             break;
         }
 
@@ -377,7 +409,7 @@ int RunLake(Scene* scene) {
         // (c) Lake Hylia with no lake object live: nothing to destroy.
         ArmLake(scene, boxes, true, true);
         if (!DepartF10() || !OnlyFlagMoved(&sScratch, -1, true) ||
-            boxes[kRiverLowerBox].zMin != kRiverLowerZMinLowered) {
+            boxes[kRiverLowerBox].zMin != kRiverLowerZMinLowered || !LakeSurfacesUntouched(boxes)) {
             printf("[TEST] FAIL: control (c): with no Bg_Spot06_Objects live nothing may be written\n");
             break;
         }
@@ -387,7 +419,8 @@ int RunLake(Scene* scene) {
         OoT_gPlayState = NULL;
         const bool departed = DepartF10();
         OoT_gPlayState = scene->play;
-        if (!departed || !OnlyFlagMoved(&sScratch, -1, true) || boxes[kRiverLowerBox].zMin != kRiverLowerZMinLowered) {
+        if (!departed || !OnlyFlagMoved(&sScratch, -1, true) || boxes[kRiverLowerBox].zMin != kRiverLowerZMinLowered ||
+            !LakeSurfacesUntouched(boxes)) {
             printf("[TEST] FAIL: control (d): with no PlayState nothing may be written\n");
             break;
         }

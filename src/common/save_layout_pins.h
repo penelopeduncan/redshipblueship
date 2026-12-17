@@ -168,7 +168,7 @@
 #define RSBS_PIN_MM_RANDO_FINAL_SEED 53880u       // offsetof(SaveContext, save.shipSaveInfo.rando.finalSeed)
 #define RSBS_PIN_MM_RANDO_OPTIONS 53884u          // offsetof(SaveContext, save.shipSaveInfo.rando.randoSaveOptions)
 #define RSBS_PIN_MM_RANDO_FOREIGN_MASK 55562u     // offsetof(SaveContext, save.shipSaveInfo.rando.foreignMask)
-#define RSBS_PIN_MM_RANDO_SPARE 55565u            // offsetof(SaveContext, save.shipSaveInfo.rando.rsbsSpare)
+#define RSBS_PIN_MM_RANDO_SPARE 55566u            // offsetof(SaveContext, save.shipSaveInfo.rando.rsbsSpare)
 #define RSBS_PIN_MM_EVENT_INF 55824u              // offsetof(SaveContext, eventInf)
 
 #endif // RSBS_COMMON_SAVE_LAYOUT_PINS_H

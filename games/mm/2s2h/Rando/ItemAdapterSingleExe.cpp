@@ -78,6 +78,9 @@
 extern "C" {
 #include <macros.h>                            // CUR_CAPACITY
 #include "overlays/actors/ovl_En_Si/z_en_si.h" // SPIDER_HOUSE_TOKENS_REQUIRED
+// #1755 (2Ship upstream PR 1600): the Powder Keg row's capacity, 3 under Extra Powder Kegs
+// (Enhancements/Items/ExtraPowderKegs.cpp).
+s32 MM_ExtraPowderKegs_Capacity(void);
 }
 #include "assets/interface/parameter_static/parameter_static.h" // dgRupeeCounterIconTex
 
@@ -302,7 +305,7 @@ const MMItemRowDef kMMItemRows[] = {
     MMI_AMMO("sticks", ITEM_DEKU_STICK, UPG_DEKU_STICKS),
     MMI_AMMO("nuts", ITEM_DEKU_NUT, UPG_DEKU_NUTS),
     MMI_FIXED("beans", ITEM_MAGIC_BEANS, 20),    // z_parameter.c Item_Give: at most 20
-    MMI_FIXED("powder_keg", ITEM_POWDER_KEG, 1), // z_parameter.c Inventory_ChangeAmmo: at most 1
+    MMI_FIXED("powder_keg", ITEM_POWDER_KEG, 1), // z_parameter.c Inventory_ChangeAmmo: at most 1 (3: MMItemDerive)
     MMI_SLOT("Inventory", "pictobox", ITEM_PICTOGRAPH_BOX),
     MMI_SLOT("Inventory", "lens", ITEM_LENS_OF_TRUTH),
     MMI_SLOT("Inventory", "hookshot", ITEM_HOOKSHOT),
@@ -507,6 +510,15 @@ bool MMItemDerive(const SaveContext* src, const MMItemRowDef& def, ComboItemRow*
                 out->max = (def.kind == MMRK_SLOT_FIXED)     ? (int)def.data
                            : (def.kind == MMRK_SLOT_BOMBCHU) ? MMItemChuCapacity(src)
                                                              : (int)CUR_CAPACITY(def.data);
+                if (def.kind == MMRK_SLOT_FIXED && def.item == (uint8_t)ITEM_POWDER_KEG) {
+                    // #1755: Extra Powder Kegs carries three, so the count is full (green) at 3, as the HUD's is.
+                    out->max = (int)MM_ExtraPowderKegs_Capacity();
+                    if (out->count > out->max) {
+                        // Switched off with more than one held: the HUD's vanilla `ammo == 1` draws that count white,
+                        // so the row shows the count alone (no ceiling), which the view draws white too.
+                        out->max = 0;
+                    }
+                }
             }
             // #1143: SoH's maxCapacity, the largest bag. A fixed cap never grows (0), and bombchus
             // are SoH's static ammo (DrawItemCount's shouldDisplayAmmo): no ceiling of their own,

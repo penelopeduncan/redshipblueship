@@ -46,6 +46,7 @@ games/mm/2s2h/Enhancements/Items/AmmoBuybackPrice.h
 games/mm/2s2h/Enhancements/Timesavers/CuriosityShopRefills.cpp
 games/mm/2s2h/Enhancements/Timesavers/CuriosityShopRefillsPurchase.h
 games/mm/2s2h/Enhancements/Items/HotWaterNeverCools.cpp
+games/mm/2s2h/Enhancements/Items/ExtraPowderKegs.cpp
 games/mm/2s2h/Enhancements/Songs/BetterOwlWarpMenu.cpp
 games/mm/2s2h/Enhancements/Player/FasterHookshot.cpp
 games/mm/2s2h/Enhancements/Items/PictoBoxOnCUp.cpp
@@ -208,6 +209,7 @@ games/oot/soh/oot_diving_zora_talon_cucco_test.cpp
 games/oot/soh/oot_has_item_fold_test.cpp
 games/oot/soh/oot_shuffled_fairy_test.cpp
 games/oot/soh/oot_butterfly_fairy_test.cpp
+games/oot/soh/oot_host_contract_sweep_test.cpp
 games/oot/soh/oot_mask_shop_night_door_test.cpp
 games/oot/soh/oot_dark_link_fixes_test.cpp
 games/oot/soh/oot_enemy_rando_cleanup_test.cpp

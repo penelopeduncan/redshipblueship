@@ -82,6 +82,7 @@ void MM_Rando_Hints_TestSetCheck(uint16_t randoCheckId, uint16_t randoItemId, in
 int MM_HintArea_TestCheckRow(uint16_t id, int* outIsEnemyDrop);
 int MM_HintArea_TestCheckIdMax(void);
 int MM_Rando_Foreign_TestIsForeignHostClass(uint16_t randoCheckId);
+int MM_Rando_Foreign_TestCheckClass(uint16_t randoCheckId, int* outIsChestType, int* outHasChestFlag);
 void MM_Rando_Foreign_TestItemSentinels(uint16_t* outJunk, uint16_t* outNone, uint16_t* outUnknown);
 }
 
@@ -616,7 +617,8 @@ TestResult Test_MmFoolishStoneHint(void) {
     }
 
     // Every real check, grouped by its MM area; the first crossing-host-class
-    // check fixes area C.
+    // chest fixes area C (a chest by name of class, #1600 step 6: the first
+    // accepted id of any class would move as later steps open new types).
     std::vector<std::vector<uint16_t>> byArea((size_t)Combo_Area_Count((uint8_t)GAME_MM) + 1);
     uint16_t hostCheck = 0;
     for (int id = 1; id < idMax; id++) {
@@ -627,7 +629,10 @@ TestResult Test_MmFoolishStoneHint(void) {
         if (a.area != COMBO_AREA_NONE && a.area < byArea.size()) {
             byArea[a.area].push_back((uint16_t)id);
         }
-        if (hostCheck == 0 && a.area != COMBO_AREA_NONE && MM_Rando_Foreign_TestIsForeignHostClass((uint16_t)id)) {
+        int isChest = 0;
+        if (hostCheck == 0 && a.area != COMBO_AREA_NONE &&
+            MM_Rando_Foreign_TestCheckClass((uint16_t)id, &isChest, nullptr) == 1 && isChest &&
+            MM_Rando_Foreign_TestIsForeignHostClass((uint16_t)id)) {
             hostCheck = (uint16_t)id;
         }
     }

@@ -151,7 +151,13 @@
 //      revision is what makes a build that does not know area 36 refuse such a
 //      file instead of reading its warp record as broken and its host rows as
 //      nameless.
-#define RSBS_SAVE_LAYOUT_REVISION 8u
+//   9  2Ship upstream PR 1933 (#1755): MM's Persistent Bunny Hood state, carved
+//      from the front of MM's RandoSaveInfo::rsbsSpare as the u8
+//      RandoSaveInfo::persistentBunnyHood (rsbsSpare 256 -> 255 bytes; no other
+//      field moves, RSBS_PIN_MM_RANDO_SPARE 55565 -> 55566). The state was a
+//      process-wide setting before, so a file written before it reads 0 there:
+//      the hood off until the player turns it on again in that file.
+#define RSBS_SAVE_LAYOUT_REVISION 9u
 #define RSBS_SAVE_ENDIAN_LE 1
 #define RSBS_SAVE_MAX_SLOTS 3 // matches each game's MaxFiles
 

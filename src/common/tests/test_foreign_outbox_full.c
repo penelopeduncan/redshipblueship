@@ -69,6 +69,7 @@
 
 extern "C" {
 int MM_Rando_Foreign_TestIsForeignHostClass(uint16_t randoCheckId);
+int MM_Rando_Foreign_TestCheckClass(uint16_t randoCheckId, int* outIsChestType, int* outHasChestFlag);
 int MM_Rando_Foreign_TestCheckIdMax(void);
 int MM_Rando_Foreign_TestCheckShopClass(uint16_t randoCheckId, int* outIsShop, int* outIsTingleShop);
 void MM_Rando_Foreign_TestSetCheckBits(uint16_t randoCheckId, int obtained, int cycleObtained, int eligible);
@@ -143,19 +144,23 @@ static TestResult ForeignOutboxFullMM_Run(void) {
     FO_ASSERT(TestNamedItem((uint8_t)GAME_OOT, "Megaton Hammer", &hammer), "named item Megaton Hammer");
     FO_ASSERT(TestNamedItem((uint8_t)GAME_OOT, "Hover Boots", &boots), "named item Hover Boots");
 
-    // A foreign host that is not a shop (a chest or an NPC: CheckQueue's give),
-    // and a shop slot (the counter's purchase), both from MM's real check table.
+    // A foreign host that is not a shop (a chest: CheckQueue's give), and a shop
+    // slot (the counter's purchase), both from MM's real check table. The host
+    // is a chest by name of class (#1600 step 6): the first accepted non-shop id
+    // would move as later steps open new types.
     uint16_t host = 0;
     uint16_t shopCheck = 0;
     const int checkIdMax = MM_Rando_Foreign_TestCheckIdMax();
     for (int id = 1; id < checkIdMax && (host == 0 || shopCheck == 0); id++) {
         int isShop = 0;
         int isTingle = 0;
+        int isChest = 0;
         if (MM_Rando_Foreign_TestIsForeignHostClass((uint16_t)id) != 1 ||
-            MM_Rando_Foreign_TestCheckShopClass((uint16_t)id, &isShop, &isTingle) != 1) {
+            MM_Rando_Foreign_TestCheckShopClass((uint16_t)id, &isShop, &isTingle) != 1 ||
+            MM_Rando_Foreign_TestCheckClass((uint16_t)id, &isChest, nullptr) != 1) {
             continue;
         }
-        if (!isShop && !isTingle && host == 0) {
+        if (isChest && host == 0) {
             host = (uint16_t)id;
         } else if (isShop && !isTingle && shopCheck == 0) {
             shopCheck = (uint16_t)id;

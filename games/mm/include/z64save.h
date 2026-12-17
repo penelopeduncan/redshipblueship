@@ -404,7 +404,7 @@ typedef struct RandoSaveCheck {
 #define RSBS_MM_SAVE_TRICK_CAP 128       // randoSaveTricks, MMRT_MAX 86 at format 6
 #define RSBS_MM_RANDO_INF_CAP 256        // randoInf flags, RANDO_INF_MAX 78 at format 6
 #define RSBS_MM_RANDO_EVENT_CAP 256      // randoEvents, RE_MAX 83 at format 6
-#define RSBS_MM_RANDO_SPARE_SIZE 256     // rsbsSpare, the carve target of growth rule 3
+#define RSBS_MM_RANDO_SPARE_SIZE 255     // rsbsSpare, the carve target of growth rule 3 (256 until revision 9)
 
 typedef struct RandoSaveInfo {
     u16 randoInf[RSBS_MM_RANDO_INF_CAP / 16]; // RSBS format 6: was [(RANDO_INF_MAX + 15) / 16]
@@ -485,6 +485,11 @@ typedef struct RandoSaveInfo {
     // masks sharing the slot MM owns (Combo_ForeignMask_SlotOwnedBit); no byte moved.
     u8 foreignMask;
     u8 foreignMaskSlotSel[2];
+    // 2Ship upstream PR 1933: Persistent Bunny Hood's on/off state, kept in the file (2Ship's
+    // ShipSaveInfo::persistentBunnyHood; 0 = off). CARVED from the front of rsbsSpare (growth rule 3,
+    // RSBS_SAVE_LAYOUT_REVISION 9): a u8 needs no padding, so no other field moves and a file written
+    // before it reads 0 here, the hood off.
+    u8 persistentBunnyHood;
     // RedShipBlueShip save format 6 (context.h's growth rule 3): THE MM SPARE
     // BLOCK. A new per-file MM field is CARVED from the FRONT of this block, never
     // appended to RandoSaveInfo (that would shift every later SaveContext field,

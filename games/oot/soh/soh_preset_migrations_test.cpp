@@ -7,7 +7,7 @@
  *
  * Legs:
  *   1. SOH::GetConfigVersion parses uint ConfigVersion or returns the default.
- *   2. SOH::GetLatestConfigVersion() == 13 (GetVersionUpdaters list).
+ *   2. SOH::GetLatestConfigVersion() == 14 (GetVersionUpdaters list).
  *   3. SOH::RunVersionUpdatesFrom runs updaters > fromVersion only (11 -> runs
  *      only versions 12 and 13; 10 -> version 11 retires SkipChildZelda/KakarikoGate
  *      into StartingZeldasLetter + RO_WEIRD_EGG_SKIP_TALON), restoring all 4
@@ -28,6 +28,8 @@
  *   8. Version 13 (SoH d923dd3a4, upstream PR 7514): Sleeping Waterfall's two
  *      keys (randomizer setting, time saver) move to Sleepless Waterfall's, and
  *      a value already under the new name wins (rename-if-absent).
+ *   9. Version 14 (2Ship upstream PR 1933, #1755): Majora's Mask's retired
+ *      Persistent Bunny Hood state key is cleared, the option's own key is not.
  *
  * #1934 drives no applyPreset: its SetBlock saves the config file the gate tree
  * shares (the config-contamination class), and its ShipInit::InitAll runs every
@@ -180,10 +182,10 @@ extern "C" int Soh_PresetMigrations_RunHeadless(const char* sourceDir) {
         PM_ASSERT(false, "leg 1: unexpected non-std exception");
     }
 
-    // Leg 2: SOH::GetLatestConfigVersion() == 13 (from GetVersionUpdaters, the list InitOTRImpl registers).
+    // Leg 2: SOH::GetLatestConfigVersion() == 14 (from GetVersionUpdaters, the list InitOTRImpl registers).
     const uint32_t latestVersion = SOH::GetLatestConfigVersion();
-    PM_ASSERT(latestVersion == 13,
-              "leg 2: expected GetLatestConfigVersion() == 13 (matching GetVersionUpdaters registered by InitOTRImpl), "
+    PM_ASSERT(latestVersion == 14,
+              "leg 2: expected GetLatestConfigVersion() == 14 (matching GetVersionUpdaters registered by InitOTRImpl), "
               "got %u",
               latestVersion);
 
@@ -390,6 +392,7 @@ extern "C" int Soh_PresetMigrations_RunHeadless(const char* sourceDir) {
             "gEnhancements.TimeSavers.SleeplessWaterfall",
             "gRandoSettings.SleepingWaterfall",
             "gRandoSettings.SleeplessWaterfall",
+            "gEnhancements.Masks.PersistentBunnyHood.State",
         };
         ScopedCvarBackup cvarBackup(backupKeys);
 
@@ -405,8 +408,8 @@ extern "C" int Soh_PresetMigrations_RunHeadless(const char* sourceDir) {
                                                  : PmReadSource(sourceDir, "games/oot/soh/config/ConfigMigrators.h");
             std::vector<std::string> stepKeys = PmMigrationFromKeysV4On(migratorsSrc);
             const size_t tableRows = stepKeys.size();
-            // 69 rows today (version 4: 2, 6: 9, 7: 3, 8: 23, 9: 27, 10: 1, 12: 2, 13: 2); fewer than 67 means the
-            // parse broke.
+            // 70 rows today (version 4: 2, 6: 9, 7: 3, 8: 23, 9: 27, 10: 1, 12: 2, 13: 2, 14: 1); fewer than 67 means
+            // the parse broke.
             PM_ASSERT(tableRows >= 67,
                       "leg 7a (#1934): expected at least 67 rows in the version 4 to 13 tables of ConfigMigrators.h, "
                       "read %zu",
@@ -446,6 +449,7 @@ extern "C" int Soh_PresetMigrations_RunHeadless(const char* sourceDir) {
             "gEnhancements.TimeFlowFileSelect",
             "gEnhancements.TimeSavers.SleepingWaterfall",
             "gRandoSettings.SleepingWaterfall",
+            "gEnhancements.Masks.PersistentBunnyHood.State",
         };
         for (const char* key : legacyKeys) {
             CVarClear(key);
@@ -537,10 +541,32 @@ extern "C" int Soh_PresetMigrations_RunHeadless(const char* sourceDir) {
                   "leg 8b: a live %s = 0 must survive an old gRandoSettings.SleepingWaterfall = 1", newRando);
         PM_ASSERT(CVarGet(oldRando) == nullptr, "leg 8b: the old key must be cleared even when the new one wins");
 
-        // (c) From the latest version nothing runs: an old key is left where it is.
+        // (c) From version 13 on, version 13 does not run: an old key is left where it is.
         CVarSetInteger(oldRando, 1);
         SOH::RunVersionUpdatesFrom(13);
         PM_ASSERT(CVarGet(oldRando) != nullptr, "leg 8c: RunVersionUpdatesFrom(13) must not run version 13");
+    }
+
+    // Leg 9: version 14 (2Ship upstream PR 1933, #1755). Persistent Bunny Hood's state is kept in the file now, so the
+    // process-wide key that held it is cleared; the option's own key stays.
+    {
+        const char* const retired = "gEnhancements.Masks.PersistentBunnyHood.State";
+        const char* const option = RSBS_CVAR_MM_MASKS_PERSISTENT_BUNNY_HOOD;
+        ScopedCvarBackup cvarBackup({ retired, option });
+
+        CVarSetInteger(retired, 1);
+        CVarSetInteger(option, 1);
+        SOH::RunVersionUpdatesFrom(13);
+        PM_ASSERT(
+            CVarGet(retired) == nullptr,
+            "leg 9: RunVersionUpdatesFrom(13) must clear the retired gEnhancements.Masks.PersistentBunnyHood.State");
+        PM_ASSERT(CVarGet(option) != nullptr && CVarGetInteger(option, 0) == 1,
+                  "leg 9: version 14 must leave the Persistent Bunny Hood option itself at 1");
+
+        // From the latest version nothing runs.
+        CVarSetInteger(retired, 1);
+        SOH::RunVersionUpdatesFrom(14);
+        PM_ASSERT(CVarGet(retired) != nullptr, "leg 9: RunVersionUpdatesFrom(14) must not run version 14");
     }
 
     printf("[TEST] oot-preset-migrations: %s (%d failure(s))\n", failures == 0 ? "PASS" : "FAIL", failures);
