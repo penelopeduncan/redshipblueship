@@ -1087,7 +1087,7 @@ const std::vector<SkipKeyProbe>& W6MasksSongsProbes() {
             { "ShouldActorInit[ACTOR_EN_CLEAR_TAG] (Masks/FierceDeityAnywhere.cpp)",
               []() { return SettledCountForId<GameInteractor::ShouldActorInit>(ACTOR_EN_CLEAR_TAG); }, 1 } } },
         // UpdatePersistentMasksState unregisters its two id-keyed hooks before it registers them again, so driving the
-        // key twice settles at +1 on each; with the key off it unregisters them and clears the internal .State key.
+        // key twice settles at +1 on each; with the key off it unregisters them and turns the open file's hood off.
         { "gEnhancements.Masks.PersistentBunnyHood.Enabled",
           "Persistent Bunny Hood",
           { { "OnPlayerPostLimbDraw[PLAYER_LIMB_HEAD] (Masks/PersistentMasks.cpp)",
@@ -1829,6 +1829,18 @@ const std::vector<SkipKeyProbe>& KeyGapProbes() {
             { "VB_EN_FSN_HAS_ITEMS (Timesavers/CuriosityShopRefills.cpp)", GAP_VB_COUNT(VB_EN_FSN_HAS_ITEMS), 1 },
             { "OnOpenText[0x0841] (Timesavers/CuriosityShopRefills.cpp)", GAP_HOOK_COUNT(OnOpenText, 0x0841), 1 },
             { "OnOpenText[0x0842] (Timesavers/CuriosityShopRefills.cpp)", GAP_HOOK_COUNT(OnOpenText, 0x0842), 1 } } },
+        // 2Ship upstream PR 1600 (#1755): Extra Powder Kegs, four VB ids and the three Goron lines about the limit.
+        { "gEnhancements.Items.ExtraPowderKegs",
+          "Extra Powder Kegs",
+          { { "VB_POWDER_KEG_SET_AMMO_ON_GIVE (Items/ExtraPowderKegs.cpp)",
+              GAP_VB_COUNT(VB_POWDER_KEG_SET_AMMO_ON_GIVE), 1 },
+            { "VB_POWDER_KEG_CAP_AMMO (Items/ExtraPowderKegs.cpp)", GAP_VB_COUNT(VB_POWDER_KEG_CAP_AMMO), 1 },
+            { "VB_POWDER_KEG_CHECK_HAS (Items/ExtraPowderKegs.cpp)", GAP_VB_COUNT(VB_POWDER_KEG_CHECK_HAS), 1 },
+            { "VB_POWDER_KEG_AMMO_AT_CAPACITY (Items/ExtraPowderKegs.cpp)",
+              GAP_VB_COUNT(VB_POWDER_KEG_AMMO_AT_CAPACITY), 1 },
+            { "OnOpenText[0x0C87] (Items/ExtraPowderKegs.cpp)", GAP_HOOK_COUNT(OnOpenText, 0x0C87), 1 },
+            { "OnOpenText[0x0C8B] (Items/ExtraPowderKegs.cpp)", GAP_HOOK_COUNT(OnOpenText, 0x0C8B), 1 },
+            { "OnOpenText[0x0673] (Items/ExtraPowderKegs.cpp)", GAP_HOOK_COUNT(OnOpenText, 0x0673), 1 } } },
         { "gEnhancements.Minigames.FishermanJumpingGame.TorchTimeLimit",
           "Jumping Game Time Limit",
           { { "VB_JUMPING_GAME_TORCH_RUN_OUT (Minigames/FishermanJumpingGame.cpp)",

@@ -701,8 +701,9 @@ struct DistinctPair {
 // W6-MASKS-SONGS (#1236, #1240): MM's Masks and Ocarina rows, hosted in two "Majora's Mask" blocks on SoH's
 // Enhancements > Items (SohGui/HostedMm/SohMenuHostedMmMasksSongs.cpp). Each stays MM's own key (SoH's Fast Ocarina
 // Playback is only the nearest relative of Faster Song Playback, whose row sits directly after it since #1272 item 6);
-// Underwater Ocarina is a Player key whose row belongs with the Ocarina. PersistentBunnyHood.State is the TU's internal
-// toggle and has no row.
+// Underwater Ocarina is a Player key whose row belongs with the Ocarina. PersistentBunnyHood.State, the TU's internal
+// toggle, is retired: the hood's state is kept in the file since 2Ship upstream PR 1933 (#1755), and SoH's
+// ConfigVersion14Updater clears the old key.
 #define RSBS_CVAR_MM_MASKS_EQUIP_WHILE_SWIMMING "gEnhancements.Masks.EquipWhileSwimming"
 #define RSBS_CVAR_MM_MASKS_BLAST_MASK_KEG "gEnhancements.Masks.BlastMaskKeg"
 #define RSBS_CVAR_MM_MASKS_FAST_TRANSFORMATION "gEnhancements.Masks.FastTransformation"
@@ -804,6 +805,9 @@ struct DistinctPair {
 #define RSBS_CVAR_MM_DIFFICULTY_FROG_CHOIR_COUNT "gEnhancements.DifficultyOptions.FrogChoirCount"
 #define RSBS_CVAR_MM_MINIGAMES_CREMIA_HUGS "gEnhancements.Minigames.CremiaHugs"
 #define RSBS_CVAR_MM_ITEMS_AMMO_BUYBACK "gEnhancements.Items.AmmoBuyback"
+// 2Ship upstream PR 1600 (#1755): Extra Powder Kegs, up to three kegs instead of one. Its row sits where 2Ship has it,
+// after Ammo Buyback Options and before Curiosity Shop Refills.
+#define RSBS_CVAR_MM_ITEMS_EXTRA_POWDER_KEGS "gEnhancements.Items.ExtraPowderKegs"
 // 2Ship upstream PR 1465 / 1518 / 1752: Curiosity Shop Refills.
 #define RSBS_CVAR_MM_SHOPS_CURIOSITY_SHOP_REFILLS "gEnhancements.Shops.CuriosityShopRefills"
 // #1412: MM's No Random Drops (2Ship's own key), held apart from SoH's gEnhancements.NoRandomDrops (kMustStayDistinct)
@@ -1316,6 +1320,7 @@ inline constexpr std::size_t kTranslatedKeyCount = sizeof(kTranslatedKeys) / siz
     X(RSBS_CVAR_MM_DIFFICULTY_FROG_CHOIR_COUNT)                      \
     X(RSBS_CVAR_MM_MINIGAMES_CREMIA_HUGS)                            \
     X(RSBS_CVAR_MM_ITEMS_AMMO_BUYBACK)                               \
+    X(RSBS_CVAR_MM_ITEMS_EXTRA_POWDER_KEGS)                          \
     X(RSBS_CVAR_MM_SHOPS_CURIOSITY_SHOP_REFILLS)                     \
     /* #1412: MM's own No Random Drops, held apart */                \
     X(RSBS_CVAR_MM_DIFFICULTY_NO_RANDOM_DROPS)                       \
@@ -1462,7 +1467,8 @@ inline constexpr TwoShipDoNotImport kTwoShipDoNotImport[] = {
     { "gEnhancements.Fixes.ConsoleCrashes", false,
       "INTENTIONAL (W6-FIXES): the single exe always keeps the crash fixes on" },
     { "gEnhancements.Masks.PersistentBunnyHood.State", false,
-      "INTERNAL (W6-MASKS-SONGS): PersistentMasks.cpp writes it from the mask menu; it is not a setting" },
+      "RETIRED (2Ship upstream PR 1933, #1755): the hood's state is kept in each file now, and SoH's "
+      "ConfigVersion14Updater clears this process-wide key; an imported value would bring it back" },
     { "gWindows.Timesplits.Settings", false,
       "INTENTIONAL (W6-TIMERS): SoH's Time Splits window is the one Time Splits surface" },
     // ---- This project's own MM keys: 2Ship has no such setting, so there is no 2Ship value to carry. ----

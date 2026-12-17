@@ -2506,8 +2506,9 @@ if(BUILD_TESTING)
     # Display-free and ROM-free.
     redship_add_test(NAME OoTCutsceneTime COMMAND redship --test oot-cutscene-time)
 
-    # #1755: five small MM options (PictoBoxOnCUp, AlwaysShowShrineFeathers, DashAfterRoll,
-    # AlwaysFindRockSirloin, FishermanJumpingGame). Display-free and ROM-free; restores all state.
+    # #1755: seven small MM options (PictoBoxOnCUp, AlwaysShowShrineFeathers, DashAfterRoll,
+    # AlwaysFindRockSirloin, FishermanJumpingGame, Persistent Bunny Hood per file (2Ship upstream PR 1933),
+    # Extra Powder Kegs (2Ship upstream PR 1600)). Display-free and ROM-free; restores all state.
     redship_add_test(NAME MMSmallOptions1755 COMMAND redship --test mm-small-options-1755)
 
     # #1927 (tracker #1755): MM Curiosity Shop Refills (2Ship upstream PR 1465/1518/1523/1752) and

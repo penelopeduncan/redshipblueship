@@ -1,11 +1,11 @@
 /**
  * @file mm_small_options_1755_test.cpp
- * ROM-free, display-free lock for #1755: five small Majora's Mask options backported from 2Ship.
+ * ROM-free, display-free lock for #1755: seven small Majora's Mask options backported from 2Ship.
  * CTest label "redship", row MMSmallOptions1755 in CMake/SingleExecutable.cmake,
  * dispatch "mm-small-options-1755" in src/common/test_runner.cpp.
  *
  * Legs (driving production registrars solely through CVarSetInteger / CVarClear + ShipInit::Init; nothing defined by
- * any of the five TUs is named here so link-elision gates stay honest):
+ * any of the seven TUs is named here so link-elision gates stay honest):
  *   1. PictoBoxOnCUp (2Ship #1558): off preserves vanilla; on + null MM_gPlayState cancels VB_FIRST_PERSON_CAMERA
  *      without touching play state; on with ITEM_PICTOGRAPH_BOX owned (and QUEST_PICTOGRAPH clear) sets
  *      PLAYER_UNKAA5_2; without Picto Box (or with QUEST_PICTOGRAPH set) sets PLAYER_UNKAA5_1.
@@ -21,6 +21,19 @@
  *   5. FishermanJumpingGame (2Ship #1947): TorchTimeLimit Normal / Double (<= 200 vs > 200) / Infinity; TargetScore
  *      shifts VB_FAIL_FISHERMAN_JUMPING_GAME and rewrites 0x109A text ("20" -> TARGET_CVAR) via S2H::CustomMessage;
  *      EarlyWin sets VB_JUMPING_GAME_END and zeroes TIMER_ID_MINIGAME_2 once minigameScore reaches target.
+ *   6. Persistent Bunny Hood (2Ship upstream PR 1933): the hood's state belongs to the file. File A wears it (the
+ *      registrar takes an equipped hood into the persistent state) and is committed through MM's real .redsave capture
+ *      (MM_Combo_CaptureSaveToUnifiedSlot); file B, which owns the hood but never wore it, reads it off at the
+ *      option's next update (2Ship runs it at every scene init); switching the option off and on in B leaves B off; A
+ *      loaded back from the .redsave (RsbsSave_Load, MM's half of it) reads it on. Red while the state was one
+ *      process-wide CVar: B read A's hood, and the off/on in B cleared A's. Switched off while Ocarina of Time runs,
+ *      the option clears the hood in MM's frozen half (code 79).
+ *   7. Extra Powder Kegs (2Ship upstream PR 1600), through MM's real give (MM_Item_Give), ammo change
+ *      (MM_Inventory_ChangeAmmo) and buy check (MsgEvent_CheckHasPowderKeg): off, one keg at most; on, gives add up to
+ *      three, the cap is three, a keg can be bought below three only, the count is full (green) at three and not at
+ *      one, the combo item tracker's keg row counts to three, and the Goron's limit line says three unless another
+ *      hook already replaced it; switched off again with three held, the next keg used leaves one, and until then the
+ *      tracker's row shows the 3 alone (white, as the HUD draws it), never a full 3 of 1.
  */
 
 #include "global.h"
@@ -50,6 +63,15 @@ extern "C" int MM_SmallOptions1755_RunHeadless(void) {
 #include "2s2h/CustomMessage/CustomMessage.h"
 #include "mm_game_hooks.h"
 
+// src/common: the .redsave path (leg 6) and the combo item view (leg 7).
+#include "combo_item_view.h"
+#include "context.h"
+#include "save.h"
+#include "shared_resources.h"
+#include "test_scratch.h"
+
+#include <filesystem>
+
 extern "C" {
 #include "variables.h"
 #include "functions.h"
@@ -66,6 +88,9 @@ extern void Player_Action_13(Player* player, PlayState* play);
 extern void Player_Action_26(Player* player, PlayState* play);
 extern void GameInteractor_ExecuteOnPassPlayerInputs(Input* input);
 extern void MM_GameHooks_ExecuteOnActorUpdate(Actor* actor);
+// MM's real save commit (GameExports_SingleExe.cpp) and keg buy check (z_msgevent.c).
+extern int MM_Combo_CaptureSaveToUnifiedSlot(void);
+s32 MsgEvent_CheckHasPowderKeg(Actor* actor, PlayState* play, u8** script, MsgScriptCallback callback, s32* endScript);
 }
 
 namespace {
@@ -89,6 +114,7 @@ constexpr const char* kRockSirloinKey = "gEnhancements.DifficultyOptions.AlwaysF
 constexpr const char* kTorchLimitKey = "gEnhancements.Minigames.FishermanJumpingGame.TorchTimeLimit";
 constexpr const char* kTargetScoreKey = "gEnhancements.Minigames.FishermanJumpingGame.TargetScore";
 constexpr const char* kEarlyWinKey = "gEnhancements.Minigames.FishermanJumpingGame.EarlyWin";
+constexpr const char* kExtraKegsKey = "gEnhancements.Items.ExtraPowderKegs";
 
 struct SavedKey {
     const char* key;
@@ -139,6 +165,9 @@ struct ScopedStateRestore {
     Camera* testCamera = nullptr;
     Input* testInput = nullptr;
     std::vector<SavedKey> keys;
+    // Leg 6 opens a .redsave session in a scratch directory; the destructor closes it and puts the directory back.
+    bool saveSessionOpened = false;
+    std::string savedSaveDirectory;
 
     ScopedStateRestore()
         : savedPlay(MM_gPlayState), savedPlayerInput(sPlayerControlInput),
@@ -147,7 +176,7 @@ struct ScopedStateRestore {
         memcpy(savedSave.get(), &gSaveContext, sizeof(gSaveContext));
         const char* allKeys[] = { kPictoBoxKey,   kFeathersKey,    kSkipMiscKey,       kDashAfterRollKey,
                                   kDebugCamKey,   kSpeedModKey,    kPersistentHoodKey, kRockSirloinKey,
-                                  kTorchLimitKey, kTargetScoreKey, kEarlyWinKey };
+                                  kTorchLimitKey, kTargetScoreKey, kEarlyWinKey,       kExtraKegsKey };
         for (const char* k : allKeys) {
             keys.emplace_back(k);
         }
@@ -176,9 +205,20 @@ struct ScopedStateRestore {
         sPlayerControlInput = savedPlayerInput;
         memcpy(&gSaveContext, savedSave.get(), sizeof(gSaveContext));
 
+        if (saveSessionOpened) {
+            Context_ClearAllFrozenStates();
+            ComboContext_Init();
+            Combo_ResetSharedResourceWatermarks();
+            RsbsSave_SetActiveSlot(-1);
+            RsbsSave_ResetSlotSessionState();
+            rsbs::SaveManager::Instance().SetSaveDirectory(savedSaveDirectory);
+        }
+
         for (const auto& k : keys) {
             k.Restore();
         }
+        // A restored key's registrar may write the open file (Persistent Bunny Hood off turns its hood off).
+        memcpy(&gSaveContext, savedSave.get(), sizeof(gSaveContext));
         S2H::GameHooks::FlushPendingUnregistrations<GameInteractor::ShouldVanillaBehavior>();
         S2H::GameHooks::FlushPendingUnregistrations<GameInteractor::OnActorInit>();
         S2H::GameHooks::FlushPendingUnregistrations<GameInteractor::OnActorUpdate>();
@@ -464,6 +504,211 @@ int RunLegs(ScopedStateRestore& guard) {
     DriveKey(kEarlyWinKey, 0);
     ClearKey(kTargetScoreKey);
     printf("[TEST] mm-small-options-1755: leg 5 (FishermanJumpingGame) passed\n");
+
+    // ---- Leg 6: Persistent Bunny Hood's state is the file's (2Ship upstream PR 1933) ------------------------------
+    {
+        // The hood counts as worn only for a human Link with a play state (PersistentMasks.cpp). The option's update
+        // (UpdatePersistentMasksState, which 2Ship runs at every scene init to pick up a newly loaded file) is driven
+        // here through the registrar with no play state, as a file load reaches it before Play_Init builds one.
+        player->actor.id = ACTOR_PLAYER;
+        auto hoodOn = [&]() {
+            MM_gPlayState = play;
+            const bool on = GameInteractor_Should(VB_CONSIDER_BUNNY_HOOD_EQUIPPED, false, player);
+            MM_gPlayState = NULL;
+            return on;
+        };
+        // A file that owns the Bunny Hood, as a new file's zeroed save plus the mask.
+        auto freshFileWithHood = []() {
+            memset(&gSaveContext, 0, sizeof(SaveContext));
+            gSaveContext.save.playerForm = PLAYER_FORM_HUMAN;
+            INV_CONTENT(ITEM_MASK_BUNNY) = ITEM_MASK_BUNNY;
+        };
+
+        guard.savedSaveDirectory =
+            std::filesystem::path(rsbs::SaveManager::Instance().SlotPath(0)).parent_path().string();
+        const std::filesystem::path dir = rsbs::test::ScratchDir("rsbs_mm_small_options_1755_hood");
+        rsbs::SaveManager::Instance().SetSaveDirectory(dir.string());
+        guard.saveSessionOpened = true;
+        RsbsSave_ResetSlotSessionState();
+        Context_InitFrozenStates();
+        ComboContext_Init();
+        constexpr int kSlot = 1;
+
+        // File A: Link wears the hood when the option is switched on, which makes it the persistent state.
+        MM_gPlayState = NULL;
+        DriveKey(kPersistentHoodKey, 0);
+        freshFileWithHood();
+        gSaveContext.save.equippedMask = PLAYER_MASK_BUNNY;
+        DriveKey(kPersistentHoodKey, 1);
+        SO1755_ASSERT(gSaveContext.save.equippedMask == PLAYER_MASK_NONE && hoodOn(), 64,
+                      "Persistent Bunny Hood did not take file A's worn hood into its persistent state");
+        RsbsSave_SetActiveSlot(kSlot);
+        SO1755_ASSERT(RsbsSave_LoadSlot(kSlot) == RSBS_LOAD_ABSENT, 65, "the scratch slot did not open empty");
+        SO1755_ASSERT(MM_Combo_CaptureSaveToUnifiedSlot() == 1, 65, "MM's capture did not commit file A");
+
+        // File B owns the hood and never wore it: its first update must find it off.
+        freshFileWithHood();
+        DriveKey(kPersistentHoodKey, 1);
+        SO1755_ASSERT(!hoodOn(), 66,
+                      "file B wears file A's Persistent Bunny Hood: the state is not kept in the file (upstream PR "
+                      "1933)");
+
+        // The option off and on again in file B turns B's hood off, and only B's.
+        DriveKey(kPersistentHoodKey, 0);
+        DriveKey(kPersistentHoodKey, 1);
+        SO1755_ASSERT(!hoodOn(), 67, "switching the option off and on in file B put a hood on in B");
+
+        // File A back from the .redsave (the MM half it loads is the SaveContext MM resumes with): the hood is on
+        // again.
+        Context_ClearAllFrozenStates();
+        SO1755_ASSERT(RsbsSave_Load(kSlot) == 1, 68, "file A's .redsave did not load back");
+        const void* loadedHalf = Context_GetMMSaveContext();
+        SO1755_ASSERT(loadedHalf != nullptr, 68, "file A's .redsave carried no MM half");
+        memcpy(&gSaveContext, loadedHalf, sizeof(SaveContext));
+        DriveKey(kPersistentHoodKey, 1);
+        SO1755_ASSERT(hoodOn(), 69,
+                      "file A loaded back from its .redsave does not wear its Persistent Bunny Hood: switching it off "
+                      "in file B reached file A");
+
+        DriveKey(kPersistentHoodKey, 0);
+        SO1755_ASSERT(!hoodOn(), 69, "the option off left the hood worn");
+
+        // Switched off while Ocarina of Time runs (the row is on SoH's menu), the option clears the hood in MM's frozen
+        // half, the file's MM half from then on (MM resumes from it and the commit writes it), as upstream clears it
+        // in the open file.
+        DriveKey(kPersistentHoodKey, 1);
+        gSaveContext.save.shipSaveInfo.rando.persistentBunnyHood = 1;
+        Context_FreezeState(GAME_MM, 0, &gSaveContext, sizeof(SaveContext));
+        SaveContext* const frozenHalf = static_cast<SaveContext*>(Context_GetFrozenMMSaveContextForWrite());
+        SO1755_ASSERT(frozenHalf != nullptr && frozenHalf->save.shipSaveInfo.rando.persistentBunnyHood == 1, 79,
+                      "the frozen MM half did not hold file A's worn hood");
+        const GameId savedGame = gCurrentGame;
+        gCurrentGame = GAME_OOT;
+        DriveKey(kPersistentHoodKey, 0);
+        gCurrentGame = savedGame;
+        SO1755_ASSERT(frozenHalf->save.shipSaveInfo.rando.persistentBunnyHood == 0, 79,
+                      "the option switched off while Ocarina of Time ran left the hood on in MM's frozen half");
+        Context_ClearFrozenState(GAME_MM);
+        printf("[TEST] mm-small-options-1755: leg 6 (Persistent Bunny Hood per file) passed\n");
+    }
+
+    // ---- Leg 7: Extra Powder Kegs (2Ship upstream PR 1600) --------------------------------------------------------
+    {
+        guard.saveSessionOpened = true; // the tracker reads MM's shadow, which the destructor clears
+        MM_gPlayState = NULL;           // MM_Item_Give's OnItemGive hooks run with no play state, as a crossing's do
+        memset(&gSaveContext, 0, sizeof(SaveContext));
+        static const char kNewf[6] = { 'Z', 'E', 'L', 'D', 'A', '3' };
+        memcpy(gSaveContext.save.saveInfo.playerData.newf, kNewf, sizeof(kNewf));
+
+        // MsgEvent_CheckHasPowderKeg skips ahead (here by 5) when Link may not get another keg.
+        auto kegRefused = [&]() {
+            u8 script[3] = { (u8)MSCRIPT_CMD_ID_CHECK_HAS_POWDER_KEG, 0x00, 0x05 };
+            u8* cursor = script;
+            s32 endScript = 0;
+            MM_gPlayState = play;
+            MsgEvent_CheckHasPowderKeg(&player->actor, play, &cursor, nullptr, &endScript);
+            MM_gPlayState = NULL;
+            return cursor != script;
+        };
+        auto atCapacity = [&]() {
+            MM_gPlayState = play;
+            const bool full = GameInteractor_Should(VB_POWDER_KEG_AMMO_AT_CAPACITY, AMMO(ITEM_POWDER_KEG) == 1);
+            MM_gPlayState = NULL;
+            return full;
+        };
+        // The combo item tracker's keg row, read from MM's frozen shadow (no play state: never the live save).
+        auto trackerKeg = [&](int* count, int* max) {
+            Context_UpdateShadowCopy(GAME_MM, &gSaveContext, sizeof(SaveContext));
+            MM_ItemAdapter_Register();
+            const int n = Combo_ItemCount((uint8_t)GAME_MM);
+            for (int i = 0; i < n; i++) {
+                ComboItemRow row{};
+                if (Combo_ItemRowAt((uint8_t)GAME_MM, i, &row) && row.slotKey != nullptr &&
+                    strcmp(row.slotKey, "powder_keg") == 0) {
+                    *count = row.count;
+                    *max = row.max;
+                    return true;
+                }
+            }
+            return false;
+        };
+        int count = -1;
+        int max = -1;
+
+        // (a) Off: one keg at most, as vanilla.
+        DriveKey(kExtraKegsKey, 0);
+        MM_Item_Give(play, ITEM_POWDER_KEG);
+        MM_Item_Give(play, ITEM_POWDER_KEG);
+        SO1755_ASSERT(INV_CONTENT(ITEM_POWDER_KEG) == ITEM_POWDER_KEG && AMMO(ITEM_POWDER_KEG) == 1, 70,
+                      "Extra Powder Kegs off: two gives must leave one keg");
+        MM_Inventory_ChangeAmmo(ITEM_POWDER_KEG, 1);
+        SO1755_ASSERT(AMMO(ITEM_POWDER_KEG) == 1, 70, "Extra Powder Kegs off: the cap must stay one");
+        SO1755_ASSERT(kegRefused() && atCapacity(), 70, "Extra Powder Kegs off: one keg must be full and unbuyable");
+        SO1755_ASSERT(trackerKeg(&count, &max) && count == 1 && max == 1, 70,
+                      "Extra Powder Kegs off: the tracker's keg row must read 1 of 1");
+
+        // (b) On: gives add up to three.
+        DriveKey(kExtraKegsKey, 1);
+        AMMO(ITEM_POWDER_KEG) = 0;
+        SO1755_ASSERT(!kegRefused(), 71, "Extra Powder Kegs on: no keg held must be buyable");
+        MM_Item_Give(play, ITEM_POWDER_KEG);
+        SO1755_ASSERT(AMMO(ITEM_POWDER_KEG) == 1, 71, "Extra Powder Kegs on: the first give must leave one keg");
+        SO1755_ASSERT(!kegRefused(), 72, "Extra Powder Kegs on: with one keg held another must be buyable");
+        SO1755_ASSERT(!atCapacity(), 73, "Extra Powder Kegs on: one keg must not show as full (green)");
+        SO1755_ASSERT(trackerKeg(&count, &max) && count == 1 && max == 3, 74,
+                      "Extra Powder Kegs on: the tracker's keg row must read 1 of 3");
+        play->actorCtx.flags |= ACTORCTX_FLAG_0; // a keg already out in the world
+        SO1755_ASSERT(kegRefused(), 72, "Extra Powder Kegs on: a keg out in the world must still refuse another");
+        play->actorCtx.flags &= ~ACTORCTX_FLAG_0;
+        MM_Item_Give(play, ITEM_POWDER_KEG);
+        MM_Item_Give(play, ITEM_POWDER_KEG);
+        SO1755_ASSERT(AMMO(ITEM_POWDER_KEG) == 3, 71, "Extra Powder Kegs on: three gives must leave three kegs");
+        MM_Item_Give(play, ITEM_POWDER_KEG);
+        SO1755_ASSERT(AMMO(ITEM_POWDER_KEG) == 3, 75, "Extra Powder Kegs on: a fourth give must not pass three");
+        SO1755_ASSERT(kegRefused(), 72, "Extra Powder Kegs on: three kegs held must refuse a fourth");
+        SO1755_ASSERT(atCapacity(), 73, "Extra Powder Kegs on: three kegs must show as full (green)");
+        SO1755_ASSERT(trackerKeg(&count, &max) && count == 3 && max == 3, 74,
+                      "Extra Powder Kegs on: the tracker's keg row must read 3 of 3");
+
+        // The cap: three, and never below zero.
+        MM_Inventory_ChangeAmmo(ITEM_POWDER_KEG, -1);
+        SO1755_ASSERT(AMMO(ITEM_POWDER_KEG) == 2, 76, "Extra Powder Kegs on: using one of three must leave two");
+        MM_Inventory_ChangeAmmo(ITEM_POWDER_KEG, 5);
+        SO1755_ASSERT(AMMO(ITEM_POWDER_KEG) == 3, 76, "Extra Powder Kegs on: the cap must be three");
+        MM_Inventory_ChangeAmmo(ITEM_POWDER_KEG, -9);
+        SO1755_ASSERT(AMMO(ITEM_POWDER_KEG) == 0, 76, "Extra Powder Kegs on: the count must not go below zero");
+
+        // The Goron's line about the limit says three, unless another hook already replaced the text.
+        play->msgCtx.msgLength = 0;
+        MM_gPlayState = play;
+        u16 textId = 0x0C8B;
+        bool loadFromTable = true;
+        GameInteractor_ExecuteOnOpenText(&textId, &loadFromTable);
+        SO1755_ASSERT(!loadFromTable && play->msgCtx.msgLength > MESSAGE_HEADER_SIZE, 77,
+                      "Extra Powder Kegs on: OnOpenText[0x0C8B] did not replace the Goron's limit line");
+        const std::string limitLine(reinterpret_cast<const char*>(play->msgCtx.font.msgBuf.schar + MESSAGE_HEADER_SIZE),
+                                    play->msgCtx.msgLength - MESSAGE_HEADER_SIZE);
+        SO1755_ASSERT(limitLine.find("three") != std::string::npos, 77,
+                      "Extra Powder Kegs on: the Goron's limit line does not say three");
+        play->msgCtx.msgLength = 0;
+        loadFromTable = false;
+        GameInteractor_ExecuteOnOpenText(&textId, &loadFromTable);
+        SO1755_ASSERT(play->msgCtx.msgLength == 0, 77,
+                      "Extra Powder Kegs on: OnOpenText[0x0C8B] overwrote a text another hook had already replaced");
+        MM_gPlayState = NULL;
+
+        // (c) Off again with three held: the next keg used leaves one, as vanilla's cap does.
+        AMMO(ITEM_POWDER_KEG) = 3;
+        DriveKey(kExtraKegsKey, 0);
+        SO1755_ASSERT(kegRefused() && !atCapacity(), 78,
+                      "Extra Powder Kegs off again: three held must refuse another and not read as vanilla's full one");
+        SO1755_ASSERT(trackerKeg(&count, &max) && count == 3 && max == 0, 78,
+                      "Extra Powder Kegs off again: the tracker's keg row must read a white 3 alone (no ceiling), as "
+                      "the HUD draws it, never a full 3 of 1");
+        MM_Inventory_ChangeAmmo(ITEM_POWDER_KEG, -1);
+        SO1755_ASSERT(AMMO(ITEM_POWDER_KEG) == 1, 78, "Extra Powder Kegs off again: using one of three must leave one");
+        printf("[TEST] mm-small-options-1755: leg 7 (Extra Powder Kegs) passed\n");
+    }
 
     return 0;
 }

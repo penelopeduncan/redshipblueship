@@ -702,6 +702,13 @@ if(SINGLE_EXECUTABLE_BUILD)
         # MM_GameHooks_ExecuteOnOpenText). Every body guards MM_gPlayState; no stub in mm_stubs.c; no twin in
         # games/oot. MMRegistrarCoverage's key-gap table and MMCuriosityShopRefills1755 attribute it.
         "2s2h/Enhancements/Timesavers/CuriosityShopRefills.cpp"
+        # 2Ship upstream PR 1600 (#1755): Extra Powder Kegs, drawn in the same Difficulty "Majora's Mask" block between
+        # Ammo Buyback Options and Curiosity Shop Refills. Registrar RegisterExtraPowderKegs. Four VB ids
+        # (VB_POWDER_KEG_*: z_parameter.c, z_msgevent.c, z_en_s_goro.c, z_kaleido_item.c -> MM_GameHooks_ExecuteVBShould)
+        # and OnOpenText[0x0C87 / 0x0C8B / 0x0673] (z_message.c -> MM_GameHooks_ExecuteOnOpenText); every body that
+        # reads MM_gPlayState guards it. No stub in mm_stubs.c; no twin in games/oot. MMRegistrarCoverage's key-gap
+        # table and MMSmallOptions1755 attribute it.
+        "2s2h/Enhancements/Items/ExtraPowderKegs.cpp"
         # #1038 (N64 Weird Frames, VB_LOAD_PLAYER_ANIMATION_FRAME from z_skelanime; OoT ships an identically named
         # WeirdAnimation class, which MM's copy fences into S2H under RSBS_SINGLE_EXECUTABLE, so both files link)
         "2s2h/Enhancements/Restorations/N64WeirdFrames/N64WeirdFrames.cpp"

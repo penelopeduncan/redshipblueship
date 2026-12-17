@@ -707,8 +707,9 @@ int OoT_RoomBgCamGuard_RunHeadless(void);
 // #1588: z_parameter.c and z_boss_va.c query VB hooks instead of randomizer state directly,
 // RandomizerOnVanillaBehaviorHandler answers them, and RemoveAllQueuedHooks drains queued hooks.
 int OoT_VanillaMagicBoundary_RunHeadless(const char* sourceDir);
-// #1755: five small MM options (PictoBoxOnCUp, AlwaysShowShrineFeathers, DashAfterRoll, AlwaysFindRockSirloin,
-// FishermanJumpingGame). Display-free and ROM-free; body in games/mm/2s2h/mm_small_options_1755_test.cpp.
+// #1755: seven small MM options (PictoBoxOnCUp, AlwaysShowShrineFeathers, DashAfterRoll, AlwaysFindRockSirloin,
+// FishermanJumpingGame, Persistent Bunny Hood per file (2Ship upstream PR 1933), Extra Powder Kegs (2Ship upstream PR
+// 1600)). Display-free and ROM-free; body in games/mm/2s2h/mm_small_options_1755_test.cpp.
 int MM_SmallOptions1755_RunHeadless(void);
 // #1927 (tracker #1755): MM Curiosity Shop Refills (2Ship upstream PR 1465/1518/1523/1752) and Ammo Buyback Seahorse.
 // Display-free and ROM-free; body in games/mm/2s2h/mm_curiosity_shop_refills_1755_test.cpp.
@@ -2531,7 +2532,7 @@ static TestResult Test_OoTCutsceneTime(void) {
     return OoT_CutsceneTime_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
-// #1755: five small MM options (display-free shared Context bring-up for ShipInit CVar reads/writes).
+// #1755: seven small MM options (display-free shared Context bring-up for ShipInit CVar reads/writes).
 static TestResult Test_MMSmallOptions1755(void) {
     auto ctx = CreateHarnessStyleContext();
     if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
@@ -13369,8 +13370,9 @@ const TestDescriptor gTests[] = {
       "CutsceneTime_SimulateScript simulates day/night speed, fadeInFrames, textbox pauses, CS_CMD_SETTIME, "
       "CS_MISC_FREEZE_TIME and null scripts (SoH ad7d0a66d, upstream PR 7235)",
       Test_OoTCutsceneTime },
-    // #1755: five small MM options (display-free and ROM-free; restores gSaveContext, CVars, play state, hooks).
-    { "mm-small-options-1755", "MM five small enhancement options (2Ship #1558/#1594/#1905/#1938/#1944/#1947)",
+    // #1755: seven small MM options (display-free and ROM-free; restores gSaveContext, CVars, play state, hooks).
+    { "mm-small-options-1755",
+      "MM seven small enhancement options (2Ship #1558/#1594/#1905/#1938/#1944/#1947, upstream PR 1933 and 1600)",
       Test_MMSmallOptions1755 },
     // #1927 (tracker #1755): MM Curiosity Shop Refills + Ammo Buyback Seahorse (display-free, ROM-free).
     { "mm-curiosity-shop-refills-1755",

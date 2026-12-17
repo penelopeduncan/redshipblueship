@@ -254,7 +254,14 @@ static_assert((size_t)RE_MAX <= RSBS_MM_RANDO_EVENT_CAP &&
               "MM's RE_MAX outgrew randoEvents' saved capacity: a save format generation");
 static_assert(sizeof(((RandoSaveInfo*)0)->randoSaveExcludedChecks) * 8 == RSBS_MM_SAVE_CHECK_CAP &&
                   sizeof(((RandoSaveInfo*)0)->rsbsSpare) == RSBS_MM_RANDO_SPARE_SIZE,
-              "the excluded-check set holds one bit per saved check row, and the spare block is 256 bytes");
+              "the excluded-check set holds one bit per saved check row, and the spare block is 255 bytes");
+// Save layout revision 9 (2Ship upstream PR 1933): Persistent Bunny Hood's state is the one byte carved from the front
+// of the spare block, so it ends where the spare now starts and nothing before it moved.
+static_assert(offsetof(RandoSaveInfo, persistentBunnyHood) + sizeof(((RandoSaveInfo*)0)->persistentBunnyHood) ==
+                      offsetof(RandoSaveInfo, rsbsSpare) &&
+                  offsetof(RandoSaveInfo, persistentBunnyHood) ==
+                      offsetof(RandoSaveInfo, foreignMaskSlotSel) + sizeof(((RandoSaveInfo*)0)->foreignMaskSlotSel),
+              "persistentBunnyHood is carved from the front of rsbsSpare, right after foreignMaskSlotSel");
 static_assert(sizeof(RandoSaveCheck) == 12, "a saved MM check row is 12 bytes on every compiler");
 static_assert(offsetof(RandoSaveInfo, rsbsSpare) + RSBS_MM_RANDO_SPARE_SIZE <= sizeof(RandoSaveInfo) &&
                   sizeof(RandoSaveInfo) - (offsetof(RandoSaveInfo, rsbsSpare) + RSBS_MM_RANDO_SPARE_SIZE) <
