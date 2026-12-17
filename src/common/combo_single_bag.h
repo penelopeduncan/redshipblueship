@@ -322,9 +322,11 @@ void Combo_SingleBag_Forget(void);
  *     the settings make unreachable, fixed at Generate;
  *   - _GOAL_UNREACHABLE: that pre-flight reached every location but not the GOAL,
  *     with every required item assumed, so no seed can finish it either;
+ *   - _NO_START_HOST: no check of either game is reached before an item is held, and
+ *     the ladder never makes Ocarina of Time's half again;
  *   - _NOT_ALL_REACHED: after that pre-flight held, only an engine fault misses a
  *     location in the final round.
- * None of those depends on the seed, so re-seeding only repeats it and then
+ * None of those depends on what the ladder re-seeds, so a rung only repeats it and then
  * misreports the failure as an exhausted ladder.
  */
 bool Combo_SingleBag_StatusIsWorldDeadEnd(int status, uint8_t rung);

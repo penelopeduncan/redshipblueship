@@ -15,6 +15,7 @@
 #include "gen_progress_overlay.h" // #582: the on-screen creation-progress surface
 #include "save.h"                 // the #533 slot-session surface the creation/arrival legs reset
 #include "cvar_shared_keys.h"     // #1369: the armed-caps golden turns Shared Swim off by its key
+#include "notification_bridge.h"  // the toast a refused creation shows (RSBS_DEBUG_SEED_EXPECT_REFUSAL)
 
 #include "integration_test_hooks.h"
 #include "headless_crash.h"
@@ -2877,6 +2878,7 @@ extern "C" int MM_Rando_HeadlessPlayerPathDigest(const char* seedStr, const char
 // rando-tier locks -- the two-process round trip, the settings changed between
 // Generate and file creation, and the golden of a file created from a package.
 extern "C" int MM_SeedPackage_TestWrite(const char* seed, const char* pkgPath, const char* reportPath);
+extern "C" int MM_SeedPackage_TestGenerate(const char* seed);
 // ForeignItemsSingleExe.cpp (#1044): the completed paired world's parts, the digest among them.
 extern "C" int OoT_PairedGen_CompletedWorld(const uint8_t** outHalf, size_t* outHalfSize, const char** outDigest,
                                             const char** outMMProfile, uint32_t* outUnprovedHalves, unsigned* outGoal);
@@ -5230,6 +5232,11 @@ TestResult Test_SeedPackageGoldenCreate(void) {
 // budget (the CreationHeavyProfileBudget row's "with room").
 // RSBS_DEBUG_SEED_MIN_POOL_ROWS=<oot>,<mm> makes the second one: each game's pool
 // must be at least that many rows, so the profile provably took effect.
+//
+// RSBS_DEBUG_SEED_EXPECT_REFUSAL=<status> turns the row round: the creation must be
+// REFUSED with that Combo_Logic_StatusName, on the first ladder attempt and after at
+// most one batch attempt (settings no seed can serve are refused, not ground through). It
+// completes as the file select does, and reads back the one toast a player would see.
 static bool DebugSeedParseGame(const std::string& text, uint8_t* out) {
     if (text == "oot" || text == "OoT" || text == "OOT") {
         *out = (uint8_t)GAME_OOT;
@@ -5363,6 +5370,29 @@ TestResult Test_DebugSeedForcedPlacements(void) {
     if (replay ? Combo_Logic_TestSetForcedPlacements(nullptr, 0) != 0
                : (count <= 0 || Combo_Logic_TestSetForcedPlacements(rows, count) != count)) {
         return TEST_FAIL;
+    }
+    const char* refusalEnv = std::getenv("RSBS_DEBUG_SEED_EXPECT_REFUSAL");
+    if (refusalEnv != nullptr && refusalEnv[0] != '\0') {
+        OoT_Notification_RecordForTest(1);
+        const int made = MM_SeedPackage_TestGenerate(seed.c_str());
+        Combo_Logic_TestSetForcedPlacements(nullptr, 0);
+        const ComboSingleBagReport* refused = Combo_SingleBag_LastReport();
+        const char* status = Combo_Logic_StatusName(refused->status);
+        char toast[160] = "";
+        const int toasts = OoT_Notification_EmittedCountForTest();
+        OoT_Notification_EmittedAtForTest(toasts - 1, toast, sizeof(toast));
+        OoT_Notification_RecordForTest(0);
+        const bool first =
+            made < 0 && strcmp(status, refusalEnv) == 0 && refused->ladderAttempt == 0 && refused->fill.attempts <= 1;
+        // No new seed helps here, so the player must not be told to try one.
+        const bool told = toasts == 1 && strncmp(toast, "Not generated: ", 15) == 0 &&
+                          strstr(toast, "new seed") == nullptr && toast[15] != '\0';
+        printf("[TEST] %s: debug seed '%s' returned %d with '%s' on ladder attempt %d after %d batch attempt(s) and "
+               "%d round(s), and %d toast(s), the last '%s'; expected a refusal with '%s' on the first attempt and "
+               "one toast that names the reason\n",
+               first && told ? "PASS" : "FAIL", seed.c_str(), made, status, refused->ladderAttempt + 1,
+               refused->fill.attempts, refused->fill.rounds, toasts, toast, refusalEnv);
+        return first && told ? TEST_PASS : TEST_FAIL;
     }
     const int rc = MM_SeedPackage_TestWrite(seed.c_str(), pkg.c_str(), report.c_str());
     Combo_Logic_TestSetForcedPlacements(nullptr, 0);

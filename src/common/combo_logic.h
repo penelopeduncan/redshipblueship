@@ -286,6 +286,15 @@ extern "C" {
  *  rung. Refused BEFORE any attempt (`attempts` 0, `rounds` 0, nothing placed),
  *  never a ladder rung. */
 #define RSBS_COMBO_LOGIC_ERR_HOME_CAPACITY 15
+/** NOTHING TO FIND FIRST, under both proving rungs: with no bag row held or placed
+ *  (forced rows aside), no empty host of either game is reached. The first row a
+ *  player collects has to lie on such a host, so no placement of this bag proves
+ *  (Shuffle Open Chest with Closed Forest On and nothing else shuffled in Kokiri
+ *  Forest: its only checks are chests). A fact of the settings, and under Link's
+ *  Pocket: Advancement of the item Ocarina of Time's half drew for the pocket, which
+ *  the ladder never draws again. Asked by ONE round after the first batch roll-back
+ *  only (`attempts` 1), not counted in `rounds`. Never a ladder rung. */
+#define RSBS_COMBO_LOGIC_ERR_NO_START_HOST 16
 
 /** Its name ("ok", "no-engine", ...), or "(unknown)". Never NULL. */
 const char* Combo_Logic_StatusName(int status);

@@ -1279,6 +1279,11 @@ static const char* HomeCapacityLine(uint32_t shortGames, unsigned piecesOoT, uns
  */
 static const char* const kSongCapacityLine = "too many songs for the song checks.";
 
+/** The line for settings under which nothing can be found first
+ *  (RSBS_COMBO_LOGIC_ERR_NO_START_HOST): every check needs an item. At most 38
+ *  characters, as above; the ways out are on the single bag's stderr line. */
+static const char* const kNoStartLine = "nothing can be found at the start.";
+
 /** The `reason` a file-select refusal passes (OoT_Creation_ReportFailureAtFileSelect)
  *  for the fill it has just run itself: that fill's All Locations refusal when that
  *  is why it failed, RSBS_SINGLE_BAG_FAILURE_HOME_CAPACITY when a game's own items
@@ -1286,7 +1291,8 @@ static const char* const kSongCapacityLine = "too many songs for the song checks
 static int CreationFailureReasonFromOwnFill(void) {
     const ComboSingleBagReport* last = Combo_SingleBag_LastReport();
     const int status = last->status;
-    if (status == RSBS_COMBO_LOGIC_ERR_LOCATIONS_UNREACHABLE || status == RSBS_COMBO_LOGIC_ERR_GOAL_UNREACHABLE) {
+    if (status == RSBS_COMBO_LOGIC_ERR_LOCATIONS_UNREACHABLE || status == RSBS_COMBO_LOGIC_ERR_GOAL_UNREACHABLE ||
+        status == RSBS_COMBO_LOGIC_ERR_NO_START_HOST) {
         return status;
     }
     if (Combo_SingleBag_SongCapacityShort(last)) {
@@ -1372,6 +1378,19 @@ extern "C" int OoT_Creation_EmitSongCapacityToast(const ComboSingleBagReport* r)
         .mute = true,
     });
     return 1;
+}
+
+/**
+ * THE NO-START REFUSAL: Generate's toast when no check of either game can be reached
+ * before an item is found (RSBS_COMBO_LOGIC_ERR_NO_START_HOST), in place of "try a new
+ * seed or other options.", because no new seed helps. The unreachable toast's shape.
+ */
+extern "C" void OoT_Creation_EmitNoStartToast(void) {
+    Notification::Emit({
+        .prefix = "Not generated:",
+        .message = kNoStartLine,
+        .mute = true,
+    });
 }
 
 /**
@@ -2231,6 +2250,7 @@ extern "C" void OoT_Creation_EmitShortfallToast(int placed, int requested) {
  * @param reason 0 ("generation did not converge"), or the single bag's
  *               RSBS_COMBO_LOGIC_ERR_LOCATIONS_UNREACHABLE /
  *               RSBS_COMBO_LOGIC_ERR_GOAL_UNREACHABLE /
+ *               RSBS_COMBO_LOGIC_ERR_NO_START_HOST /
  *               RSBS_SINGLE_BAG_FAILURE_HOME_CAPACITY for this creation's own fill.
  */
 extern "C" void OoT_Creation_ReportFailureAtFileSelect(int slot, int reason) {
@@ -2252,6 +2272,8 @@ extern "C" void OoT_Creation_ReportFailureAtFileSelect(int slot, int reason) {
         message = AllLocationsGoalLine(last->goal, last->fill.goalOoT, last->fill.goalMM);
     } else if (reason == RSBS_SINGLE_BAG_FAILURE_SONG_CAPACITY) {
         message = kSongCapacityLine; // #1542
+    } else if (reason == RSBS_COMBO_LOGIC_ERR_NO_START_HOST) {
+        message = kNoStartLine;
     } else if (reason == RSBS_SINGLE_BAG_FAILURE_HOME_CAPACITY) {
         const ComboSingleBagReport* last = Combo_SingleBag_LastReport();
         const char* line =

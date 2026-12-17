@@ -3929,6 +3929,18 @@ extern "C" int MM_SeedPackage_AppendDigestTail(const char* outPath) {
     return WritePairedHalfDigest(outPath, mmWorld, bag, bag.fill.placementDigest, ootFinalHash, ootFinalPlaced);
 }
 
+/** Generate on @p seed exactly as the file select completes it, toasts included, for a row
+ *  that expects a refusal (RSBS_DEBUG_SEED_EXPECT_REFUSAL). @return 0 when nothing was
+ *  completed, 1 when a world was, negative on a failure (OoT_SeedPackage_CompletePendingGeneration),
+ *  or -100 when Ocarina of Time's own half could not be made. */
+extern "C" int MM_SeedPackage_TestGenerate(const char* seed) {
+    if (K11PairedOoTGenerate(seed) != 0) {
+        return -100;
+    }
+    OoT_Creation_TestStageGeneration();
+    return OoT_SeedPackage_CompletePendingGeneration();
+}
+
 /**
  * SeedPackageRoundTrip, process 1 (--test seed-package-write): generate @p seed the
  * way the locks generate (the headless OoT generation, staged as Generate stages

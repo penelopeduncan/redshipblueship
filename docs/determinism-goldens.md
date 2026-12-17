@@ -1312,10 +1312,12 @@ has written.
 Three Ship of Harkinian generation commits (issue #1736), still version 8, in
 the same unreleased window. Upstream PR 7275 (SoH `31c0d8554`) hides the items
 reached only after the win condition while it pares the playthrough, so the
-spoiler log's playthrough, and the Way of the Hero and foolish hints built from
-it, can change in an Ocarina of Time world made without Majora's Mask. A paired
-world never pares (the fill returns at the paired seam before the playthrough),
-so no paired world moves. Upstream PR 6949 (SoH `44909ab23`) adds Bombchus (5)
+spoiler log's playthrough can change in an Ocarina of Time world made without
+Majora's Mask. Its Way of the Hero and foolish hints do not: an item the seed
+cannot be finished without is never pared, and a foolish area is one without
+such an item and without a major item. A paired world never pares (the fill
+returns at the paired seam before the playthrough), so no paired world moves.
+Upstream PR 6949 (SoH `44909ab23`) adds Bombchus (5)
 and (10) to the junk list when Bombchu Drops is on and the Bombchu Bag is not
 None; with any Bombchu Bag a Bombchus pack is also junk for Link's Pocket, the
 paired export (it stays out of the single bag) and a leftover song check. Worlds

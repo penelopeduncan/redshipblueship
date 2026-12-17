@@ -12,19 +12,11 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
 ### Read this first
 
 - **Seeds come from generator 8.** A seed package exported by `v0.5.3-alpha` is refused ("Seed package from another
-  generator"), so generate the seed again. Thirteen changes move worlds only with a setting that is not the default: the
-  carpet salesman's rule below (Shuffle Jabber Nuts on); Majora's Mask's Song of Soaring Hint or Bank Reward Hint in a
-  paired file; an excluded Master Quest check with MQ Dungeon Setting on Selection Only; Plentiful item pools together
-  with one of the Shared rules listed under Cross-game randomizer below; Ocarina of Time starting with an item that one
-  of its Shared rules shares; Majora's Mask's own Sun's Song or Saria's Song row ticked in a paired file while that
-  song's Shared rule is off; Majora's Mask's new Shuffle Child's Wallet, or Ocarina of Time's Shuffle Child's Wallet in
-  a paired file; Majora's Mask's new Transformation Mask Hints in a paired file; Majora's Mask's new Moon Gossip Stone
-  Hints in a paired file; Majora's Mask's new Include Tycoon Wallet; the new Shared Child's Wallet row; Shared Bombchu
-  on together with Ocarina of Time's Bombchu Bag; and, in a paired file, some combinations of Ocarina of Time's Include
-  Tycoon Wallet or Infinite Upgrades with a bigger starting wallet or with its Plentiful item pool. A fourteenth change
-  moves every new paired world made with the default settings: the new Shared Bomb Bags and Shared Bombchu rows are off
-  by default (next point). With both rows ticked, the default pinned test seed gives the world it gave before those rows
-  existed. The save format is still 6, but see the point after next before you save an older file in this version.
+  generator"), so generate the seed again. Expect a different world from the same seed and settings, also with the
+  default settings: many more places can hold an item of the other game, the logic of both games is corrected, and an
+  Ice Trap Percent of 0 no longer uses up random numbers (issues #1600, #1917, #1749 and #1746; see Cross-game
+  randomizer, Ocarina of Time randomizer and Majora's Mask randomizer below). A file you have already made keeps its
+  world. The save format is still 6, but see the point after next before you save an older file in this version.
 - **New paired files no longer share bombs by default** (issue #1702). Two new rows, Shared Bomb Bags and Shared
   Bombchu, decide whether the two games share their Bomb Bags, bombs and bombchus, and both are off by default, as in
   OoTMM. Every paired file before this version shared all three, and a file created before this version keeps sharing
@@ -38,12 +30,15 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   Time's game-over screen. Those three versions then refuse the file ("Refused: File made by another build"). The file
   is not damaged and opens in this version, so do not erase it in the older one. There is no way back to an older
   version for that file: copy `Save/` first if you may go back. Opening a file does not mark it by itself. Builds of
-  `main` from before this release refuse files in the same way: one from before Majora's Mask's Include Tycoon Wallet
-  refuses any file this version has written, because each new Majora's Mask option raises the number of options a
-  file records (72 in this version) and a build refuses a file that records more than it knows. One from before the
-  Shared Bomb Bags and Shared Bombchu rows also refuses a file created with either row off, one from before the
-  Shared Child's Wallet row also refuses a file created with that row on, and one from before the shared Bombchu Bag
-  also refuses a file created with Shared Bombchu on and Ocarina of Time's Bombchu Bag setting other than None.
+  `main` from before this release refuse files in the same way. One that lacks any of the changes this version makes to
+  what a file records refuses any file this version has written. Those changes are the new randomizer options of both
+  games, Majora's Mask's corrected logic, the shared Bombchu Bag and the Thieves' Hideout as a place in hints.
+- **Ocarina of Time's tricks are now saved by name: clear them before you go back to an older version** (issue #1749).
+  Once you change any trick on Randomizer > Tricks/Glitches in this version, your settings, and any preset you then save
+  with them, hold trick names that `v0.5.3-alpha` and older cannot read. Those versions crash when you open that page or
+  apply such a preset, and they generate no seed. Before you go back to one, press Disable All on that page in this
+  version. To share such a preset with somebody who plays one, apply it, press Disable All and save the preset again.
+  See Ocarina of Time randomizer below.
 - **Majora's Mask's pause menu now offers a save.** Pause Menu Save is on by default (issue #1728): wherever a save is
   allowed, B in Majora's Mask's pause menu now opens the save prompt instead of closing the menu, and START closes the
   menu. If you never changed the option, it is now on. If you ticked it on and then off again, it stays off. See Options
@@ -64,6 +59,9 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
 - **Shuffle Jabber Nuts: the Zora of the Diving Minigame waits for the Zora Jabber Nut** (issue #1800). The Zora who
   runs the diving game in Zora's Domain talked to Link without the nut, unlike the other Zoras. Logic already asked
   for the nut at his check.
+- **Epona has to be won again when Skip Epona Race is off** (issue #1917), from Ship of Harkinian. With the option off,
+  the default, a check that gave Link Epona's Song in Ocarina of Time also marked Epona as won, so you could call her
+  without racing Ingo. Now she comes only after the race, as the option says.
 - **Shuffle Grab: Talon's chickens wait for the Power Bracelet** (issue #1800). While Link lacks the ability to
   grab, Talon's game at Lon Lon Ranch no longer counts a super cucco as found. Logic already asked for the Power
   Bracelet at that check (Talons Chickens). This line and the one above are the two parts of Ship of Harkinian's
@@ -87,6 +85,139 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   in a collapsed area, or one the filter hides, is not moved. With an empty filter and every area open, Exclude Visible
   excludes every check on the page in one click, without asking first. This comes from Ship of Harkinian. Nobody has
   pressed the new buttons in a running game.
+- **Logic corrected in three places** (issue #1917), from Ship of Harkinian. The first two can move any new Ocarina of
+  Time world; before them, a seed could ask for something you could not do.
+  - Ganon's Tower: the trials' barrier is now asked for on the stairs up the tower. Logic used to ask for it at the door
+    between the castle and the tower, so arriving inside the tower's entryway by another way (with shuffled entrances)
+    walked past it.
+  - Shadow Trial: crossing with the Longshot from the torch to the platform with the Golden Gauntlets chest now needs
+    fire as well. The other ways to that platform are unchanged.
+  - Thieves' Hideout: the double cell no longer counts as having an exit to the outskirts of Gerudo's Fortress. The game
+    has no such door.
+  - A file made before this change keeps its world, but its check tracker follows the corrected logic.
+- **Bombchus packs are junk when you play with a Bombchu Bag** (issue #1736), from Ship of Harkinian. With Bombchu Bag
+  on Single Bag or Progressive Bags, a pack of Bombchus opens nothing in logic, so it is now treated as junk. The
+  Standard and Advanced presets set a Single Bag, and Hell Mode sets Progressive Bags.
+  - With Bombchu Drops on (the default), packs of 5 and 10 are also among the items that fill junk spots.
+  - In a paired world, such a pack stays in Ocarina of Time and no longer crosses into Majora's Mask.
+  - In a file made before this change, an Ocarina of Time pack that comes from Majora's Mask before you have the bag
+    gives a Blue Rupee, unless the two games share their Bombchus.
+  - A pack of 20 is now drawn as a Bombchu, no longer as a Bombchu Bag.
+- **New option: Swordless Epona Items** (issue #1736), from Ship of Harkinian. A checkbox on Randomizer > Logic/Access,
+  after Slingshot/Bow Can Break Beehives; off by default. With it on, Link can use the items on his C buttons while he
+  rides Epona without a sword, which is a glitch of the original game. With it off, the randomizer blocks that, as
+  before. It changes no world. Nobody has ridden Epona without a sword with it on yet.
+- **The spoiler log's playthrough no longer leans on items past the goal** (issue #1736), from Ship of Harkinian. In an
+  Ocarina of Time world made without Majora's Mask, the playthrough could leave out a needed item because a copy that
+  you reach only after the win condition stood in for it. Only that list in the spoiler log changes: the items, prices
+  and hints of a world stay the same. Paired worlds do not use this code.
+- **Hint Clarity now applies to items** (issue #1746), from Ship of Harkinian. Ocarina of Time's hints used to name
+  items exactly, whatever you chose for Hint Clarity on Randomizer > Hints/Traps; only the places followed it. In a
+  world made by this version, the items follow it too: the Kokiri Sword is "the Kokiri Sword" on Clear (the default), "a
+  sword" on Ambiguous, and on Obscure one of its vague names, such as "a butter knife".
+  - The same goes for what a Business Scrub, the bean salesman, Medigoron, Granny and the carpet salesman offer, and for
+    the rewards in the House of Skulltula. Shop shelves keep the plain item names. With Gossip Stone Hints on No Hints,
+    the Hint Clarity row is hidden, but these people still follow its last value.
+  - A merchant outside a shop whose item is hidden now offers "a Mysterious Item"; the "a" was missing.
+  - On Ambiguous, a hint used to call a disguised ice trap an "Ice Trap". On Ambiguous and Obscure, the trap now gets
+    the vague name of the item it looks like.
+  - A Majora's Mask item at an Ocarina of Time check is still named exactly, in English. The Blast Mask, Stone Mask and
+    Song of Soaring that Ocarina of Time holds as its own items follow Hint Clarity like any other item.
+  - Ocarina of Time files from before this version keep naming items as they did.
+- **The Thieves' Hideout is its own place in hints** (issue #1749), from Ship of Harkinian. A hint about a check in the
+  hideout now says "the Thieves' Hideout" instead of "Gerudo's Fortress", in both games. Way of the Hero and foolish
+  hints treat the two as separate places. Files from before this version keep the old way.
+  - In French, "le Repaire des Voleurs" used to mean the whole fortress. It is now the hideout, and the fortress is "la
+    Forteresse Gerudo", also in older files.
+- **Ice traps in disguise use the right article** (issue #1749), from Ship of Harkinian. In a world made by this
+  version, with Hint Clarity on Clear, hints, the merchants who talk to you and the House of Skulltula give a disguised
+  ice trap its own article: "an Ordon Shield", "the Gilded Sword". Each false name has one in English, French and
+  German, or none where the name takes none ("One Ruby"). Shop shelves still show the name alone.
+- **New option: Link's Pocket Reward Type** (issue #1749), from Ship of Harkinian. On Randomizer > Starting Items, below
+  Link's Pocket: choose which dungeon reward Link starts with: any of the nine (Dungeon Reward, the default), one of the
+  three Spiritual Stones (Stone) or one of the six Medallions (Medallion). The row is there when Shuffle Dungeon Rewards
+  is on End of Dungeons, or when Link's Pocket is on Dungeon Reward and Shuffle Dungeon Rewards is not on Vanilla.
+- **Two new tricks** (issue #1749), from Ship of Harkinian. Both are on Randomizer > Tricks/Glitches and off by default.
+  - Dodongo's Cavern Alcove GS from Below with Longshot: adult Link takes the Gold Skulltula in the alcove with the
+    Longshot from the bottom of the staircase room, without lowering the stairs. Only for the original Dodongo's Cavern,
+    not Master Quest.
+  - Gerudo Valley Bridge with only Hookshot: an adult crosses the broken bridge with the Hookshot alone. Item Extension
+    used to allow this; it no longer does, so turn the new trick on if you want it.
+- **Logic with Ignore Visible Collision and Flawed Boulder Collision** (issue #1749), from Ship of Harkinian.
+  - With Ignore Visible Collision on, logic knows three more ways through Master Quest dungeons: the box cage in the
+    Fire Temple's maze with the bow, slingshot or boomerang; the Gold Skulltula after the wind in the Shadow Temple
+    without explosives; and the stairs of Dodongo's Cavern with the Hookshot.
+  - With it off, logic no longer expects you to climb back from the Stone Umbrella to the huge pit in the Shadow Temple.
+  - With Flawed Boulder Collision on, the lower Lizalfos room of Master Quest Dodongo's Cavern opens with a shot at the
+    eye target through the boulders.
+- **Ice Trap Percent 0 means none** (issue #1746), from Ship of Harkinian. At 0, the default, the randomizer still
+  rolled the dice for every junk item and never replaced one. It no longer rolls. No trap appears or disappears by this,
+  but every world made from the same seed comes out differently.
+- **Names that changed** (issues #1749 and #1917), from Ship of Harkinian. Your settings and presets follow them.
+  - Sleeping Waterfall is now Sleepless Waterfall, both as a randomizer option and in Play Zelda's Lullaby to Open
+    Sleepless Waterfall (Enhancements). If you go back to an older version, set both again there, and again when you
+    return to this one.
+  - The last choice of Shuffle Grass is now All Grass; it was All Grass/Bushes.
+  - The fairies at three gossip stones in grottos now have Grotto in their names, as the stones already had in hints: KF
+    Storms Grotto, HF Near Market Grotto and HF Southeast Grotto, each with a Gossip Stone Fairy and a Gossip Stone Big
+    Fairy.
+  - Six item names are corrected in French: the three magic arrows, the Magic Bean, Double Defense and Greg.
+- **The Hell Mode preset shuffles more** (issue #1749), from Ship of Harkinian. It now also turns on Shuffle Trees,
+  Shuffle Bushes, Shuffle Bean Souls, Shuffle Climb, Shuffle Crawl, Shuffle Grab, Shuffle Jabber Nuts and Shuffle Open
+  Chest. It shuffles and mixes the entrances of the Thieves' Hideout, and shuffles the entrance of Ganon's Tower. Its
+  trials are locked by their medallions, its Bombchu Bag is on Progressive Bags, and it no longer skips Epona's race.
+- **Small text fixes** (issue #1749), from Ship of Harkinian. A hint says "Hyrule Field" where it said "Hyrle Field";
+  the two sun fairies of the Spirit Temple have hint texts of their own; and Malon's question before the Obstacle Course
+  has no empty line any more.
+- **French and German notifications name silver rupees** (issue #1949). In a randomizer file, an item given without its
+  get-item animation shows a notification such as "Vous obtenez: ..." or "Du erhältst: ...". The 22 silver rupee items
+  of Shuffle Silver Rupees have no French or German name, and in those two languages the notification read "Vous
+  obtenez: TranslateThis" or "Du erhältst: TranslateThis". It now gives their English name, for example "Shadow Silver:
+  Blades". Silver rupees come without the animation only with Skip Get Item Animations (Randomizer > General) on All
+  Items; on Junk Items, the default, they show it. A test checks the notification's name for all 22 in both languages;
+  nobody has seen it in a running game.
+- **Merchants, the Treasure Chest Game and ice traps** (issues #1749, #1917), from Ship of Harkinian.
+  - The bean salesman's last Magic Bean now costs the 99 rupees his text names; before, he asked for 100. His German and
+    French Yes/No boxes for it work now.
+  - With Shuffle Chest Minigame on, the Treasure Chest Game's shopkeeper keeps selling his item if you reach the last
+    room before you have paid him. Before, he refused to talk there until you left the shop.
+  - The carpet salesman no longer opens an empty text box once you have bought his shuffled item; he makes his usual
+    Bombchu offer.
+  - An ice trap sold by a merchant, a scrub or a shop shelf is written in the colour of the item it pretends to be;
+    before, it was always green. With a GS Hint on (Randomizer > Hints/Traps), a cursed man in the House of Skulltula
+    whose reward is an ice trap now offers the item it pretends to be; before, he named the Ice Trap.
+  - With Skip Get Item Animations on Junk Items (the default), a second bottle, and a Bombchu Bag found when you already
+    have Bombchus, now skip the animation too.
+  - The Boomerang, the Lens of Truth, the Megaton Hammer, the Fire, Ice and Light Arrows, Din's Fire, Farore's Wind and
+    Nayru's Love (with Roc's Feather off) counted as yours as soon as anything at all sat in their place among Link's
+    items. That happens when something else is put there, for example a bottle placed in Din's Fire's spot with the Save
+    Editor (Dev Tools > Save Editor). A shop shelf under Shop Shuffle then refused to sell you Din's Fire, and other
+    checks holding it gave a Blue Rupee. Now only the item itself in its spot counts. With something else in the
+    ocarina's or the hookshot's spot, a Progressive Ocarina or Progressive Hookshot now gives the Fairy Ocarina or the
+    Hookshot, where a check gave a Blue Rupee and a shop refused it. A test checks every one of these items without a
+    running game; nobody has tried it in play.
+- **Lake Hylia's water switch works faster** (issue #1749), from Ship of Harkinian. In a randomizer file, the water now
+  rises and falls about seven times as fast when adult Link uses the switch: in about 5 seconds instead of about 35. The
+  water's rise after the Water Temple keeps its usual speed.
+- **Lake Hylia has a second water switch, and the lake keeps its level** (issue #1747), from Ship of Harkinian. In a
+  randomizer file, adult Link now finds a second switch on the fishing island. Once you have used the Water Temple's
+  blue warp, either switch lowers or raises the lake. The lake stays as you set it when you leave, save and reload, or
+  cross to Majora's Mask; until now leaving always raised it again. The floating lock of the Water Temple follows the
+  water, and the minimap changes as soon as you press a switch.
+- **Triforce Hunt: the credits wait for the items still to come** (issue #1749), from Ship of Harkinian. With Triforce
+  Hunt on Win (Randomizer > Logic/Access, under Win Condition; Off by default), the piece that completes the hunt no
+  longer starts the credits at once. When several checks are collected at the same moment, their items are given one
+  after another; the game now gives every item still waiting behind the last piece, then saves, shows "Game autosaved"
+  and goes to the credits. In `v0.5.3-alpha` it saved and went to the credits straight after the last piece, so the
+  items still waiting were never given and the autosave was written without them. Gameplay Stats now records the end of
+  the hunt at that later moment. If the file is saved during that wait and loaded later, the credits play right after it
+  loads.
+  - In a paired file whose goal is Triforce Hunt (Randomizer > Cross-Game), the same holds when the piece that completes
+    the hunt is found in Ocarina of Time. Until the last waiting item has been given, the Happy Mask Shop door puts Link
+    back outside and F10 does nothing, so you cannot leave for Majora's Mask before the credits. This does not hold back
+    leaving Majora's Mask.
+  - Tests drive the wait, the save and the refusals without a running game; nobody has finished a hunt with this version
+    yet.
 - **Eight trick names reworded** (issue #1746), from Ship of Harkinian. On Randomizer > Tricks/Glitches, seven tricks
   now say "Jumpslash" where they said "Jump Slash" (Kakariko Tower GS with Jumpslash, for example), and "Dodongo's
   Cavern Dodongo without Bombchus" is now "Dodongo's Cavern Dodongo with Only Bombchus". Several tooltips say
@@ -95,16 +226,25 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   longer finds the seven; "jumpslash" does. Majora's Mask's trick list still says "Jump Slash". A solo Ocarina of Time
   spoiler log from an older version that names one of the eight by its old name still loads, with that trick off and no
   message.
+- **Tricks are saved by name** (issue #1749), from Ship of Harkinian. The settings file used to keep your tricks on
+  Randomizer > Tricks/Glitches as numbers that depend on the order of the trick list, so a trick added in a later
+  version would have turned your choices into other tricks. They are now kept as short names. Numbers from older
+  versions are still read as the tricks they meant, and the list is rewritten the first time you change a trick. No
+  world changes.
+  - Older versions cannot read the names; see Read this first.
+  - Hammer Through Collision, a trick of `v0.4.4-alpha` and older that has done nothing since `v0.5.0-alpha`, is not
+    carried over. Turn on Ignore Visible Collision if you want that logic.
 - **A hand-edited list of excluded locations, tricks or glitches no longer crashes the game** (issue #1819). The Ocarina
-  of Time randomizer keeps three lists in `shipofharkinian.json` (under `gRandoSettings`) as numbers separated by
-  commas: `ExcludedLocations`, `EnabledTricks` and `EnabledGlitches`. The menu writes the locations and tricks lists
-  cleanly and never writes the glitches list, so this only concerns a settings or preset file edited by hand, or one
-  written by a build whose ids differ. In such a list, an entry that did not begin with a number (a word, for example),
+  of Time randomizer keeps three lists in `shipofharkinian.json` (under `gRandoSettings`), with commas between the
+  entries: `ExcludedLocations` and `EnabledGlitches` hold numbers, and `EnabledTricks` holds trick names or the numbers
+  of older versions (the point above). The menu writes the locations and tricks lists cleanly and never writes the
+  glitches list, so this only concerns a settings or preset file edited by hand, or one written by a build whose ids
+  differ. In such a list, `v0.5.3-alpha` took numbers only: an entry that did not begin with one (a word, for example),
   a number too large to store or, for tricks and glitches, an empty entry (two commas in a row) crashed RedShipBlueShip
   as soon as Randomizer > Locations or Randomizer > Tricks/Glitches was first drawn, or a preset holding such a list was
   applied. In `v0.5.3-alpha` an empty entry was enough on the Locations page too. A bad entry in the locations or tricks
   list also made Generate Randomizer fail with no seed and no message outside the log. Such an entry is now skipped and
-  the rest of the list applies; a warning goes to the log, except for an empty entry. Entries are also read more
+  the rest of the list applies; a warning goes to the log, except for an empty entry. Numbers are also read more
   strictly: `12abc` and `+12` used to be read as 12 and are now skipped, and an id this build does not have is skipped
   instead of being passed on to generation. Reading a list does not change your settings file, but the skipped entries
   are dropped from it the next time you change that list on the Locations or Tricks/Glitches page. A new test feeds
@@ -119,9 +259,64 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
     Skulltula in the Market's guard house by its old name. The Plandomizer shows "Invalid Spoiler Log Format" for one.
   - A save made by an older version still loads, but a saved hint in it that names one of the renamed checks loads
     disabled.
+- **Saving in Ocarina of Time no longer loses a shuffled item that is still on its way** (issue #1993). While Link
+  carries something, the item of a place he touches waits until his hands are free. That can happen with a Piece of
+  Heart, a small key, a boss Heart Container, a Gold Skulltula token, a freestanding rupee or heart, a fairy or a silver
+  rupee. Saving in that moment recorded the place as taken but not the item, so after loading the file the item was gone
+  for good. `v0.5.3-alpha` has this fault too.
+  - If you save from the pause menu or after a game over while an item waits, nothing is saved and a notice says "Save
+    held: an item is still on its way". Put down what Link carries, take the item and save again.
+  - The autosave tries again later. If you quit the game, or cross to Majora's Mask, while an item waits, that moment is
+    not saved either and your last save stands. After a quit, the place is open again in that save. After a crossing,
+    you get the item when you are back in Ocarina of Time; do not save in Majora's Mask and quit before that (see Known
+    issues).
+  - An item of Majora's Mask lying in Ocarina of Time was never lost this way.
+  - A file that has already lost an item does not get it back. All this comes from reading the code and from tests, not
+    from a playtest.
 
 ### Cross-game randomizer
 
+- **World pickups can hold the other game's items** (issue #1600), as in OoTMM. Until this version an item of the other
+  game could be in a chest, on a shop shelf, with a merchant, on a song check and in a few other places. Now it can also
+  be in almost everything else a shuffle adds to the world. There is no new option: a place takes part when the Crossing
+  Direction lets items into its game and the place is shuffled.
+  - Always shuffled, so this is new with the default settings too: Pieces of Heart lying in the open and boss Heart
+    Containers in both games, and in Ocarina of Time the small keys lying in the open (unless Small Key Shuffle is
+    Vanilla).
+  - In both games, each with its own shuffle on: pots, grass, crates, trees, beehives, wonder items, freestanding items,
+    butterflies, cows and Gold Skulltula tokens. Where a shuffle covers only the dungeons or only the overworld, only
+    those places take part.
+  - In Majora's Mask also barrels, snowballs, owl statues and frogs, each with its shuffle on, and the stray fairies
+    outside chests when Dungeon Freestanding Fairies is not Vanilla (the Clock Town fairy only with Anywhere).
+  - In Ocarina of Time also rocks, boulders, bushes, icicles, red ice and the fairies of fountains, gossip stones, beans
+    and fairy spots, each with its shuffle on; the Gerudo Fortress keys when Gerudo Fortress Keys is not Vanilla (with
+    Fortress Carpenters on Fast only the first one, on Free none); and the fish in grottos and Zora's Domain when
+    Fishsanity is Shuffle Overworld Fish or Shuffle Both.
+  - Still never: silver rupees, the Treasure Chest Game's chests other than its prize, the fishing pond, the drops that
+    Majora's Mask's Shuffle Enemy Drops adds, rewards that a character or a minigame hands over (Ocarina of Time's frogs
+    and Dampé's digging tour included) and dungeon rewards.
+  - The more of these shuffles are on, the more items cross between the games. With the pot and grass shuffles on, most
+    crossed items are in pots, grass and the like, because there are far more of those than chests. The same seed and
+    settings give a different world than in an older version, also with the default settings.
+  - The item lies in the world as its own model, taken from the game it belongs to. When that model cannot be drawn, you
+    see the same stand-in as in the shops. In Ocarina of Time, Mysterious Shuffle still shows the mystery item, as for
+    every pickup.
+  - Picking it up plays the full get-item scene and names the game it belongs to. In Majora's Mask, Skip Get Item
+    Animations never shortens that. In Ocarina of Time, with Skip Get Item Animations on All Items, no scene plays and a
+    notice names the item instead. Items picked up together come one after the other.
+  - With Containers Match Contents on (Enhancements > Quality of Life), a place that holds an item of the other game is
+    dressed by what that item is: in Ocarina of Time pots, crates, grass, trees, bushes, rocks, boulders, icicles, red
+    ice and wonder items, in Majora's Mask pots, grass, crates and barrels. Beehives, and in Majora's Mask trees and
+    snowballs, have no such look.
+  - In Majora's Mask the three-day reset does not bring the other game's item back. The pot, the grass or the cow gives
+    its usual thing again, the frog stays away and the owl statue stays active. A Gold Skulltula token, a boss Heart
+    Container and a stray fairy that floats free, sits in a box or waits in Clock Town do not appear again. A stray
+    fairy held by an enemy or a bubble still appears; catching it restores health and adds nothing to the count.
+  - Nobody has played with these places yet. The checks so far are automatic ones.
+- **Majora's Mask: a room full of objects no longer crashes the game when a shuffled item appears** (issue #1600).
+  `v0.5.3-alpha` has this crash for every shuffled item in Majora's Mask, also without the other game's items. Now an
+  item that would drop from a pot, grass, a ring of rupees and the like does not appear that time when the room has no
+  space left. An item handed straight to you comes a moment later, once there is space.
 - **Shared Sun's Song and Shared Saria's Song** (issue #1587). Two new checkboxes, "[Both Games] Shared Sun's Song" and
   "[Both Games] Shared Saria's Song", under Randomizer > Cross-Game > Shared Items, after "[Both Games] Shared Song of
   Time". Both are off by default.
@@ -287,6 +482,22 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
 
 ### Majora's Mask randomizer
 
+- **Majora's Mask's logic corrected in many rooms** (issue #1917), from 2Ship. This can move any new world with Majora's
+  Mask in it. A file made before this change keeps its world, but its check tracker follows the corrected logic.
+  - With Shuffle Pot Drops, Shuffle Grass Drops or Shuffle Crate Drops on, the pots, grass and crates in rooms that stay
+    locked until their enemies are dead now expect you to win the fight or to leave with the Song of Time. In the four
+    temples the Song of Soaring counts as well, and in the Secret Shrine it counts once an Owl Statue is active.
+  - Dropping down to the Ocean Spider House's lower entrance now expects a way back: the Goron Mask, the Song of Time,
+    or the Song of Soaring with an Owl Statue active.
+  - The Milk Bar turns you out at 9 PM, and the Treasure Chest Shop at 10 PM on the first two nights; logic now knows
+    both.
+  - Great Bay: carrying the seahorse to Pinnacle Rock expects a bottle. With Swim shuffled, the way from the Great Bay
+    Temple's map room to its central room expects Swim.
+  - Hot spring water now counts only where you can bring it while it is hot. Water from Beneath the Well melts the ice
+    at the Smithy and at the Lullaby Intro only if you can soar to Mountain Village, and water from the Goron Graveyard
+    or the grotto on the Path to Goron Village opens the well's cow room only if you can soar to Ikana Canyon. Either
+    water, in a bottle and with a way to soar to Clock Town, now also opens the frozen path north in Termina Field,
+    which used to expect the Bow.
 - **Majora's Mask: Shuffle Child's Wallet** (issue #1702). A new checkbox on Randomizer > MM Randomizer, under
   Additional Items, after Shuffle Ocarina Buttons. It is off by default and acts in a paired file and in a Majora's
   Mask file on its own. It has no effect under Vanilla logic.
@@ -299,7 +510,12 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
     no rupees until it has the Child's Wallet (OoTMM always gives the Child's Wallet first; see Known issues).
   - When the Child's Wallet is found in a paired file, Majora's Mask's rupees are filled to the wallet's size only with
     Ocarina of Time's Full Wallets on. In a Majora's Mask file on its own they are always filled.
-  - Majora's Mask's Starting Items list does not offer the Child's Wallet yet (issue #1900).
+  - Start With Child's Wallet, a new checkbox under Starting Items on the same page (issue #1900), starts Majora's Mask
+    with the wallet, and the wallet is then in no item pool. It is off by default. The row is greyed out while Shuffle
+    Child's Wallet is off, since Majora's Mask then always starts with the wallet, and while Shared Child's Wallet is
+    on. In a paired file the started wallet brings no rupees, even with Ocarina of Time's Full Wallets on; Start With
+    Full Wallet still fills it when the file is created, until the first crossing puts the shared rupees in their place.
+    In a Majora's Mask file on its own the started wallet comes full.
 - **Majora's Mask: Include Tycoon Wallet** (issue #1702), from 2Ship. A new checkbox on Randomizer > MM Randomizer,
   under Additional Items, after Shuffle Child's Wallet. It is off by default and acts in a paired file and in a
   Majora's Mask file on its own. It has no effect under Vanilla logic.
@@ -371,10 +587,10 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
     Sign (Goron Mask)" and "Clock Town Sign (Zora Mask)". Reading a page counts as reading its row.
   - In a paired file, turning it on makes the same seed give a different world. With it off, this option changes no
     world.
-- **Majora's Mask: the Secret Shrine's first chest is now the "Dinolfos Chest"** (issue #1754), from 2Ship, which
-  fixed the enemy's spelling (it was "Dinalfos") in the check's name: the spoiler log, the Check Tracker and the
-  check lists show the new name. A spoiler log written before the change, which names the old one, still loads with
-  that chest's item.
+- **Majora's Mask: the Secret Shrine's first chest is now the "Secret Shrine Dinolfos Chest"** (issue #1754), from
+  2Ship, which fixed the enemy's spelling (it was "Dinalfos") in the check's name: the spoiler log, the Check Tracker
+  and the check lists show the new name. A spoiler log written before the change, which names the old one, still loads
+  with that chest's item.
 - **Majora's Mask: Moon Gossip Stone Hints** (issue #1754), from 2Ship. A new checkbox on Randomizer > MM Randomizer,
   under Hints, after Transformation Mask Hints. It is off by default and acts only in a randomizer file. Like the
   other Majora's Mask randomizer options it is fixed when the file is created.
@@ -384,10 +600,18 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   - You do not need the Mask of Truth on to hear these stones, as with the other gossip stone hints. Ocarina of
     Time's Gossip Stone Hints setting (which can ask for the Mask of Truth) is Ocarina of Time's own and does not
     change them.
-  - The Hint Tracker lists the 20 stones under their own rows, as it does with Gossip Stone Static Hint on; with both
-    on, a Moon stone gives its mask hint instead of its random hint.
+  - The Hint Tracker lists the 20 stones under their own rows, as it does with Gossip Stone Hints on; with both on, a
+    Moon stone gives its mask hint instead of its random hint.
   - In a paired file, turning it on makes the same seed give a different world. With it off, this option changes no
     world.
+- **Majora's Mask: some shuffled items no longer vanish when you leave before taking them** (issue #1993). Until this
+  version they stayed away until the next Song of Time.
+  - Path to Mountain Village: four of the large snowballs disappear together once you have broken one of them and come
+    back. With Shuffle Snowball Drops on, the items you have not taken now lie where those snowballs stood.
+  - The rings of rupees in the Deku Palace and, on the second night, Beneath the Graveyard stay as long as one of their
+    shuffled rupees is not taken in this cycle (Shuffle Freestanding Items).
+  - With Shuffle Enemy Drops on, the item of Captain Keeta lies in its place again when you come back. The items of Igos
+    du Ikana and Gomess can still be lost until the next Song of Time (see Known issues).
 
 ### Options and quality of life
 
@@ -435,10 +659,34 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   cucco at once, and so does turning Customize Behavior back on there while one of the two is already ticked. Before,
   the cucco was gone only the next time the alley loaded. Turning the option off still brings the cucco back only when
   the alley loads again. Tests call the hooks with made-up game data; no run plays any of the three minigames.
+- **Bombchu Bowling: First Prize** (issue #1753), from Ship of Harkinian. A new choice on Enhancements > Minigames,
+  under Bombchu Bowling after Bombchu Count: Random (the default), Bomb Bag, Purple Rupee, Bombchus, Heart Piece or
+  Bombs. It sets the prize the alley shows first; the others follow in the usual order. It needs Customize Behavior, and
+  it does nothing in a randomizer file. If you have already won the Bomb Bag or the Heart Piece, a Purple Rupee stands
+  in for it, as in the original game. Nobody has played the alley with it.
 - **Audio API lists only what your system has** (issue #1733). Settings > Audio > Audio API offered Windows Audio
   Session API on every system. On Linux and macOS the list now holds SDL and Null only. On Windows it is unchanged. If
   you chose Windows Audio Session API on Linux or macOS in an earlier version, the game has had no sound since then. The
   box now shows SDL although sound is still off: choose SDL in the list, then restart the game as the setting asks.
+- **Large music packs keep their own instruments in both games** (issues #1743, #1467), from Ship of Harkinian and
+  2Ship. A custom track can bring its own sound font, the set of instruments it plays with; a streamed (recorded) track
+  always names one. Each game numbers these custom sound fonts after its own. In `v0.5.3-alpha` a sound font's number
+  could not go past 255: 255 meant "no instruments", and the numbers after it started again from 0. Ocarina of Time has
+  38 sound fonts of its own, so a track using the 218th custom sound font played silent, and tracks using a later one
+  played with the wrong instruments: first those of one of the game's own sound fonts, further on those of another
+  custom sound font. Majora's Mask has 41, so there it went wrong from the 215th, and it counts the sound fonts of the
+  packs Ocarina of Time loads from the `mods` folder as well as those in `mods/mm`. Both games now number custom sound
+  fonts far past that, and Majora's Mask makes room for every sound font and track it finds. A smaller pack sounds as
+  before. One limit remains in Ocarina of Time: in one session it keeps at most 512 sound fonts and tracks loaded, and
+  past that a custom sound font played for the first time is silent until you restart RedShipBlueShip. Tests check the
+  numbering and the reading of the files without a running game; nobody has listened to a pack this large yet.
+- **Ocarina of Time: a fanfare that cuts into another one stops it first** (issue #1973). When a fanfare starts while
+  another fanfare is still playing, Ocarina of Time compares the first sound font, the set of instruments, of the two.
+  If they differ, it now stops the old fanfare and starts the new one a few frames later, as the original game does. If
+  they are the same, the new fanfare takes over at once, as before. In `v0.5.3-alpha` this comparison was broken and
+  usually found the two the same, so the new fanfare took over at once. The comparison uses the fanfares the Audio
+  Editor has put in place of the originals. Majora's Mask already worked this way. A test checks the lookup without a
+  running game; nobody has listened to it in play.
 - **Menu search: rows with the same name no longer share an ID** (issue #1733). Skip Child Stealth, Blue Fire Arrows and
   Sunlight Arrows each exist twice, as an enhancement and as a randomizer option. In search results the two rows of a
   pair had the same internal ID; each row now has its own. A side effect: searching for "randomizer" lists every
@@ -553,6 +801,14 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   flight from Lake Hylia or Death Mountain Trail, the Fire Arrows at Lake Hylia, and an area's first-visit cutscene
   where time runs. Before, learning the Sun's Song and the owl flights left the clock where it was, Impa's escort set
   noon and Zelda's flight set about 7:00. Majora's Mask's clock is not affected.
+- **Ocarina of Time: switches, the Water Temple gate and magic beans without the wait** (issue #1749), from Ship of
+  Harkinian. Both options are on Enhancements > Skips & Speed-ups, on by default in a randomizer file and off otherwise.
+  Nobody has tried this in a running game.
+  - With Skip One Point Cutscenes on, sun switches, the rock a Bombchu breaks to let light into the Spirit Temple and
+    the Water Temple gate in Lake Hylia react at once, and crystal switches no longer wait before they settle.
+  - The gate, the rock and the sun switches in two rooms of the Spirit Temple followed Skip Misc Interactions before.
+    With that option on and Skip One Point Cutscenes off, their waits play again.
+  - With Skip Misc Interactions on, Link and the soil no longer wait while he plants a magic bean.
 - **Settings > Presets: custom presets can be edited** (issue #1733), from Ship of Harkinian. Each custom preset now has
   an Edit button between Apply and Delete. It opens the New Preset window with the preset's name and the sections
   ticked on its row; Save stores your current settings for the ticked sections under that name, and a new name renames
@@ -568,13 +824,50 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
 - **Ocarina of Time: Enemy Randomizer replaces fewer enemies** (issue #1748), from Ship of Harkinian. With Enemy
   Randomizer on (Enhancements > Extra Modes; off by default), only the enemies an area places when it loads, and a few
   particular spawns such as Dark Link and Hyrule Field's Stalchildren, are replaced. Enemies that appear during play,
-  such as the parts a Floormaster splits into or Gohma's larvae, are no longer replaced. Nobody has checked this in a
-  running game.
-- **Mod packs: custom equipment and Fierce Deity's sheath** (issues #1750, #1737), from Ship of Harkinian and 2Ship.
-  Without a mod pack nothing changes. With an Ocarina of Time custom-equipment pack, the custom sword now follows the
-  sword Link has equipped, not the item on B, so putting Deku Sticks on B no longer drops or changes it. A Majora's Mask
-  mod pack can now give Fierce Deity Link his own sheath model: with the sword in it, or empty while he holds his
-  sword.
+  such as the larvae Queen Gohma lays or those a flying Peahat drops, are no longer replaced. The young of a Bari, and
+  those a Peahat releases when it is hit on the ground, still are (next entry). Nobody has checked this in a running
+  game.
+- **Ocarina of Time: Enemy Randomizer rooms that can be cleared** (issue #1748), from Ship of Harkinian. All of this
+  acts only while Enemy Randomizer is on, and nobody has tried it in a running game.
+  - New checkbox Enemies Walk over Voidout Pits (Enhancements > Extra Modes, above the Enemy List; off by default). In
+    rooms you must clear and in timed rooms, a ground enemy over a pit or floor that would void Link out is lifted to
+    the height of the floor Link stands on and walks on air there.
+  - In the same rooms, an enemy that ends up far below Link is now removed, so the room can still be cleared. This needs
+    no checkbox. Keese and Guays are never removed.
+  - Six more rooms count as rooms to clear, so they no longer get enemies that are hard or impossible to kill there: one
+    in the Spirit Temple, two in the Fire Temple, and in Master Quest one each in Dodongo's Cavern, Inside Jabu-Jabu's
+    Belly and the Fire Temple.
+  - Dark Link can now appear in Death Mountain Crater, in the lava room of Gerudo Training Ground and in the Bottom of
+    the Well's room with holes; before, he was kept out of them. Queen Gohma's room accepts more kinds of enemies than
+    before, but the larvae she lays are no longer replaced (entry above). Stalfos no longer appear in one room of the
+    Spirit Temple's child side, where they jumped out of bounds. In one room of the Master Quest Fire Temple, the first
+    enemy is never a Lizalfos, Dinolfos, Bari, Skulltula or Peahat, which got stuck in the room above.
+  - A Peahat that is hit on the ground still releases up to three random enemies instead of its larvae. Now, when one of
+    them dies, it can release another, as it does with its larvae, and with Random (Seeded) they are the same each time.
+    The same now holds for the three small jellyfish of a Bari, which were random before, and none of them can be
+    another Bari.
+  - With Random (Seeded), some places hold another enemy than in `v0.5.3-alpha`.
+- **Mod packs: more models can be replaced** (issues #1750, #1737), from Ship of Harkinian and 2Ship. Where a pack lacks
+  one of these models, the one used before stays, except where an entry below says otherwise. No test loads a pack, and
+  nobody has looked at one in a running game.
+  - Ocarina of Time draws custom equipment the way Ship of Harkinian now does: the pack's models are put in place each
+    time Link is drawn. The sword on Link's back follows the sword he has equipped, so putting Deku Sticks on B no
+    longer drops or changes it. The sword in his hand follows the item on B.
+  - Link's bow, slingshot, hookshot and longshot can have their own first-person models, and the Longshot its own tip
+    and chain. If a pack has one of these weapons but no first-person hand, the weapon shows with no hand in first
+    person.
+  - Link's body and hands can have a different model for each tunic, his hands in first person too.
+  - The bottle in Link's hand and everything it can hold can have their own models. A pack's own bottle looks empty when
+    it holds something the pack has no model for.
+  - Adult Link can have his own models of the eight Ocarina of Time masks; until now he wore the child's. Invisible
+    Bunny Hood does not hide such a pack's Bunny Hood on him. This does not let him wear a mask: for that, see Masks
+    Equippable as Adult under Enhancements > Items.
+  - A Majora's Mask pack can give Fierce Deity Link his own sheath: one model with the sword in it and one that is
+    empty, for when he holds his sword. The pack needs both; with only one, nothing changes.
+  - Two things change without a pack, while Enable Mods is on (the default). When Link drinks from a full bottle of Lon
+    Lon Milk in Ocarina of Time, the bottle in his hand shows the milk that is left at the end instead of looking empty;
+    the bottle among your items was already half full. And turning Enable Mods on or off puts the Cosmetics Editor's
+    colours back on the newly loaded models.
 - **Time Splits: a failed save no longer wipes your lists** (issue #1467), from Ship of Harkinian. Ocarina of Time's
   Time Splits window now saves a list to `timesplitdata.json` through a temporary file, so a crash or a full disk while
   saving a list no longer loses every saved list. If such a save fails, the old file stays and an error line goes to
@@ -589,6 +882,56 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   Vertical Pixel Count is set to 240 instead of 4320. Text-to-speech no longer cuts off long numbers it reads in the
   pause menu. Gameplay Stats no longer shows an empty tooltip box on rows without a tooltip. In Dev Tools > General,
   Ocarina of Time's Log Level row now shows while Debug Mode is off, as in Ship of Harkinian.
+- **More fixes from Ship of Harkinian** (issues #1749, #1746, #1917), all in Ocarina of Time. Tests cover most of them
+  without a running game, but not the fixes for the ice, Ask to Equip New Items and Skip Boss Introductions. Nobody has
+  checked any of them in play.
+  - Text to Speech no longer crashes the game when the pause menu's cursor reaches Roc's Feather, the Blast Mask or the
+    Stone Mask; it now reads their names. It also names the grounds of Ganon's Castle, which it skipped, and in English
+    it calls the inside "Inside Ganon's Castle".
+  - Arrow Cycle (Enhancements > Items) skips a magic arrow you do not have the magic for, works for adult Link only
+    unless Timeless Equipment is on, and is now also off in the Shooting Gallery. The buttons no longer flash.
+  - Exit Market at Night (Enhancements > Quality of Life) no longer changes what other night guards say, such as the one
+    at Kakariko Village's gate.
+  - The Infinite Ammo cheat fills Bombchus only up to the size of your Bombchu Bag when Bombchu Bag is on Progressive
+    Bags. Before, it always gave 50, and with Bombchus shared the surplus reached Majora's Mask.
+  - Containers Match Contents now treats Bombchus you already have and a second bottle as lesser items, and small keys
+    as junk once you hold the Skeleton Key, in chests, crates, trees, pots and grass, as it already did in icicles and
+    rocks. Before, pots and grass followed none of these rules, and chests, crates and trees showed such Bombchus as
+    junk and ignored the Skeleton Key.
+  - The chime that tells you a time saver has skipped something waits about six seconds before it sounds again. That
+    wait no longer runs while the game is paused, and it starts afresh in each area, so a chime just before you change
+    area no longer silences one just after.
+  - With Skip Story Cutscenes on (Enhancements > Skips & Speed-ups; on by default in a randomizer file), or with dungeon
+    or boss entrances shuffled, the end credits no longer drop Link at a blue warp's destination.
+  - Gameplay Stats: with RTA Timing on, the time of Ganon's defeat could be stored as zero. It no longer is.
+  - With Gold Skulltula Tokens ticked under Item Count Messages, the first token says "1 token".
+  - The ice of Twinrova, the Freezards and frozen enemies needs less graphics memory at high frame rates. Its moving
+    texture now changes at the game's own 20 frames a second.
+  - With Link as Default File Name on (Enhancements > Skips & Speed-ups), the cursor of the name entry starts on END, so
+    one press accepts the name.
+  - Ask to Equip New Items (Enhancements > Items): answering Yes for a sword now also tells the game that Link has a
+    sword again, as equipping it on the pause menu does.
+  - With Skip Boss Introductions on (Enhancements > Skips & Speed-ups; on by default in a randomizer file), Link no
+    longer slides on when he enters Ganon's arena at high speed (a superslide).
+  - With a custom music pack that uses streamed (recorded) tracks, the background music no longer goes silent for good
+    once an enemy has come near and the battle music has faded in, or once you have come near Saria's Song in the Lost
+    Woods.
+  - Link Sword Scale (Enhancements > Cosmetics Editor, Silly tab; 1.0x by default): once the slider had been moved,
+    setting it back to 1.0x by hand left the sword shifted along Link's hand. Now 1.0x draws the sword as normal. At
+    other sizes the sword sits in a different place than before: above 1.0x it is shifted less, and below 1.0x it is
+    shifted the other way. Its Reset button already put the sword right.
+  - With Skip Misc Interactions on (Enhancements > Skips & Speed-ups), the Great Fairy outside Ganon's Castle now really
+    gives Double Defense in a file without the randomizer. Before, her skipped scene gave nothing there.
+  - The Speed Modifier's Multiplier (Enhancements > Cheats) now goes down to 1%; before, its lowest value was 100%. Its
+    label no longer reads "Nultiplier".
+  - With Customize Behavior on under Fishing (Enhancements > Minigames) and no record yet at Link's age, the pond's
+    owner names your Child or Adult Minimum Weight as the record to beat, not always 6 or 7 pounds.
+  - Dropping a settings file on the window now updates Randomizer > Locations and Randomizer > Tricks/Glitches at once.
+  - In the Audio Editor (Enhancements > Audio Editor), Ocarina of Time's Randomize All and Randomize All Groups buttons,
+    and Automatically Randomize All Music and Sound Effects on On New Scene or On File Load, now shuffle differently
+    each time. Before, they started from the same point every time RedShipBlueShip started, so each session went through
+    the same shuffles, and after a seeded pass (On File Load (Seeded) or On Rando Gen Only) they went on from that seed.
+    The seeded choices are unchanged, and Manual stays the default.
 - **Ocarina of Time: Blue Fire Arrows, the extra reticles, Text Speed and Better Owl work through hooks** (issue
   #1753), from Ship of Harkinian. These options should work as before; nobody has played with them yet. Two
   differences: with Blue Fire Arrows on, an ice-arrow hit now melts red ice even when the arrow itself is gone in the
@@ -614,14 +957,123 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   - With it on, Mido now also stays visible in Kokiri Forest after the Great Deku Tree's death; before, he still faded
     there at a short distance until you talked to him.
   - With it off, one of the Kokiri children now fades in from a little farther away than before (240 instead of 180).
-- **Mod packs: first-person custom equipment** (issue #1750), from Ship of Harkinian. With an Ocarina of Time
-  custom-equipment pack that includes first-person models, Link's bow, slingshot, hookshot and longshot use them in
-  first person. A pack without them uses its ordinary custom model there, as before.
 - **Ocarina of Time: save states on Ship of Harkinian's newer code** (issue #1752). The small pieces of data that
   individual actors and engine parts keep for themselves are now saved and restored by those parts; the rest of a save
   state is copied as before. What a state holds changes in four small ways: the Zora's River frogs' state and the
   Gohma Larvae's spawn count, which a state saved but never put back, are now restored when you load it, and the eye
   switches' count and one camera value are now saved too.
+- **Ocarina of Time: Remote Bombchu** (issue #1747), from Ship of Harkinian. A new checkbox on Enhancements > Items,
+  first under Explosives; off by default. With it on, you steer a Bombchu once you have dropped it: the Control Stick
+  steers, B detonates it, and A gives control back to Link, who stands still until you press A or the Bombchu explodes.
+  The camera follows the Bombchu. Majora's Mask keeps its own checkbox, Remote Bombchu Control, and each acts in its own
+  game only. Nobody has steered one in a running game.
+- **Ocarina of Time: Pause Warp waits until Link can play** (issue #1917), from Ship of Harkinian. With Pause Warp on
+  (Enhancements > Quality of Life; off by default), choosing a warp song on the pause menu now closes the menu first,
+  and the song plays only if Link could take out the ocarina where he is. Before, the warp began at once, even in
+  mid-air or while he swam. Nobody has tried this in a running game.
+  - If he still cannot play after a few frames, "Can't play the Ocarina here!" shows for a moment and closes by itself.
+  - Where warp songs are blocked, the song plays and the game's own refusal follows, as when you play the song on the
+    ocarina. Before, Pause Warp took Link away from such places too.
+  - Pressing A while the cursor is on one of the menu's page arrows no longer starts a warp.
+- **Ocarina of Time: moving in first person needs Right Stick Aiming** (issue #1753), from Ship of Harkinian. "Allow
+  moving while in first-person mode" (in the Bindings window, under Camera Controls, right below Right Stick Aiming; off
+  by default) now works only while Right Stick Aiming is on. Nobody has moved in first person with it in a running game
+  yet.
+  - Before, with the option ticked and Right Stick Aiming off, the left stick moved Link and could not aim, and the menu
+    did not show the row. Now the left stick aims again, and the row is greyed out and says why.
+  - Link now gathers speed and slows down as he does outside first person, instead of being pushed at a fixed speed. In
+    water he moves at swimming speed, not at his speed on land, and the Bunny Hood speeds him up on land only.
+  - Majora's Mask has its own "MM Allow moving while in first-person mode", which does not change.
+- **Ocarina of Time: One-Hit Gold Skulltulas** (issue #1917), from Ship of Harkinian. A new checkbox on Enhancements >
+  Skips & Speed-ups, under Misc; off by default. With it on, any attack kills a Gold Skulltula in one hit. One that is
+  already there when you tick it needs its usual hits until the area loads again. Nobody has played with it yet.
+- **Ocarina of Time: shops and the Market without pre-rendered backgrounds** (issues #1749, #1917), from Ship of
+  Harkinian. Nobody has looked at these in a running game.
+  - With Disable 2D Pre-Rendered Scenes on (Enhancements > Graphics; off by default), the Bombchu Shop loses its flat
+    background too, as the other shops did.
+  - With the same option, the Market of Link's childhood, its entrance and the outside of the Temple of Time always have
+    clear weather, and the sun and moon show there and in the Back Alley. Before, they could keep the weather of the
+    area you came from.
+  - With Disable Fixed Camera on as well, the free camera works in eight shops where it did not: the Kokiri, Goron and
+    Zora Shops, the Potion Shops in Kakariko and the Market, the Bombchu Shop, the Happy Mask Shop and the Bazaar. After
+    you have browsed the shelves it goes back to where it was.
+  - With Disable Fixed Camera on as well, the free camera now also stays when you talk to the person on the balcony
+    above the Bombchu Bowling Alley, in the Market of Link's childhood by day. Before, the camera switched to a fixed
+    view there.
+- **Ocarina of Time: Crowd Control effects wait their turn** (issue #1917), from Ship of Harkinian. Nobody has tried a
+  live Crowd Control session with these changes.
+  - An effect now starts on the next frame of Ocarina of Time, not in the middle of one. In a paired file, an effect
+    that arrives while you are in Majora's Mask waits until you are back, and a timed effect does not count down
+    meanwhile. The timer on Crowd Control's own overlay does keep running.
+  - Disable (Network > Crowd Control) now ends the timed effects that are still on. Before, they stayed.
+  - An effect that takes ammo never takes more than you have. Before, taking Bombchus could leave their count below
+    zero, which could crash the game.
+  - A request without a viewer's name, or for an effect the game does not know, is ignored. Before, an unknown effect
+    started a Cucco storm.
+  - The game now tells Crowd Control its version. It is Ship of Harkinian's version, not this project's.
+- **Ocarina of Time: Anchor ignores numbers that point at nothing** (issue #1917), from Ship of Harkinian. In online
+  play through Anchor (Network > Anchor), a number from another player's game that points at nothing, such as a check, a
+  flag, a scene, a room, an entrance, a sound or a randomizer item, is now ignored. Before, such a number could change
+  the wrong part of your save or crash the game. A player update with such a number is dropped as a whole, and a
+  teleport to a room the area does not have puts Link in the room he enters by. This build checks more of these numbers
+  than Ship of Harkinian does. The Anchor page is greyed out in this build ("Paired Worlds Not Supported Yet"), so this
+  matters only if your settings already had Anchor switched on, which still connects when the game starts. Nobody has
+  played online with this.
+- **Majora's Mask: Boss Health Multiplier, Goron Spikes Require Shield and Curiosity Shop Refills** (issue #1755), from
+  2Ship. Three more options that act in Majora's Mask only, sit in the Majora's Mask block of the page named, and change
+  nothing until you set them. The first start of RedShipBlueShip imports your 2Ship settings, these three options among
+  them; if you have started any earlier version, that import has already run, so set them here. Nobody has played with
+  them yet.
+  - **Boss Health Multiplier** (Enhancements > Difficulty; 1x, 1.25x, 1.50x, 1.75x or 2x; 1x by default). It multiplies
+    the health of Odolwa, Goht, Gyorg, Twinmold and Majora: at 2x they have twice their usual health. Odolwa's bugs and
+    Majora's remains count as bosses here. Going from 1x to a higher value during a fight multiplies the health the boss
+    has left at once; any other change takes effect when the area is loaded again. With Enemy Health Bars on, the bar of
+    such a boss stays inside its box.
+  - **Goron Spikes Require Shield** (Enhancements > Items, under Masks; off by default). Goron Link builds up and keeps
+    his spikes only while you hold R as he rolls.
+  - **Curiosity Shop Refills** (Enhancements > Difficulty; off by default). The free spots on the Curiosity Shop's shelf
+    offer up to three refills for an empty bottle: a Seahorse for 100 Rupees, Gold Dust for 200 and Chateau Romani for
+    200. Gold Dust and Chateau Romani appear once you have got their bottles. A refill is not offered while you still
+    carry that item in a bottle, and without an empty bottle the shopkeeper refuses it with the error sound. The
+    Seahorse appears once you have the Ocarina, the Zora Mask, the Pictograph Box and a way to Great Bay (Epona's Song,
+    or the Song of Soaring with an Owl Statue there); with Shuffle Swim in a randomizer file it also needs Swim. A
+    refill does not take the place of the third day's special item. In a paired file, Gold Dust and Chateau Romani are
+    not offered when their bottle was placed in Ocarina of Time.
+  - With Ammo Buyback Options on Full Price or Half Price, the Curiosity Shop also buys a bottled Seahorse, for 50 or 25
+    Rupees, and gives the bottle back. Switching games with F10 in the middle of any sale under Ammo Buyback Options no
+    longer leaves B and C-Up blocked when you come back.
+- **Majora's Mask: MM No Random Drops leaves stray fairies alone** (issue #1917), from 2Ship. With that option on
+  (Enhancements > Difficulty, under Drops; off by default), the stray fairies in pots and the like did not come out, so
+  those in Woodfall Temple and Great Bay Temple could not all be found. Now they do. Every other drop is blocked as
+  before. Nobody has broken such a pot in a running game.
+- **Majora's Mask: Persistent Bunny Hood is kept per file** (issue #1755), from 2Ship. With Persistent Bunny Hood on
+  (Enhancements > Items > Masks, Majora's Mask block), the hood you switched on was on in every file that had the Bunny
+  Hood. It now belongs to the file: it stays on there through saving, the Song of Time, a death and a visit to Hyrule,
+  and it is off in a new file. After the update it is off in every file until you switch it on there. Switching the
+  option off takes the hood off in the file you are playing. Nobody has tried this across files in a running game.
+- **Majora's Mask: Extra Powder Kegs** (issue #1755), from 2Ship. A new checkbox in the Majora's Mask block of
+  Enhancements > Difficulty, between Ammo Buyback Options and Curiosity Shop Refills; off by default. With it on, Link
+  can carry three Powder Kegs instead of one. The Gorons say "three", and the number of kegs turns green at three. If
+  you switch it off with more than one keg, you keep them until you use one or get another; then one is left. Nobody has
+  carried three in a running game yet.
+- **Hint Tracker: the search box finds the words of a hint you have read** (issue #1937), from Ship of Harkinian. The
+  search box of the Hint Tracker (Randomizer > Hint Tracker) now also looks at the text of a hint you have read wherever
+  the window shows that text: in both games' panes, in the Locations view and in the Journal. Before, it looked only at
+  a hint's name and the name of its group. In the Journal, a Way of the Hero or Foolish hint shown as a line of area
+  names is still found by those names only. It never looks at the text of a hint you have not read, so a search cannot
+  give one away. Nobody has tried it in a running game.
+- **Outdated game archives are removed from every folder** (issue #1732), from Ship of Harkinian. When `oot.o2r` or
+  `oot-mq.o2r` was made by an incompatible version, the game now deletes both files from its data folder and its install
+  folder as well as from the folder it was started in, and you extract them again. If it cannot delete one, it asks you
+  to delete them yourself and closes. Before, it told you to extract the game again even when the old file was still
+  there. Nobody has started this version with a real outdated archive.
+- **Item Tracker: Ocarina of Time's Bombchus count like a bag** (issue #1749), from Ship of Harkinian. Ocarina of Time's
+  Bombchus now follow Ammo/Capacity Tracking (Randomizer > Item Tracker, under Item Tracker Settings; Current Capacity
+  by default) as the bomb bag does. With Bombchu Bag on Progressive Bags, their capacity is the size of your bag: 20, 30
+  or 50. With any other Bombchu Bag setting, and in a file without the randomizer, it is 50. So by default the Bombchus
+  cell now shows how many Bombchus Link can carry, where it showed how many he held. Current Ammo and Current Ammo /
+  Current Capacity show the number held. Majora's Mask's Bombchus cell still shows how many Link holds. Nobody has
+  looked at it in a running game.
 
 ### Build and tests
 
@@ -667,6 +1119,9 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   game reaches it today. A new test row, `OoTGuMtxIdent`, calls that helper directly, without a running game, and checks
   the fixed-point identity it writes and the round trip of -1.5 and 0.25 through the matrix conversions. No world, save
   or option changes.
+- **Randomizer clean-ups from Ship of Harkinian** (issue #1749). How the Ocarina of Time randomizer stores its texts and
+  tells its regions apart follows Ship of Harkinian's newer code, which makes later imports easier. Nothing a player
+  sees changes.
 - **Small clean-ups from Ship of Harkinian** (issue #1748). The readers of spoiler logs and of tracker presets no longer
   copy the whole file each time they read part of it. A solo Ocarina of Time spoiler log that lacks an optional section
   still loads, and one without its "seed" or "finalSeed" entry is still refused, with only a line in the log, as before.
@@ -678,6 +1133,15 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   randomizer tier cover part of this: one checks that six of the eight spoiler-log readers accept a log with sections
   missing and that a log without its seed is refused; the other checks that Greg, Jabber Nuts and the Fishing Pole are
   left out of that window's main panel when their condition is not met.
+- **More clean-ups from Ship of Harkinian** (issues #1917, #1746). Nothing a player sees changes.
+  - Ship of Harkinian's own Item Tracker and Hint Tracker windows, which players never see here, take three more
+    upstream changes: where Greg and the Fishing Pole go when the Misc items sit in the main window, when the main
+    window opens, and a search that also matches the text of hints you have read. The trackers you do see are not
+    changed by this.
+  - The printer for on-screen debug text skips a byte that cannot begin a character, instead of reading an undefined
+    value.
+  - The Linux AppImage is now packaged with linuxdeploy 1-alpha-20251107-1. Nobody has started an AppImage made this way
+    on a real machine.
 
 # Release notes: v0.5.3-alpha ("Ellen Delta")
 
@@ -1245,15 +1709,18 @@ requests of Ship of Harkinian (SoH) or 2Ship2Harkinian (2Ship) where those are n
 - **New option: Shuffle Wonder Items** (issue #1405), from Ship of Harkinian. It is off by default, with Dungeons,
   Overworld and All Items as choices. Wonder items are the invisible spots that drop something when you walk through,
   shoot or hit them. A shuffled one is marked with swirling particles and gives its item the first time it is collected.
-  It works in paired worlds, and these spots never hold a Majora's Mask item.
+  It works in paired worlds, and in that release these spots never held a Majora's Mask item (they can now: see World
+  pickups under Since v0.5.3-alpha).
 - **New options: Shuffle Icicles and Shuffle Red Ice** (issue #1408), from Ship of Harkinian, both off by default. With
   Shuffle Icicles on, the stalagmites and stalactites in the Ice Cavern and Ganon's Castle hold an item, shown by a
   halo, and give it when broken. With Shuffle Red Ice on, red ice holds an item, shown by a particle effect inside it,
-  and gives it when melted. Both work in paired worlds and never hold a Majora's Mask item.
+  and gives it when melted. Both work in paired worlds, and in that release never held a Majora's Mask item (they can
+  now: see World pickups under Since v0.5.3-alpha).
 - **New options: Shuffle Rocks and Shuffle Boulders** (issue #1409), from Ship of Harkinian, both off by default. A
   small rock gives an item the first time it is lifted or destroyed. A boulder gives one the first time it is destroyed,
   with Dungeons, Overworld and All Boulders as choices. A new trick, Precise Bomb Detonation, comes with them. Both work
-  in paired worlds and never hold a Majora's Mask item.
+  in paired worlds, and in that release never held a Majora's Mask item (they can now: see World pickups under Since
+  v0.5.3-alpha).
 - **Restocking shop shelves no longer say "ONE LEFT!", and potion and milk bottles restock as refills** (issue #1547),
   as in OoTMM. A shuffled Ocarina of Time shelf that will sell its item again drops the "Special deal! ONE LEFT!" line,
   and a shelf that sells out keeps it. A shelf that sold a bottle of red, green or blue potion or of milk sells the

@@ -874,6 +874,11 @@ int Combo_SingleBag_Run(const uint16_t* mmItems, const uint16_t* mmFlags, const 
                         "[SingleBag] All Locations: no seed can finish the goal under these settings (OoT half %d, MM "
                         "half %d with every required item assumed)\n",
                         sReport.fill.goalOoT, sReport.fill.goalMM);
+            } else if (status == RSBS_COMBO_LOGIC_ERR_NO_START_HOST) {
+                fprintf(stderr, "[SingleBag] this world cannot start: every check of both games needs an item first. "
+                                "Shuffle something that is free to take at the start, or open the start up (Shuffle "
+                                "Open Chest off, or Closed Forest set to Deku Only or Off). Another seed can only help "
+                                "with Link's Pocket on Advancement\n");
             }
             goto finish;
         }
@@ -991,6 +996,7 @@ bool Combo_SingleBag_StatusIsWorldDeadEnd(int status, uint8_t rung) {
         case RSBS_COMBO_LOGIC_ERR_GOAL_UNREACHABLE:
         case RSBS_COMBO_LOGIC_ERR_GROUP_CAPACITY:
         case RSBS_COMBO_LOGIC_ERR_HOME_CAPACITY:
+        case RSBS_COMBO_LOGIC_ERR_NO_START_HOST:
         default:
             return false;
     }
