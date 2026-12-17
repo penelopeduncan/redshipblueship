@@ -956,8 +956,9 @@ inline constexpr DistinctPair kMustStayDistinct[] = {
       "SoH's own aiming inversion and sensitivity; MM's switch gates a separate right-stick inversion and "
       "sensitivity set (P3) and MM's move-while-aiming. Merging would make one switch mean two things." },
     { "P3 move while aiming", RSBS_CVAR_MM_CAMERA_FP_MOVE_IN_FIRST_PERSON, "gSettings.MoveInFirstPerson",
-      "Same bool, different gating: SoH reads its key on its own, while MM moves Link only while its right-stick "
-      "aiming switch is also on, and never on Epona, the swamp boat or in the archery games." },
+      "Same bool, different gating: each game moves Link only while its own right-stick aiming switch is also on "
+      "(SoH since upstream PR 6104, #1753), and those two switches are held apart (P3 right-stick aiming switch); MM "
+      "also never moves Link on Epona, the swamp boat or in the archery games." },
     { "P7 shield aim inversion", "gEnhancements.Equipment.InvertShieldY", "gSettings.Controls.InvertShieldAimingYAxis",
       "Different namespace AND different axis coverage: OoT has X+Y, MM has Y only. Merging loses OoT's "
       "X axis." },
@@ -974,10 +975,10 @@ inline constexpr DistinctPair kMustStayDistinct[] = {
     { "Speed modifier value space (W6-CAM-GYRO)", RSBS_CVAR_MM_SPEED_MODIFIER_WALK_MAPPING1,
       "gCheats.SpeedModifier.Value",
       "Same idea (hold or toggle a button to scale Link's speed), different value spaces and gating: SoH's one "
-      "multiplier runs 1-5x for walking and swimming alike with no enable, while MM's walk runs 0-15x and its swim "
-      "0-8.75x, each behind its own walk or swim enable as well as the master one. A shared slider would clip MM's "
-      "range or hand SoH values it never offers. SoH keeps its rows on Enhancements > Cheats, MM its own under the "
-      "Bindings window's Modifier Buttons." },
+      "multiplier runs 0.01-5x (1%-500%) for walking and swimming alike with no enable, while MM's walk runs 0-15x "
+      "and its swim 0-8.75x, each behind its own walk or swim enable as well as the master one. A shared slider would "
+      "clip MM's range or hand SoH values it never offers. SoH keeps its rows on Enhancements > Cheats, MM its own "
+      "under the Bindings window's Modifier Buttons." },
     { "Autosave interval (inventory §5.3 group A caveat)", "gEnhancements.Saving.AutosaveInterval",
       "(none — OoT hardcodes THREE_MINUTES_IN_UNIX)",
       "The Autosave ENABLE flag is genuinely shared-intent, but OoT's interval is hardcoded with no CVar. "

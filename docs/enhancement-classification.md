@@ -346,7 +346,7 @@ row.
 | MM key | MM default | Row (after its SoH twin) | Call |
 |---|---|---|---|
 | `gEnhancements.Camera.FirstPerson.RightStickEnabled` | off | MM Right Stick Aiming (Aiming/First-Person Camera) | (P) gating: SoH's `gSettings.Controls.RightStickAim` also feeds Z-target weapon aiming and uses SoH's aiming axes; MM's gates its own right-stick axes and move-while-aiming |
-| `gEnhancements.Camera.FirstPerson.MoveInFirstPerson` | off | MM Allow moving while in first-person mode (shown while MM Right Stick Aiming is on) | (P) gating: SoH's `gSettings.MoveInFirstPerson` is read on its own; MM's needs its right-stick switch and never moves Link on Epona, the swamp boat or in the archery games |
+| `gEnhancements.Camera.FirstPerson.MoveInFirstPerson` | off | MM Allow moving while in first-person mode (shown while MM Right Stick Aiming is on) | (P) gating: each game's key moves Link only while that game's own right-stick switch is on (SoH's since upstream PR 6104, #1753: its row stays shown, greyed out while SoH's Right Stick Aiming is off), and the two switches are held apart; MM's also never moves Link on Epona, the swamp boat or in the archery games |
 | `gEnhancements.Camera.FirstPerson.InvertX` | off | MM Invert Aiming X Axis | (P) P3 |
 | `gEnhancements.Camera.FirstPerson.InvertY` | **on (inverted)** | MM Invert Aiming Y Axis | (P) P3 |
 | `gEnhancements.Camera.FirstPerson.DisableFirstPersonAutoCenterView` | off | none since #1272: SoH's Disable Auto-Centering in First-Person View drives both games | (S) converged onto `gSettings.DisableFirstPersonAutoCenterView` (§5.3 Group E, version 10 migration); MM still never auto-centers while its own Gyro Aiming is on |

@@ -469,6 +469,20 @@ void ApplyToSaveContext(nlohmann::json spoiler) {
     auto startingItems = Rando::GetStartingItemsFromSpoiler(spoiler);
     Rando::SetStartingItemsInSave(gSaveContext.save.shipSaveInfo.rando, startingItems);
 
+#ifdef RSBS_SINGLE_EXECUTABLE
+    // #1754 (2Ship 835a61a60): a spoiler written before a check was renamed names
+    // it the old way; its entry is read under the new name. A spoiler naming both
+    // keeps the new name's entry.
+    if (spoiler.contains("checks") && spoiler["checks"].is_object()) {
+        for (const Rando::StaticData::LegacyCheckName& legacy : Rando::StaticData::LegacyCheckNames) {
+            const char* newName = Rando::StaticData::Checks[legacy.randoCheckId].name;
+            if (spoiler["checks"].contains(legacy.name) && !spoiler["checks"].contains(newName)) {
+                spoiler["checks"][newName] = spoiler["checks"][legacy.name];
+            }
+        }
+    }
+#endif
+
     for (auto& [randoCheckId, randoStaticCheck] : Rando::StaticData::Checks) {
         if (randoStaticCheck.randoCheckId == RC_UNKNOWN) {
             continue;
