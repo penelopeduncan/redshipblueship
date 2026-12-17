@@ -3597,6 +3597,16 @@ if(BUILD_TESTING)
         SeedPackageCVarsCannotMoveWorld DebugSeedForcedPlacements CreationHeavyProfileBudget
         PROPERTIES RESOURCE_LOCK rsbs_default_seed_spoiler)
 
+    # Ocarina of Time's Shuffle Open Chest and nothing else: with Closed Forest On every
+    # check a child can reach first is a chest, so no seed can start. Refused with its
+    # reason after one batch attempt; it used to grind through the whole round budget
+    # (about 160 s) and end in "try a new seed".
+    redship_add_test(NAME CreationNoStartRefused COMMAND redship --test debug-seed-forced-placements
+        LABEL rando
+        TIMEOUT 300
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1;RSBS_FORCE_PLACEMENTS=none;RSBS_DEBUG_SEED=RSBSNOSTART;RSBS_DEBUG_SEED_EXPECT_REFUSAL=no-start-host;RSBS_DIAG_CVARS=gRandoSettings.ShuffleOpenChest=1")
+    set_tests_properties(CreationNoStartRefused PROPERTIES RESOURCE_LOCK rsbs_default_seed_spoiler)
+
     # #661 end to end: the OoTEntrancePin row above proves the pair is not a POOL
     # candidate; this one proves a REAL fill with entrance shuffle on never writes
     # an override that names it. The settings are the strongest configuration that

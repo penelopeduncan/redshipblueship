@@ -139,6 +139,7 @@ extern "C" void OoT_Creation_EmitLogicPinToast(void);
 // #1483: Generate's home-capacity refusal and the goal refusal (ForeignItemsSingleExe.cpp).
 extern "C" int OoT_Creation_EmitHomeCapacityToast(uint32_t shortGames, unsigned piecesOoT, unsigned piecesMM);
 extern "C" void OoT_Creation_EmitGoalUnreachableToast(unsigned goal, int goalOoT, int goalMM);
+extern "C" void OoT_Creation_EmitNoStartToast(void);
 // #865: the pickup toast for an MM item found at an OoT check (hook_handlers.cpp),
 // and the MM items that may cross (MM's classification and its id space).
 extern "C" void OoT_Rando_Foreign_EmitPickupToast(SharedItem item);
@@ -883,6 +884,23 @@ extern "C" int OoT_NotificationFit_RunHeadless(const char* fontPath) {
                 }
             }
             failures += CheckOne(run, "hunt goal-unreachable toast", scale, Class::OTHER);
+            // Settings under which nothing can be found first: Generate's toast and the
+            // file select's copy read the same line, never "try a new seed".
+            for (bool atFileSelect : { false, true }) {
+                if (atFileSelect) {
+                    OoT_Creation_ReportFailureAtFileSelect(0, RSBS_COMBO_LOGIC_ERR_NO_START_HOST);
+                } else {
+                    OoT_Creation_EmitNoStartToast();
+                }
+                ComboNotification shown;
+                memset(&shown, 0, sizeof(shown));
+                if (OoT_Notification_PeekLastForTest(&shown) != 1 || shown.message == nullptr ||
+                    strcmp(shown.message, "nothing can be found at the start.") != 0) {
+                    failures += Fail("no-start toast (%s): reads '%s'", atFileSelect ? "file select" : "Generate",
+                                     shown.message != nullptr ? shown.message : "(nothing)");
+                }
+                failures += CheckOne(run, "no-start toast", scale, Class::OTHER);
+            }
 
             MM_Rando_EmitPairingRefusalToast(RSBS_PAIRING_REFUSAL_MM_OPTIONS, nullptr);
             failures += CheckOne(run, "MM-options refusal", scale);

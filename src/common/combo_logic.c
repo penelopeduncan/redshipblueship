@@ -136,6 +136,8 @@ const char* Combo_Logic_StatusName(int status) {
             return "group-capacity";
         case RSBS_COMBO_LOGIC_ERR_HOME_CAPACITY:
             return "home-capacity";
+        case RSBS_COMBO_LOGIC_ERR_NO_START_HOST:
+            return "no-start-host";
         default:
             return "(unknown)";
     }
@@ -2848,6 +2850,43 @@ static void ComboLogicLogProofRollBack(const ComboLogicFillRequest* req, int att
             (unsigned)req->seed, attempt + 1, maxAttempts, why, rounds);
 }
 
+/**
+ * NOTHING TO FIND FIRST (combo_logic.h, RSBS_COMBO_LOGIC_ERR_NO_START_HOST): one round
+ * over the tables as an attempt starts them (empty, forced rows aside) with nothing
+ * assumed. An empty host it does not reach cannot hold the first row a player collects,
+ * so a round that reaches none settles it for every seed. The caller asks after the first
+ * dead end; the next attempt resets the tables, so an answer of "some" changes nothing.
+ */
+static int ComboLogicCheckStart(const ComboLogicFillRequest* req, ComboLogicFillResult* res) {
+    ComboLogicRoundResult round;
+    Combo_Logic_ResetPlacements();
+    if (sForcedCount > 0) {
+        const int forced = ComboLogicPlaceForced(req);
+        if (forced != RSBS_COMBO_LOGIC_OK) {
+            return forced;
+        }
+    }
+    if (ComboLogicObserve(req, RSBS_COMBO_FILL_STAGE_ROUND, res)) {
+        return RSBS_COMBO_LOGIC_ERR_ABORTED;
+    }
+    const int st = ComboLogicRoundRun(NULL, 0, req->goal, req->triforceRequired, NULL, 0, false, &round);
+    res->rounds++;
+    if (st != RSBS_COMBO_LOGIC_OK) {
+        return st;
+    }
+    fprintf(stderr,
+            "[ComboLogic] the start: %d empty Ocarina of Time and %d empty Majora's Mask check(s) reached with "
+            "nothing held\n",
+            round.candidatesOoT, round.candidatesMM);
+    if (round.candidatesOoT + round.candidatesMM > 0) {
+        return RSBS_COMBO_LOGIC_OK;
+    }
+    fprintf(stderr, "[ComboLogic] fill refused: no check can be reached before some item is found, so no seed can "
+                    "start under these settings\n");
+    res->requiredPlaced = 0;
+    return RSBS_COMBO_LOGIC_ERR_NO_START_HOST;
+}
+
 int Combo_Logic_RunFill(const ComboLogicFillRequest* req, ComboLogicFillResult* out) {
     ComboLogicFillResult res;
     ComboLogicRoundResult round;
@@ -3152,6 +3191,12 @@ int Combo_Logic_RunFill(const ComboLogicFillRequest* req, ComboLogicFillResult* 
             ComboLogicLogDeadEndRollBack(req, attempt, maxAttempts, &req->bag[sBagOrder[res.requiredPlaced]],
                                          res.requiredPlaced, sRequiredCount, res.rounds);
             lastFailure = RSBS_COMBO_LOGIC_ERR_NO_CANDIDATE;
+            if (attempt == 0) {
+                status = ComboLogicCheckStart(req, &res);
+                if (status != RSBS_COMBO_LOGIC_OK) {
+                    goto finish;
+                }
+            }
             continue;
         }
 

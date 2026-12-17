@@ -1696,10 +1696,19 @@ TestResult Test_ComboLogicFill(void) {
 
         ClBuildUnreachedOnlyWorld();
         CL_ASSERT(ClRunFill(one, 1, RSBS_COMBO_GOAL_BEAT_BOTH, RSBS_COMBO_RUNG_BEATABLE, 11u, &res) ==
-                      RSBS_COMBO_LOGIC_ERR_NO_CANDIDATE,
+                      RSBS_COMBO_LOGIC_ERR_NO_START_HOST,
                   "`beatable` on the identical world must refuse: it draws from REACHED empties and there are none");
         CL_ASSERT(res.placed == 0, "and it placed nothing");
         CL_ASSERT(gClOoT.beginCalls > 0, "having actually run its rounds");
+        // NOTHING TO FIND FIRST: no empty host is reached with nothing held, so no seed
+        // can start. Told after the first roll-back, by one round more.
+        CL_ASSERT(res.attempts == 1 && res.rounds == 2,
+                  "one batch attempt and the start's round, never the other nine roll-backs");
+        CL_ASSERT(strcmp(Combo_Logic_StatusName(RSBS_COMBO_LOGIC_ERR_NO_START_HOST), "no-start-host") == 0,
+                  "its own status name");
+        CL_ASSERT(!Combo_SingleBag_StatusIsWorldDeadEnd(RSBS_COMBO_LOGIC_ERR_NO_START_HOST,
+                                                        (uint8_t)RSBS_COMBO_RUNG_BEATABLE),
+                  "never a ladder rung: another seed cannot start either");
     }
 
     // --- the `none` rung places without proof; `beatable` refuses --------
@@ -3673,7 +3682,22 @@ TestResult Test_ComboLogicBagModel(void) {
         CL_ASSERT(ClRunFill(tooMany, 5, RSBS_COMBO_GOAL_BEAT_BOTH, kRungs[ri], 0x5EEDu, &res) ==
                       RSBS_COMBO_LOGIC_ERR_NO_CANDIDATE,
                   "five REQUIRED rows on four hosts is a capacity failure — a required copy is never dropped");
+        CL_ASSERT(res.attempts == (kRungs[ri] == RSBS_COMBO_RUNG_NONE ? 1 : RSBS_COMBO_LOGIC_FILL_RETRIES),
+                  "and a world with hosts to start on is never refused as one without: every roll-back runs");
         CL_ASSERT(res.surplusDropped == 0 && Combo_Logic_SurplusDroppedCount() == 0, "and nothing was 'dropped'");
+    }
+    // Nor is a world with hosts to start on in ONE game only, whichever it is (as
+    // every real pair starts: Majora's Mask is not reached yet).
+    for (int side = 0; side < 2; ++side) {
+        ClBuildOpenWorld(side == 0 ? 2 : 0, side == 0 ? 0 : 2);
+        const ComboLogicBagItem three[3] = { ClBagItem((uint8_t)GAME_OOT, kOotHook, 0),
+                                             ClBagItem((uint8_t)GAME_OOT, kOotHook, 0),
+                                             ClBagItem((uint8_t)GAME_OOT, kOotHook, 0) };
+        ComboLogicFillResult res;
+        CL_ASSERT(ClRunFill(three, 3, RSBS_COMBO_GOAL_BEAT_BOTH, RSBS_COMBO_RUNG_BEATABLE, 0x5EEDu, &res) ==
+                          RSBS_COMBO_LOGIC_ERR_NO_CANDIDATE &&
+                      res.attempts == RSBS_COMBO_LOGIC_FILL_RETRIES,
+                  "three REQUIRED rows on one game's two hosts: every roll-back runs, the start is there");
     }
 
     // ------------------------------------------------------------------
