@@ -1234,6 +1234,8 @@ KEY_SHAPED_LABELS = {
     ("games/oot/soh/oot_blast_mask_test.cpp", '"OoT_Player_Action_Idle"'),
     # A test's printf naming the next game state.
     ("games/oot/soh/oot_file_select_refusal_test.cpp", '"OoT_Play_Init"'),
+    # The call a source scan looks for in z_player.c, where the symbol carries its prefix (#1600).
+    ("games/oot/soh/oot_host_contract_sweep_test.cpp", '"OoT_Item_Give(play"'),
 }
 
 

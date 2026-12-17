@@ -5558,6 +5558,19 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # (games/mm/2s2h/mm_host_actor_arming_test.cpp, src/common/tests/test_mm_host_contract.c).
     redship_add_test(NAME MmHostActorArming COMMAND redship --test mm-host-actor-arming)
 
+    # #1600 step 4 (Ocarina of Time): the host contract, swept over every check of
+    # the static location table: rcToRandomizerInf and the arming handlers find
+    # every check back from its own flag, and its findings are literals. ROM-free;
+    # rando tier for the bring-up the flag handlers need (OTRGlobals' randomizer
+    # context answers which dungeons are Master Quest).
+    # games/oot/soh/oot_host_contract_sweep_test.cpp. Budget: well under 60 s;
+    # TIMEOUT 300 is a ceiling, not the budget, and the row's run time is
+    # unmeasured until its first gate run (the row prints it).
+    redship_add_test(NAME OoTHostContractSweep COMMAND redship --test oot-host-contract-sweep
+        LABEL rando
+        TIMEOUT 300
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+
     # ========================================================================
     # Integration tests (requires display - use Xvfb in CI)
     # These tests actually boot the games and verify boot completion
