@@ -2147,9 +2147,9 @@ void SohMenu::AddMenuEnhancements() {
         .CVar(CVAR_CHEAT("SpeedModifier.SpeedToggle"));
     AddWidget(path, "Don't affect jump distance/velocity", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_CHEAT("SpeedModifier.DoesntChangeJump"));
-    AddWidget(path, "Nultiplier:", WIDGET_CVAR_SLIDER_FLOAT)
+    AddWidget(path, "Multiplier:", WIDGET_CVAR_SLIDER_FLOAT)
         .CVar(CVAR_CHEAT("SpeedModifier.Value"))
-        .Options(FloatSliderOptions().IsPercentage().Min(1.0f).Max(5.0f).DefaultValue(1.0f).ShowButtons(true).Format(
+        .Options(FloatSliderOptions().IsPercentage().Min(0.01f).Max(5.0f).DefaultValue(1.0f).ShowButtons(true).Format(
             "%.0f%%"));
     // RSBS: upstream's "Button Combination:" row (SoH 04c5d50b3) is not
     // ported; #1737 took only the button-selector widget

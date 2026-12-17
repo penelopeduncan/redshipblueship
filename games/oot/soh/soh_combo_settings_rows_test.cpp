@@ -74,14 +74,15 @@
  * rows' host before #497 step 6 — cannot run ROM-free, and not for a shallow
  * reason: its five `Rando::Settings` option groups reach `Option::AddWidget`,
  * which **runs each option's callback at registration time**
- * (`Enhancements/randomizer/option.cpp:330`), and those callbacks dereference
- * `OTRGlobals::Instance->gRandoContext` — null in a display-free harness, an
- * access violation reading offset 0x80. (They also register through the GLOBAL
- * `SohGui::mSohMenu`, `option.cpp:453`, rather than through the menu whose
- * method is running.) Our slices have no such dependency, which is a
- * consequence of the move worth recording: the rows are now reachable from a
- * headless harness through the same call production makes, so the ORDER of the
- * pages and the `WidgetPath` each one receives ARE covered, where under the
+ * (the end of `Option::AddWidget` in `Enhancements/randomizer/option.cpp`), and
+ * those callbacks dereference `OTRGlobals::Instance->gRandoContext` — null in a
+ * display-free harness, an access violation reading offset 0x80. (They also
+ * register through the GLOBAL `SohGui::mSohMenu`, in `Option::AddWidget` and
+ * `OptionGroup::AddWidgets`, rather than through the menu whose method is
+ * running.) Our slices have no such dependency, which is a consequence of the
+ * move worth recording: the rows are now reachable from a headless harness
+ * through the same call production makes, so the ORDER of the pages and the
+ * `WidgetPath` each one receives ARE covered, where under the
  * interim host they were not.
  *
  * WHY IT SEARCHES EVERY COLUMN AND CHECKS THE COLUMN INDEX ANYWAY.
@@ -1617,7 +1618,8 @@ extern "C" int OoT_ComboSettingsRows_RunHeadless(void) {
     // ---- Leg 5: frozen -> read-only, with the values FROM THE SAVE ----------
     // A PAIRED world first. Combo_ComboSettingsSummary refuses to present
     // gComboCtx's zeros as rules for a world that does not exist
-    // (foreign_items.c:570), so a frozen-but-unpaired record reads as an absent
+    // (its Combo_ForeignPairingActive check in foreign_items.c), so a
+    // frozen-but-unpaired record reads as an absent
     // one -- which is the right answer, and is what leg 8 checks the status line
     // says out loud. Here the pairing is real so the record is the record.
     gComboCtx.sourceIsRando = true;

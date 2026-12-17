@@ -569,7 +569,8 @@ void Rando::ActorBehavior::InitObjGrassBehavior() {
             return;
         }
 
-        if (!RANDO_SAVE_CHECKS[randoCheckId].shuffled || RANDO_SAVE_CHECKS[randoCheckId].cycleObtained) {
+        if (!RANDO_SAVE_CHECKS[randoCheckId].shuffled || RANDO_SAVE_CHECKS[randoCheckId].cycleObtained ||
+            Rando::ActorBehavior::IsSpentForeignHost(randoCheckId)) {
             return;
         }
 
@@ -620,7 +621,8 @@ void Rando::ActorBehavior::InitObjGrassBehavior() {
             auto it = objMure2GrassMap.find({ MM_gPlayState->sceneId, actor->room, GetActorListIndex(actor) });
             if (it != objMure2GrassMap.end()) {
                 RandoCheckId randoCheckId = static_cast<RandoCheckId>(it->second + i);
-                if (!RANDO_SAVE_CHECKS[randoCheckId].shuffled || RANDO_SAVE_CHECKS[randoCheckId].cycleObtained) {
+                if (!RANDO_SAVE_CHECKS[randoCheckId].shuffled || RANDO_SAVE_CHECKS[randoCheckId].cycleObtained ||
+                    Rando::ActorBehavior::IsSpentForeignHost(randoCheckId)) {
                     return;
                 }
                 SetObjectRandoCheckId(child, randoCheckId);
@@ -670,7 +672,8 @@ void Rando::ActorBehavior::InitObjGrassBehavior() {
             grassGroup = &sGrassManager->grassGroups[i];
             for (int j = 0; j < grassGroup->count; j++) {
                 RandoCheckId randoCheckId = RandoCheckId(baseCheckId + grassIndex++);
-                if (!RANDO_SAVE_CHECKS[randoCheckId].shuffled || RANDO_SAVE_CHECKS[randoCheckId].cycleObtained) {
+                if (!RANDO_SAVE_CHECKS[randoCheckId].shuffled || RANDO_SAVE_CHECKS[randoCheckId].cycleObtained ||
+                    Rando::ActorBehavior::IsSpentForeignHost(randoCheckId)) {
                     continue;
                 }
                 SetObjectRandoCheckId(&grassGroup->elements[j], randoCheckId);
@@ -720,7 +723,8 @@ void Rando::ActorBehavior::InitObjGrassBehavior() {
         }
 
         RandoCheckId randoCheckId = static_cast<RandoCheckId>(grassRing->baseCheckId + i);
-        if (!RANDO_SAVE_CHECKS[randoCheckId].shuffled || RANDO_SAVE_CHECKS[randoCheckId].cycleObtained) {
+        if (!RANDO_SAVE_CHECKS[randoCheckId].shuffled || RANDO_SAVE_CHECKS[randoCheckId].cycleObtained ||
+            Rando::ActorBehavior::IsSpentForeignHost(randoCheckId)) {
             return;
         }
 
@@ -797,7 +801,8 @@ void Rando::ActorBehavior::InitObjGrassBehavior() {
             KeatonGrassRing* grassRing = ObjectExtension::GetInstance().Get<KeatonGrassRing>(grassRingActor);
             if (grassRing != nullptr && grassRingActor->unk_1BC == 8 &&
                 RANDO_SAVE_CHECKS[grassRing->wonderItemCheckId].shuffled &&
-                !RANDO_SAVE_CHECKS[grassRing->wonderItemCheckId].cycleObtained) {
+                !RANDO_SAVE_CHECKS[grassRing->wonderItemCheckId].cycleObtained &&
+                !Rando::ActorBehavior::IsSpentForeignHost(grassRing->wonderItemCheckId)) {
                 SpawnGrassDrop(collectiblePos, grassRing->wonderItemCheckId);
                 *should = false;
             }

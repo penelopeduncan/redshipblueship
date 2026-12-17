@@ -1591,6 +1591,10 @@ extern "C" int MM_VolumeLiveApply_RunHeadless(void);
 // cutscene alone, and the child Ruto skip keeps camera setting 2 whatever that CVar says.
 #include "tests/test_oot_big_octo_cs.c"
 
+// #1600 steps 3 and 5: ROM-free: Majora's Mask's host contract over every check id
+// and the arming hooks' respawn gates (games/mm/2s2h/mm_host_*_test.cpp).
+#include "tests/test_mm_host_contract.c"
+
 // MM scene-command EXECUTE regression (issue #344). Unlike the parse test, the
 // body runs the parsed commands against a PlayState, so it needs MM's global.h
 // — which lives in an MM TU (games/mm/2s2h/mm_scene_execute_test.cpp) to keep
@@ -2077,16 +2081,23 @@ static TestResult Test_OoTBombchuBowlingFirstPrize(void) {
 }
 
 // Backport #1753 (SoH e628cf057, d9ebce9f9, 412b60a02, b81d47d79): Blue Fire Arrows, Additional Reticles, Text
-// Speed, and Better Owl hooks. Body in games/oot/soh/oot_items_text_hookify_test.cpp; return 0 on pass. The
-// display-free shared bring-up, because the row writes and clears the six option CVars.
-extern "C" int OoT_ItemsTextHookify_RunHeadless(void);
+// Speed, and Better Owl hooks; and (SoH 97fb13cbe, 3e0225272, bd8a5825f) Move in First Person's hooks, with z_player.c
+// and the Bindings window read from the checkout (RSBS_SOURCE_DIR). Body in
+// games/oot/soh/oot_items_text_hookify_test.cpp; return 0 on pass. The display-free shared bring-up, because the row
+// writes and clears the nine option CVars.
+extern "C" int OoT_ItemsTextHookify_RunHeadless(const char* sourceDir);
 static TestResult Test_OoTItemsTextHookify(void) {
+#ifndef RSBS_SOURCE_DIR
+    printf("[TEST] FAIL (oot-items-text-hookify): RSBS_SOURCE_DIR is undefined\n");
+    return TEST_FAIL;
+#else
     auto ctx = CreateHarnessStyleContext();
     if (!ctx || OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
         printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
         return TEST_FAIL;
     }
-    return OoT_ItemsTextHookify_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+    return OoT_ItemsTextHookify_RunHeadless(RSBS_SOURCE_DIR) == 0 ? TEST_PASS : TEST_FAIL;
+#endif
 }
 
 // Backport #1923 (SoH 228f9fece, upstream PR 6642): adult mask display lists for mods
@@ -11724,7 +11735,10 @@ static TestResult Test_OoTAutosaveLoadClock(void) {
 
 // games/oot/soh/oot_runtime_fixes_1749_test.cpp (#1749): spoken names for the
 // custom pause items, Infinite Ammo bombchus, the time-saver chime and hooks, the
-// credits blue warp and the container item categories. Display-free shared
+// credits blue warp, the container item categories, the one-point timers, bean
+// planting, an item given without an actor, the speed modifier
+// slider's range (the real Enhancements menu, built headless), the fishing
+// owner's no-record length and the dropped config's page refresh. Display-free shared
 // bring-up because the row reads, writes and clears the TimeSavers keys; the
 // source tree for the banks and the source legs.
 extern "C" int OoT_RuntimeFixes1749_RunHeadless(const char* sourceDir);
@@ -11799,6 +11813,35 @@ extern "C" int OoT_SaveStateRoundtrip_RunHeadless(void);
 
 TestResult Test_OoTSaveStateRoundtrip(void) {
     return OoT_SaveStateRoundtrip_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// #1600 step 3: MM's host contract sweep. OoT's item table (TestNamedItem) and
+// MM's rando registrars are brought up as mm-song-host-guard brings them up.
+TestResult Test_MmHostContractSweep(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    if (OoT_InitSharedContextSubsystems() != 0) {
+        printf("[TEST] FAIL: shared bring-up reported failure\n");
+        return TEST_FAIL;
+    }
+    return MmHostContractSweep_Run();
+}
+
+// #1600 step 5: delivered means spent, MM's respawn gates and arming hooks.
+TestResult Test_MmHostActorArming(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    if (OoT_InitSharedContextSubsystems() != 0) {
+        printf("[TEST] FAIL: shared bring-up reported failure\n");
+        return TEST_FAIL;
+    }
+    return MmHostActorArming_Run();
 }
 
 // #1600 step 4 (Ocarina of Time): the host contract, swept over every check. Same
@@ -13098,7 +13141,8 @@ const TestDescriptor gTests[] = {
     { "oot-items-text-hookify",
       "Blue Fire Arrows checks dmgFlags, AdditionalReticles tracks its CVars and Player*, and TextSpeed/BetterOwl "
       "hooks handle text crawl, quicktext, softlock fix, and owl choice (SoH e628cf057, d9ebce9f9, 412b60a02, "
-      "b81d47d79)",
+      "b81d47d79); Move in First Person moves Link in first person only with Right Stick Aiming on, capped in water "
+      "and sped by the Bunny Hood (SoH 97fb13cbe, 3e0225272, bd8a5825f)",
       Test_OoTItemsTextHookify },
     // Backport #1923: display-free and ROM-free; restores gSettings.AltAssets
     // (cleared, never stored, when unset), gSaveContext.linkAge, the hook and
@@ -14342,7 +14386,11 @@ const TestDescriptor gTests[] = {
     { "oot-runtime-fixes-1749",
       "Text to speech speaks Roc's Feather and the Blast and Stone Masks and never throws on a missing key, Infinite "
       "Ammo holds bombchus at the progressive bag, the time-saver chime counts gameplay frames and resets on scene "
-      "init, the blue-warp skip leaves the credits alone, and containers share one item category adjustment (#1749)",
+      "init, the blue-warp skip leaves the credits alone, containers share one item category adjustment, skipped one "
+      "point cutscenes drop the waits of light switches and the Water Temple gate, planting a bean is quick, a "
+      "randomizer item is given during a cutscene, the speed modifier slider goes below 100%, with no record the "
+      "fishing owner quotes Customize Fishing's minimum, and a dropped config marks the Locations and Tricks pages for "
+      "a re-read (#1749)",
       Test_OoTRuntimeFixes1749 },
     { "oot-older-save-meta",
       "The file select reads an older OoT save (magicAcquired/doubleMagic, a numeric or absent isMasterQuest, no "
@@ -14548,6 +14596,16 @@ const TestDescriptor gTests[] = {
       "ROM-free: newly wired OoT savestate blocks (Barinade/Bongo/Morpha, OoT_sEffectContext, z_player, AudioOcarina, "
       "and transition actor IDs with live-count clamp) round-trip across Save/Load (#1752, #1735)",
       Test_OoTSaveStateRoundtrip },
+    { "mm-host-contract-sweep",
+      "Every Majora's Mask check is a flag, pot, actor or direct-give host; every flagless type has an arming site; "
+      "every flag and pot check holding an Ocarina of Time item delivers one crossing and consumes a re-arm (#1600)",
+      Test_MmHostContractSweep },
+    { "mm-host-actor-arming",
+      "A Majora's Mask check that delivered its Ocarina of Time item is never offered again by a pot, crate, barrel, "
+      "snowball, grass, tree, hive, butterfly, freestanding item or the Treasure Chest Shop; native checks are "
+      "unchanged (#1600)",
+      Test_MmHostActorArming },
+
     { "oot-host-contract-sweep",
       "#1600 step 4: every Ocarina of Time check is armed by its own flag and delivered through the RC queue once, "
       "or is a listed exception with its reason",

@@ -37,8 +37,10 @@ void Rando::ActorBehavior::InitEnTakarayaBehavior() {
             if (box == nullptr) {
                 return;
             }
+            // #1600: a spent foreign host keeps the vanilla game, which ends when the chest is opened.
             if (box->home.rot.x >= RC_CLOCK_TOWN_EAST_TREASURE_CHEST_GAME_DEKU &&
-                box->home.rot.x <= RC_CLOCK_TOWN_EAST_TREASURE_CHEST_GAME_ZORA) {
+                box->home.rot.x <= RC_CLOCK_TOWN_EAST_TREASURE_CHEST_GAME_ZORA &&
+                !Rando::ActorBehavior::IsSpentForeignHost((RandoCheckId)box->home.rot.x)) {
                 ENTAKARAYA_RC = box->home.rot.x;
                 enTakaraya->actionFunc = func_80ADF520_modified;
             }

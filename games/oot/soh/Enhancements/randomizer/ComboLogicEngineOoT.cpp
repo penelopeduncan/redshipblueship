@@ -4491,8 +4491,9 @@ extern "C" void OoT_ComboLogic_TestSetWritingSingleBagSpoiler(int on) {
  * itself loosen; this can. Categories:
  *   [0] RCTYPE_SHOP rows, the plain shop shelves (#800 pass 1): each must be
  *       ACCEPTED, and each must be an ACTOR_EN_GIRLA row, the actor whose draw
- *       and buy flow the shelf relies on (not IsShop(): Kakariko's bazaar is
- *       tabled under SCENE_TEST01, see Randomizer::IdentifyShopItem);
+ *       and buy flow the shelf relies on (not IsShop(), which tells scenes,
+ *       not actors; Kakariko's bazaar is tabled under SCENE_TEST01, see
+ *       Randomizer::IdentifyShopItem);
  *   [1] RCTYPE_SCRUB rows, the Business Scrubs (#800 pass 2): each must be
  *       ACCEPTED, and each must be an ACTOR_EN_DNS row, the actor whose sale
  *       sets the RandomizerInf flag the drain's foreign branch is queued by;

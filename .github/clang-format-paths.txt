@@ -109,6 +109,8 @@ games/mm/2s2h/mm_song_host_guard_test.cpp
 games/mm/2s2h/mm_tree_shuffle_test.cpp
 games/mm/2s2h/mm_wonder_items_test.cpp
 games/mm/2s2h/mm_hive_grass_shuffle_test.cpp
+games/mm/2s2h/mm_host_contract_sweep_test.cpp
+games/mm/2s2h/mm_host_actor_arming_test.cpp
 games/mm/2s2h/mm_butterfly_shuffle_test.cpp
 games/mm/2s2h/mm_framebuffer_effects.c
 games/mm/2s2h/mm_gi_shim_test.cpp
@@ -157,6 +159,7 @@ games/oot/soh/Enhancements/cosmetics/CosmeticsEditorMm.cpp
 games/oot/soh/Enhancements/cosmetics/CosmeticsEditorMm.h
 games/oot/soh/Enhancements/cosmetics/OwedGfxPatches.cpp
 games/oot/soh/Enhancements/cosmetics/OwedGfxPatches.h
+games/oot/soh/Enhancements/custom-message/text.cpp
 games/oot/soh/Enhancements/randomizer/ForeignItemsSingleExe.cpp
 games/oot/soh/Enhancements/randomizer/ShopRestockSingleExe.cpp
 games/oot/soh/Enhancements/randomizer/HintAreaOoT.cpp
@@ -205,6 +208,7 @@ games/oot/soh/oot_diving_zora_talon_cucco_test.cpp
 games/oot/soh/oot_has_item_fold_test.cpp
 games/oot/soh/oot_shuffled_fairy_test.cpp
 games/oot/soh/oot_butterfly_fairy_test.cpp
+games/oot/soh/oot_host_contract_sweep_test.cpp
 games/oot/soh/oot_mask_shop_night_door_test.cpp
 games/oot/soh/oot_dark_link_fixes_test.cpp
 games/oot/soh/oot_enemy_rando_cleanup_test.cpp
@@ -442,4 +446,4 @@ games/oot/soh/oot_cutscene_time_test.cpp
 games/oot/soh/oot_bombchu_bowling_first_prize_test.cpp
 games/oot/soh/oot_minigame_hookify_test.cpp
 games/oot/soh/oot_links_pocket_reward_test.cpp
-games/oot/soh/oot_host_contract_sweep_test.cpp
+games/oot/soh/Enhancements/FirstPerson.cpp
