@@ -116,11 +116,11 @@ void Rando::ActorBehavior::InitEnItem00Behavior() {
 
         for (s32 i = 0; i <= 6; i++) { // the six of the ring and the center rupee, as above
             RandoCheckId randoCheckId = static_cast<RandoCheckId>(it->second + i);
-            if (Rando::ActorBehavior::IsSpentForeignHost(randoCheckId)) {
-                continue; // its OoT item was delivered, this cycle or before (#1600 step 5)
-            }
             auto& randoSaveCheck = RANDO_SAVE_CHECKS[randoCheckId];
-            if (randoSaveCheck.shuffled && !randoSaveCheck.cycleObtained) {
+            if (randoSaveCheck.cycleObtained || Rando::ActorBehavior::IsSpentForeignHost(randoCheckId)) {
+                continue; // taken this cycle, or its OoT item was delivered before (#1600 step 5)
+            }
+            if (randoSaveCheck.shuffled) {
                 *should = false;
                 return;
             }
