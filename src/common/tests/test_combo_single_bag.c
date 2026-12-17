@@ -1309,13 +1309,13 @@ TestResult ComboSingleBag_Run(void) {
         // Listed by check name, and required both ways below: sufficient (no OTHER fixed
         // progression content is load-bearing) and necessary (an exception the world
         // stops needing must be dropped here, so the claim stays exact). When a re-pin
-        // moves the world, the single-content probe lines name the candidates. Empty
-        // under the one songs setting (#1542 D2): with Majora's Mask's songs on its own
-        // song locations, remains and renewables alone restore goalMM=1, as they did
-        // under the OoT logic P3 re-pin (#1396, #1397). (The MM logic P3 re-pin, #1398,
-        // and the D wave 2 worlds needed RC_BOMB_SHOP_ITEM_03, the Bomb Shop's
-        // Progressive Bomb Bag.)
-        static const std::vector<const char*> kCsbFLoadBearingFixedChecks = {};
+        // moves the world, the single-content probe lines name the candidates. Today it
+        // is RC_BOMB_SHOP_ITEM_03, the Bomb Shop's Progressive Bomb Bag, since world
+        // pickups hold crossing items (#1600 step 7); the MM logic P3 re-pin (#1398) and
+        // the D wave 2 worlds needed it too. It was empty in between, under the one songs
+        // setting (#1542 D2) and the OoT logic P3 re-pin (#1396, #1397): there, remains
+        // and renewables alone restored goalMM=1.
+        static const std::vector<const char*> kCsbFLoadBearingFixedChecks = { "RC_BOMB_SHOP_ITEM_03" };
         const int namedCount = (int)kCsbFLoadBearingFixedChecks.size();
         std::vector<ComboLogicBagItem> remainsRenewablesAndNamed = remainsAndRenewables;
         int namedFound = 0;
