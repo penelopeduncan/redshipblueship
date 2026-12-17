@@ -1591,6 +1591,10 @@ extern "C" int MM_VolumeLiveApply_RunHeadless(void);
 // cutscene alone, and the child Ruto skip keeps camera setting 2 whatever that CVar says.
 #include "tests/test_oot_big_octo_cs.c"
 
+// #1600 steps 3 and 5: ROM-free: Majora's Mask's host contract over every check id
+// and the arming hooks' respawn gates (games/mm/2s2h/mm_host_*_test.cpp).
+#include "tests/test_mm_host_contract.c"
+
 // MM scene-command EXECUTE regression (issue #344). Unlike the parse test, the
 // body runs the parsed commands against a PlayState, so it needs MM's global.h
 // — which lives in an MM TU (games/mm/2s2h/mm_scene_execute_test.cpp) to keep
@@ -11811,6 +11815,35 @@ TestResult Test_OoTSaveStateRoundtrip(void) {
     return OoT_SaveStateRoundtrip_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// #1600 step 3: MM's host contract sweep. OoT's item table (TestNamedItem) and
+// MM's rando registrars are brought up as mm-song-host-guard brings them up.
+TestResult Test_MmHostContractSweep(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    if (OoT_InitSharedContextSubsystems() != 0) {
+        printf("[TEST] FAIL: shared bring-up reported failure\n");
+        return TEST_FAIL;
+    }
+    return MmHostContractSweep_Run();
+}
+
+// #1600 step 5: delivered means spent, MM's respawn gates and arming hooks.
+TestResult Test_MmHostActorArming(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    if (OoT_InitSharedContextSubsystems() != 0) {
+        printf("[TEST] FAIL: shared bring-up reported failure\n");
+        return TEST_FAIL;
+    }
+    return MmHostActorArming_Run();
+}
+
 // ============================================================================
 // Test registry
 // ============================================================================
@@ -14540,6 +14573,15 @@ const TestDescriptor gTests[] = {
       "ROM-free: newly wired OoT savestate blocks (Barinade/Bongo/Morpha, OoT_sEffectContext, z_player, AudioOcarina, "
       "and transition actor IDs with live-count clamp) round-trip across Save/Load (#1752, #1735)",
       Test_OoTSaveStateRoundtrip },
+    { "mm-host-contract-sweep",
+      "Every Majora's Mask check is a flag, pot, actor or direct-give host; every flagless type has an arming site; "
+      "every flag and pot check holding an Ocarina of Time item delivers one crossing and consumes a re-arm (#1600)",
+      Test_MmHostContractSweep },
+    { "mm-host-actor-arming",
+      "A Majora's Mask check that delivered its Ocarina of Time item is never offered again by a pot, crate, barrel, "
+      "snowball, grass, tree, hive, butterfly, freestanding item or the Treasure Chest Shop; native checks are "
+      "unchanged (#1600)",
+      Test_MmHostActorArming },
     { nullptr, nullptr, nullptr } // Sentinel
 };
 
