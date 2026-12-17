@@ -57,6 +57,10 @@
  *   5. paired, identity matches                     -> COMMITTED, no refusal
  *   6. standalone spoiler, no "foreign" section     -> loads, no refusal
  *   6b. a spoiler with no key for #1548's rows       -> the rows the world used
+ *   6c. a spoiler naming the Secret Shrine's first     -> its item is placed on
+ *       chest by its name before 2Ship renamed it         RC_SECRET_SHRINE_DINOLFOS_CHEST
+ *       (DINALFOS, #1754); one naming both keeps the      (GetCheckIdFromName answers the old
+ *       new name's entry                                  name too)
  *
  * Leg 5 is the non-vacuity leg: a gate that refuses everything would pass 1-4
  * and prove nothing. Leg 6 is the scope leg: upstream's standalone spoiler-load
@@ -647,6 +651,54 @@ extern "C" int MM_SpoilerIdentity_RunHeadless(void) {
                 return Fail(69, "a spoiler written before the placement rows loaded %s as %u, not Anywhere (0)",
                             Rando::StaticData::Options[id].name, (unsigned)RANDO_SAVE_OPTIONS[id]);
             }
+        }
+    }
+
+    // ---- Leg 6c: a check name from before 2Ship's DINALFOS -> DINOLFOS rename ----
+    // (#1754, 2Ship 835a61a60.) A spoiler written before the rename names the
+    // Secret Shrine's first chest RC_SECRET_SHRINE_DINALFOS_CHEST: its item must
+    // still be placed on that chest, not dropped (the chest would load unshuffled,
+    // holding its vanilla silver rupee).
+    {
+        const char* const oldName = "RC_SECRET_SHRINE_DINALFOS_CHEST";
+        const char* const newName = Rando::StaticData::Checks.at(RC_SECRET_SHRINE_DINOLFOS_CHEST).name;
+        if (Rando::StaticData::GetCheckIdFromName(oldName) != RC_SECRET_SHRINE_DINOLFOS_CHEST ||
+            Rando::StaticData::GetCheckIdFromName(newName) != RC_SECRET_SHRINE_DINOLFOS_CHEST) {
+            return Fail(160, "GetCheckIdFromName does not answer %s and %s with the renamed chest", oldName, newName);
+        }
+        const std::string preRenameName = "rsbs1754-dinalfos.json";
+        nlohmann::json preRename = solo;
+        preRename["checks"].erase(std::string(newName));
+        preRename["checks"][oldName] = Rando::StaticData::Items[RI_MASK_KAFEIS_MASK].spoilerName;
+        const std::string bothName = "rsbs1754-both.json";
+        nlohmann::json both = preRename;
+        both["checks"][newName] = Rando::StaticData::Items[RI_MASK_BUNNY].spoilerName;
+        try {
+            Rando::Spoiler::SaveToFile(preRenameName, preRename);
+            Rando::Spoiler::SaveToFile(bothName, both);
+        } catch (const std::exception& e) { return Fail(161, "staging the pre-rename spoilers threw: %s", e.what()); }
+
+        memset(&gSaveContext, 0, sizeof(gSaveContext));
+        ComboContext_Init();
+        ResetRefusalSurface();
+        if (int rc = driveLoad(preRenameName, 162, &err)) {
+            return Fail(rc, "a spoiler naming %s failed to load: %s", oldName, err);
+        }
+        const RandoSaveCheck& chest = RANDO_SAVE_CHECKS[RC_SECRET_SHRINE_DINOLFOS_CHEST];
+        if (!chest.shuffled || chest.randoItemId != RI_MASK_KAFEIS_MASK) {
+            return Fail(163, "a spoiler naming %s loaded the chest as shuffled %d holding %d, not Kafei's Mask",
+                        oldName, (int)chest.shuffled, (int)chest.randoItemId);
+        }
+
+        memset(&gSaveContext, 0, sizeof(gSaveContext));
+        ComboContext_Init();
+        ResetRefusalSurface();
+        if (int rc = driveLoad(bothName, 164, &err)) {
+            return Fail(rc, "a spoiler naming both spellings failed to load: %s", err);
+        }
+        if (!RANDO_SAVE_CHECKS[RC_SECRET_SHRINE_DINOLFOS_CHEST].shuffled ||
+            RANDO_SAVE_CHECKS[RC_SECRET_SHRINE_DINOLFOS_CHEST].randoItemId != RI_MASK_BUNNY) {
+            return Fail(165, "a spoiler naming both spellings did not keep %s's entry (Bunny Hood)", newName);
         }
     }
 

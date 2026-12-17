@@ -26,6 +26,10 @@
  *        with no rupees); too few rupees -> NEED_RUPEES; enough -> SUCCESS_1, never SUCCESS_2, which would set
  *        WEEKEVENTREG_BOUGHT_CURIOSITY_SHOP_SPECIAL_ITEM in EnFsn_HandleCanPlayerBuyItem ([RSBS #1927]).
  *        The refill actor's canBuyFunc wiring (RefillItem_Init) is not driven: no row spawns the shelf.
+ *   CS11. Refused for want of a bottle ([RSBS #1755] in z_en_fsn.c): EnFsn_HandleCanPlayerBuyItem on a shelf item
+ *        whose canBuyFunc answers NEED_EMPTY_BOTTLE continues the box with 0x06BC and moves to
+ *        EnFsn_PlayerCannotBuy, exactly as NEED_RUPEES does with 0x29F0, and sells nothing. The texts come from a fake
+ *        messageTableNES; the error sound is queued but not observed.
  */
 
 #include "global.h"
@@ -64,6 +68,9 @@ extern "C" {
 s32 EnFsn_HasItemsToSell(void);
 void EnFsn_StartBuying(EnFsn* thisx, PlayState* play);
 void EnFsn_MakeOffer(EnFsn* thisx, PlayState* play);
+void EnFsn_SelectItem(EnFsn* thisx, PlayState* play);
+void EnFsn_PlayerCannotBuy(EnFsn* thisx, PlayState* play);
+void EnFsn_HandleCanPlayerBuyItem(EnFsn* thisx, PlayState* play);
 void MM_GameHooks_ExecuteOnActorUpdate(Actor* actor);
 void MM_GameHooks_ExecuteOnActorDestroy(Actor* actor);
 }
@@ -122,6 +129,14 @@ void Csr1755ClearWeekEvent(u16 flag) {
 
 void Csr1755SetRandoInf(u16 flag) {
     gSaveContext.save.shipSaveInfo.rando.randoInf[flag >> 4] |= static_cast<u16>(1 << (flag & 0xF));
+}
+
+s32 Csr1755CanBuyNeedEmptyBottle(PlayState*, EnGirlA*) {
+    return CANBUY_RESULT_NEED_EMPTY_BOTTLE;
+}
+
+s32 Csr1755CanBuyNeedRupees(PlayState*, EnGirlA*) {
+    return CANBUY_RESULT_NEED_RUPEES;
 }
 
 void Csr1755ResetSaveFields() {
@@ -404,6 +419,62 @@ int Csr1755RunLegs(Csr1755ScopedStateRestore& guard) {
                    "CS10: 199 rupees for a 200 refill was not refused with NEED_RUPEES");
     CSR1755_ASSERT(CuriosityShopRefills_PurchaseResult(true, 200, 200) == CANBUY_RESULT_SUCCESS_1, 103,
                    "CS10: a payable refill did not return SUCCESS_1 (SUCCESS_2 hides the day 3 special item)");
+
+    // ---- CS11: no empty bottle is answered like no rupees ([RSBS #1755]) ------------------------------------------
+    Csr1755ResetSaveFields();
+    char bottleRawBytes[MESSAGE_HEADER_SIZE + 4] = {};
+    bottleRawBytes[9] = '\xFF';
+    bottleRawBytes[10] = '\xFF';
+    memcpy(bottleRawBytes + MESSAGE_HEADER_SIZE, "b\xE0\xBF", 3);
+    char rupeesRawBytes[MESSAGE_HEADER_SIZE + 4] = {};
+    rupeesRawBytes[9] = '\xFF';
+    rupeesRawBytes[10] = '\xFF';
+    memcpy(rupeesRawBytes + MESSAGE_HEADER_SIZE, "r\xE0\xBF", 3);
+    MessageTableEntry refuseTable[3]{};
+    refuseTable[0].textId = 0x06BC;
+    refuseTable[0].segment = bottleRawBytes;
+    refuseTable[0].msgSize = sizeof(bottleRawBytes);
+    refuseTable[1].textId = 0x29F0;
+    refuseTable[1].segment = rupeesRawBytes;
+    refuseTable[1].msgSize = sizeof(rupeesRawBytes);
+    refuseTable[2].textId = 0xFFFF;
+    play->msgCtx.messageTableNES = refuseTable;
+    // MM_Message_ContinueTextbox stores the box's background here; the game allocates it with the scene.
+    char* refuseSegments[TEXTBOX_SEG_MAX] = {};
+    play->msgCtx.textboxSegment = refuseSegments;
+    // Keeps MM_Message_ContinueTextbox off Interface_SetAButtonDoAction, which would load a do-action label.
+    play->interfaceCtx.bButtonInterfaceDoActionActive = true;
+
+    fsn->cursorIndex = 0;
+    fsn->items[0] = girlA;
+    fsn->itemIds[0] = 7;
+    fsn->numSellingItems = 1;
+
+    girlA->canBuyFunc = Csr1755CanBuyNeedRupees;
+    fsn->actionFunc = EnFsn_SelectItem;
+    play->msgCtx.currentTextId = 0;
+    EnFsn_HandleCanPlayerBuyItem(fsn, play);
+    CSR1755_ASSERT(fsn->actionFunc == EnFsn_PlayerCannotBuy && play->msgCtx.currentTextId == 0x29F0 &&
+                       play->msgCtx.msgMode == MSGMODE_TEXT_CONTINUING,
+                   110, "CS11: premise: NEED_RUPEES no longer continues with 0x29F0 into EnFsn_PlayerCannotBuy");
+
+    girlA->canBuyFunc = Csr1755CanBuyNeedEmptyBottle;
+    fsn->actionFunc = EnFsn_SelectItem;
+    play->msgCtx.currentTextId = 0;
+    play->msgCtx.msgMode = MSGMODE_NONE;
+    EnFsn_HandleCanPlayerBuyItem(fsn, play);
+    CSR1755_ASSERT(fsn->actionFunc == EnFsn_PlayerCannotBuy, 111,
+                   "CS11: NEED_EMPTY_BOTTLE left the shop in EnFsn_SelectItem (\"I'll buy it\" did nothing)");
+    CSR1755_ASSERT(play->msgCtx.currentTextId == 0x06BC && play->msgCtx.msgMode == MSGMODE_TEXT_CONTINUING, 112,
+                   "CS11: NEED_EMPTY_BOTTLE did not continue the box with 0x06BC");
+    CSR1755_ASSERT(fsn->numSellingItems == 1 && fsn->itemIds[0] == 7 && fsn->items[0] == girlA, 113,
+                   "CS11: a refusal for want of a bottle took the item off the shelf");
+
+    play->msgCtx.messageTableNES = nullptr;
+    play->msgCtx.textboxSegment = nullptr;
+    play->interfaceCtx.bButtonInterfaceDoActionActive = false;
+    fsn->items[0] = nullptr;
+    girlA->canBuyFunc = nullptr;
 
     return 0;
 }

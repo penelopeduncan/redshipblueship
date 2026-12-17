@@ -74,6 +74,24 @@ bool StoneAt(int index, int16_t* outScene, int16_t* outX, int16_t* outZ);
  */
 bool ResolveStone(const RandoSaveCheck* checks, uint32_t finalSeed, int index, ComboHintResolution* out);
 
+/**
+ * #1754 (2Ship's Moon Gossip Stones, upstream PR 1903): the mask number the stone
+ * placed at row `index` carries (z_en_gs.c's unk_195, 1 for the Mask of Truth
+ * .. 20 for the Giant's Mask, ITEM_MASK_TRUTH + n - 1), read off the scene actor
+ * lists: one of the 20 stones in the Moon's four trials. 0 for every other row
+ * and out of range.
+ */
+uint8_t StoneMoonMask(int index);
+
+/**
+ * #1754: what the Moon stone at row `index` says under RO_HINTS_MOON_GOSSIP_STONES
+ * in the world `checks`: where its mask is (an MM check, an OoT check hosting it,
+ * a shared family's host, or Link's pocket for a shared family the file starts
+ * with), the item hint EnGs.cpp's OnOpenText[0x20D4] hook shows, with its target
+ * and area. False (out cleared) for a row that is not a Moon stone.
+ */
+bool ResolveMoonStone(const RandoSaveCheck* checks, int index, ComboHintResolution* out);
+
 // ---- The fixed-location hints (HintSourcesSingleExe.cpp) ----
 
 /** How FixedText names MM's own junk padding (RI_JUNK); see THE ONE DELIBERATE

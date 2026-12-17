@@ -83,6 +83,30 @@ void Anchor::HandlePacket_PlayerUpdate(nlohmann::json payload) {
     if (clients.contains(clientId)) {
         auto& client = clients[clientId];
 
+        // RSBS: these index tables when the dummy player is set up and drawn (gPlayerSkelHeaders and the per-age
+        // tables, sBootData, the shield display lists, sTunicColors, OoT_gPlayerModelTypes), so a value outside
+        // them drops the whole update before any field is written.
+        const s32 linkAge = payload.value("linkAge", (s32)LINK_AGE_ADULT);
+        const s8 currentBoots = payload.value("currentBoots", (s8)0);
+        const s8 currentShield = payload.value("currentShield", (s8)0);
+        const s8 currentTunic = payload.value("currentTunic", (s8)0);
+        const u8 modelGroup = payload.value("modelGroup", (u8)0);
+        if ((linkAge != LINK_AGE_ADULT && linkAge != LINK_AGE_CHILD) || currentBoots < 0 ||
+            currentBoots >= PLAYER_BOOTS_MAX || currentShield < 0 || currentShield >= PLAYER_SHIELD_MAX ||
+            currentTunic < 0 || currentTunic >= PLAYER_TUNIC_MAX || modelGroup >= PLAYER_MODELGROUP_MAX) {
+            SPDLOG_ERROR("[Anchor] PLAYER_UPDATE: client {} sent linkAge {}, boots {}, shield {}, tunic {}, model "
+                         "group {} outside the player tables",
+                         clientId, linkAge, (int)currentBoots, (int)currentShield, (int)currentTunic, (int)modelGroup);
+            return;
+        }
+        // RSBS: the room window names the scene through SohUtils::GetSceneName, whose table ends at SCENE_ID_MAX.
+        const s16 sceneNum = payload.value("sceneNum", (s16)SCENE_ID_MAX);
+        if (sceneNum < 0 || sceneNum > SCENE_ID_MAX) {
+            SPDLOG_ERROR("[Anchor] PLAYER_UPDATE: client {} sent sceneNum {} outside the scene table", clientId,
+                         sceneNum);
+            return;
+        }
+
         if (client.linkAge != payload.value("linkAge", (s32)LINK_AGE_ADULT)) {
             shouldRefreshActors = true;
         }

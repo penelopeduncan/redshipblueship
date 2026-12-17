@@ -24,7 +24,8 @@
  *   its own song; with the rules off nothing is carried. Under Skip Epona Race,
  *   OoT knowing Epona's Song is OoT having Epona (#1351): the shared song's
  *   arrival apply, the arrival's consume and the load seam each set the flag
- *   the summons read, and nothing else does.
+ *   the summons read, and nothing else does; Epona's Song given for a queued
+ *   check sets it under Skip Epona Race only, never under Don't Skip (#1917).
  *
  *   shared-songs-bag (CTest SharedSongsBag, rando tier) -- THE SHARED ROWS. A
  *   real paired generation with both keys on and OoT's songs shuffled anywhere
@@ -122,6 +123,7 @@ void OoT_SharedSongsTest_EponaBegin(void);
 void OoT_SharedSongsTest_EponaEnd(void);
 void OoT_SharedSongsTest_SetEponaFile(int rando, int skip);
 int OoT_SharedSongsTest_EponaObtained(void);
+void OoT_SharedSongsTest_ReceiveQueuedEponaSong(void);
 void OoT_ConsumeSharedItems(void);
 void OoT_ApplySharedResourcesAtFileLoad(void);
 void OoT_SharedSongOfTimeTest_SetHeld(int held);
@@ -660,6 +662,25 @@ TestResult Test_SharedSongsMerge(void) {
             OoT_ConsumeSharedItems();
             OoT_ApplySharedResourcesAtFileLoad();
             SS_CHECK(OoT_SharedSongsTest_EponaObtained() == 0, "%s freed Epona: only the race does that there", c.what);
+        }
+
+        // (5d) #1917 (SoH d74cf3376, upstream PR 7597): Epona's Song given for a queued check, through OoT's
+        // item-receive hook, agrees with the seams: under Don't Skip it leaves Epona to the race (red before: the
+        // hook set the flag whatever the option), under Skip Epona Race it frees her.
+        for (int skip = 0; skip <= 1; skip++) {
+            SsFreezeWorld(NULL);
+            SsForgetAll();
+            OoT_SharedSwordTest_ArmLive();
+            OoT_SharedSongsTest_SetEponaFile(1, skip);
+            OoT_SharedSongsTest_SetHeld(0, 1);
+            OoT_SharedSongsTest_ReceiveQueuedEponaSong();
+            const int obtained = OoT_SharedSongsTest_EponaObtained();
+            printf("[TEST] (5d) Skip Epona Race %d, Epona's Song received for a queued check: Epona %d\n", skip,
+                   obtained);
+            SS_CHECK(obtained == skip,
+                     "(5d) with Skip Epona Race %d a queued check's Epona's Song left Epona %d, want %d (Don't Skip: "
+                     "only the race frees her)",
+                     skip, obtained, skip);
         }
     }
     OoT_SharedSongsTest_EponaEnd();
