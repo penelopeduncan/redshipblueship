@@ -479,7 +479,7 @@ void RunNativePendingLeg(void) {
     OoT_SaveManager_SetSavDirectoryForTest(kSaveDir());
     (void)OoT_Rando_TestTakeQueuedChecks(nullptr, 0);
     OoT_Rando_TestQueueGive(0, nullptr);
-    Loc(kNative)->SetPlacedItem(RG_PROGRESSIVE_HOOKSHOT);
+    Loc(kNative)->SetPlacedItem(RG_LENS_OF_TRUTH);
     Loc(kNative)->SetCheckStatus(RCSHOW_UNCHECKED);
     Loc(kChest)->SetCheckStatus(RCSHOW_UNCHECKED); // a crossing host, not obtained
 
@@ -499,7 +499,8 @@ void RunNativePendingLeg(void) {
     const int refusedScene = gSaveContext.savedSceneNum;
 
     (void)OoT_Rando_TestTakeQueuedChecks(nullptr, 0);
-    const GetItemEntry entry = Rando::StaticData::RetrieveItem(RG_PROGRESSIVE_HOOKSHOT).GetGIEntry_Copy();
+    // A plain item: a progressive one asks OTRGlobals for its next tier, which no headless row has.
+    const GetItemEntry entry = Rando::StaticData::RetrieveItem(RG_LENS_OF_TRUTH).GetGIEntry_Copy();
     OoT_Rando_TestQueueGive((uint16_t)kNative, &entry);
     const int inSlot = OoT_Rando_SaveWouldStrandGive();
     Loc(kNative)->SetCheckStatus(RCSHOW_COLLECTED);
