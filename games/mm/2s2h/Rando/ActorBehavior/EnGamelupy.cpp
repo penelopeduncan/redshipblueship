@@ -82,7 +82,8 @@ void Rando::ActorBehavior::InitEnGamelupyBehavior() {
         }
 
         auto& randoSaveCheck = RANDO_SAVE_CHECKS[randoCheckId];
-        if (randoSaveCheck.cycleObtained || !randoSaveCheck.shuffled) {
+        if (randoSaveCheck.cycleObtained || !randoSaveCheck.shuffled ||
+            Rando::ActorBehavior::IsSpentForeignHost(randoCheckId)) {
             return;
         }
 

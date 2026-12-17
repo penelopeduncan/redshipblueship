@@ -5541,6 +5541,23 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
     # Body in games/oot/soh/oot_savestate_roundtrip_test.cpp.
     redship_add_test(NAME OoTSaveStateRoundtrip COMMAND redship --test oot-savestate-roundtrip)
 
+    # #1600 step 3: Majora's Mask's host contract over every check id. Each row of
+    # the check table is FLAG, POT, ACTOR or GIVE_DIRECT (literal counts); every
+    # flagless type has an arming file and hook (read from source); every FLAG and
+    # POT check holding an OoT item through the real placement store arms through
+    # its real hook, delivers exactly one crossing and consumes a re-arm silently.
+    # ROM-free, generates nothing (games/mm/2s2h/mm_host_contract_sweep_test.cpp,
+    # src/common/tests/test_mm_host_contract.c).
+    redship_add_test(NAME MmHostContractSweep COMMAND redship --test mm-host-contract-sweep)
+    # #1600 step 5, delivered means spent: a foreign host that delivered its
+    # crossing is never offered again by a respawn gate (pots, crates, barrels,
+    # snowballs, grass, trees, hives, butterflies, freestanding items, the Treasure
+    # Chest Shop), read from source first; then the real hooks on side actors in six
+    # states, native checks exactly as before, and the cow, owl, fairy and song
+    # arming hooks. ROM-free, generates nothing
+    # (games/mm/2s2h/mm_host_actor_arming_test.cpp, src/common/tests/test_mm_host_contract.c).
+    redship_add_test(NAME MmHostActorArming COMMAND redship --test mm-host-actor-arming)
+
     # #1600 step 4 (Ocarina of Time): the host contract, swept over every check of
     # the static location table: rcToRandomizerInf and the arming handlers find
     # every check back from its own flag, and its findings are literals. ROM-free;
