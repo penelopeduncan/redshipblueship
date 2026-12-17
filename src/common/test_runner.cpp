@@ -2279,6 +2279,33 @@ static TestResult Test_OoTLakeHyliaWaterSpeed(void) {
     return OoT_LakeHyliaWaterSpeed_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
 }
 
+// SoH 8bc72638c, upstream PR 6568 (#1747): the randomizer's Lake Hylia water switches live in
+// LakeHyliaWaterControl.cpp. Body in games/oot/soh/oot_upstream_small_fixes_test.cpp; return 0 on pass. The
+// display-free shared bring-up, because the row runs game code that logs and the departure's retire.
+// SKIP (not FAIL) when soh.o2r is unresolvable, as oot-custom-equipment-refactor does: leg (b)'s switch hook loads the
+// minimap texture by name, and with no archive mounted libultraship pauses the resource thread pool, so that load never
+// returns.
+extern "C" int OoT_LakeHyliaWaterControl_RunHeadless(void);
+static TestResult Test_OoTLakeHyliaWaterControl(void) {
+    auto ctx = CreateHarnessStyleContext();
+    if (!ctx) {
+        printf("[TEST] FAIL: could not create Ship::Context singleton\n");
+        return TEST_FAIL;
+    }
+    const std::string sohArchive = Ship::Context::LocateFileAcrossAppDirs("soh.o2r");
+    if (!std::filesystem::exists(sohArchive)) {
+        printf("[TEST] SKIP: no soh.o2r resolvable (tried '%s'): the archive-less redship control run keeps this row "
+               "skipped by design (#562)\n",
+               sohArchive.c_str());
+        return TEST_SKIP;
+    }
+    if (OoT_InitSharedContextSubsystems() != 0 || ctx->GetConsoleVariables() == nullptr) {
+        printf("[TEST] FAIL: the display-free shared Context bring-up failed\n");
+        return TEST_FAIL;
+    }
+    return OoT_LakeHyliaWaterControl_RunHeadless() == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // SoH a089fa60b (#1747): Hover Fishing restores the NTSC 1.0 cast. Body in
 // games/oot/soh/oot_upstream_small_fixes_test.cpp; return 0 on pass. The display-free shared bring-up, because the row
 // writes and clears the HoverFishing CVar.
@@ -11844,6 +11871,18 @@ TestResult Test_MmHostActorArming(void) {
     return MmHostActorArming_Run();
 }
 
+// #1600 step 4 (Ocarina of Time): the host contract, swept over every check. Same
+// bring-up as oot-time-travel-sword (the flag handlers ask OTRGlobals' randomizer
+// context which dungeons are Master Quest); body in
+// games/oot/soh/oot_host_contract_sweep_test.cpp.
+extern "C" int OoT_HostContractSweep_Run(const char* sourceDir);
+TestResult Test_OoTHostContractSweep(void) {
+    if (!TrackerReachabilityBringUp()) {
+        return TEST_FAIL;
+    }
+    return OoT_HostContractSweep_Run(RSBS_SOURCE_DIR) == 0 ? TEST_PASS : TEST_FAIL;
+}
+
 // #1600 step 6: MM's host reasons. The OoT bring-up lets leg (a) hold an OoT
 // context for each Shuffle Songs value, as song-check-tables does.
 TestResult Test_MmHostReasons(void) {
@@ -14512,9 +14551,9 @@ const TestDescriptor gTests[] = {
       "writes nothing (#770)",
       Test_OoTDepartureWindmillFlag },
     { "oot-departure-lake-flag",
-      "A cross-game departure from Lake Hylia in rando after the Water Temple blue warp freezes the lake raised and "
-      "puts the river water box back, as the lake objects' Destroy does on any exit; vanilla, no blue warp, no lake "
-      "object or no PlayState keep the save as it is (#770)",
+      "A cross-game departure from a lowered Lake Hylia in rando after the Water Temple blue warp freezes the lake "
+      "lowered and puts the river water box back, as the lake objects' Destroy does on any exit; vanilla, no blue "
+      "warp, no lake object or no PlayState keep the save as it is (#770, #1747)",
       Test_OoTDepartureLakeFlag },
     { "oot-departure-sun-switch-flag",
       "With SoH's Sunlight Arrows, a cross-game departure (F10 or door) freezes a sun switch a Light Arrow lit "
@@ -14556,6 +14595,13 @@ const TestDescriptor gTests[] = {
       "The seed package's container: entries round-trip byte for byte, refusals name their cause, the file name and "
       "the generator check (#1044)",
       Test_SeedPackageContainer },
+    // SoH 8bc72638c and 847e3cd32 (#1747): display-free, ROM-free; restores the save fields and the play state it
+    // writes, sets the hooks it dispatches aside.
+    { "oot-lake-hylia-water-control",
+      "In a randomizer file both Lake Hylia water switches drive one flag, the floating Water Temple lock follows the "
+      "water, the frozen switch before the blue warp cannot be pressed, a vanilla file is untouched, and a departure "
+      "forgets the switches (SoH 8bc72638c, #1747)",
+      Test_OoTLakeHyliaWaterControl },
     { "seed-package-generator-refused",
       "The production load refuses a seed package from another generator version before applying anything (#1044)",
       Test_SeedPackageGeneratorRefused },
@@ -14597,6 +14643,12 @@ const TestDescriptor gTests[] = {
       "snowball, grass, tree, hive, butterfly, freestanding item or the Treasure Chest Shop; native checks are "
       "unchanged (#1600)",
       Test_MmHostActorArming },
+
+    { "oot-host-contract-sweep",
+      "#1600 step 4: every Ocarina of Time check is armed by its own flag and delivered through the RC queue once, "
+      "or is a listed exception with its reason",
+      Test_OoTHostContractSweep },
+
     { "mm-host-reasons",
       "Every Majora's Mask check carries one host reason; the host predicate answers as it did before the reasons for "
       "every check in every state, and a check type nobody classified is refused (#1600)",
@@ -14901,6 +14953,8 @@ int TestRunner_Run(const char* testName) {
                 // #1169 XW7's generation row, for the same reason.
                 strcmp(gTests[i].name, "oot-warp-song-record") == 0 ||
                 strcmp(gTests[i].name, "mm-hint-sources-world") == 0 ||
+                // #1600 step 4: OTRGlobals' randomizer context, as oot-time-travel-sword.
+                strcmp(gTests[i].name, "oot-host-contract-sweep") == 0 ||
                 // A window and soh.o2r, and a run of its own: the `ui` CTest label.
                 strcmp(gTests[i].name, "ui-snapshot") == 0) {
                 if (listSkipsOnly) {
