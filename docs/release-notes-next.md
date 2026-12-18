@@ -398,6 +398,13 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   finished. `v0.5.2-alpha` and `v0.5.3-alpha` have this fault. A new file keeps every wallet of both games in such a
   world, and each game's logic counts only its own. A file created before this version keeps its old world, fault
   included.
+- **Settings that leave nothing to find at the start are refused at once** (issue #2000). With Ocarina of Time's
+  Shuffle Open Chest on and Closed Forest set to On, every check you can reach first can be a chest that needs the
+  Open Chests item. Such a world cannot start. Until this version the creation kept trying, for more than two minutes
+  with Shuffle Open Chest alone, and then told you to try a new seed. It now stops within seconds with "Not generated:
+  nothing can be found at the start.", or "Not created:" and the same words on the file select screen. Set Closed
+  Forest to Deku Only or Off, or also shuffle something that is free to take in Kokiri Forest, for example with Shop
+  Shuffle or Shuffle Freestanding Items. This changes no world that could be made before.
 - **A wallet found in the other game no longer raises the shared wallet past what the file allows** (issue #1933). In
   a paired file, an Ocarina of Time wallet found in Majora's Mask after the shared wallet has reached the largest size
   Ocarina of Time's settings allow is now sent to Ocarina of Time. There it gives the Child's Wallet if that is still
@@ -612,6 +619,14 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
     shuffled rupees is not taken in this cycle (Shuffle Freestanding Items).
   - With Shuffle Enemy Drops on, the item of Captain Keeta lies in its place again when you come back. The items of Igos
     du Ikana and Gomess can still be lost until the next Song of Time (see Known issues).
+- **Majora's Mask: Shuffle Butterflies works together with Shuffle Pot Drops and Shuffle Shops** (issue #1999). Every
+  butterfly needs a Deku Stick, and logic knew sticks only from pots and shops that are not shuffled. With all three
+  options on and [Both Games] Logic on All Locations (the default), every paired world was refused; `v0.5.2-alpha` and
+  `v0.5.3-alpha` have this fault. Logic now also counts the stick that a withered Deku Baba leaves, for which it
+  expects a sword or the Deku, Goron or Zora Mask, and the stick of the large Deku Babas in Termina Field, for which it
+  expects a sword or the Deku Mask. With Shuffle Deku Stick Bag on, these sticks count only once the bag is found, as
+  in the game. A new world with Shuffle Butterflies on can differ from what the same seed gave before. A file made
+  before this change keeps its world, but its check tracker follows the corrected logic.
 
 ### Options and quality of life
 
