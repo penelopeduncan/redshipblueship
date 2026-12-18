@@ -131,6 +131,9 @@ static RegisterShipInitFunc initFunc([]() {
         },
         .events = {
             EVENT(RE_ACCESS_SPRING_WATER, true),
+            // Two withered babas grow here. The small ones in the Babas and Pots Room are
+            // Mini Babas, which leave nuts.
+            EVENT(RE_ACCESS_STICK_AMMO, CanKillEnemy(ACTOR_EN_KAREBABA)),
         }
     };
     Regions[RR_BENEATH_THE_WELL_LEFT_FIRE_KEESE] = RandoRegion{ .name = "Left Fire Keese Room", .sceneId = SCENE_REDEAD,

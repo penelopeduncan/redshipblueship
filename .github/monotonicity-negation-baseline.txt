@@ -12,7 +12,9 @@
 #
 # Baseline at origin/main e606a4c7 (2026-09-26): zero player-state NEGATIONS in
 # either graph (the audit's §1.2/§2.3 claim holds for `!`); three equality
-# comparisons on OoT's spiritual-stone count, read below. MM has no entry.
+# comparisons on OoT's spiritual-stone count, read below. MM's one entry came with
+# issue #1999.
 
 games/oot/soh/Enhancements/randomizer/location_access/overworld/hyrule_field.cpp | NEEDS-READING | logic->StoneCount() == 3 | Logic::StoneCount() (logic.cpp) is HasItem(RG_KOKIRI_EMERALD) + HasItem(RG_GORON_RUBY) + HasItem(RG_ZORA_SAPPHIRE): a sum of three set-item booleans, so 3 is its MAXIMUM and `== 3` is exactly `>= 3` - true once all three stones are held and never false again. A repeated stone copy is a set item (inert), so no multiplicity can push the sum past 3. Monotone.
 games/oot/soh/Enhancements/randomizer/location_access/overworld/temple_of_time.cpp | NEEDS-READING | logic->StoneCount() == 3 | Same term as hyrule_field.cpp's: StoneCount() is bounded above by 3 (three set-item HasItem terms), so `== 3` is `>= 3`. Monotone.
+games/mm/2s2h/Rando/Logic/Logic.h | NEEDS-READING | !MM_Combo_StickGated() | MM_Combo_StickGated() (GameExports_SingleExe.cpp) is true only while MM's own UPG_DEKU_STICKS tier is 0 and the pair's frozen rules shuffle the Deku Stick Bag. The rules are frozen at creation and no item lowers the tier: the bag and its upgrades only raise it (MmGiveBagStandIn, MM_Inventory_ChangeUpgrade), and tier 0 is set at birth only (MM_Combo_ApplyPairedBagBirth). So the gate goes from closed to open once and `!MM_Combo_StickGated()` from false to true, never back. Monotone.

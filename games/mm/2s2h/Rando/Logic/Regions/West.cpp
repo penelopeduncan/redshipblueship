@@ -92,9 +92,9 @@ static RegisterShipInitFunc initFunc([]() {
             CHECK(RC_GREAT_BAY_COAST_COW_GROTTO_GRASS_70, true),
             CHECK(RC_GREAT_BAY_COAST_COW_GROTTO_GRASS_71, true),
             CHECK(RC_GREAT_BAY_COAST_COW_GROTTO_GRASS_72, true),
-            CHECK(RC_GREAT_BAY_COAST_COW_GROTTO_BUTTERFLY_01, HAS_ITEM(ITEM_DEKU_STICK)),
-            CHECK(RC_GREAT_BAY_COAST_COW_GROTTO_BUTTERFLY_02, HAS_ITEM(ITEM_DEKU_STICK)),
-            CHECK(RC_GREAT_BAY_COAST_COW_GROTTO_BUTTERFLY_03, HAS_ITEM(ITEM_DEKU_STICK)),
+            CHECK(RC_GREAT_BAY_COAST_COW_GROTTO_BUTTERFLY_01, CAN_GET_DEKU_STICK),
+            CHECK(RC_GREAT_BAY_COAST_COW_GROTTO_BUTTERFLY_02, CAN_GET_DEKU_STICK),
+            CHECK(RC_GREAT_BAY_COAST_COW_GROTTO_BUTTERFLY_03, CAN_GET_DEKU_STICK),
             CHECK(RC_ENEMY_DROP_GIANT_BEE, CAN_USE_PROJECTILE && CanKillEnemy(ACTOR_EN_BEE)), // In a beehive
             CHECK(RC_GREAT_BAY_COAST_COW_GROTTO_BEEHIVE, CAN_USE_PROJECTILE),
         },
@@ -124,6 +124,9 @@ static RegisterShipInitFunc initFunc([]() {
         .connections = {
             CONNECTION(RR_GREAT_BAY_COAST, true), // TODO: Grotto mapping
         },
+        .events = {
+            EVENT(RE_ACCESS_STICK_AMMO, CanKillEnemy(ACTOR_EN_KAREBABA)),
+        },
     };
     Regions[RR_GREAT_BAY_COAST] = RandoRegion{ .sceneId = SCENE_30GYOSON,
         .checks = {
@@ -135,8 +138,8 @@ static RegisterShipInitFunc initFunc([]() {
             CHECK(RC_GREAT_BAY_COAST_GRASS_03, true),
             CHECK(RC_GREAT_BAY_COAST_GRASS_04, true),
             CHECK(RC_GREAT_BAY_COAST_GRASS_05, true),
-            CHECK(RC_GREAT_BAY_COAST_BUTTERFLY_01, HAS_ITEM(ITEM_DEKU_STICK)),
-            CHECK(RC_GREAT_BAY_COAST_BUTTERFLY_02, HAS_ITEM(ITEM_DEKU_STICK)),
+            CHECK(RC_GREAT_BAY_COAST_BUTTERFLY_01, CAN_GET_DEKU_STICK),
+            CHECK(RC_GREAT_BAY_COAST_BUTTERFLY_02, CAN_GET_DEKU_STICK),
             CHECK(RC_GREAT_BAY_COAST_TREE_02, true),
             CHECK(RC_GREAT_BAY_COAST_TREE_03, true),
             CHECK(RC_GREAT_BAY_COAST_TREE_04, true),
@@ -332,6 +335,9 @@ static RegisterShipInitFunc initFunc([]() {
         },
         .connections = {
             CONNECTION(RR_ZORA_CAPE, true), // TODO: Grotto mapping
+        },
+        .events = {
+            EVENT(RE_ACCESS_STICK_AMMO, CanKillEnemy(ACTOR_EN_KAREBABA)),
         },
     };
     Regions[RR_ZORA_CAPE_OUTSIDE_FAIRY_FOUNTAIN] = RandoRegion{ .sceneId = SCENE_31MISAKI,

@@ -520,6 +520,8 @@ struct Leg17BagObservation {
     int stickAmmo = 0;
     int eastReached = 0;
     int wonderReached = 0;
+    int fieldReached = 0;     // leg 17f
+    int butterflyReached = 0; // leg 17f
 };
 
 Leg17BagObservation Leg17BagRound(const std::vector<uint16_t>& assume) {
@@ -546,11 +548,13 @@ Leg17BagObservation Leg17BagRound(const std::vector<uint16_t>& assume) {
             }
         }
         obs.wonderReached = gEngine->checkReached(gEngine->self, (uint16_t)RC_CLOCK_TOWN_EAST_WONDER_ITEM_01);
+        obs.butterflyReached = gEngine->checkReached(gEngine->self, (uint16_t)RC_TERMINA_FIELD_BUTTERFLY_01);
         const int regionTotal = MM_ComboLogic_TestRoundRegions(nullptr, nullptr, 0);
         if (regionTotal > 0) {
             std::vector<uint16_t> buf((size_t)regionTotal, 0);
             MM_ComboLogic_TestRoundRegions(buf.data(), nullptr, regionTotal);
             obs.eastReached = std::find(buf.begin(), buf.end(), (uint16_t)RR_CLOCK_TOWN_EAST) != buf.end() ? 1 : 0;
+            obs.fieldReached = std::find(buf.begin(), buf.end(), (uint16_t)RR_TERMINA_FIELD) != buf.end() ? 1 : 0;
         }
     }
     gEngine->restore(gEngine->self);
@@ -2115,6 +2119,51 @@ int RunLegs() {
     }
     CE_ASSERT(!Combo_ComboStickBagShuffled() && !Combo_ComboNutBagShuffled(), 17,
               "leg 17e left a bag shuffle frozen on for the rest of the process");
+
+    // ---- Leg 17f: THE DEKU BABAS' STICKS (CAN_GET_DEKU_STICK, Logic.h) --------
+    //
+    // A Termina Field butterfly wants a Deku Stick. The save holds none and nothing is
+    // placed, so a stick can only come from a Deku Baba, which takes a weapon that cuts it.
+    {
+        ComboCtxGuard leg17fCombo;
+        SaveGuard leg17fSave;
+        PlacementsGuard leg17fPlacements;
+        Leg17StripBagsAndWeapons();
+        INV_CONTENT(ITEM_MASK_GORON) = ITEM_NONE; // kills one too (CanKillEnemy)
+        // Born with the bag, as every MM half without the shuffle is.
+        MM_Inventory_ChangeUpgrade(UPG_DEKU_STICKS, 1);
+        Leg17eFreezeBags(false);
+        // The precondition. Catches: a stick source that asks for no weapon.
+        const Leg17BagObservation unarmed = Leg17BagRound({});
+        // Catches: the held stick dropped from CAN_GET_DEKU_STICK (it kills no baba for a stick).
+        const Leg17BagObservation held = Leg17BagRound({ (uint16_t)RI_DEKU_STICK });
+        SET_EQUIP_VALUE(EQUIP_TYPE_SWORD, EQUIP_VALUE_SWORD_KOKIRI);
+        // Catches: the stick term dropped from CAN_GET_DEKU_STICK, or its events from the regions.
+        const Leg17BagObservation armed = Leg17BagRound({});
+        // Under the shuffled bag a baba gives no stick (EnItem00.cpp). Catches: the gate dropped.
+        MM_Inventory_ChangeUpgrade(UPG_DEKU_STICKS, 0);
+        Leg17eFreezeBags(true);
+        const Leg17BagObservation gated = Leg17BagRound({});
+        const Leg17BagObservation bagged = Leg17BagRound({ (uint16_t)RI_DEKU_STICK_BAG });
+        printf("[TEST] mm-combo-logic-engine: leg 17f field %d, butterfly: unarmed %d, a stick held %d, sword %d, "
+               "bag shuffled %d, with the bag %d\n",
+               unarmed.fieldReached, unarmed.butterflyReached, held.butterflyReached, armed.butterflyReached,
+               gated.butterflyReached, bagged.butterflyReached);
+        CE_ASSERT(
+            unarmed.beganOk != 0 && unarmed.fieldReached == 1 && unarmed.butterflyReached == 0, 17,
+            "the stripped save does not reach Termina Field, or reaches its butterfly with no stick and no weapon");
+        CE_ASSERT(held.beganOk != 0 && held.stickHeld == 1 && held.butterflyReached == 1, 17,
+                  "a Deku Stick in the inventory does not open the butterfly");
+        CE_ASSERT(armed.beganOk != 0 && armed.stickHeld == 0 && armed.butterflyReached == 1, 17,
+                  "a sword does not open the butterfly: no Deku Baba's stick counts, so a world that shuffles the "
+                  "pots and the shops refuses All Locations");
+        CE_ASSERT(gated.beganOk != 0 && gated.butterflyReached == 0, 17,
+                  "a Deku Baba's stick counts while the pair's Deku Stick Bag is shuffled and not found");
+        CE_ASSERT(bagged.beganOk != 0 && bagged.butterflyReached == 1, 17,
+                  "the pair's Deku Stick Bag did not open the butterfly");
+    }
+    CE_ASSERT(!Combo_ComboStickBagShuffled() && !Combo_ComboNutBagShuffled(), 17,
+              "leg 17f left a bag shuffle frozen on for the rest of the process");
 
     // ---- Leg 18: #1702 C8's BOMBCHU BAG STAND-IN (RI_BOMBCHU_BAG) and HONEY AND DARLING ----
     //

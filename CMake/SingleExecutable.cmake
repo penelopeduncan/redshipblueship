@@ -3584,6 +3584,14 @@ if(BUILD_TESTING)
         LABEL rando
         TIMEOUT 480
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1;RSBS_FORCE_PLACEMENTS=none;RSBS_DEBUG_SEED=5759360843;RSBS_DEBUG_SEED_ROUND_CEILING_PERCENT=50;RSBS_DEBUG_SEED_MIN_POOL_ROWS=1000,1500;RSBS_DIAG_CVARS=${RSBS_HEAVY_PROFILE_CVARS}")
+    # Majora's Mask's butterflies, pots and shops shuffled, nothing else: no vanilla
+    # Deku Stick is left in MM's logic, so the 25 butterflies are reached only through
+    # the Deku Babas (CAN_GET_DEKU_STICK, games/mm/2s2h/Rando/Logic/Logic.h). Without
+    # them All Locations refuses this world. The pool floor proves the three took.
+    redship_add_test(NAME MMButterflySticksWorld COMMAND redship --test debug-seed-forced-placements
+        LABEL rando
+        TIMEOUT 300
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1;RSBS_FORCE_PLACEMENTS=none;RSBS_DEBUG_SEED=RSBSBUTTERFLYSTICKS;RSBS_DEBUG_SEED_MIN_POOL_ROWS=180,800;RSBS_DIAG_CVARS=gRando.Options.RO_SHUFFLE_BUTTERFLIES=1,gRando.Options.RO_SHUFFLE_POT_DROPS=1,gRando.Options.RO_SHUFFLE_SHOPS=1")
     # The rows above generate the default seed with the default settings and
     # read Randomizer/<icons>.json in the build tree (the round trip twice, around
     # its package write): one at a time under ctest -j, so none reads another's
@@ -3594,7 +3602,7 @@ if(BUILD_TESTING)
     # follow-up once a serial run and a parallel run are seen to agree (it
     # serialises six of the heaviest rows).
     set_tests_properties(GoldenSeedDigestPlayerPath GoldenSeedDigestPackagePath SeedPackageRoundTrip
-        SeedPackageCVarsCannotMoveWorld DebugSeedForcedPlacements CreationHeavyProfileBudget
+        SeedPackageCVarsCannotMoveWorld DebugSeedForcedPlacements CreationHeavyProfileBudget MMButterflySticksWorld
         PROPERTIES RESOURCE_LOCK rsbs_default_seed_spoiler)
 
     # Ocarina of Time's Shuffle Open Chest and nothing else: with Closed Forest On every
