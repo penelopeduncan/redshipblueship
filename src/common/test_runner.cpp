@@ -13334,8 +13334,8 @@ const TestDescriptor gTests[] = {
       Test_OoTFishingPrizeThreshold },
     // SoH 490e13616: display-free, ROM-free, no global state.
     { "oot-save-editor-sword-range",
-      "The Save Editor's B-button selector treats Kokiri, Master and Biggoron's swords and the broken Giant's Knife "
-      "as swords and nothing else (SoH 490e13616)",
+      "The Save Editor's B-button selector treats Kokiri, Master and Biggoron's swords, the broken Goron's Sword and "
+      "the broken Giant's Knife as swords and nothing else (SoH 490e13616, #1986)",
       Test_OoTSaveEditorSwordRange },
     // SoH 8b3d91506: display-free and ROM-free; restores every HUD CVar it writes (cleared, never stored).
     { "oot-title-card-cvars",

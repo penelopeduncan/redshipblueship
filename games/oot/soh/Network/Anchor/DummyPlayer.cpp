@@ -250,6 +250,16 @@ void DummyPlayer_Draw(Actor* actor, PlayState* play) {
 }
 
 void DummyPlayer_Destroy(Actor* actor, PlayState* play) {
+    if (Anchor::Instance != nullptr) {
+        uint32_t clientId = Anchor::Instance->GetDummyPlayerClientId(actor);
+        if (Anchor::Instance->clients.contains(clientId)) {
+            AnchorClient& client = Anchor::Instance->clients[clientId];
+            if (client.player == (Player*)actor) {
+                client.player = nullptr;
+            }
+        }
+    }
+
     // DummyPlayer Actors are initially spawned as ACTOR_PLAYER, but change their
     // ID shortly afterwards to ACTOR_EN_OE2. This would cause ACTOR_PLAYER's
     // ActorDB Entry's `numLoaded` to leak, which is mostly harmless but hits debug

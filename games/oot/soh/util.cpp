@@ -697,6 +697,9 @@ const std::string& SohUtils::GetSceneName(int32_t scene) {
     return sceneNames[scene];
 }
 
+// RSBS: a static, not a "" temporary, which the returned references would outlive.
+static const std::string sOoTEmptyUtilName;
+
 const std::string& SohUtils::GetItemName(int32_t item) {
     const std::vector<std::string>* currentItemNames = nullptr;
 
@@ -716,7 +719,7 @@ const std::string& SohUtils::GetItemName(int32_t item) {
     if (item < 0 || static_cast<size_t>(item) >= currentItemNames->size()) {
         SPDLOG_WARN("Passed invalid item id to SohUtils::GetItemName: ({})", item);
         assert(false);
-        return "";
+        return sOoTEmptyUtilName;
     }
 
     return (*currentItemNames)[item];
@@ -737,10 +740,10 @@ const std::string& SohUtils::GetQuestItemName(int32_t item) {
             currentQuestItemNames = &questItemNamesEng;
             break;
     }
-    if (item < 0 || static_cast<size_t>(item) >= questItemNamesEng.size()) {
+    if (item < 0 || static_cast<size_t>(item) >= currentQuestItemNames->size()) {
         SPDLOG_WARN("Passed invalid quest item id to SohUtils::GetQuestItemName: ({})", item);
         assert(false);
-        return "";
+        return sOoTEmptyUtilName;
     }
 
     return (*currentQuestItemNames)[item];
@@ -750,7 +753,7 @@ const std::string& SohUtils::GetRandomizerCheckAreaPrefix(int32_t rcarea) {
     if (rcarea < 0 || static_cast<size_t>(rcarea) >= rcareaPrefixes.size()) {
         SPDLOG_WARN("Passed invalid rcarea to SohUtils::GetRandomizerCheckAreaPrefix: ({})", rcarea);
         assert(false);
-        return "";
+        return sOoTEmptyUtilName;
     }
 
     return rcareaPrefixes[rcarea];

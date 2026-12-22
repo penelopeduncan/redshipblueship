@@ -47,9 +47,29 @@ GameInteractionEffectQueryResult RemovableGameInteractionEffect::Remove() {
 namespace GameInteractionEffect {
 
 // MARK: - Flags
+static bool OoT_IsSceneFlagInSave(int32_t sceneNum, int32_t flagType, int32_t flag) {
+    if (sceneNum < 0 || sceneNum >= static_cast<int32_t>(ARRAY_COUNT(gSaveContext.sceneFlags))) {
+        return false;
+    }
+    switch (flagType) {
+        case FlagType::FLAG_SCENE_SWITCH:
+        case FlagType::FLAG_SCENE_COLLECTIBLE:
+            return flag >= 0 && flag <= 0x3F;
+        case FlagType::FLAG_SCENE_CLEAR:
+        case FlagType::FLAG_SCENE_TREASURE:
+            return flag >= 0 && flag <= 0x1F;
+        default:
+            // The writer ignores every other type, but takes int16_t: a wider one could narrow to a scene type.
+            return flagType >= INT16_MIN && flagType <= INT16_MAX;
+    }
+}
+
 GameInteractionEffectQueryResult SetSceneFlag::CanBeApplied() {
     if (!GameInteractor::IsSaveLoaded(true)) {
         return GameInteractionEffectQueryResult::TemporarilyNotPossible;
+    }
+    if (!OoT_IsSceneFlagInSave(parameters[0], parameters[1], parameters[2])) {
+        return GameInteractionEffectQueryResult::NotPossible;
     }
 
     return GameInteractionEffectQueryResult::Possible;
@@ -62,6 +82,9 @@ void SetSceneFlag::_Apply() {
 GameInteractionEffectQueryResult UnsetSceneFlag::CanBeApplied() {
     if (!GameInteractor::IsSaveLoaded(true)) {
         return GameInteractionEffectQueryResult::TemporarilyNotPossible;
+    }
+    if (!OoT_IsSceneFlagInSave(parameters[0], parameters[1], parameters[2])) {
+        return GameInteractionEffectQueryResult::NotPossible;
     }
 
     return GameInteractionEffectQueryResult::Possible;
