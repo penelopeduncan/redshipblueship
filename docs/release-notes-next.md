@@ -33,6 +33,11 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   `main` from before this release refuse files in the same way. One that lacks any of the changes this version makes to
   what a file records refuses any file this version has written. Those changes are the new randomizer options of both
   games, Majora's Mask's corrected logic, the shared Bombchu Bag and the Thieves' Hideout as a place in hints.
+- **If this version then says "Cross-game record is missing" for a file you tried in an older version**, the file is
+  not lost. An older version that refuses a file also renames its cross-game save in `Save/`: `redship_slot0.redsave`
+  (file 1; `slot1` is file 2 and `slot2` file 3) gets a name ending in `.refused-version.bak` or
+  `.refused-tiersize.bak`. Rename it back to its old name, or put back your copy of `Save/`, and the file opens here
+  again.
 - **Ocarina of Time's tricks are now saved by name: clear them before you go back to an older version** (issue #1749).
   Once you change any trick on Randomizer > Tricks/Glitches in this version, your settings, and any preset you then save
   with them, hold trick names that `v0.5.3-alpha` and older cannot read. Those versions crash when you open that page or
@@ -667,6 +672,29 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   2Ship settings, and that import brings your values for the seven options along. If you have started any earlier
   version, the import has already run, even if it found no 2Ship settings at the time, and it does not run again: set
   the seven options here. Checked by tests without a running game; nobody has played with any of the seven yet.
+- **Ocarina of Time: six new options from Ship of Harkinian** (issue #1747). Each one acts in Ocarina of Time only and
+  is off by default. Checked by tests without a running game; nobody has played with them yet.
+  - **Improved Roll** (Enhancements > Skips & Speed-ups, Animations). Press A at the end of a roll and Link goes
+    straight into the next one at full speed. With it on, **Improved Roll Steering** appears below it: the control
+    stick then turns Link a little while he rolls, but not while Z is held.
+  - **Allow Dropping Throw-Only Objects** (Enhancements > Quality of Life, Misc). Standing still, A puts down what Link
+    could otherwise only throw, such as Cuccos, pots, grass and small rocks.
+  - **Disable Link Spinning With Goron Pot** (Enhancements > Graphics, Misc.). Link no longer turns when the Goron Pot
+    in Goron City starts to spin.
+  - **Saria's Friends Forever Gesture** (Enhancements > Fixes, Graphical Restorations). Brings back an unused animation
+    of Saria for the line "Saria and Link will be friends forever."
+  - **Disable Heat Haze** (Settings > General, Accessibility). Turns off the wavering picture in hot places such as
+    Death Mountain Crater and the Fire Temple.
+- **Targeting and camera: three new options from Ship of Harkinian** (issue #1737). All are off by default. Checked by
+  tests without a running game; nobody has played with them yet.
+  - **Reworked Targeting** (Enhancements > Quality of Life, Controls; Ocarina of Time only). With the targeting mode on
+    Switch, Z while Link has a target always lets go of it. To move to the next target instead, choose the buttons for
+    it under Target Switch Button Combination, which appears below the option; no button is set at first.
+  - **Follow Default Camera Distance** (Settings > Controls > Popout Bindings Window > Camera Controls; both games).
+    With Free Look on, the camera moves nearer and farther as the game's own camera does, instead of keeping the fixed
+    Camera Distance.
+  - **Disable Third-Person Mouse Controls** (same place; Ocarina of Time only). With Mouse Controls on, the mouse no
+    longer moves the camera behind Link or starts a quick spin, and still aims in first person and moves the shield.
 - **Bombchu Bowling: Remove Small Cucco and Remove Big Cucco act at once** (issue #1753). The options of Bombchu
   Bowling, the Frogs' Ocarina Game and the Shooting Gallery (Enhancements > Minigames) now work through the game's
   hooks, as they do in Ship of Harkinian. The rows, their settings and what they do are the same, with one difference:
