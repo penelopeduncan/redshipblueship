@@ -325,7 +325,8 @@ extern "C" int OoT_Rando_SaveWouldStrandGive(void) {
 // #1993: list the checks above in the file's shared record (gComboCtx.pendingGivesOoT), in the
 // order they are given: the slot, then the queue. Called by the departure flush right before
 // OoT's half is frozen (Combo_FlushLiveStateForFreeze, switch.cpp), on both ways out of OoT, so
-// the record always says what the frozen half still owes. Rewritten in full each time. A
+// the record says what the frozen half still owes, up to RSBS_PENDING_GIVES_OOT_CAP items (its
+// count says when more waited). Rewritten in full each time. A
 // departure from the title screen or the file select lists nothing: the queue is then only what
 // the file quit from left behind, and the next load drops it.
 extern "C" int OoT_Combo_DepartureIsLiveFile(void); // GameExports_SingleExe.cpp

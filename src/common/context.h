@@ -273,11 +273,14 @@ int Context_ArmShadowAsFrozen(GameId game, uint16_t returnEntrance);
  * The OoT pending-give record's capacity (#1993), in checks:
  * ComboContext.pendingGivesOoT, the checks whose own OoT item waited to be given
  * when Ocarina of Time was last left. Items wait only while Link's hands are busy
- * (carrying, a cutscene, another item held up), so a handful is already unusual;
- * 63 entries plus the count are 128 bytes. A departure with more than this waiting
- * says so in the count and is not committed (Switch_CommitCrossing).
+ * (carrying, a cutscene, another item held up) or while he rides: nothing is given
+ * before he dismounts, and Epona cuts grass, of which Hyrule Field alone has 48
+ * checks beside its bushes. 127 entries plus the count are 256 bytes. A departure
+ * with more than this waiting says so in the count, and the crossing is not
+ * committed (Switch_CommitCrossing); the next save in Majora's Mask, or the crossing
+ * back, does write that half, and the items past the cap are then lost at a quit.
  */
-#define RSBS_PENDING_GIVES_OOT_CAP 63u
+#define RSBS_PENDING_GIVES_OOT_CAP 127u
 
 /**
  * THE SAVE WATERMARK (save format 6; ComboContext.saveWatermark): what the newest
@@ -1107,7 +1110,7 @@ typedef struct {
     uint16_t checks[RSBS_PENDING_GIVES_OOT_CAP]; /* OoT RandomizerCheck ids, in give order */
 } ComboPendingGivesOoT;
 
-RSBS_CTX_STATIC_ASSERT(sizeof(ComboPendingGivesOoT) == 128 && offsetof(ComboPendingGivesOoT, checks) == 2,
+RSBS_CTX_STATIC_ASSERT(sizeof(ComboPendingGivesOoT) == 256 && offsetof(ComboPendingGivesOoT, checks) == 2,
                        "ComboPendingGivesOoT is serialized raw inside the .redsave Tier-1 record; its layout is "
                        "format (#1993)");
 
@@ -1797,8 +1800,8 @@ typedef struct {
     // comboSettingsHash. Every commit carries it in Tier-1 beside the OoT half it
     // describes. APPENDED after comboSharedHosts (growth rule 1;
     // RSBS_SAVE_LAYOUT_REVISION 10) at offset 3392: it has alignment 2 and 3392 is
-    // a multiple of 2, so no padding precedes it; it is 2 + 63 x 2 = 128 bytes and
-    // ends at 3520, a multiple of ComboContext's 4-byte alignment, so no tail
+    // a multiple of 2, so no padding precedes it; it is 2 + 127 x 2 = 256 bytes and
+    // ends at 3648, a multiple of ComboContext's 4-byte alignment, so no tail
     // padding follows. ZERO MEANS EMPTY: a revision-9 record zero-extends to
     // nothing waiting (an item such a file already lost stays lost).
     // THE LAST MEMBER: the next field is appended after it.
@@ -2131,7 +2134,7 @@ RSBS_CTX_STATIC_ASSERT(offsetof(ComboContext, comboSharedHosts) ==
                        "comboSharedHosts (#1839) is appended directly after sharedResourcesExt2");
 // #1993's append (layout revision 10), and THE LAST MEMBER, so sizeof is its end.
 // pendingGivesOoT has alignment 2 and comboSharedHosts ends at 3392, a multiple of
-// 2, so no padding precedes it; it is 128 bytes and ends at 3520, a multiple of
+// 2, so no padding precedes it; it is 256 bytes and ends at 3648, a multiple of
 // ComboContext's 4-byte alignment, so no tail padding follows.
 RSBS_CTX_STATIC_ASSERT(
     offsetof(ComboContext, pendingGivesOoT) ==
@@ -2603,7 +2606,8 @@ void Context_InvalidateSessionOnSlotLoad(void);
  * (Context_NoteDepartureLiveFile), which the crossing commit reads (#837), and
  * lists OoT's checks whose item still waits to be given in
  * gComboCtx.pendingGivesOoT (OoT_Rando_RecordPendingGives, #1993), so every save
- * of the half about to be frozen carries what that half still owes the player.
+ * of the half about to be frozen carries what that half still owes the player (up
+ * to RSBS_PENDING_GIVES_OOT_CAP items; the record's count says when more waited).
  */
 void Combo_FlushLiveStateForFreeze(GameId departing);
 

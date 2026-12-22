@@ -283,7 +283,8 @@ int Switch_CommitCrossing(GameId departing, GameId target) {
     // OoT resumes. The commit carries the list of those checks (pendingGivesOoT, #1993), and a load
     // of it hands them back to OoT's queue. Only a list that is not whole (more waiting than it has
     // room for) stops the commit: the file would keep a flag whose item nothing remembers, so the
-    // last commit stands, as at a quit.
+    // last commit stands, as at a quit. That holds until the next commit from either side, a save in
+    // MM or the crossing back: refusing those would cost a whole session in Termina for one item.
     if (departing == GAME_OOT && OoT_Rando_SaveWouldStrandGive() && !Combo_PendingGivesOoT_IsWhole()) {
         fprintf(stderr,
                 "[Switch] crossing commit skipped (%s -> %s): a check's item still waits to be given and the save's "

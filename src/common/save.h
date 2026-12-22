@@ -158,9 +158,9 @@
 //      process-wide setting before, so a file written before it reads 0 there:
 //      the hood off until the player turns it on again in that file.
 //  10  #1993 appends ComboContext.pendingGivesOoT (ComboPendingGivesOoT, a u16
-//      count and 63 u16 check ids: OoT's checks whose own item still waited to be
+//      count and 127 u16 check ids: OoT's checks whose own item still waited to be
 //      given when Ocarina of Time was last left) after comboSharedHosts at offset
-//      3392 (ADR 0009 claim 27); sizeof(ComboContext) 3392 -> 3520; a revision-9
+//      3392 (ADR 0009 claim 27); sizeof(ComboContext) 3392 -> 3648; a revision-9
 //      record zero-extends to nothing waiting.
 #define RSBS_SAVE_LAYOUT_REVISION 10u
 #define RSBS_SAVE_ENDIAN_LE 1

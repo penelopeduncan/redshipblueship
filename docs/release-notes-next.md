@@ -31,8 +31,9 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   is not damaged and opens in this version, so do not erase it in the older one. There is no way back to an older
   version for that file: copy `Save/` first if you may go back. Opening a file does not mark it by itself. Builds of
   `main` from before this release refuse files in the same way. One that lacks any of the changes this version makes to
-  what a file records refuses any file this version has written. Those changes are the new randomizer options of both
-  games, Majora's Mask's corrected logic, the shared Bombchu Bag and the Thieves' Hideout as a place in hints.
+  what a file records refuses any file this version has written. Those changes include the new randomizer options of both
+  games, Majora's Mask's corrected logic, the shared Bombchu Bag, the Thieves' Hideout as a place in hints and the list
+  of items still on their way.
 - **Ocarina of Time's tricks are now saved by name: clear them before you go back to an older version** (issue #1749).
   Once you change any trick on Randomizer > Tricks/Glitches in this version, your settings, and any preset you then save
   with them, hold trick names that `v0.5.3-alpha` and older cannot read. Those versions crash when you open that page or
@@ -260,18 +261,19 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   - A save made by an older version still loads, but a saved hint in it that names one of the renamed checks loads
     disabled.
 - **Saving in Ocarina of Time no longer loses a shuffled item that is still on its way** (issue #1993). While Link
-  carries something, the item of a place he touches waits until his hands are free. That can happen with a Piece of
-  Heart, a small key, a boss Heart Container, a Gold Skulltula token, a freestanding rupee or heart, a fairy or a silver
-  rupee. Saving in that moment recorded the place as taken but not the item, so after loading the file the item was gone
-  for good. `v0.5.3-alpha` has this fault too.
+  carries something or rides Epona, the item of a place he touches waits until his hands are free. That can happen with
+  a Piece of Heart, a small key, a boss Heart Container, a Gold Skulltula token, a freestanding rupee or heart, a fairy,
+  a silver rupee, or grass that Epona cuts. Saving in that moment recorded the place as taken but not the item, so after
+  loading the file the item was gone for good. `v0.5.3-alpha` has this fault too.
   - If you save from the pause menu or after a game over while an item waits, nothing is saved and a notice says "Save
-    held: an item is still on its way". Put down what Link carries, take the item and save again.
+    held: an item is still on its way". Put down what Link carries, or get off Epona, take the item and save again.
   - The autosave tries again later. If you quit the game while an item waits, that moment is not saved either: your last
-    save stands, and the place is open again in it.
+    save stands. In it the place is open again, or, if you had crossed between the games with the item still waiting,
+    you get the item after you load the file.
   - If you cross to Majora's Mask while an item waits, the file remembers the item. You get it when you are back in
     Ocarina of Time. If you save in Majora's Mask and quit first, you get it in Ocarina of Time after you load the file.
     The saved file gains a short list for this, so a build of `main` from before this change refuses a file this version
-    has saved ("File made by another build").
+    has saved ("File made by another build") and a seed package it exports ("Seed package from a newer build").
   - An item of Majora's Mask lying in Ocarina of Time was never lost this way.
   - A file that has already lost an item does not get it back. All this comes from reading the code and from tests, not
     from a playtest.

@@ -1011,7 +1011,7 @@ TestResult Test_SaveComboLegacyRecord(void) {
     SAVE_ASSERT(gComboCtx.pendingGivesOoT.count == RSBS_PENDING_GIVES_OOT_CAP &&
                     gComboCtx.pendingGivesOoT.checks[0] == 0x0123u &&
                     gComboCtx.pendingGivesOoT.checks[RSBS_PENDING_GIVES_OOT_CAP - 1] == 0x0456u,
-                "the pending-give record did not read back (63 checks, the first 0123, the last 0456)");
+                "the pending-give record did not read back (a full list, the first 0123, the last 0456)");
 
     mgr.DeleteSave(0);
     printf("[TEST] PASS: pre-headroom Tier-1 loads, added fields read as zero, "

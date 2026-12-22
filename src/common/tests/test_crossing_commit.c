@@ -449,11 +449,14 @@ TestResult Test_CrossingCommit(void) {
         XcExpectNoWrite("a departing half that is not a live file", GAME_MM, XcArrangeNotLiveMM) != TEST_PASS;
     skipFailures += XcExpectNoWrite("OoT departs with more items waiting than the save can list", GAME_OOT,
                                     XcArrangeGivesOverflowOoT) != TEST_PASS;
+    const int overflowListed = Combo_PendingGivesOoT_Listed();
     skipFailures += XcExpectNoWrite("OoT departs with an item waiting that the save does not list", GAME_OOT,
                                     XcArrangeGivesUnlistedOoT) != TEST_PASS;
     OoT_Rando_SetSaveWouldStrandGiveForTest(-1);
     Combo_PendingGivesOoT_Clear();
     XC_ASSERT(skipFailures == 0, "every crossing that must write nothing writes nothing and stamps nothing");
+    XC_ASSERT(overflowListed == (int)RSBS_PENDING_GIVES_OOT_CAP,
+              "with one item more than the list has room for, the list still names only what it holds");
 
     // Control: the not-live note belongs to ONE freeze. A later freeze of the
     // same game without a note (the next departure from gameplay) is live, so
