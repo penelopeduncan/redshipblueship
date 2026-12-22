@@ -59,6 +59,7 @@ static bool OoT_IsSceneFlagInSave(int32_t sceneNum, int32_t flagType, int32_t fl
         case FlagType::FLAG_SCENE_TREASURE:
             return flag >= 0 && flag <= 0x1F;
         default:
+            // The writer ignores every other type, but takes int16_t: a wider one could narrow to a scene type.
             return flagType >= INT16_MIN && flagType <= INT16_MAX;
     }
 }

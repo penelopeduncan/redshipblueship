@@ -340,7 +340,9 @@ static void DrawButtonItemSelector(const char* label, int buttonIndex, UIWidgets
                         if (player != nullptr) {
                             // Check item type and update corresponding equipment
                             if (OoT_SaveEditor_IsSwordItem(slotEntry.id)) {
-                                player->currentSwordItemId = slotEntry.id;
+                                // The game stores the broken Giant's Knife as Biggoron's Sword here (B_BTN_ITEM).
+                                player->currentSwordItemId =
+                                    slotEntry.id == ITEM_SWORD_KNIFE ? ITEM_SWORD_BGS : slotEntry.id;
                             } else if (slotEntry.id >= ITEM_SHIELD_DEKU && slotEntry.id <= ITEM_SHIELD_MIRROR) {
                                 if (slotEntry.id == ITEM_SHIELD_DEKU)
                                     player->currentShield = PLAYER_SHIELD_DEKU;

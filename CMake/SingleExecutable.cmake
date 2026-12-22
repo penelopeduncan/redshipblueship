@@ -2331,9 +2331,10 @@ if(BUILD_TESTING)
     # SoH 490e13616 (#1746, the Save Editor hunk only): the B-button selector's
     # sword test was the empty range ITEM_SWORD_KOKIRI (0x3B)..ITEM_SWORD_BROKEN
     # (0x33), so a picked sword never reached Link's held sword. The row drives
-    # OoT_SaveEditor_IsSwordItem (debugSaveEditor.cpp): the four swords -> true;
-    # the Deku Shield, the knife, the Prescription, ITEM_NONE -> false.
-    # Display-free and ROM-free.
+    # OoT_SaveEditor_IsSwordItem (debugSaveEditor.cpp): the three whole swords,
+    # the broken Goron's Sword and the broken Giant's Knife (#1986) -> true; the
+    # Deku Shield, the Golden Scale, the Adult's Wallet, the Prescription and
+    # ITEM_NONE -> false. Display-free and ROM-free.
     redship_add_test(NAME OoTSaveEditorSwordRange COMMAND redship --test oot-save-editor-sword-range)
 
     # SoH 8b3d91506 (#1750): the title cards read stale TitleCard.* position

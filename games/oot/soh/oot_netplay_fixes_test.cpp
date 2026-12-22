@@ -373,6 +373,7 @@ int NetplayRunSceneFlagBoundsLeg() {
         { 0, FLAG_SCENE_TREASURE, -1, "treasure flag -1 (negative flag number)" },
         { 0, FLAG_SCENE_CLEAR, 0x20, "clear flag 0x20 (one past clear word)" },
         { 0, FLAG_SCENE_CLEAR, -1, "clear flag -1 (negative flag number)" },
+        { 0, 0x10000 + FLAG_SCENE_SWITCH, 0x40, "flag type 0x10001 (narrows to FLAG_SCENE_SWITCH as int16_t)" },
     };
 
     std::vector<uint8_t> expectedFlags(sizeof(gSaveContext.sceneFlags), 0);
@@ -461,7 +462,13 @@ int NetplayRunDamagePlayerLeg(Anchor& anchor, uint32_t clientId, Player* dummyPl
     OoT_gPlayState = nullptr;
     nlohmann::json incompletePayload;
     incompletePayload["type"] = Anchor::DAMAGE_PLAYER;
-    AnchorNetplayFixesTestAccess::HandleDamagePlayer(anchor, std::move(incompletePayload));
+    try {
+        AnchorNetplayFixesTestAccess::HandleDamagePlayer(anchor, std::move(incompletePayload));
+    } catch (const std::exception& e) {
+        printf("[TEST] FAIL (oot-netplay-fixes): HandlePacket_DamagePlayer read the payload with no save loaded: %s\n",
+               e.what());
+        return 1;
+    }
 
     nlohmann::json stunPayload;
     stunPayload["type"] = Anchor::DAMAGE_PLAYER;
