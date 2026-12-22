@@ -251,6 +251,9 @@ void EnWonderItem_RandomizerSpawnCollectible(EnWonderItem* wonderActor, PlayStat
         Flags_SetRandomizerInf(wonderIdentity->randomizerInf);
     } else {
         item00 = (EnItem00*)OoT_Item_DropCollectible(play, &wonderActor->actor.world.pos, ITEM00_SOH_DUMMY);
+        if (item00 == nullptr) { // [RSBS #2007] the drop can fail
+            return;
+        }
         item00->randoInf = wonderIdentity->randomizerInf;
         item00->itemEntry =
             Rando::Context::GetInstance()->GetFinalGIEntry(wonderIdentity->randomizerCheck, true, GI_NONE);
@@ -270,6 +273,9 @@ void WonderHeishi_RandomizerSpawnCollectible(PlayState* play, Vec3f pos, f32 rot
     Player* player = GET_PLAYER(gPlayState);
 
     item00 = (EnItem00*)OoT_Item_DropCollectible(play, &pos, ITEM00_SOH_DUMMY);
+    if (item00 == nullptr) { // [RSBS #2007] the drop can fail
+        return;
+    }
     item00->randoInf = RAND_INF_HC_WONDER_COURTYARD_LEFT_WINDOW;
     item00->itemEntry =
         Rando::Context::GetInstance()->GetFinalGIEntry(RC_HC_WONDER_COURTYARD_LEFT_WINDOW, true, GI_NONE);

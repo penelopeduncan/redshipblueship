@@ -108,6 +108,9 @@ void BgIceTurara_RandomizerSpawnCollectible(void* actor) {
 
     EnItem00* item00 =
         (EnItem00*)OoT_Item_DropCollectible2(gPlayState, &icicleActor->dyna.actor.world.pos, ITEM00_SOH_DUMMY);
+    if (item00 == nullptr) { // [RSBS #2007] the drop can fail
+        return;
+    }
     item00->randoInf = icicleIdentity->randomizerInf;
     item00->itemEntry = Rando::Context::GetInstance()->GetFinalGIEntry(icicleIdentity->randomizerCheck, true, GI_NONE);
     item00->actor.draw = (ActorFunc)EnItem00_DrawRandomizedItem;

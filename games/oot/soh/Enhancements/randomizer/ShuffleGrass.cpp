@@ -126,6 +126,9 @@ void EnKusa_RandomizerSpawnCollectible(EnKusa* grassActor, PlayState* play) {
     }
 
     EnItem00* item00 = (EnItem00*)OoT_Item_DropCollectible2(play, &grassActor->actor.world.pos, ITEM00_SOH_DUMMY);
+    if (item00 == nullptr) { // [RSBS #2007] the drop can fail
+        return;
+    }
     item00->randoInf = grassIdentity->randomizerInf;
     item00->itemEntry = Rando::Context::GetInstance()->GetFinalGIEntry(grassIdentity->randomizerCheck, true, GI_NONE);
     item00->actor.draw = (ActorFunc)EnItem00_DrawRandomizedItem;
