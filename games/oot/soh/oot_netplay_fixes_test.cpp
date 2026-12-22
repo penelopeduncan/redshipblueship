@@ -33,6 +33,11 @@
  *       ACTOR_EN_OE2, with no OnActorDestroy hook registered, is debited from
  *       ACTOR_PLAYER's numLoaded by DummyPlayer_Destroy's own id restore, and
  *       ACTOR_EN_OE2's count is left alone.
+ *   (g) GameInteractionEffect::SetSceneFlag / UnsetSceneFlag bounds (#1986):
+ *       out-of-range scene indices (124, -1, 0x10000) and flag numbers (switch
+ *       or collectible 0x40, treasure or clear 0x20, -1, 0x10000) return
+ *       NotPossible and leave gSaveContext.sceneFlags untouched; the last valid
+ *       scene and flag numbers are written.
  */
 
 #ifdef RSBS_SINGLE_EXECUTABLE
@@ -281,6 +286,150 @@ int NetplayRunActorDeleteLeg() {
         ActorDB::Instance = nullptr;
     }
     return failed;
+}
+
+struct NetplaySaveAndPlayGuard {
+    std::vector<uint8_t> savedSave;
+    PlayState* prevPlayState;
+
+    NetplaySaveAndPlayGuard() : savedSave(sizeof(SaveContext)), prevPlayState(OoT_gPlayState) {
+        memcpy(savedSave.data(), &gSaveContext, sizeof(SaveContext));
+    }
+
+    ~NetplaySaveAndPlayGuard() {
+        memcpy(&gSaveContext, savedSave.data(), sizeof(SaveContext));
+        OoT_gPlayState = prevPlayState;
+    }
+};
+
+GameInteractionEffectQueryResult NetplayApplySetSceneFlag(int32_t sceneNum, int32_t flagType, int32_t flag) {
+    GameInteractionEffect::SetSceneFlag effect;
+    effect.parameters[0] = sceneNum;
+    effect.parameters[1] = flagType;
+    effect.parameters[2] = flag;
+    return effect.Apply();
+}
+
+GameInteractionEffectQueryResult NetplayApplyUnsetSceneFlag(int32_t sceneNum, int32_t flagType, int32_t flag) {
+    GameInteractionEffect::UnsetSceneFlag effect;
+    effect.parameters[0] = sceneNum;
+    effect.parameters[1] = flagType;
+    effect.parameters[2] = flag;
+    return effect.Apply();
+}
+
+int NetplayRunSceneFlagBoundsLeg() {
+    NetplaySaveAndPlayGuard stateGuard;
+    std::unique_ptr<PlayState> localPlay = std::make_unique<PlayState>();
+    std::unique_ptr<Player> selfPlayer = std::make_unique<Player>();
+
+    const auto kPossible = GameInteractionEffectQueryResult::Possible;
+    const auto kNotPossible = GameInteractionEffectQueryResult::NotPossible;
+    const auto kTempNotPossible = GameInteractionEffectQueryResult::TemporarilyNotPossible;
+
+    memset(&gSaveContext, 0, sizeof(SaveContext));
+    gSaveContext.gameMode = GAMEMODE_NORMAL;
+    gSaveContext.fileNum = 0;
+
+    // Without a loaded play state, CanBeApplied stays TemporarilyNotPossible before the bounds check.
+    OoT_gPlayState = nullptr;
+    NETPLAY_ASSERT(NetplayApplySetSceneFlag(124, FLAG_SCENE_SWITCH, 0) == kTempNotPossible,
+                   "SetSceneFlag with no play state did not return TemporarilyNotPossible");
+    NETPLAY_ASSERT(NetplayApplyUnsetSceneFlag(124, FLAG_SCENE_SWITCH, 0) == kTempNotPossible,
+                   "UnsetSceneFlag with no play state did not return TemporarilyNotPossible");
+
+    localPlay->actorCtx.actorLists[ACTORCAT_PLAYER].head = &selfPlayer->actor;
+    OoT_gPlayState = localPlay.get();
+
+    const int32_t sceneCount = static_cast<int32_t>(ARRAY_COUNT(gSaveContext.sceneFlags));
+    NETPLAY_ASSERT(sceneCount == 124, "premise: gSaveContext.sceneFlags count is no longer 124");
+
+    struct BadSceneFlagCase {
+        int32_t sceneNum;
+        int32_t flagType;
+        int32_t flag;
+        const char* label;
+    };
+    const BadSceneFlagCase badCases[] = {
+        { sceneCount, FLAG_SCENE_SWITCH, 0, "scene 124 (one past sceneFlags)" },
+        { -1, FLAG_SCENE_SWITCH, 0, "scene -1 (negative scene index)" },
+        { 0x10000, FLAG_SCENE_SWITCH, 0, "scene 0x10000 (narrows to 0 as int16_t)" },
+        { 0, FLAG_SCENE_SWITCH, 0x40, "switch flag 0x40 (one past temporary switches)" },
+        { 0, FLAG_SCENE_SWITCH, -1, "switch flag -1 (negative flag number)" },
+        { 0, FLAG_SCENE_SWITCH, 0x10000, "switch flag 0x10000 (narrows to 0 as int16_t)" },
+        { 0, FLAG_SCENE_COLLECTIBLE, 0x40, "collectible flag 0x40 (one past temporary collectibles)" },
+        { 0, FLAG_SCENE_COLLECTIBLE, -1, "collectible flag -1 (negative flag number)" },
+        { 0, FLAG_SCENE_TREASURE, 0x20, "treasure flag 0x20 (one past chest word)" },
+        { 0, FLAG_SCENE_TREASURE, -1, "treasure flag -1 (negative flag number)" },
+        { 0, FLAG_SCENE_CLEAR, 0x20, "clear flag 0x20 (one past clear word)" },
+        { 0, FLAG_SCENE_CLEAR, -1, "clear flag -1 (negative flag number)" },
+    };
+
+    std::vector<uint8_t> expectedFlags(sizeof(gSaveContext.sceneFlags), 0);
+    for (const BadSceneFlagCase& bad : badCases) {
+        if (NetplayApplySetSceneFlag(bad.sceneNum, bad.flagType, bad.flag) != kNotPossible) {
+            printf("[TEST] FAIL (oot-netplay-fixes): SetSceneFlag(%s) did not return NotPossible\n", bad.label);
+            return 1;
+        }
+        if (memcmp(gSaveContext.sceneFlags, expectedFlags.data(), sizeof(gSaveContext.sceneFlags)) != 0) {
+            printf("[TEST] FAIL (oot-netplay-fixes): SetSceneFlag(%s) modified gSaveContext.sceneFlags\n", bad.label);
+            return 1;
+        }
+    }
+
+    const int32_t lastScene = sceneCount - 1;
+    localPlay->sceneNum = static_cast<s16>(lastScene);
+    NETPLAY_ASSERT(NetplayApplySetSceneFlag(lastScene, FLAG_SCENE_SWITCH, 0x1F) == kPossible,
+                   "SetSceneFlag rejected last valid persistent switch flag");
+    NETPLAY_ASSERT(gSaveContext.sceneFlags[lastScene].swch == 0x80000000u,
+                   "SetSceneFlag did not write last valid scene persistent switch flag");
+    NETPLAY_ASSERT(NetplayApplySetSceneFlag(lastScene, FLAG_SCENE_SWITCH, 0x3F) == kPossible,
+                   "SetSceneFlag rejected last valid temporary switch flag (0x3F)");
+    NETPLAY_ASSERT(localPlay->actorCtx.flags.tempSwch == 0x80000000u,
+                   "SetSceneFlag did not write last valid temporary switch flag (0x3F)");
+    NETPLAY_ASSERT(NetplayApplySetSceneFlag(lastScene, FLAG_SCENE_COLLECTIBLE, 0x3F) == kPossible,
+                   "SetSceneFlag rejected last valid collectible flag (0x3F)");
+    NETPLAY_ASSERT(localPlay->actorCtx.flags.tempCollect == 0x80000000u,
+                   "SetSceneFlag did not write last valid temporary collectible flag (0x3F)");
+    NETPLAY_ASSERT(NetplayApplySetSceneFlag(lastScene, FLAG_SCENE_TREASURE, 0x1F) == kPossible,
+                   "SetSceneFlag rejected last valid treasure flag (0x1F)");
+    NETPLAY_ASSERT(gSaveContext.sceneFlags[lastScene].chest == 0x80000000u,
+                   "SetSceneFlag did not write last valid scene treasure flag (0x1F)");
+    NETPLAY_ASSERT(NetplayApplySetSceneFlag(lastScene, FLAG_SCENE_CLEAR, 0x1F) == kPossible,
+                   "SetSceneFlag rejected last valid clear flag (0x1F)");
+    NETPLAY_ASSERT(gSaveContext.sceneFlags[lastScene].clear == 0x80000000u,
+                   "SetSceneFlag did not write last valid scene clear flag (0x1F)");
+    NETPLAY_ASSERT(NetplayApplySetSceneFlag(0, FLAG_NONE, 0x40) == kPossible,
+                   "SetSceneFlag rejected an ignored non-scene flagType");
+
+    memset(gSaveContext.sceneFlags, 0xFF, sizeof(gSaveContext.sceneFlags));
+    memset(&localPlay->actorCtx.flags, 0xFF, sizeof(localPlay->actorCtx.flags));
+    expectedFlags.assign(sizeof(gSaveContext.sceneFlags), 0xFF);
+    for (const BadSceneFlagCase& bad : badCases) {
+        if (NetplayApplyUnsetSceneFlag(bad.sceneNum, bad.flagType, bad.flag) != kNotPossible) {
+            printf("[TEST] FAIL (oot-netplay-fixes): UnsetSceneFlag(%s) did not return NotPossible\n", bad.label);
+            return 1;
+        }
+        if (memcmp(gSaveContext.sceneFlags, expectedFlags.data(), sizeof(gSaveContext.sceneFlags)) != 0) {
+            printf("[TEST] FAIL (oot-netplay-fixes): UnsetSceneFlag(%s) modified gSaveContext.sceneFlags\n", bad.label);
+            return 1;
+        }
+    }
+
+    NETPLAY_ASSERT(NetplayApplyUnsetSceneFlag(lastScene, FLAG_SCENE_SWITCH, 0x1F) == kPossible,
+                   "UnsetSceneFlag rejected last valid persistent switch flag");
+    NETPLAY_ASSERT(gSaveContext.sceneFlags[lastScene].swch == 0x7FFFFFFFu,
+                   "UnsetSceneFlag did not clear last valid scene persistent switch flag");
+    NETPLAY_ASSERT(NetplayApplyUnsetSceneFlag(lastScene, FLAG_SCENE_SWITCH, 0x3F) == kPossible,
+                   "UnsetSceneFlag rejected last valid temporary switch flag (0x3F)");
+    NETPLAY_ASSERT(localPlay->actorCtx.flags.tempSwch == 0x7FFFFFFFu,
+                   "UnsetSceneFlag did not clear last valid temporary switch flag (0x3F)");
+    NETPLAY_ASSERT(NetplayApplyUnsetSceneFlag(lastScene, FLAG_SCENE_TREASURE, 0x1F) == kPossible,
+                   "UnsetSceneFlag rejected last valid treasure flag (0x1F)");
+    NETPLAY_ASSERT(gSaveContext.sceneFlags[lastScene].chest == 0x7FFFFFFFu,
+                   "UnsetSceneFlag did not clear last valid scene treasure flag (0x1F)");
+
+    return 0;
 }
 
 } // namespace
@@ -542,9 +691,14 @@ extern "C" int OoT_NetplayFixes_RunHeadless(void) {
         return 1;
     }
 
+    // ---- (g) SetSceneFlag / UnsetSceneFlag bounds in CanBeApplied (#1986) ----
+    if (NetplayRunSceneFlagBoundsLeg() != 0) {
+        return 1;
+    }
+
     printf("[TEST] PASS: oot-netplay-fixes - PlayerUpdate partial/full payload, DummyPlayer unk_862 clamp, null "
-           "PlayState paused check, rando Great Fairy VB, PLAYER_UPDATE coalescing, and DummyPlayer delete "
-           "ActorDB debit\n");
+           "PlayState paused check, rando Great Fairy VB, PLAYER_UPDATE coalescing, DummyPlayer delete "
+           "ActorDB debit, and scene flag bounds\n");
     return 0;
 }
 
