@@ -679,7 +679,8 @@ int sCounterClamps = 0; // copies a clamp absorbed; the lock reads it
  * does (randomizer.cpp: tier 1, the item in its slot, ammo to capacity). At tier 1
  * or more it changes nothing: MM's logic reads nuts only as HAS_ITEM and sticks
  * only as CAN_GET_DEKU_STICK (Logic.h: a place that gives one in every cycle, once
- * tier 0 is left), never their capacity, and MM has one capacity step. A paired MM half is
+ * tier 0 is left) or, under the Deku Stick Fighting trick, as HAS_ITEM, never their
+ * capacity, and MM has one capacity step. A paired MM half is
  * born at tier 0 under the frozen shuffle (#1652 A1, MM_Combo_ApplyPairedBagBirth,
  * the round's starting save), and until the credit arrives its stick and nut shop
  * shelves refuse the sale (#1788), its other stick and nut hosts give junk
