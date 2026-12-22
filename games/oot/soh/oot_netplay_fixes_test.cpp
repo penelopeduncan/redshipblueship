@@ -41,6 +41,9 @@
  *   (h) Anchor::HandlePacket_DamagePlayer (#1986): with a known client and no
  *       loaded save or play state, DAMAGE_PLAYER returns before reading the
  *       payload or player state.
+ *   (i) DummyPlayer_Destroy (#1986): clears the client's player pointer when it
+ *       still points to the destroyed actor, and leaves it untouched when
+ *       RefreshClientActors has already pointed it to a new actor.
  */
 
 #ifdef RSBS_SINGLE_EXECUTABLE
@@ -766,9 +769,26 @@ extern "C" int OoT_NetplayFixes_RunHeadless(void) {
         return 1;
     }
 
+    // ---- (i) DummyPlayer_Destroy clears client.player only when it points to this actor (#1986) ----
+    client.player = player.get();
+    player->actor.id = ACTOR_EN_OE2;
+    DummyPlayer_Destroy(&player->actor, play.get());
+    NETPLAY_ASSERT(client.player == nullptr, "DummyPlayer_Destroy did not clear client.player for its own actor");
+    NETPLAY_ASSERT(player->actor.id == ACTOR_PLAYER, "DummyPlayer_Destroy did not restore actor->id to ACTOR_PLAYER");
+
+    std::unique_ptr<Player> replacementDummy = std::make_unique<Player>();
+    client.player = replacementDummy.get();
+    player->actor.id = ACTOR_EN_OE2;
+    DummyPlayer_Destroy(&player->actor, play.get());
+    NETPLAY_ASSERT(client.player == replacementDummy.get(),
+                   "DummyPlayer_Destroy cleared client.player when it already pointed to another actor");
+    NETPLAY_ASSERT(player->actor.id == ACTOR_PLAYER, "DummyPlayer_Destroy did not restore actor->id on old dummy");
+    client.player = nullptr;
+
     printf("[TEST] PASS: oot-netplay-fixes - PlayerUpdate partial/full payload, DummyPlayer unk_862 clamp, null "
            "PlayState paused check, rando Great Fairy VB, PLAYER_UPDATE coalescing, DummyPlayer delete "
-           "ActorDB debit, scene flag bounds, and DAMAGE_PLAYER IsSaveLoaded guard\n");
+           "ActorDB debit, scene flag bounds, DAMAGE_PLAYER IsSaveLoaded guard, and DummyPlayer_Destroy client "
+           "pointer cleanup\n");
     return 0;
 }
 
