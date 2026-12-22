@@ -167,6 +167,9 @@ void Rock_RandomizerSpawnCollectible(Actor* actor, CheckIdentity rockIdentity, P
     LUSLOG_INFO("ROCKdrop %d\t:\t%d, %d", rockIdentity.randomizerCheck, (s16)actor->world.pos.x,
                 (s16)actor->world.pos.z);
     EnItem00* item00 = (EnItem00*)OoT_Item_DropCollectible2(play, &actor->world.pos, ITEM00_SOH_DUMMY);
+    if (item00 == nullptr) { // [RSBS #2007] the drop can fail
+        return;
+    }
     item00->randoInf = rockIdentity.randomizerInf;
     item00->itemEntry = Rando::Context::GetInstance()->GetFinalGIEntry(rockIdentity.randomizerCheck, true, GI_NONE);
     item00->actor.draw = (ActorFunc)EnItem00_DrawRandomizedItem;

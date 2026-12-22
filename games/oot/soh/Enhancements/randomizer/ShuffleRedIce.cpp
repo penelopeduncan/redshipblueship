@@ -122,6 +122,9 @@ void BgIceShelter_RandomizerSpawnCollectible(Actor* actor) {
         Flags_SetRandomizerInf(redIceIdentity->randomizerInf);
     } else {
         EnItem00* item00 = (EnItem00*)OoT_Item_DropCollectible2(gPlayState, &actor->world.pos, ITEM00_SOH_DUMMY);
+        if (item00 == nullptr) { // [RSBS #2007] the drop can fail
+            return;
+        }
         item00->randoInf = redIceIdentity->randomizerInf;
         item00->itemEntry =
             Rando::Context::GetInstance()->GetFinalGIEntry(redIceIdentity->randomizerCheck, true, GI_NONE);

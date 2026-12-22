@@ -129,6 +129,9 @@ void EnWood02_RandomizerSpawnCollectible(EnWood02* treeActor, PlayState* play) {
     }
 
     EnItem00* item00 = (EnItem00*)OoT_Item_DropCollectible2(play, &treeActor->actor.world.pos, ITEM00_SOH_DUMMY);
+    if (item00 == nullptr) { // [RSBS #2007] the drop can fail
+        return;
+    }
     item00->randoInf = treeIdentity->randomizerInf;
     item00->itemEntry = Rando::Context::GetInstance()->GetFinalGIEntry(treeIdentity->randomizerCheck, true, GI_NONE);
     item00->actor.draw = (ActorFunc)EnItem00_DrawRandomizedItem;
@@ -203,6 +206,9 @@ void RegisterShuffleTrees() {
 
             EnItem00* item00 =
                 (EnItem00*)OoT_Item_DropCollectible2(OoT_gPlayState, &treeActor->actor.world.pos, ITEM00_SOH_DUMMY);
+            if (item00 == nullptr) { // [RSBS #2007] the drop can fail
+                return;
+            }
             item00->randoInf = treeIdentity->randomizerInf;
             item00->itemEntry =
                 Rando::Context::GetInstance()->GetFinalGIEntry(treeIdentity->randomizerCheck, true, GI_NONE);
