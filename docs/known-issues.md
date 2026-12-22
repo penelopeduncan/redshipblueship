@@ -33,11 +33,11 @@ Everything below passed the automated gates. None of it has been checked by a pe
   height of the other game's models in pots, grass and trees, and how smoothly a room full of shuffled grass runs with
   Containers Match Contents on, can only be judged by looking.
 - Shuffled items that a save or a return could lose (issue #1993). The held save, with its notice, and the items that
-  now lie in their place again in Majora's Mask were checked by tests only. Two cases are left:
+  now lie in their place again in Majora's Mask were checked by tests only. So was crossing from Ocarina of Time to
+  Majora's Mask while an item is still on its way, saving there and quitting: the item is given after you load the
+  file. One case is left:
   - Majora's Mask, Shuffle Enemy Drops on: the items of Igos du Ikana and Gomess appear once, when they are beaten.
     Leave the room without taking one and it is gone until the next Song of Time.
-  - If you cross from Ocarina of Time to Majora's Mask while an item is still on its way, save there, and quit before
-    you return, the place counts as taken and the item is lost.
 - Shared Bomb Bags and Shared Bombchu (issue #1702). Nobody has played a file with either row off, which is now how
   every new paired file starts. Tests cover the sharing, the pool, the pickups, the Song of Time and the loading of
   files made before and after the change. In such a file Majora's Mask's own bombs and bombchus are lost at the Song of

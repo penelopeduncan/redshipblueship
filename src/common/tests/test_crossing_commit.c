@@ -39,24 +39,30 @@
  *      when the departing game has no freeze for this trip, when the
  *      departing half is not a live file (the flush's note,
  *      Context_NoteDepartureLiveFile), and when OoT departs while a check
- *      whose flag its freeze holds still waits for its own item in OoT's RAM
- *      queue (OoT_Rando_SaveWouldStrandGive, its answer forced through the
- *      test bridge; the predicate itself is locked in
- *      foreign-hold-survives-quit-oot). The file and the generation alone
+ *      whose flag its freeze holds still waits for its own item and the list of
+ *      such checks (gComboCtx.pendingGivesOoT, #1993) does not name them all:
+ *      one more than it has room for, or none listed at all. (That an item
+ *      waits, OoT_Rando_SaveWouldStrandGive, is forced through the test bridge;
+ *      the predicate itself and the writing of the list are locked in
+ *      foreign-hold-survives-quit-oot.) The file and the generation alone
  *      cannot lock the first three guards: RsbsSave_Save refuses an
  *      out-of-range or unarmed slot itself, so with Switch_CommitCrossing's
  *      `slot < 0` or `!RsbsSave_IsSlotWritable` guard deleted nothing is
  *      written either. What does move is sourceGame, which the commit stamps
  *      before calling Save; that is what turns those three legs red (observed
- *      with both guards deleted). The no-freeze, not-live and give-pending legs
- *      go red on the file itself. All six legs run before the row reports, so
- *      one run shows every failing guard. A control shows the not-live note
+ *      with both guards deleted). The no-freeze, not-live and two waiting-item
+ *      legs go red on the file itself. All seven legs run before the row reports,
+ *      so one run shows every failing guard. A control shows the not-live note
  *      is spent by its own freeze: the next departure commits. The production
  *      wiring of the note (the flush calling OoT_/MM_Combo_DepartureIsLiveFile)
  *      is locked in mm-scene-flag-freeze and oot-scene-flag-freeze.
  *   4. (test_game_lifecycle.c) the lifecycle rows run with no active slot and
  *      no frozen state, so in an AllTests process their mock switches never
  *      write an earlier row's armed slot.
+ *   5. OoT -> MM while items still wait to be given, all of them listed (#1993):
+ *      the crossing commits, and both that commit and a later save in Termina
+ *      carry the list, so a quit there loses nothing. The list is full (63), so
+ *      the last count that still commits is the one tested; leg 3 has 64.
  *
  * Linkage note: #included into test_runner.cpp at FILE SCOPE (compiled as C++)
  * like test_whole_file_commit.c, so it can use rsbs::SaveManager directly.
@@ -295,14 +301,31 @@ void XcArrangeNotLiveMM() {
     Context_NoteDepartureLiveFile(GAME_MM, 0);
     Switch_PrepareHotSwap(GAME_MM, bootstrap.data(), bootstrap.size());
 }
-// OoT departs while a check whose flag its freeze holds still waits for its own item in
-// OoT's RAM queue: committed, the flag would stay and a quit in the other game lose the item.
-void XcArrangeGivePendingOoT() {
+// OoT departs while `waiting` checks whose flags its freeze holds still wait for their own items,
+// each listed in the save as OoT's departure flush lists them (#1993).
+void XcWaitingGivesOoT(unsigned waiting) {
+    Combo_PendingGivesOoT_Clear();
+    for (unsigned i = 0; i < waiting; i++) {
+        Combo_PendingGivesOoT_Add((uint16_t)(0x0101u + i * 3u));
+    }
+    OoT_Rando_SetSaveWouldStrandGiveForTest(1);
+}
+// One more than the list has room for: committed, the file would keep the flag of a check nothing
+// remembers, and a quit in the other game would lose its item.
+void XcArrangeGivesOverflowOoT() {
     rsbs::SaveManager& mgr = rsbs::SaveManager::Instance();
     mgr.ResetSlotSessionState();
     mgr.ArmSlotOnCreate(0);
     mgr.SetActiveSlot(0);
-    OoT_Rando_SetSaveWouldStrandGiveForTest(1);
+    XcWaitingGivesOoT(RSBS_PENDING_GIVES_OOT_CAP + 1u);
+}
+// An item waits and nothing is listed (a freeze that skipped the flush): the same loss.
+void XcArrangeGivesUnlistedOoT() {
+    rsbs::SaveManager& mgr = rsbs::SaveManager::Instance();
+    mgr.ResetSlotSessionState();
+    mgr.ArmSlotOnCreate(0);
+    mgr.SetActiveSlot(0);
+    XcWaitingGivesOoT(0u);
 }
 
 } // namespace
@@ -424,9 +447,12 @@ TestResult Test_CrossingCommit(void) {
     skipFailures += XcExpectNoWrite("no freeze for this trip", GAME_OOT, XcArrangeNoFreezeOoT) != TEST_PASS;
     skipFailures +=
         XcExpectNoWrite("a departing half that is not a live file", GAME_MM, XcArrangeNotLiveMM) != TEST_PASS;
-    skipFailures += XcExpectNoWrite("OoT departs while a check's item waits to be given", GAME_OOT,
-                                    XcArrangeGivePendingOoT) != TEST_PASS;
+    skipFailures += XcExpectNoWrite("OoT departs with more items waiting than the save can list", GAME_OOT,
+                                    XcArrangeGivesOverflowOoT) != TEST_PASS;
+    skipFailures += XcExpectNoWrite("OoT departs with an item waiting that the save does not list", GAME_OOT,
+                                    XcArrangeGivesUnlistedOoT) != TEST_PASS;
     OoT_Rando_SetSaveWouldStrandGiveForTest(-1);
+    Combo_PendingGivesOoT_Clear();
     XC_ASSERT(skipFailures == 0, "every crossing that must write nothing writes nothing and stamps nothing");
 
     // Control: the not-live note belongs to ONE freeze. A later freeze of the
@@ -454,6 +480,52 @@ TestResult Test_CrossingCommit(void) {
                   "control: the not-live note is spent by its freeze; the next live departure commits");
         XC_ASSERT(Switch_CommitCrossing(GAME_MM, GAME_MM) == 0 && Switch_CommitCrossing(GAME_NONE, GAME_OOT) == 0,
                   "a crossing needs two different real games");
+    }
+
+    // ======================================================================
+    // Leg 5: OoT -> MM while items wait, all of them listed (#1993).
+    // ======================================================================
+    XcFreshSlot();
+    {
+        XcBlob o(OOT_SAVE_CONTEXT_SIZE, 0x11);
+        XcBlob m(MM_SAVE_CONTEXT_SIZE, 0x22);
+        Context_UpdateShadowCopy(GAME_OOT, o.data(), o.size());
+        Context_UpdateShadowCopy(GAME_MM, m.data(), m.size());
+    }
+    gComboCtx.sourceGame = GAME_OOT;
+    XC_ASSERT(mgr.Save(0), "leg 5 setup: the last OoT save commits");
+    const uint32_t g5 = gComboCtx.commitGeneration;
+    GameRunner r5;
+    XcRunner(&r5, GAME_OOT, /*quiet=*/true);
+    {
+        XcBlob touched(OOT_SAVE_CONTEXT_SIZE, 0x69); // the half with the waiting checks' flags in it
+        XC_ASSERT(Switch_PrepareHotSwap(GAME_OOT, touched.data(), touched.size()) == 1,
+                  "leg 5 setup: OoT's departure freezes");
+    }
+    XcWaitingGivesOoT(RSBS_PENDING_GIVES_OOT_CAP);
+    const ComboPendingGivesOoT listed = gComboCtx.pendingGivesOoT;
+    const int switched = GameRunner_SwitchTo(&r5, GAME_MM, 0, nullptr);
+    OoT_Rando_SetSaveWouldStrandGiveForTest(-1);
+    const uint32_t crossedGeneration = gComboCtx.commitGeneration;
+    printf("[TEST] crossing-commit: leg 5: %u items waiting, %d listed; the crossing moved the generation %u -> %u\n",
+           (unsigned)listed.count, Combo_PendingGivesOoT_Listed(), (unsigned)g5, (unsigned)crossedGeneration);
+    XC_ASSERT(switched == 0, "leg 5: the switch to MM succeeds");
+    XC_ASSERT(listed.count == RSBS_PENDING_GIVES_OOT_CAP && Combo_PendingGivesOoT_IsWhole(),
+              "leg 5 setup: the list is full and names every waiting check");
+    XC_ASSERT(crossedGeneration == g5 + 1,
+              "leg 5: a crossing with every waiting item listed commits, like any other crossing");
+    // The process dies in Termina: first with only the crossing on disk, then after a save there.
+    for (int savedInTermina = 0; savedInTermina < 2; savedInTermina++) {
+        if (savedInTermina != 0) {
+            XC_ASSERT(mgr.Save(0), "leg 5: the save in Termina commits");
+        }
+        XcKill();
+        mgr.SetActiveSlot(0);
+        XC_ASSERT(RsbsSave_LoadSlotChecked(0, g5) == RSBS_LOAD_OK, "leg 5: the slot loads after the kill");
+        XC_ASSERT(memcmp(&gComboCtx.pendingGivesOoT, &listed, sizeof(listed)) == 0,
+                  "leg 5: the file lists every check whose item still waited, in order");
+        XC_ASSERT(XcUniform(Context_GetOoTSaveContext(), OOT_SAVE_CONTEXT_SIZE, 0x69),
+                  "leg 5: beside the OoT half that holds their flags");
     }
 
     XcCleanup();

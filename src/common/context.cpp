@@ -366,6 +366,38 @@ void ComboContext_ClearSwitch(void) {
     gComboCtx.targetEntrance = 0;
 }
 
+// ---- The pending-give record (#1993; contract in context.h) -----------------
+
+void Combo_PendingGivesOoT_Clear(void) {
+    std::memset(&gComboCtx.pendingGivesOoT, 0, sizeof(gComboCtx.pendingGivesOoT));
+}
+
+int Combo_PendingGivesOoT_Listed(void) {
+    // Clamped: the count also says how many did not fit, and it is read from a file.
+    return (int)std::min<uint32_t>(gComboCtx.pendingGivesOoT.count, RSBS_PENDING_GIVES_OOT_CAP);
+}
+
+bool Combo_PendingGivesOoT_Has(uint16_t ootCheckId) {
+    const uint16_t* const checks = gComboCtx.pendingGivesOoT.checks;
+    const uint16_t* const end = checks + Combo_PendingGivesOoT_Listed();
+    return ootCheckId != 0 && std::find(checks, end, ootCheckId) != end;
+}
+
+void Combo_PendingGivesOoT_Add(uint16_t ootCheckId) {
+    ComboPendingGivesOoT* const record = &gComboCtx.pendingGivesOoT;
+    if (ootCheckId == 0 || record->count == UINT16_MAX || Combo_PendingGivesOoT_Has(ootCheckId)) {
+        return;
+    }
+    if (record->count < RSBS_PENDING_GIVES_OOT_CAP) {
+        record->checks[record->count] = ootCheckId;
+    }
+    record->count++;
+}
+
+bool Combo_PendingGivesOoT_IsWhole(void) {
+    return gComboCtx.pendingGivesOoT.count != 0 && gComboCtx.pendingGivesOoT.count <= RSBS_PENDING_GIVES_OOT_CAP;
+}
+
 // ============================================================================
 // High-level context API
 // ============================================================================

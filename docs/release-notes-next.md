@@ -266,10 +266,12 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   for good. `v0.5.3-alpha` has this fault too.
   - If you save from the pause menu or after a game over while an item waits, nothing is saved and a notice says "Save
     held: an item is still on its way". Put down what Link carries, take the item and save again.
-  - The autosave tries again later. If you quit the game, or cross to Majora's Mask, while an item waits, that moment is
-    not saved either and your last save stands. After a quit, the place is open again in that save. After a crossing,
-    you get the item when you are back in Ocarina of Time; do not save in Majora's Mask and quit before that (see Known
-    issues).
+  - The autosave tries again later. If you quit the game while an item waits, that moment is not saved either: your last
+    save stands, and the place is open again in it.
+  - If you cross to Majora's Mask while an item waits, the file remembers the item. You get it when you are back in
+    Ocarina of Time. If you save in Majora's Mask and quit first, you get it in Ocarina of Time after you load the file.
+    The saved file gains a short list for this, so a build of `main` from before this change refuses a file this version
+    has saved ("File made by another build").
   - An item of Majora's Mask lying in Ocarina of Time was never lost this way.
   - A file that has already lost an item does not get it back. All this comes from reading the code and from tests, not
     from a playtest.

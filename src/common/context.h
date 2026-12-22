@@ -171,10 +171,10 @@ int Context_ArmShadowAsFrozen(GameId game, uint16_t returnEntrance);
  * amendment of the same date). A lane that adds saved state follows it without
  * asking; anything it does not cover is a save format generation.
  *
- *   1. ComboContext. APPEND after the last member (today comboSharedHosts, below).
+ *   1. ComboContext. APPEND after the last member (today pendingGivesOoT, below).
  *      Never carve reserved[] (it is frozen at 64 bytes) and never insert. Move
  *      the LAST-MEMBER assert below (`sizeof(ComboContext) == offsetof(ComboContext,
- *      <last>) + sizeof(<it>)`, today written against comboSharedHosts) to the new
+ *      <last>) + sizeof(<it>)`, today written against pendingGivesOoT) to the new
  *      member, and tie the new member to the one before it by a contiguity assert
  *      (mind its alignment: say where any padding falls); the members before it
  *      keep theirs. Update RSBS_PIN_COMBO_CONTEXT_SIZEOF (save_layout_pins.h)
@@ -268,6 +268,16 @@ int Context_ArmShadowAsFrozen(GameId game, uint16_t returnEntrance);
  * is a format change, never a truncation.
  */
 #define RSBS_CROSSING_PENDING_OOT_CAP 2048u
+
+/**
+ * The OoT pending-give record's capacity (#1993), in checks:
+ * ComboContext.pendingGivesOoT, the checks whose own OoT item waited to be given
+ * when Ocarina of Time was last left. Items wait only while Link's hands are busy
+ * (carrying, a cutscene, another item held up), so a handful is already unusual;
+ * 63 entries plus the count are 128 bytes. A departure with more than this waiting
+ * says so in the count and is not committed (Switch_CommitCrossing).
+ */
+#define RSBS_PENDING_GIVES_OOT_CAP 63u
 
 /**
  * THE SAVE WATERMARK (save format 6; ComboContext.saveWatermark): what the newest
@@ -1065,6 +1075,43 @@ RSBS_CTX_STATIC_ASSERT(offsetof(ComboSharedHostRow, farId) == 2 && offsetof(Comb
                        "ComboSharedHostRow member offsets are .redsave format and must not move");
 
 /**
+ * THE PENDING-GIVE RECORD (#1993): OoT's checks whose collection flag is set and
+ * whose own OoT item Link has not received, as they stood when Ocarina of Time was
+ * last left.
+ *
+ * WHY. A touched check sets its flag in the save at once and waits for its item in
+ * a RAM queue (hook_handlers.cpp, randomizerQueuedChecks and the give slot). OoT
+ * refuses its own saves meanwhile (OoT_Rando_SaveWouldStrandGive), but a crossing
+ * freezes OoT's half with the flag in it, and every save made in Majora's Mask
+ * writes that half. Without this record a quit there lost the item for good: the
+ * flag was in the file, the queue was not, and the flag-set hooks never fire for a
+ * flag that is already set.
+ *
+ * LIFE. Written in full by OoT_Rando_RecordPendingGives at every departure, in the
+ * flush that runs right before the freeze (Combo_FlushLiveStateForFreeze), so it
+ * always describes the frozen half it is saved beside. Emptied at OoT's arrival
+ * (OoT_Play_ApplyArrivalShared: the RAM queue is alive and gives the items), and by
+ * the load that hands its checks back to the queue (hook_handlers.cpp,
+ * RandomizerResetQueuesForLoad). So while OoT runs it is empty.
+ *
+ * `checks` holds OoT RandomizerCheck ids in the order they are given: the give slot
+ * first, then the queue. `count` is how many waited, which can exceed the capacity;
+ * only the first RSBS_PENDING_GIVES_OOT_CAP are listed then, so read it through the
+ * accessors (Combo_PendingGivesOoT_*, below). A host of an MM item is never listed:
+ * its pending bit (crossingPendingOoT, #1635) covers it.
+ *
+ * ZERO MEANS EMPTY. Native u16 like ComboSharedResource; alignment 2.
+ */
+typedef struct {
+    uint16_t count;                              /* checks waiting; above the capacity = the list is incomplete */
+    uint16_t checks[RSBS_PENDING_GIVES_OOT_CAP]; /* OoT RandomizerCheck ids, in give order */
+} ComboPendingGivesOoT;
+
+RSBS_CTX_STATIC_ASSERT(sizeof(ComboPendingGivesOoT) == 128 && offsetof(ComboPendingGivesOoT, checks) == 2,
+                       "ComboPendingGivesOoT is serialized raw inside the .redsave Tier-1 record; its layout is "
+                       "format (#1993)");
+
+/**
  * THE SECOND CROSS-GAME RULES WORD (#1169 lane XW2; ADR 0011's 2026-11-04
  * amendment is its format note, ADR 0009's claim 19 its byte spend): a second
  * full 32-bit bitset of frozen item rules, RSBS_XITEM2_* in foreign_items.h,
@@ -1740,8 +1787,22 @@ typedef struct {
     // ends at 3392, a multiple of ComboContext's 4-byte alignment, so no tail
     // padding follows. ZERO MEANS EMPTY: a revision-6 record zero-extends to no
     // row, which is the answer every hint gave before it.
-    // THE LAST MEMBER: the next field is appended after it.
     ComboSharedHostRecord comboSharedHosts;
+
+    // #1993 (ADR 0009 claim 27): THE PENDING-GIVE RECORD (ComboPendingGivesOoT
+    // above), OoT's checks whose own item still waited to be given when Ocarina of
+    // Time was last left, so a save made in Majora's Mask does not lose them.
+    // Session state like crossingPendingOoT: NOT in the invalidation KEEP set (a
+    // new file starts with nothing waiting), NOT a world field, NOT folded into
+    // comboSettingsHash. Every commit carries it in Tier-1 beside the OoT half it
+    // describes. APPENDED after comboSharedHosts (growth rule 1;
+    // RSBS_SAVE_LAYOUT_REVISION 10) at offset 3392: it has alignment 2 and 3392 is
+    // a multiple of 2, so no padding precedes it; it is 2 + 63 x 2 = 128 bytes and
+    // ends at 3520, a multiple of ComboContext's 4-byte alignment, so no tail
+    // padding follows. ZERO MEANS EMPTY: a revision-9 record zero-extends to
+    // nothing waiting (an item such a file already lost stays lost).
+    // THE LAST MEMBER: the next field is appended after it.
+    ComboPendingGivesOoT pendingGivesOoT;
 } ComboContext;
 
 /**
@@ -2061,15 +2122,22 @@ RSBS_CTX_STATIC_ASSERT(offsetof(ComboContext, crossingPendingOoT) ==
 RSBS_CTX_STATIC_ASSERT(offsetof(ComboContext, sharedResourcesExt2) ==
                            offsetof(ComboContext, crossingPendingOoT) + RSBS_CROSSING_PENDING_OOT_CAP / 8u,
                        "sharedResourcesExt2 (#1702 C7) is appended directly after crossingPendingOoT");
-// #1839's append (layout revision 7), and THE LAST MEMBER, so sizeof is its end.
-// comboSharedHosts has alignment 2 and sharedResourcesExt2 ends at 3008, a
-// multiple of 2, so no padding precedes it; it is 384 bytes and ends at 3392, a
-// multiple of ComboContext's 4-byte alignment, so no tail padding follows.
+// #1839's append (layout revision 7). comboSharedHosts has alignment 2 and
+// sharedResourcesExt2 ends at 3008, a multiple of 2, so no padding precedes it; it
+// is 384 bytes and ends at 3392. It was the last member until #1993's append below.
+RSBS_CTX_STATIC_ASSERT(offsetof(ComboContext, comboSharedHosts) ==
+                           offsetof(ComboContext, sharedResourcesExt2) +
+                               RSBS_SHARED_RESOURCE_EXT2_CAP * sizeof(ComboSharedResource),
+                       "comboSharedHosts (#1839) is appended directly after sharedResourcesExt2");
+// #1993's append (layout revision 10), and THE LAST MEMBER, so sizeof is its end.
+// pendingGivesOoT has alignment 2 and comboSharedHosts ends at 3392, a multiple of
+// 2, so no padding precedes it; it is 128 bytes and ends at 3520, a multiple of
+// ComboContext's 4-byte alignment, so no tail padding follows.
 RSBS_CTX_STATIC_ASSERT(
-    offsetof(ComboContext, comboSharedHosts) ==
-            offsetof(ComboContext, sharedResourcesExt2) + RSBS_SHARED_RESOURCE_EXT2_CAP * sizeof(ComboSharedResource) &&
-        sizeof(ComboContext) == offsetof(ComboContext, comboSharedHosts) + sizeof(ComboSharedHostRecord),
-    "comboSharedHosts (#1839) is appended directly after sharedResourcesExt2 and is "
+    offsetof(ComboContext, pendingGivesOoT) ==
+            offsetof(ComboContext, comboSharedHosts) + sizeof(ComboSharedHostRecord) &&
+        sizeof(ComboContext) == offsetof(ComboContext, pendingGivesOoT) + sizeof(ComboPendingGivesOoT),
+    "pendingGivesOoT (#1993) is appended directly after comboSharedHosts and is "
     "ComboContext's last member: the next append moves this last-member term to the new member, "
     "raises RSBS_SAVE_LAYOUT_REVISION and re-measures RSBS_PIN_COMBO_CONTEXT_SIZEOF (growth rule 1)");
 RSBS_LAYOUT_PIN_ASSERT(RSBS_PIN_COMBO_TRACKER_AVAIL_MM, offsetof(ComboContext, trackerAvailMM));
@@ -2081,6 +2149,7 @@ RSBS_LAYOUT_PIN_ASSERT(RSBS_PIN_COMBO_FAMILY_OWNED2, offsetof(ComboContext, shar
 RSBS_LAYOUT_PIN_ASSERT(RSBS_PIN_COMBO_CROSSING_PENDING_OOT, offsetof(ComboContext, crossingPendingOoT));
 RSBS_LAYOUT_PIN_ASSERT(RSBS_PIN_COMBO_SHARED_RES_EXT2, offsetof(ComboContext, sharedResourcesExt2));
 RSBS_LAYOUT_PIN_ASSERT(RSBS_PIN_COMBO_SHARED_HOSTS, offsetof(ComboContext, comboSharedHosts));
+RSBS_LAYOUT_PIN_ASSERT(RSBS_PIN_COMBO_PENDING_GIVES_OOT, offsetof(ComboContext, pendingGivesOoT));
 RSBS_LAYOUT_PIN_ASSERT(RSBS_PIN_COMBO_CONTEXT_SIZEOF, sizeof(ComboContext));
 RSBS_CTX_STATIC_ASSERT(RSBS_TRACKER_AVAIL_OOT_CAP % 64u == 0 && RSBS_TRACKER_AVAIL_MM_CAP % 64u == 0 &&
                            RSBS_TRACKER_AVAIL_OOT_CAP <= 0xFFFFu && RSBS_TRACKER_AVAIL_MM_CAP <= 0xFFFFu,
@@ -2128,6 +2197,26 @@ void ComboContext_Init(void);
 void ComboContext_RequestSwitch(GameId target, uint16_t entrance);
 bool ComboContext_IsSwitchPending(void);
 void ComboContext_ClearSwitch(void);
+
+/**
+ * The pending-give record's accessors (#1993; ComboPendingGivesOoT above). The one
+ * writer is OoT's departure (OoT_Rando_RecordPendingGives, hook_handlers.cpp).
+ *
+ *  - Clear: nothing waits.
+ *  - Add: append one check id in give order. An id already listed is not listed
+ *    twice and 0 (RC_UNKNOWN_CHECK) is ignored; past the capacity only the count
+ *    grows, so a list that is missing entries can always be told from a whole one.
+ *  - Listed: how many ids `checks` holds (never above the capacity).
+ *  - Has: whether `ootCheckId` is listed.
+ *  - IsWhole: something waits and all of it is listed. What lets a crossing commit
+ *    while an item waits: false for an empty record (it was not written for this
+ *    departure) and for one that ran out of room.
+ */
+void Combo_PendingGivesOoT_Clear(void);
+void Combo_PendingGivesOoT_Add(uint16_t ootCheckId);
+int Combo_PendingGivesOoT_Listed(void);
+bool Combo_PendingGivesOoT_Has(uint16_t ootCheckId);
+bool Combo_PendingGivesOoT_IsWhole(void);
 
 // ============================================================================
 // High-level context API (for switch.cpp and external use)
@@ -2511,7 +2600,10 @@ void Context_InvalidateSessionOnSlotLoad(void);
  * a game with no live PlayState flushes nothing. GAME_NONE is a no-op.
  *
  * It also notes whether the half about to be frozen is a live file
- * (Context_NoteDepartureLiveFile), which the crossing commit reads (#837).
+ * (Context_NoteDepartureLiveFile), which the crossing commit reads (#837), and
+ * lists OoT's checks whose item still waits to be given in
+ * gComboCtx.pendingGivesOoT (OoT_Rando_RecordPendingGives, #1993), so every save
+ * of the half about to be frozen carries what that half still owes the player.
  */
 void Combo_FlushLiveStateForFreeze(GameId departing);
 
@@ -2537,6 +2629,11 @@ void Combo_FlushLiveStateForFreeze(GameId departing);
  * (Context_FrozenStateIsLiveFile), when there is no active slot, or when the
  * slot is not writable this session (latched or refused). None of those lines
  * contains the word "REFUSED" (IntPairedFirstCrossing's stderr check).
+ *
+ * An OoT departure while a check's item still waits to be given commits too: the
+ * record of those checks (gComboCtx.pendingGivesOoT, #1993) is written with the
+ * half. It writes nothing only when that record does not list all of them
+ * (Combo_PendingGivesOoT_IsWhole).
  *
  * @return 1 if the commit was written, 0 otherwise.
  */

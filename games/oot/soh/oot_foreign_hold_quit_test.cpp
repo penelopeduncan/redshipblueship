@@ -46,6 +46,12 @@
  *   6 (no save on disk) a check of its own OoT item, queued or in the give slot
  *     and not obtained, holds the save: the pause menu's Play_PerformSave does
  *     nothing; a crossing host alone, or an obtained check, holds nothing.
+ *   7 (#1993) the crossing cannot be held, so such checks travel with it: the real
+ *     F10 departure lists them (gComboCtx.pendingGivesOoT), the real crossing
+ *     commits, a save in Termina and a quit keep the list, and the reload queues
+ *     each once. One check per kind of flag a save keeps, one with none, and one
+ *     whose flag the saved half lacks. Coming back to OoT without a quit empties
+ *     the list instead, for the RAM queue still holds them (leg 8).
  * Every leg runs before any verdict, so a red run shows them all.
  */
 
@@ -53,6 +59,7 @@
 
 #include "context.h"
 #include "crossing_store.h"
+#include "entrance.h"
 #include "foreign_items.h"
 #include "game.h"
 #include "save.h"
@@ -95,6 +102,11 @@ extern "C" int OoT_Rando_Foreign_PlaytestQueueCheck(uint16_t rc);
 extern "C" void OoT_Rando_TestQueueGive(uint16_t rc, const GetItemEntry* entry);
 extern "C" void Play_PerformSave(PlayState* play);
 extern "C" void OoT_SaveManager_SetSavDirectoryForTest(const char* dir);
+// Legs 7 and 8 (GameExports_SingleExe.cpp, z_play.c): the F10 departure's freeze driver, what an
+// arrival into OoT runs, and the play state the departure flush reads (none here).
+extern "C" int Combo_FreezeActiveGameForHotSwap(GameId departing);
+extern "C" void OoT_Play_ApplyArrivalShared(void);
+extern "C" PlayState* OoT_gPlayState;
 
 namespace {
 
@@ -114,6 +126,15 @@ constexpr RandomizerCheck kUnset = RC_LH_FREESTANDING_POH;    // SCENE_LAKE_HYLI
 // Leg 6: a host of its own OoT item (no crossing), and a play state for the pause menu's save.
 constexpr RandomizerCheck kNative = RC_KF_MIDOS_TOP_RIGHT_CHEST;
 PlayState sPlay;
+// Legs 7 and 8: checks of their own OoT items still waiting when the player leaves for Termina,
+// in the order they are to be given. kNative is in the give slot, the rest are queued.
+constexpr RandomizerCheck kWaitHeart = RC_GV_CRATE_FREESTANDING_POH;       // SCENE_GERUDO_VALLEY collectible 0x02
+constexpr RandomizerCheck kWaitToken = RC_KF_GS_KNOW_IT_ALL_HOUSE;         // Gold Skulltula flags 0x0C, bit 0x02
+constexpr RandomizerCheck kWaitRupee = RC_KF_BOULDER_RUPEE_1;              // RAND_INF_KF_BOULDER_RUPEE_1
+constexpr RandomizerCheck kWaitNoFlag = RC_GANON;                          // no flag a save keeps
+constexpr RandomizerCheck kWaitClosed = RC_KF_MIDOS_BOTTOM_LEFT_CHEST;     // its flag is not in the saved half
+constexpr RandomizerCheck kNothingPlaced = RC_KF_MIDOS_BOTTOM_RIGHT_CHEST; // no item placed
+const RandomizerCheck kWaiting[6] = { kNative, kWaitHeart, kWaitToken, kWaitRupee, kWaitNoFlag, kWaitClosed };
 constexpr uint32_t kChestBit = 1u << 0x00;
 constexpr uint32_t kHeldBit = 1u << 0x00;
 constexpr uint32_t kUnsetBit = 1u << 0x1E;
@@ -221,12 +242,9 @@ int FhqHookshotPool(void) {
 void NoAward(const SharedItem*, void*) {
 }
 
-// Two commits on disk, as the file select later finds them: the one the .sav's
-// last save matches (OoT half `sSavBase`), then the quit snapshot, whose OoT half
-// is the live gSaveContext and whose Tier-1 carries the live pending set. Returns
-// the .sav's mirrored generation, or 0 on failure. Then the process ends: nothing
-// cross-game survives in memory.
-uint32_t CommitAndQuit(void) {
+// The commit the .sav's last save matches (OoT half `sSavBase`), in a fresh slot.
+// Returns its generation, which the .sav mirrors, or 0 on failure.
+uint32_t CommitSavBase(void) {
     rsbs::SaveManager& mgr = rsbs::SaveManager::Instance();
     mgr.SetSaveDirectory(kSaveDir());
     mgr.DeleteSave(kSlot);
@@ -241,24 +259,39 @@ uint32_t CommitAndQuit(void) {
     }
     Context_UpdateShadowCopy(GAME_MM, sMMHalf.data(), sMMHalf.size());
 
-    memcpy(&sCommitted, &gSaveContext, sizeof(SaveContext));
     Context_UpdateShadowCopy(GAME_OOT, &sSavBase, sizeof(SaveContext));
     gComboCtx.sourceGame = GAME_OOT;
-    if (RsbsSave_Save(kSlot) != 1) {
-        return 0;
-    }
-    const uint32_t savGeneration = gComboCtx.commitGeneration;
-    Context_UpdateShadowCopy(GAME_OOT, &sCommitted, sizeof(SaveContext));
-    if (RsbsSave_Save(kSlot) != 1 || gComboCtx.commitGeneration != savGeneration + 1) {
-        return 0;
-    }
+    return RsbsSave_Save(kSlot) == 1 ? gComboCtx.commitGeneration : 0;
+}
+
+// The process ends: nothing cross-game, and no queue, survives in memory.
+void EndProcess(void) {
     ComboContext_Init();
     Combo_ClearSharedItemOutbox();
     Combo_Crossings_Clear();
     Context_ClearAllFrozenStates();
     (void)OoT_Rando_TestTakeQueuedChecks(nullptr, 0);
+    OoT_Rando_TestQueueGive(0, nullptr);
+    rsbs::SaveManager& mgr = rsbs::SaveManager::Instance();
     mgr.ResetSlotSessionState();
     mgr.SetActiveSlot(-1);
+}
+
+// Two commits on disk, as the file select later finds them: the one the .sav's
+// last save matches, then the quit snapshot, whose OoT half is the live
+// gSaveContext and whose Tier-1 carries the live pending set; then the process
+// ends. Returns the .sav's mirrored generation, or 0 on failure.
+uint32_t CommitAndQuit(void) {
+    memcpy(&sCommitted, &gSaveContext, sizeof(SaveContext));
+    const uint32_t savGeneration = CommitSavBase();
+    if (savGeneration == 0) {
+        return 0;
+    }
+    Context_UpdateShadowCopy(GAME_OOT, &sCommitted, sizeof(SaveContext));
+    if (RsbsSave_Save(kSlot) != 1 || gComboCtx.commitGeneration != savGeneration + 1) {
+        return 0;
+    }
+    EndProcess();
     return savGeneration;
 }
 
@@ -524,6 +557,186 @@ void RunNativePendingLeg(void) {
     OoT_SaveManager_SetSavDirectoryForTest(nullptr);
 }
 
+// Link touches the waiting checks while his hands are busy: each flag reaches the live save and
+// its real hook queues the check, one of them (kNative) already in the give slot. A host of an MM
+// item (kChest) is queued among them.
+void TouchWaitingChecks(void) {
+    for (RandomizerCheck rc : kWaiting) {
+        Loc(rc)->SetPlacedItem(RG_LENS_OF_TRUTH);
+        Loc(rc)->SetCheckStatus(RCSHOW_UNCHECKED);
+    }
+    Loc(kChest)->SetCheckStatus(RCSHOW_UNCHECKED);
+    sWorld->GetOption(RSK_SHUFFLE_TOKENS).Set(RO_TOKENSANITY_ALL); // unshuffled, a token queues nothing
+    BlankRandoHalf(&gSaveContext);
+
+    gSaveContext.sceneFlags[SCENE_MIDOS_HOUSE].chest |= 1u << 0x01;
+    const GetItemEntry entry = Rando::StaticData::RetrieveItem(RG_LENS_OF_TRUTH).GetGIEntry_Copy();
+    OoT_Rando_TestQueueGive((uint16_t)kNative, &entry);
+
+    gSaveContext.sceneFlags[SCENE_GERUDO_VALLEY].collect |= 1u << 0x02;
+    RandomizerOnSceneFlagSetHandler(SCENE_GERUDO_VALLEY, FLAG_SCENE_COLLECTIBLE, 0x02);
+    gSaveContext.sceneFlags[SCENE_KOKIRI_FOREST].chest |= kChestBit;
+    RandomizerOnSceneFlagSetHandler(SCENE_KOKIRI_FOREST, FLAG_SCENE_TREASURE, 0x00);
+    gSaveContext.gsFlags[0x0C >> 2] |= 0x02; // SET_GS_FLAGS(0x0C, 0x02), as En_Si does before its hook
+    RandomizerOnFlagSetHandler(FLAG_GS_TOKEN, (int16_t)Rando::StaticData::GetLocation(kWaitToken)->GetActorParams());
+    SetRandoInf(&gSaveContext, RAND_INF_KF_BOULDER_RUPEE_1);
+    RandomizerOnFlagSetHandler(FLAG_RANDOMIZER_INF, RAND_INF_KF_BOULDER_RUPEE_1);
+    (void)OoT_Rando_Foreign_PlaytestQueueCheck((uint16_t)kWaitNoFlag);
+    (void)OoT_Rando_Foreign_PlaytestQueueCheck((uint16_t)kWaitClosed); // no flag set for it
+}
+
+// The player touches the checks and leaves for Termina with F10: the last OoT save is on disk, the
+// real driver flushes and freezes OoT, and the real crossing commits. Returns the .sav's
+// generation, or 0 on failure; *crossed is what the crossing's commit returned.
+uint32_t LeaveForTermina(int* crossed) {
+    EndProcess();
+    OoT_Rando_Foreign_ClearHolds();
+    Pair();
+    BlankRandoHalf(&sSavBase);
+    const uint32_t savGeneration = StoreCrossings() ? CommitSavBase() : 0;
+    TouchWaitingChecks();
+    const bool froze = Combo_FreezeActiveGameForHotSwap(GAME_OOT) == 1;
+    *crossed = Switch_CommitCrossing(GAME_OOT, GAME_MM);
+    return froze ? savGeneration : 0;
+}
+
+bool ListIs(const RandomizerCheck* want, int count) {
+    bool same = Combo_PendingGivesOoT_Listed() == count && (int)gComboCtx.pendingGivesOoT.count == count;
+    for (int i = 0; i < count; i++) {
+        same = same && gComboCtx.pendingGivesOoT.checks[i] == (uint16_t)want[i];
+    }
+    return same;
+}
+
+/**
+ * Leg 7, LEFT FOR TERMINA WHILE ITEMS WAIT, SAVED THERE, QUIT (#1993). OoT's half is frozen with
+ * the checks' flags in it, and every save made in Termina writes that half. The items waited only
+ * in OoT's RAM queue, so after the quit the flags said taken and nothing gave the items.
+ */
+void RunCrossedPendingLeg(void) {
+    int crossed = 0;
+    const uint32_t savGeneration = LeaveForTermina(&crossed);
+    const bool listedAll = ListIs(kWaiting, 6);
+    // The player saves in Termina and quits.
+    const int savedInTermina = RsbsSave_Save(kSlot);
+    printf("[TEST] foreign-hold-survives-quit-oot: leg 7: left with %d waiting (listed in order %d), crossing "
+           "committed %d, saved in Termina %d\n",
+           Combo_PendingGivesOoT_Listed(), (int)listedAll, crossed, savedInTermina);
+    FHQ_CHECK(savGeneration != 0, "leg 7 setup: the last OoT save is written and the F10 departure freezes");
+    FHQ_CHECK(listedAll, "leg 7: the departure lists every check whose own item waits, the give slot's first, then the "
+                         "queue's in order, and no host of an MM item");
+    FHQ_CHECK(crossed == 1 && savedInTermina == 1, "leg 7: the crossing commits while items wait, and so does the save "
+                                                   "in Termina");
+    EndProcess();
+    if (savGeneration == 0) {
+        return;
+    }
+
+    // The file select loads the file. The token's status reads found, as the .sav has it.
+    for (RandomizerCheck rc : kWaiting) {
+        Loc(rc)->SetCheckStatus(rc == kWaitToken ? RCSHOW_SAVED : RCSHOW_UNCHECKED);
+    }
+    const RandomizerCheckStatus untouched[4] = { RCSHOW_UNCHECKED, RCSHOW_UNCHECKED, RCSHOW_UNCHECKED,
+                                                 RCSHOW_UNCHECKED };
+    LoadAsFileSelect(savGeneration, untouched);
+    const bool flagsLoaded = (gSaveContext.sceneFlags[SCENE_GERUDO_VALLEY].collect & (1u << 0x02)) != 0;
+    const bool listLoaded = ListIs(kWaiting, 6);
+    const bool promoted =
+        Loc(kNative)->HasObtained() || Loc(kWaitHeart)->HasObtained() || Loc(kWaitRupee)->HasObtained();
+    const int restored = OoT_Rando_TestResetQueuesForLoad();
+    const int holdsSave = OoT_Rando_SaveWouldStrandGive();
+    const int listedAfter = Combo_PendingGivesOoT_Listed();
+    const bool tokenFound = Loc(kWaitToken)->HasObtained();
+    uint16_t queued[16] = {};
+    const int queuedCount = OoT_Rando_TestTakeQueuedChecks(queued, 16);
+    const RandomizerCheck want[6] = { kChest, kNative, kWaitHeart, kWaitToken, kWaitRupee, kWaitNoFlag };
+    bool asWanted = queuedCount == 6 && restored == 6;
+    printf("[TEST] foreign-hold-survives-quit-oot: leg 7: after the reload: flags loaded %d, list loaded %d, promoted "
+           "%d; restored %d, queued %d:",
+           (int)flagsLoaded, (int)listLoaded, (int)promoted, restored, queuedCount);
+    for (int i = 0; i < queuedCount && i < 16; i++) {
+        printf(" %u", (unsigned)queued[i]);
+        asWanted = asWanted && i < 6 && queued[i] == (uint16_t)want[i];
+    }
+    printf("; token found %d, holds the save %d, still listed %d\n", (int)tokenFound, holdsSave, listedAfter);
+    FHQ_CHECK(flagsLoaded && listLoaded, "leg 7: the file saved in Termina holds the flags and, beside them, the list");
+    FHQ_CHECK(!promoted, "leg 7: the reconcile must not promote a waiting check to found (its item was never given)");
+    FHQ_CHECK(asWanted, "leg 7: the reload queues each waiting item once, in the order they were to be given: a chest, "
+                        "a collectible, a Gold Skulltula token, a RandomizerInf and a check with no saved flag; not "
+                        "the one whose flag the loaded save lacks");
+    FHQ_CHECK(!tokenFound, "leg 7: the list beats the tracker: a waiting check that reads found is reset, or the drain "
+                           "would skip it as given");
+    FHQ_CHECK(holdsSave == 1, "leg 7: the restored items hold OoT's save until they are given");
+    FHQ_CHECK(listedAfter == 0, "leg 7: the restore empties the list: OoT's queue has the items now, and the next save "
+                                "must not list them again");
+
+    // The next load of a list like this gives nothing for an entry that owes nothing.
+    gSaveContext.sceneFlags[SCENE_MIDOS_HOUSE].chest |= 1u << 0x03; // kNothingPlaced's own flag
+    Combo_CrossingPendingOoT_Clear((uint16_t)kChest);
+    Loc(kWaitNoFlag)->SetCheckStatus(RCSHOW_COLLECTED);
+    Combo_PendingGivesOoT_Add((uint16_t)RC_MAX);
+    Combo_PendingGivesOoT_Add((uint16_t)kNothingPlaced);
+    Combo_PendingGivesOoT_Add((uint16_t)kChest);
+    Combo_PendingGivesOoT_Add((uint16_t)kWaitNoFlag);
+    const int listedOwing = Combo_PendingGivesOoT_Listed();
+    const int restoredOwing = OoT_Rando_TestResetQueuesForLoad();
+    printf("[TEST] foreign-hold-survives-quit-oot: leg 7: %d entries that owe nothing: %d queued\n", listedOwing,
+           restoredOwing);
+    FHQ_CHECK(listedOwing == 4 && restoredOwing == 0,
+              "leg 7: no such check, no item placed, a host of an MM item, and a check with no saved flag that is "
+              "already obtained each queue nothing");
+    EndProcess();
+}
+
+/**
+ * Leg 8, BACK IN HYRULE WITHOUT A QUIT (#1993). OoT's RAM queue is still there and gives the items
+ * itself. The crossing back must still save the list (the player can be killed before he has them),
+ * and the arrival must then empty it, or OoT's next save would list items already given.
+ */
+void RunReturnedPendingLeg(void) {
+    int crossed = 0;
+    const uint32_t savGeneration = LeaveForTermina(&crossed);
+    static std::vector<uint8_t> sTermina(MM_SAVE_CONTEXT_SIZE, 0);
+    const bool termina = MM_Rando_AuthorPairHalfForTest(sTermina.data(), sTermina.size(), kMasterSeed) == 1;
+    Context_FreezeState(GAME_MM, MM_ENTR_SOUTH_CLOCK_TOWN_0, sTermina.data(), sTermina.size());
+    const int crossedBack = Switch_CommitCrossing(GAME_MM, GAME_OOT);
+    const bool listedOnTheWay = ListIs(kWaiting, 6);
+    OoT_Play_ApplyArrivalShared();
+    const int listedInHyrule = Combo_PendingGivesOoT_Listed();
+    uint16_t queued[16] = {};
+    const int queuedCount = OoT_Rando_TestTakeQueuedChecks(queued, 16);
+    printf("[TEST] foreign-hold-survives-quit-oot: leg 8: crossed %d, back %d (still listed %d); in Hyrule %d listed, "
+           "%d queued\n",
+           crossed, crossedBack, (int)listedOnTheWay, listedInHyrule, queuedCount);
+    FHQ_CHECK(savGeneration != 0 && crossed == 1 && termina && crossedBack == 1, "leg 8 setup: both crossings commit");
+    FHQ_CHECK(listedOnTheWay, "leg 8: the crossing back still saves the list: the items are not given yet");
+    FHQ_CHECK(listedInHyrule == 0, "leg 8: the arrival empties the list, for the queue gives the items");
+    FHQ_CHECK(queuedCount == 6, "leg 8: the arrival queues nothing again: the five queued natives and the crossing "
+                                "host, as they were left");
+
+    // A departure from the title screen owes nothing: what is left in the queue there belongs to
+    // the file quit from, and its next load decides.
+    (void)OoT_Rando_Foreign_PlaytestQueueCheck((uint16_t)kWaitHeart);
+    gSaveContext.gameMode = GAMEMODE_NORMAL;
+    (void)Combo_FreezeActiveGameForHotSwap(GAME_OOT);
+    const int listedInPlay = Combo_PendingGivesOoT_Listed();
+    gSaveContext.gameMode = GAMEMODE_TITLE_SCREEN;
+    (void)Combo_FreezeActiveGameForHotSwap(GAME_OOT);
+    const int listedAtTitle = Combo_PendingGivesOoT_Listed();
+    // A new file starts with nothing waiting.
+    Combo_PendingGivesOoT_Add((uint16_t)kWaitHeart);
+    Context_InvalidateSessionOnNewGame(1, kMasterSeed);
+    const int listedInNewFile = Combo_PendingGivesOoT_Listed();
+    printf("[TEST] foreign-hold-survives-quit-oot: leg 8: listed leaving in play %d, leaving from the title %d, in a "
+           "new file %d\n",
+           listedInPlay, listedAtTitle, listedInNewFile);
+    FHQ_CHECK(listedInPlay == 2 && listedAtTitle == 0,
+              "leg 8: each departure lists afresh (the give slot and the one queued), and one from the title screen "
+              "lists nothing");
+    FHQ_CHECK(listedInNewFile == 0, "leg 8: a new file starts with nothing waiting");
+    EndProcess();
+}
+
 } // namespace
 
 extern "C" int OoT_ForeignHoldSurvivesQuit_RunHeadless(void) {
@@ -536,9 +749,15 @@ extern "C" int OoT_ForeignHoldSurvivesQuit_RunHeadless(void) {
     }
     const int setup = RunLegs();
     RunNativePendingLeg();
+    PlayState* const play = OoT_gPlayState;
+    OoT_gPlayState = nullptr;
+    RunCrossedPendingLeg();
+    RunReturnedPendingLeg();
+    OoT_gPlayState = play;
 
     // Leave process state clean for whatever runs next, on pass or fail.
     (void)OoT_Rando_TestTakeQueuedChecks(nullptr, 0);
+    OoT_Rando_TestQueueGive(0, nullptr);
     OoT_Rando_Foreign_ClearHolds();
     rsbs::SaveManager& mgr = rsbs::SaveManager::Instance();
     mgr.DeleteSave(kSlot);
@@ -556,6 +775,7 @@ extern "C" int OoT_ForeignHoldSurvivesQuit_RunHeadless(void) {
         printf("[TEST] FAIL (foreign-hold-survives-quit-oot): %d failure(s)\n", sFailures);
         return 1;
     }
-    printf("[TEST] PASS: an OoT host held or queued at a quit is given after the reload, once\n");
+    printf("[TEST] PASS: an OoT host held or queued at a quit is given after the reload, once, and so is OoT's own "
+           "item left waiting at a crossing\n");
     return 0;
 }

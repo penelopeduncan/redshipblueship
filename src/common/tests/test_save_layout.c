@@ -108,6 +108,8 @@ TestResult Test_SaveLayoutPins(void) {
     RSBS_LAYOUT_PIN_REPORT(RSBS_PIN_COMBO_SHARED_RES_EXT2, offsetof(ComboContext, sharedResourcesExt2),
                            mismatches); // #1702 C7
     RSBS_LAYOUT_PIN_REPORT(RSBS_PIN_COMBO_SHARED_HOSTS, offsetof(ComboContext, comboSharedHosts), mismatches); // #1839
+    RSBS_LAYOUT_PIN_REPORT(RSBS_PIN_COMBO_PENDING_GIVES_OOT, offsetof(ComboContext, pendingGivesOoT),
+                           mismatches); // #1993
     RSBS_LAYOUT_PIN_REPORT(RSBS_PIN_COMBO_CONTEXT_SIZEOF, sizeof(ComboContext), mismatches);
     // #1702 C7's append is counted: the third shared-resource block is layout
     // revision 6. Catches the revision left at 5 (an older build would read a
@@ -133,6 +135,15 @@ TestResult Test_SaveLayoutPins(void) {
         printf("[TEST] FAIL: RSBS_SAVE_LAYOUT_REVISION is %u with %d OoT areas, want 8 or later with 36 (#1749 "
                "appended an area)\n",
                (unsigned)RSBS_SAVE_LAYOUT_REVISION, (int)(COMBO_AREA_OOT_END - 1));
+        failures++;
+    }
+    // #1993's append is counted: OoT's pending-give record is layout revision 10.
+    // Catches the revision left at 9 (an older build would load a revision-10 file
+    // without the record, and the items it lists would be lost, instead of
+    // refusing the file).
+    if (RSBS_SAVE_LAYOUT_REVISION < 10u) {
+        printf("[TEST] FAIL: RSBS_SAVE_LAYOUT_REVISION is %u, want 10 or later (#1993 appended a record)\n",
+               (unsigned)RSBS_SAVE_LAYOUT_REVISION);
         failures++;
     }
     // Tiers 2 and 3: the games' own TUs.
@@ -383,6 +394,7 @@ TestResult Test_SaveFormatV6Fixture(void) {
     // Scribble XW7's record so its UNSET legs below read the loaded bytes, not
     // ComboContext_Init's zeros: a loader that skipped them would leave 0x5A.
     memset(&gComboCtx.comboOoTWarps, 0x5A, sizeof(gComboCtx.comboOoTWarps));
+    memset(&gComboCtx.pendingGivesOoT, 0x5A, sizeof(gComboCtx.pendingGivesOoT)); // #1993, the same
     const RsbsLoadOutcome outcome = mgr.LoadSlot(0);
     printf("[FIXTURE] load outcome %d, reason %s\n", (int)outcome,
            rsbs::SaveManager::RefuseReasonLabel(mgr.GetSlotRefuseReason(0)));
@@ -422,6 +434,10 @@ TestResult Test_SaveFormatV6Fixture(void) {
     // SaveComboLegacyRecord's short version-6 leg, not here.
     RSBS_LAYOUT_FIXTURE_FIELD("combo.comboOoTWarps.formatVersion", gComboCtx.comboOoTWarps.formatVersion, 0u, bad);
     RSBS_LAYOUT_FIXTURE_FIELD("combo.comboOoTWarps.flags", gComboCtx.comboOoTWarps.flags, 0u, bad);
+    // #1993: likewise, no item of the fixture's file waits to be given.
+    RSBS_LAYOUT_FIXTURE_FIELD("combo.pendingGivesOoT.count", gComboCtx.pendingGivesOoT.count, 0u, bad);
+    RSBS_LAYOUT_FIXTURE_FIELD("combo.pendingGivesOoT.checks[last]",
+                              gComboCtx.pendingGivesOoT.checks[RSBS_PENDING_GIVES_OOT_CAP - 1], 0u, bad);
     bad += OoT_SaveLayout_FixtureCheck(static_cast<const uint8_t*>(Context_GetOoTSaveContext()),
                                        Context_GetOoTSaveContext() != nullptr ? (size_t)OOT_SAVE_CONTEXT_SIZE : 0u);
     bad += MM_SaveLayout_FixtureCheck(static_cast<const uint8_t*>(Context_GetMMSaveContext()),

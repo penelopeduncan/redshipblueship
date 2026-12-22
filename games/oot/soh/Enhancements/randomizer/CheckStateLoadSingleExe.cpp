@@ -82,7 +82,9 @@
  * queued or held, its outbox row never written) has its flag set and its item
  * not delivered. Reading it SAVED would tell the drain it was delivered; the
  * load restore (OoT_Rando_Foreign_RestoreHolds, from OnLoadGame) queues it
- * instead.
+ * instead. A check of OoT's own item the file lists as waiting
+ * (gComboCtx.pendingGivesOoT, #1993) is the same case, queued by the same load
+ * (hook_handlers.cpp, RandomizerRestorePendingGives).
  */
 #ifdef RSBS_SINGLE_EXECUTABLE
 
@@ -251,8 +253,9 @@ extern "C" int OoT_Combo_ReconcileCheckStateToLoadedHalf(const SaveContext* desc
                 isSet == itemLoc->HasObtained() || !(rando ? HooksResolveTo(rc, f) : TrackerResolvesTo(rc, f))) {
                 continue;
             }
-            if (isSet && rando && Combo_CrossingPendingOoT_Test((uint16_t)rc)) {
-                continue; // #1635: pending, so not delivered (see the file comment)
+            if (isSet && rando &&
+                (Combo_CrossingPendingOoT_Test((uint16_t)rc) || Combo_PendingGivesOoT_Has((uint16_t)rc))) {
+                continue; // #1635, #1993: pending, so not delivered (see the file comment)
             }
             if (isSet) {
                 itemLoc->SetCheckStatus(RCSHOW_SAVED);

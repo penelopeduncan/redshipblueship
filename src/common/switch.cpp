@@ -68,6 +68,8 @@ int OoT_GameAssetsInitialized(void);
 // Whether a check of OoT's own item has its flag set while the item still waits to be given
 // (games/oot/soh/Enhancements/randomizer/hook_handlers.cpp).
 int OoT_Rando_SaveWouldStrandGive(void);
+// Lists those checks in gComboCtx.pendingGivesOoT (same file, #1993).
+void OoT_Rando_RecordPendingGives(void);
 
 /**
  * Where a hot-swapped game should spawn when the player comes back to it.
@@ -178,11 +180,12 @@ int Switch_PrepareHotSwap(GameId departing, const void* saveContext, size_t size
  * A game with no live PlayState (owl-save / game-over exits, headless tests)
  * flushes nothing and does not dereference anything. Writes no file itself:
  * the blob it corrects is the one Context_FreezeState captures, and since #837
- * that blob reaches disk at the crossing (Switch_CommitCrossing, below). Two
+ * that blob reaches disk at the crossing (Switch_CommitCrossing, below). Three
  * of the flush's jobs serve that commit: it notes whether the half about to be
- * frozen is a live file, which only a game TU can read, and on OoT it records
- * the departure scene as the save's scene (#850), which a reload reads to
- * decide where Link wakes.
+ * frozen is a live file, which only a game TU can read; on OoT it records the
+ * departure scene as the save's scene (#850), which a reload reads to decide
+ * where Link wakes; and on OoT it lists the checks whose item still waits to be
+ * given (#1993), which a reload hands back to OoT's queue.
  */
 void Combo_FlushLiveStateForFreeze(GameId departing) {
     switch (departing) {
@@ -201,6 +204,12 @@ void Combo_FlushLiveStateForFreeze(GameId departing) {
             // Link as a save made here would (OoT_Sram_OpenSave keys on it).
             OoT_Combo_StampSavedSceneForFreeze();
             OoT_Combo_ReviveDeadHealthForFreeze();
+            // #1993: the half about to be frozen holds the flags of the checks
+            // whose item still waits in OoT's RAM queue; list them beside it, so
+            // a save made in Majora's Mask does not lose those items. Nothing
+            // changes the queue between here and the crossing commit: both freeze
+            // drivers freeze right after this flush, and OoT's frame loop is over.
+            OoT_Rando_RecordPendingGives();
             break;
         case GAME_MM:
             Context_NoteDepartureLiveFile(GAME_MM, MM_Combo_DepartureIsLiveFile());
@@ -270,12 +279,16 @@ int Switch_CommitCrossing(GameId departing, GameId target) {
                 from, to, slot);
         return 0;
     }
-    // A check whose flag OoT's freeze holds still waits for its own item, which only OoT's RAM
-    // queue holds (it is given when OoT resumes): a commit now would keep the flag and, after a
-    // quit in the other game, lose the item for good. The last commit stands, as at a quit.
-    if (departing == GAME_OOT && OoT_Rando_SaveWouldStrandGive()) {
-        fprintf(stderr, "[Switch] crossing commit skipped (%s -> %s): a check's item still waits to be given\n", from,
-                to);
+    // A check whose flag OoT's freeze holds may still wait for its own item, which is given when
+    // OoT resumes. The commit carries the list of those checks (pendingGivesOoT, #1993), and a load
+    // of it hands them back to OoT's queue. Only a list that is not whole (more waiting than it has
+    // room for) stops the commit: the file would keep a flag whose item nothing remembers, so the
+    // last commit stands, as at a quit.
+    if (departing == GAME_OOT && OoT_Rando_SaveWouldStrandGive() && !Combo_PendingGivesOoT_IsWhole()) {
+        fprintf(stderr,
+                "[Switch] crossing commit skipped (%s -> %s): a check's item still waits to be given and the save's "
+                "list of such checks is not whole (%u waiting, %d listed)\n",
+                from, to, (unsigned)gComboCtx.pendingGivesOoT.count, Combo_PendingGivesOoT_Listed());
         return 0;
     }
 

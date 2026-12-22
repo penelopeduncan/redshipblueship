@@ -969,13 +969,57 @@ TestResult Test_SaveComboLegacyRecord(void) {
                     gComboCtx.comboSharedHosts.rows[RSBS_SHARED_HOST_CAP - 1].farGame == (uint8_t)GAME_OOT,
                 "the shared-pair host record did not read back (row 0 {0123, 0456, MM, 15}, row 63 {0789, OoT})");
 
+    // #1993 (layout revision 10): a revision-9 record ends at
+    // offsetof(ComboContext, pendingGivesOoT). It loads OoT's pending-give record
+    // EMPTY whatever the live context held (no item of such a file waits), while
+    // the shared-pair host record just ahead of it still lands. Catches the record
+    // not zero-extending (the scribble survives) and a member inserted ahead of it
+    // (the last host row moves).
+    SAVE_ASSERT(RSBS_SAVE_LAYOUT_REVISION >= 10u, "the layout revision is below 10: #1993's append is not counted");
+    SaveTestSeed(tag);
+    gComboCtx.saveWatermark.layoutRevision = 9u; // what a revision-9 build stamped
+    gComboCtx.comboSharedHosts.rows[RSBS_SHARED_HOST_CAP - 1].hostCheck = 0x0789u;
+    gComboCtx.comboSharedHosts.rows[RSBS_SHARED_HOST_CAP - 1].farGame = (uint8_t)GAME_OOT;
+    mgr.DeleteSave(0);
+    SAVE_ASSERT(SaveTestWriteCraftedSlot(mgr.SlotPath(0), RSBS_SAVE_VERSION_MIN,
+                                         (uint32_t)offsetof(ComboContext, pendingGivesOoT)),
+                "could not write the short v6 slot file that ends before the pending-give record");
+    std::memset(&gComboCtx.pendingGivesOoT, 0x5A, sizeof(gComboCtx.pendingGivesOoT));
+    std::memset(&gComboCtx.comboSharedHosts, 0, sizeof(gComboCtx.comboSharedHosts));
+    SAVE_ASSERT(mgr.Load(0), "Load refused a v6 Tier-1 record written before the pending-give record");
+    bool givesEmpty = gComboCtx.pendingGivesOoT.count == 0u;
+    for (size_t i = 0; i < RSBS_PENDING_GIVES_OOT_CAP; i++) {
+        givesEmpty = givesEmpty && gComboCtx.pendingGivesOoT.checks[i] == 0u;
+    }
+    SAVE_ASSERT(givesEmpty, "a revision-9 Tier-1 record did not load the pending-give record EMPTY");
+    SAVE_ASSERT(gComboCtx.comboSharedHosts.rows[RSBS_SHARED_HOST_CAP - 1].hostCheck == 0x0789u &&
+                    gComboCtx.comboSharedHosts.rows[RSBS_SHARED_HOST_CAP - 1].farGame == (uint8_t)GAME_OOT,
+                "the shared-pair host record just ahead of the pending-give record did not load from the revision-9 "
+                "record");
+
+    // ... and a full-length record carries it: the count and the first and last
+    // checks read back. Catches the record not being written.
+    SaveTestSeed(tag);
+    gComboCtx.pendingGivesOoT.count = (uint16_t)RSBS_PENDING_GIVES_OOT_CAP;
+    gComboCtx.pendingGivesOoT.checks[0] = 0x0123u;
+    gComboCtx.pendingGivesOoT.checks[RSBS_PENDING_GIVES_OOT_CAP - 1] = 0x0456u;
+    mgr.DeleteSave(0);
+    SAVE_ASSERT(SaveTestWriteCraftedSlot(mgr.SlotPath(0), RSBS_SAVE_VERSION, (uint32_t)sizeof(ComboContext)),
+                "could not write the full-length v6 slot file with the pending-give record");
+    std::memset(&gComboCtx.pendingGivesOoT, 0, sizeof(gComboCtx.pendingGivesOoT));
+    SAVE_ASSERT(mgr.Load(0), "Load refused a full-length v6 Tier-1 record with the pending-give record");
+    SAVE_ASSERT(gComboCtx.pendingGivesOoT.count == RSBS_PENDING_GIVES_OOT_CAP &&
+                    gComboCtx.pendingGivesOoT.checks[0] == 0x0123u &&
+                    gComboCtx.pendingGivesOoT.checks[RSBS_PENDING_GIVES_OOT_CAP - 1] == 0x0456u,
+                "the pending-give record did not read back (63 checks, the first 0123, the last 0456)");
+
     mgr.DeleteSave(0);
     printf("[TEST] PASS: pre-headroom Tier-1 loads, added fields read as zero, "
            "bytes 672/676/736/824/880/884 still land in their carves, a v6 record that ends before the "
            "warp-song record loads it UNSET, one that ends before the second family word loads it 0, one that "
            "ends before the crossing pending set loads it empty, one that ends before the third "
-           "shared-resource block loads it EMPTY, and one that ends before the shared-pair host record loads no "
-           "row\n");
+           "shared-resource block loads it EMPTY, one that ends before the shared-pair host record loads no "
+           "row, and one that ends before the pending-give record loads it EMPTY\n");
     return TEST_PASS;
 }
 
@@ -1692,6 +1736,9 @@ TestResult Test_SaveSharedItemOverflowResetRestore(void) {
                 "nothing to redeem before the commit");
     // #1635: an OoT host pending at the commit (row 28 of the crossing store).
     gComboCtx.crossingPendingOoT[3] = 0x10u;
+    // #1993: an OoT check whose own item still waited when the player crossed.
+    Combo_PendingGivesOoT_Clear();
+    Combo_PendingGivesOoT_Add(0x0123u);
     SAVE_ASSERT(SaveTestStagedCommit(0), "the staged commit failed");
     const std::vector<SharedItem> atCommit = SaveTestSnapshotOutbox();
     const int overflowAtCommit = Combo_SharedItemOverflowUsed();
@@ -1707,6 +1754,7 @@ TestResult Test_SaveSharedItemOverflowResetRestore(void) {
     }
     // ... and its record after the commit cleared its pending bit (#1635).
     gComboCtx.crossingPendingOoT[3] = 0u;
+    Combo_PendingGivesOoT_Clear();
     int firstLiveWrong = -1;
     const int liveWrong = SaveTestOutboxMismatches(atCommit, &firstLiveWrong);
     printf("[TEST]   before the reset: %d slots differ from the commit (first %d), overflow rows %d (commit %d)\n",
@@ -1730,6 +1778,10 @@ TestResult Test_SaveSharedItemOverflowResetRestore(void) {
     // the record is gone with it).
     SAVE_ASSERT(gComboCtx.crossingPendingOoT[3] == 0x10u,
                 "the reset did not restore the commit's crossing pending set with its outbox");
+    // #1993: and so does the list of OoT's waiting items, which describes the OoT
+    // half this reset puts back.
+    SAVE_ASSERT(Combo_PendingGivesOoT_Listed() == 1 && Combo_PendingGivesOoT_Has(0x0123u),
+                "the reset did not restore the commit's list of OoT's items still waiting to be given");
 
     // What the restored array redeems is exactly the commit's un-redeemed OoT
     // crossings, in pickup order, each once: nothing awarded twice or dropped.
