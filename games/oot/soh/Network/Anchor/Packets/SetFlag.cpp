@@ -80,10 +80,10 @@ void Anchor::HandlePacket_SetFlag(nlohmann::json payload) {
             SPDLOG_ERROR("[Anchor] SET_FLAG: flag {} of type {} out of range", flag, flagType);
             return;
         }
-        auto effect = new GameInteractionEffect::SetFlag();
-        effect->parameters[0] = flagType;
-        effect->parameters[1] = flag;
-        effect->Apply();
+        GameInteractionEffect::SetFlag effect;
+        effect.parameters[0] = flagType;
+        effect.parameters[1] = flag;
+        effect.Apply();
 
         // Special case: If King Zora moved, and the player has Ruto's Letter, convert it to an empty bottle
         if (flagType == FLAG_EVENT_CHECK_INF && flag == EVENTCHKINF_KING_ZORA_MOVED &&
@@ -102,10 +102,10 @@ void Anchor::HandlePacket_SetFlag(nlohmann::json payload) {
             return;
         }
 
-        auto effect = new GameInteractionEffect::SetSceneFlag();
-        effect->parameters[0] = sceneNum;
-        effect->parameters[1] = flagType;
-        effect->parameters[2] = flag;
-        effect->Apply();
+        GameInteractionEffect::SetSceneFlag effect;
+        effect.parameters[0] = sceneNum;
+        effect.parameters[1] = flagType;
+        effect.parameters[2] = flag;
+        effect.Apply();
     }
 }
