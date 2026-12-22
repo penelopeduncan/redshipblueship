@@ -31,16 +31,8 @@
 namespace {
 
 const char* const kSdgFiles[] = {
-    "ShuffleBeehives.cpp",
-    "ShuffleCrates.cpp",
-    "ShuffleGrass.cpp",
-    "ShuffleIcicles.cpp",
-    "ShufflePots.cpp",
-    "ShuffleRedIce.cpp",
-    "ShuffleRocks.cpp",
-    "ShuffleTrees.cpp",
-    "ShuffleWonderItems.cpp",
-    "ShuffleFairies.cpp",
+    "ShuffleBeehives.cpp", "ShuffleCrates.cpp", "ShuffleGrass.cpp", "ShuffleIcicles.cpp",     "ShufflePots.cpp",
+    "ShuffleRedIce.cpp",   "ShuffleRocks.cpp",  "ShuffleTrees.cpp", "ShuffleWonderItems.cpp", "ShuffleFairies.cpp",
 };
 
 constexpr size_t kSdgFileCount = sizeof(kSdgFiles) / sizeof(kSdgFiles[0]);
@@ -80,10 +72,11 @@ bool SdgIsTwoCharOp(const std::string& two) {
 }
 
 bool SdgIsTrackedCall(const std::string& ident) {
-    if (ident == "OoT_Item_DropCollectible" || ident == "OoT_Item_DropCollectible2") {
-        return true;
+    if (ident.compare(0, 4, "OoT_") != 0) {
+        return false;
     }
-    return ident == "OoT_Actor_Spawn";
+    const std::string base = ident.substr(4);
+    return base == "Item_DropCollectible" || base == "Item_DropCollectible2" || base == "Actor_Spawn";
 }
 
 int SdgLineAt(const std::string& text, size_t offset) {
@@ -510,7 +503,15 @@ void SdgRunCounterfactuals(const std::vector<std::string>& texts, SdgReport& rep
     }
     {
         std::string mutated = texts[9];
-        const bool edited = SdgReplaceFirst(mutated, "return true;", "return false;");
+        const size_t guardAt = mutated.find("if (fairy == nullptr)");
+        bool edited = false;
+        if (guardAt != std::string::npos) {
+            const size_t retAt = mutated.find("return true;", guardAt);
+            if (retAt != std::string::npos) {
+                mutated.replace(retAt, std::strlen("return true;"), "return false;");
+                edited = true;
+            }
+        }
         SdgReport cf;
         SdgInspectFile("ShuffleFairies.cpp", mutated, cf, false);
         if (!edited || cf.failures == 0) {
