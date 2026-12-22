@@ -38,6 +38,9 @@
  *       or collectible 0x40, treasure or clear 0x20, -1, 0x10000) return
  *       NotPossible and leave gSaveContext.sceneFlags untouched; the last valid
  *       scene and flag numbers are written.
+ *   (h) Anchor::HandlePacket_DamagePlayer (#1986): with a known client and no
+ *       loaded save or play state, DAMAGE_PLAYER returns before reading the
+ *       payload or player state.
  */
 
 #ifdef RSBS_SINGLE_EXECUTABLE
@@ -71,6 +74,10 @@ s32 OoT_GetItem_DrawTableCount(void);
 struct AnchorNetplayFixesTestAccess {
     static void HandlePlayerUpdate(Anchor& anchor, nlohmann::json payload) {
         anchor.HandlePacket_PlayerUpdate(std::move(payload));
+    }
+
+    static void HandleDamagePlayer(Anchor& anchor, nlohmann::json payload) {
+        anchor.HandlePacket_DamagePlayer(std::move(payload));
     }
 
     static void SetDummyPlayerClientId(Anchor& anchor, const Actor* actor, uint32_t clientId) {
@@ -432,6 +439,64 @@ int NetplayRunSceneFlagBoundsLeg() {
     return 0;
 }
 
+int NetplayRunDamagePlayerLeg(Anchor& anchor, uint32_t clientId, Player* dummyPlayer) {
+    NetplaySaveAndPlayGuard stateGuard;
+    std::unique_ptr<PlayState> localPlay = std::make_unique<PlayState>();
+    std::unique_ptr<Player> selfPlayer = std::make_unique<Player>();
+
+    AnchorClient& client = anchor.clients[clientId];
+    const std::string prevVersion = client.clientVersion;
+    Player* const prevClientPlayer = client.player;
+    client.clientVersion = Anchor::clientVersion;
+    client.player = dummyPlayer;
+
+    memset(&gSaveContext, 0, sizeof(SaveContext));
+    gSaveContext.gameMode = GAMEMODE_NORMAL;
+    gSaveContext.fileNum = 0;
+
+    // With a known client and no play state, HandlePacket_DamagePlayer returns before reading the payload or play.
+    OoT_gPlayState = nullptr;
+    nlohmann::json incompletePayload;
+    incompletePayload["type"] = Anchor::DAMAGE_PLAYER;
+    AnchorNetplayFixesTestAccess::HandleDamagePlayer(anchor, std::move(incompletePayload));
+
+    nlohmann::json stunPayload;
+    stunPayload["type"] = Anchor::DAMAGE_PLAYER;
+    stunPayload["clientId"] = clientId;
+    stunPayload["damageEffect"] = DUMMY_PLAYER_HIT_RESPONSE_STUN;
+    stunPayload["damage"] = 2;
+    stunPayload["quiet"] = true;
+
+    anchor.OnIncomingJson(stunPayload);
+    anchor.ProcessIncomingPacketQueue();
+
+    // With a play state and player present, an unloaded save still returns without applying damage.
+    localPlay->actorCtx.actorLists[ACTORCAT_PLAYER].head = &selfPlayer->actor;
+    OoT_gPlayState = localPlay.get();
+    gSaveContext.gameMode = GAMEMODE_TITLE_SCREEN;
+    anchor.OnIncomingJson(stunPayload);
+    anchor.ProcessIncomingPacketQueue();
+
+    int failed = 0;
+    if (selfPlayer->actor.colChkInfo.damage != 0 || selfPlayer->actor.freezeTimer != 0) {
+        printf("[TEST] FAIL (oot-netplay-fixes): DAMAGE_PLAYER applied damage while save was not loaded\n");
+        failed = 1;
+    } else {
+        // Anti-vacuity: once a save is loaded, the same packet reaches HandlePacket_DamagePlayer and stuns self.
+        gSaveContext.gameMode = GAMEMODE_NORMAL;
+        anchor.OnIncomingJson(stunPayload);
+        anchor.ProcessIncomingPacketQueue();
+        if (selfPlayer->actor.colChkInfo.damage != 16 || selfPlayer->actor.freezeTimer != 20) {
+            printf("[TEST] FAIL (oot-netplay-fixes): DAMAGE_PLAYER did not apply stun when save was loaded\n");
+            failed = 1;
+        }
+    }
+
+    client.clientVersion = prevVersion;
+    client.player = prevClientPlayer;
+    return failed;
+}
+
 } // namespace
 
 extern "C" int OoT_NetplayFixes_RunHeadless(void) {
@@ -696,9 +761,14 @@ extern "C" int OoT_NetplayFixes_RunHeadless(void) {
         return 1;
     }
 
+    // ---- (h) DAMAGE_PLAYER returns when !IsSaveLoaded() (#1986) ----
+    if (NetplayRunDamagePlayerLeg(*anchor, kClientId, player.get()) != 0) {
+        return 1;
+    }
+
     printf("[TEST] PASS: oot-netplay-fixes - PlayerUpdate partial/full payload, DummyPlayer unk_862 clamp, null "
            "PlayState paused check, rando Great Fairy VB, PLAYER_UPDATE coalescing, DummyPlayer delete "
-           "ActorDB debit, and scene flag bounds\n");
+           "ActorDB debit, scene flag bounds, and DAMAGE_PLAYER IsSaveLoaded guard\n");
     return 0;
 }
 
