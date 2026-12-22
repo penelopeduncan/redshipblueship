@@ -636,6 +636,17 @@ window title until the release candidate changes `src/common/rsbs_version.h`.
   expects a sword or the Deku Mask. With Shuffle Deku Stick Bag on, these sticks count only once the bag is found, as
   in the game. A new world with Shuffle Butterflies on can differ from what the same seed gave before. A file made
   before this change keeps its world, but its check tracker follows the corrected logic.
+- **Majora's Mask: logic counts Deku Sticks only where you can get one again** (issue #2004). The Song of Time takes
+  your sticks away (unless Keep Items on Cycle Reset is on), but logic still counted sticks you once had, found in a
+  shuffled spot or got with the Deku Stick Bag. It now asks for a place that gives a stick in every cycle: a Deku Baba
+  (with what cuts it, as above), the Trading Post while Shuffle Shops is off, or the pots of Goron Shrine and Woodfall
+  while Shuffle Pot Drops is off. The same rule now holds for the other things logic uses a stick for, not only for
+  butterflies: lighting torches (Beneath the Well, Woodfall Temple, both spider houses and more), the Rock Sirloin in
+  Goron Shrine, and the wonder items in East Clock Town, the Cucco Shack and Termina Field. The trick Deku Stick
+  Fighting (off by default) is unchanged: it still counts a stick you hold. With the default options a stick is as easy
+  to get as before.
+  The same seed can give a different world, mainly with Shuffle Shops on. A file made before this change keeps its
+  world, but its check tracker follows the corrected logic. This has not been playtested.
 
 ### Options and quality of life
 

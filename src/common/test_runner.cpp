@@ -5451,6 +5451,17 @@ TestResult Test_DebugSeedForcedPlacements(void) {
             failures++;
         }
     }
+    // The pair's Deku Stick and Nut Bags may add no pool row the floor above can see, so a profile that names
+    // one is held to the frozen record instead: a renamed key would create the world without the bag (#2004).
+    const char* const profileEnv = std::getenv("RSBS_DIAG_CVARS");
+    const std::string profile = profileEnv != nullptr ? profileEnv : "";
+    if ((profile.find("gRandoSettings.ShuffleDekuStickBag=1") != std::string::npos && !Combo_ComboStickBagShuffled()) ||
+        (profile.find("gRandoSettings.ShuffleDekuNutBag=1") != std::string::npos && !Combo_ComboNutBagShuffled())) {
+        printf("[TEST] FAIL: the profile did not take effect: it shuffles the pair's stick or nut bag, and the frozen "
+               "record says stick %d, nut %d\n",
+               Combo_ComboStickBagShuffled() ? 1 : 0, Combo_ComboNutBagShuffled() ? 1 : 0);
+        failures++;
+    }
     for (int i = 0; i < count; ++i) {
         if (rows[i].hostGame == rows[i].item.originGame) {
             continue; // an own-game row is the engine's placement, not a crossing

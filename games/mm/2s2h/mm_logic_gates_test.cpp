@@ -61,8 +61,14 @@
  *     the room lit (M11).
  *  T. Beneath the Well's Two Spikes Room grass (2S2H 51e52727d #1893), on the
  *     row lambdas: both grass rows are out of logic with no way to light a torch
- *     from another (an empty save, or Fire Arrows without magic) and in logic
- *     with a Deku Stick or with Fire Arrows.
+ *     from another (an empty save, a Deku Stick held with no place that gives
+ *     another, or Fire Arrows without magic) and in logic with such a place or
+ *     with Fire Arrows.
+ *  S. A Deku Stick whenever one is needed (CAN_GET_DEKU_STICK, #2004), on the row
+ *     lambdas: the Trading Post's shelf and the pots of Goron Shrine and Woodfall
+ *     give one while they are not shuffled (the shelf at a price Link's wallet
+ *     holds); every row that uses a stick is out of logic with a held one alone,
+ *     which the Song of Time empties, and in logic with a place that gives one.
  *  E, D, W. #1917's 2Ship rows, on the row lambdas: rooms that lock until the
  *     enemies die need a kill, the Song of Time or Soaring (815584836, upstream
  *     PR 2034), Soaring only once some owl is active in the Secret Shrine and
@@ -321,7 +327,7 @@ extern "C" int MM_LogicGates_RunHeadless(void) {
            "the Bombers' code or backflip trick (#1306), Great Bay Coast's minigame platforms need the Hookshot after "
            "the temple and the Fisherman plays 07:00-04:00 each day, and the Peahat dies by day only (#1398), and the "
            "2Ship logic batch M3 holds (#1954, #1984, #2006, #2017, #2018), and the Two Spikes Room grass needs a "
-           "torch lit from another (#1893)\n");
+           "torch lit from another (#1893), and a Deku Stick counts where a place gives one in every cycle (#2004)\n");
     sFailures = 0;
 
     // Populate the region graph (file-scope ShipInit registrars; see
@@ -921,8 +927,9 @@ extern "C" int MM_LogicGates_RunHeadless(void) {
     }
     {
         // M11 (#2018): the Beneath the Well four-spikes room's grass needs the
-        // room lit: Fire Arrows, or a Deku Stick carried from the Big Poe room
-        // (a bottle, the Big Poe and the Gibdo Mask).
+        // room lit: Fire Arrows, or a Deku Stick (from a place that gives one,
+        // RE_ACCESS_STICK_AMMO) carried from the Big Poe room (a bottle, the Big
+        // Poe and the Gibdo Mask).
         struct M3GrassRow {
             RandoCheckId check;
             const char* name;
@@ -938,13 +945,13 @@ extern "C" int MM_LogicGates_RunHeadless(void) {
             const M3Cond* grass = M3CheckRow(RR_BENEATH_THE_WELL_FOUR_SPIKED_BARS, row.check);
             ResetSave();
             M3Expect("M11a empty save", row.name, grass, kAll, false, "the grass needs the room lit (2Ship #2018)");
-            Give(ITEM_DEKU_STICK);
-            M3Expect("M11b Deku Stick alone", row.name, grass, kAll, false,
+            RANDO_EVENTS[RE_ACCESS_STICK_AMMO] = 1;
+            M3Expect("M11b a Deku Stick to get, alone", row.name, grass, kAll, false,
                      "the stick needs a lit torch the Gibdo Mask and the Big Poe lead to");
             INV_CONTENT(ITEM_BOTTLE) = ITEM_BOTTLE;
             RANDO_EVENTS[RE_ACCESS_BIG_POE] = 1;
             Give(ITEM_MASK_GIBDO);
-            M3Expect("M11c Deku Stick, bottle, Big Poe and Gibdo Mask", row.name, grass, kAll, true,
+            M3Expect("M11c a Deku Stick to get, bottle, Big Poe and Gibdo Mask", row.name, grass, kAll, true,
                      "the stick route is out of logic");
             ResetSave();
             Give(ITEM_BOW);
@@ -956,8 +963,8 @@ extern "C" int MM_LogicGates_RunHeadless(void) {
 
     // ---- T: the Two Spikes Room grass (2Ship 51e52727d #1893) --------------
     // CAN_LIGHT_TORCH_NEAR_ANOTHER, as the room's pots and its bug event: a
-    // Deku Stick or Fire Arrows. An empty save would reach the grass under the
-    // old `true` rows.
+    // Deku Stick from a place that gives one (#2004), or Fire Arrows. An empty
+    // save would reach the grass under the old `true` rows.
     {
         struct TsGrassRow {
             RandoCheckId check;
@@ -978,13 +985,122 @@ extern "C" int MM_LogicGates_RunHeadless(void) {
                      "Fire Arrows without magic cannot light a torch");
             ResetSave();
             Give(ITEM_DEKU_STICK);
-            M3Expect("T3 Deku Stick", row.name, grass, kAll, true, "a Deku Stick does not light the torch");
+            M3Expect("T3a a held Deku Stick alone", row.name, grass, kAll, false,
+                     "a held stick lights the torch, but the Song of Time empties it (#2004)");
+            RANDO_EVENTS[RE_ACCESS_STICK_AMMO] = 1;
+            M3Expect("T3b a Deku Stick to get", row.name, grass, kAll, true, "a Deku Stick does not light the torch");
             ResetSave();
             Give(ITEM_BOW);
             Give(ITEM_ARROW_FIRE);
             gSaveContext.save.saveInfo.playerData.isMagicAcquired = true;
             M3Expect("T4 Fire Arrows", row.name, grass, kAll, true, "Fire Arrows do not light the torch");
         }
+    }
+
+    // ---- S: a Deku Stick whenever one is needed (CAN_GET_DEKU_STICK, Logic.h; #2004) ----
+    {
+        // S1-S3: the places besides the Deku Babas that give one in every cycle.
+        // Catches: a place dropped, or one that counts although it is shuffled (its
+        // check then holds something else).
+        const M3Cond* shelf = M3EventRow(RR_TRADING_POST, RE_ACCESS_STICK_AMMO);
+        ResetSave();
+        RANDO_SAVE_CHECKS[RC_TRADING_POST_SHOP_ITEM_05].price = 10;
+        M3Expect("S1a shops not shuffled", "the Trading Post's Deku Stick", shelf, kAll, true,
+                 "the shelf sells no Deku Stick at its own 10 Rupees");
+        RANDO_SAVE_CHECKS[RC_TRADING_POST_SHOP_ITEM_05].price = 150;
+        M3Expect("S1b a price above the wallet", "the Trading Post's Deku Stick", shelf, kAll, false,
+                 "the shelf's price is not asked of the wallet");
+        RANDO_SAVE_CHECKS[RC_TRADING_POST_SHOP_ITEM_05].price = 10;
+        RANDO_SAVE_OPTIONS[RO_SHUFFLE_SHOPS] = RO_GENERIC_YES;
+        M3Expect("S1c shops shuffled", "the Trading Post's Deku Stick", shelf, kAll, false,
+                 "the shelf counts although its check holds a shuffled item");
+        const struct {
+            RandoRegionId region;
+            const char* name;
+        } kPotRegions[] = {
+            { RR_GORON_SHRINE, "Goron Shrine's Deku Stick pots" },
+            { RR_WOODFALL_OWL_STATUE_PLATFORM, "Woodfall's Deku Stick pot" },
+        };
+        for (const auto& pots : kPotRegions) {
+            const M3Cond* pot = M3EventRow(pots.region, RE_ACCESS_STICK_AMMO);
+            ResetSave();
+            M3Expect("S2 pots not shuffled", pots.name, pot, kAll, true, "a pot that holds a Deku Stick gives none");
+            RANDO_SAVE_OPTIONS[RO_SHUFFLE_POT_DROPS] = RO_GENERIC_YES;
+            M3Expect("S3 pots shuffled", pots.name, pot, kAll, false,
+                     "the pot counts although its check holds a shuffled item");
+        }
+
+        // S4: every row that names the stick, with all else its stick route needs.
+        // Catches: HAS_ITEM(ITEM_DEKU_STICK) left in, or put back in, any one of them.
+        const struct {
+            RandoRegionId region;
+            RandoCheckId check; // RC_UNKNOWN: the Rock Sirloin event
+            const char* name;
+        } kStickRows[] = {
+            { RR_BENEATH_THE_WELL_FOUR_SPIKED_BARS, RC_BENEATH_THE_WELL_FOUR_SPIKED_BARS_GRASS_01, "well grass 1" },
+            { RR_BENEATH_THE_WELL_FOUR_SPIKED_BARS, RC_BENEATH_THE_WELL_FOUR_SPIKED_BARS_GRASS_02, "well grass 2" },
+            { RR_BENEATH_THE_WELL_FOUR_SPIKED_BARS, RC_BENEATH_THE_WELL_FOUR_SPIKED_BARS_GRASS_03, "well grass 3" },
+            { RR_BENEATH_THE_WELL_FOUR_SPIKED_BARS, RC_BENEATH_THE_WELL_FOUR_SPIKED_BARS_GRASS_04, "well grass 4" },
+            { RR_BENEATH_THE_WELL_FOUR_SPIKED_BARS, RC_BENEATH_THE_WELL_FOUR_SPIKED_BARS_GRASS_05, "well grass 5" },
+            { RR_BENEATH_THE_WELL_MIRROR_SHIELD_ROOM, RC_BENEATH_THE_WELL_MIRROR_SHIELD, "the Mirror Shield chest" },
+            { RR_GORON_SHRINE, RC_UNKNOWN, "the Rock Sirloin" },
+            { RR_CLOCK_TOWN_EAST, RC_CLOCK_TOWN_EAST_WONDER_ITEM_01, "East Clock Town wonder item 1" },
+            { RR_CLOCK_TOWN_EAST, RC_CLOCK_TOWN_EAST_WONDER_ITEM_02, "East Clock Town wonder item 2" },
+            { RR_CLOCK_TOWN_EAST, RC_CLOCK_TOWN_EAST_WONDER_ITEM_03, "East Clock Town wonder item 3" },
+            { RR_CLOCK_TOWN_EAST, RC_CLOCK_TOWN_EAST_WONDER_ITEM_04, "East Clock Town wonder item 4" },
+            { RR_CLOCK_TOWN_EAST, RC_CLOCK_TOWN_EAST_WONDER_ITEM_05, "East Clock Town wonder item 5" },
+            { RR_CLOCK_TOWN_EAST, RC_CLOCK_TOWN_EAST_WONDER_ITEM_06, "East Clock Town wonder item 6" },
+            { RR_CUCCO_SHACK, RC_CUCCO_SHACK_WONDER_ITEM_01, "Cucco Shack wonder item 1" },
+            { RR_CUCCO_SHACK, RC_CUCCO_SHACK_WONDER_ITEM_02, "Cucco Shack wonder item 2" },
+            { RR_CUCCO_SHACK, RC_CUCCO_SHACK_WONDER_ITEM_03, "Cucco Shack wonder item 3" },
+            { RR_CUCCO_SHACK, RC_CUCCO_SHACK_WONDER_ITEM_04, "Cucco Shack wonder item 4" },
+            { RR_CUCCO_SHACK, RC_CUCCO_SHACK_WONDER_ITEM_05, "Cucco Shack wonder item 5" },
+            { RR_CUCCO_SHACK, RC_CUCCO_SHACK_WONDER_ITEM_06, "Cucco Shack wonder item 6" },
+            { RR_TERMINA_FIELD, RC_TERMINA_FIELD_WONDER_ITEM_15, "Termina Field wonder item 15" },
+            { RR_TERMINA_FIELD, RC_TERMINA_FIELD_WONDER_ITEM_16, "Termina Field wonder item 16" },
+            { RR_TERMINA_FIELD, RC_TERMINA_FIELD_WONDER_ITEM_17, "Termina Field wonder item 17" },
+            { RR_TERMINA_FIELD, RC_TERMINA_FIELD_BUTTERFLY_01, "Termina Field butterfly 1" },
+        };
+        for (const auto& row : kStickRows) {
+            const bool sirloin = row.check == RC_UNKNOWN;
+            const M3Cond* cond = sirloin ? M3EventRow(row.region, RE_SPAWN_SIRLOIN) : M3CheckRow(row.region, row.check);
+            ResetSave();
+            Give(ITEM_DEKU_STICK);
+            INV_CONTENT(ITEM_BOTTLE) = ITEM_BOTTLE;
+            Give(ITEM_MASK_GIBDO);
+            RANDO_EVENTS[RE_ACCESS_BIG_POE] = 1;
+            RANDO_EVENTS[RE_ACCESS_MILK_REFILL] = 1;
+            if (sirloin) { // the Goron Mask and magic open the wonder items by themselves
+                M3GiveOcarina();
+                Give(ITEM_MASK_GORON);
+                SET_QUEST_ITEM(QUEST_SONG_LULLABY);
+                gSaveContext.save.saveInfo.playerData.isMagicAcquired = true;
+            }
+            M3Expect("S4a a held Deku Stick, no place that gives one", row.name, cond, kAll, false,
+                     "a held stick counts by itself, but the Song of Time empties it (#2004)");
+            INV_CONTENT(ITEM_DEKU_STICK) = ITEM_NONE;
+            RANDO_EVENTS[RE_ACCESS_STICK_AMMO] = 1;
+            M3Expect("S4b a place that gives a Deku Stick", row.name, cond, kAll, true,
+                     "a stick that a Deku Baba, a shelf or a pot gives does not count (#2004)");
+        }
+
+        // S5: the Rock Sirloin's terms group as (Lullaby and a stick, or Fire Arrows), as Goron, with magic.
+        const M3Cond* sirloin = M3EventRow(RR_GORON_SHRINE, RE_SPAWN_SIRLOIN);
+        ResetSave();
+        M3GiveOcarina();
+        Give(ITEM_MASK_GORON);
+        gSaveContext.save.saveInfo.playerData.isMagicAcquired = true;
+        RANDO_EVENTS[RE_ACCESS_STICK_AMMO] = 1;
+        M3Expect("S5a a stick, no Lullaby", "the Rock Sirloin", sirloin, kAll, false,
+                 "the stick has no lit torch to take fire from");
+        Give(ITEM_BOW);
+        Give(ITEM_ARROW_FIRE);
+        M3Expect("S5b Fire Arrows, no Lullaby", "the Rock Sirloin", sirloin, kAll, true,
+                 "Fire Arrows do not light the chandelier");
+        INV_CONTENT(ITEM_MASK_GORON) = ITEM_NONE;
+        SET_QUEST_ITEM(QUEST_SONG_LULLABY);
+        M3Expect("S5c a stick, the Lullaby and Fire Arrows, no Goron Mask", "the Rock Sirloin", sirloin, kAll, false,
+                 "one of the two ways to light it does not ask for the Goron Mask");
     }
 
     // ---- E: fight rooms need a kill or a way out (2Ship 815584836, upstream PR 2034) ----

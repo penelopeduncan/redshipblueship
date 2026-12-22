@@ -677,14 +677,16 @@ int sCounterClamps = 0; // copies a clamp absorbed; the lock reads it
  * / Nut Upgrade (THE SHARED-QUANTITY CREDIT's stand-in, shared_items.h). A credited
  * copy at tier 0 IS the bag: what OoT's RG_DEKU_STICK_BAG / RG_DEKU_NUT_BAG give
  * does (randomizer.cpp: tier 1, the item in its slot, ammo to capacity). At tier 1
- * or more it changes nothing: MM's logic reads sticks and nuts only as HAS_ITEM
- * (Logic.h), never their tier, and MM has one capacity step. A paired MM half is
+ * or more it changes nothing: MM's logic reads nuts only as HAS_ITEM and sticks
+ * only as CAN_GET_DEKU_STICK (Logic.h: a place that gives one in every cycle, once
+ * tier 0 is left) or, under the Deku Stick Fighting trick, as HAS_ITEM, never their
+ * capacity, and MM has one capacity step. A paired MM half is
  * born at tier 0 under the frozen shuffle (#1652 A1, MM_Combo_ApplyPairedBagBirth,
  * the round's starting save), and until the credit arrives its stick and nut shop
  * shelves refuse the sale (#1788), its other stick and nut hosts give junk
  * (ConvertItem.cpp) and its give refuses them: each yields nothing to the round,
- * which is what MmGiveOneCopy's GiveItem(ConvertItem(...)) models, so this is the
- * only thing that opens a stick- or nut-gated check. With the shuffle off the half is born at
+ * which is what MmGiveOneCopy's GiveItem(ConvertItem(...)) models, so no stick- or
+ * nut-gated check opens before this. With the shuffle off the half is born at
  * tier 1 and the stand-in is never credited (Combo_SharedCreditStandIn).
  *
  * It writes gSaveContext directly, NOT through MM_Item_Give: A1's refusal of
