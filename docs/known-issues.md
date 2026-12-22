@@ -1,15 +1,13 @@
 # Known issues
 
-**Applies to:** `v0.5.2-alpha` ("Ellen Charlie"). It is `v0.5.1-alpha` plus the changes under "Since v0.5.1-alpha" in
-[`release-notes-next.md`](release-notes-next.md). Saves are save format 6, so files from `v0.5.1-alpha` open. Seeds
-come from generator 6, so seed packages from `v0.5.1-alpha` and earlier are refused. Each older release is described
-in its own section of [`release-notes-next.md`](release-notes-next.md). Dated records further down this file keep
-the page names and build hashes of their day.
-**Last updated:** 2026-11-17 (the `v0.5.2-alpha` draft: a "not yet played" entry for each new feature; "Read this
-before you play" cut down to what applies to a file or seed package this version can open). **Playtesting this
-build?** Start with [`playtest-2026-09.md`](playtest-2026-09.md).
+**Applies to:** `v0.5.3-alpha` ("Ellen Delta"), and builds of `main` made after it (see "Merged after v0.5.3-alpha, not
+released yet"). Saves are save format 6, so files from `v0.5.1-alpha` and later open. Seeds come from generator 7 in
+`v0.5.3-alpha` and from generator 8 in builds of `main`; each refuses seed packages from an earlier generator. Each
+release is described in its own section of [`release-notes-next.md`](release-notes-next.md). Dated records further
+down this file keep the page names and build hashes of their day.
+**Last updated:** 2026-12-22. **Playtesting this build?** Start with [`playtest-2026-09.md`](playtest-2026-09.md).
 
-RedShipBlueShip is **alpha** (`v0.5.2-alpha` is Ellen Charlie). It boots Ocarina of Time and Majora's Mask from
+RedShipBlueShip is **alpha** (`v0.5.3-alpha` is Ellen Delta). It boots Ocarina of Time and Majora's Mask from
 one executable, round-trips between them through the Happy Mask Shop ↔ Clock Tower
 portal, and generates a paired randomizer world in which items cross both ways.
 This document is the honest list of what is broken or missing, grouped by what it
@@ -38,6 +36,13 @@ Everything below passed the automated gates. None of it has been checked by a pe
   file. One case is left:
   - Majora's Mask, Shuffle Enemy Drops on: the items of Igos du Ikana and Gomess appear once, when they are beaten.
     Leave the room without taking one and it is gone until the next Song of Time.
+- Ocarina of Time: a shuffled item in a room that has no space left for another object can crash the game (issue
+  #2007). It concerns the items of pots, crates, grass, trees, rocks, icicles, red ice, beehives, wonder items and
+  fairies. Found by reading the code, inherited from Ship of Harkinian; nobody has reported it. `v0.5.3-alpha` has it
+  too.
+- Two reasons for which a world could not be created (issues #1999, #2000). Majora's Mask's Shuffle Butterflies together
+  with Shuffle Pot Drops and Shuffle Shops now works. Settings under which nothing at all can be found at the start are
+  refused within seconds, and the notice says so. Tests create such worlds; nobody has played one.
 - Shared Bomb Bags and Shared Bombchu (issue #1702). Nobody has played a file with either row off, which is now how
   every new paired file starts. Tests cover the sharing, the pool, the pickups, the Song of Time and the loading of
   files made before and after the change. In such a file Majora's Mask's own bombs and bombchus are lost at the Song of
