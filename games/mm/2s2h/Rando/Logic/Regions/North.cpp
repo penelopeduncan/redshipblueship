@@ -65,7 +65,9 @@ static RegisterShipInitFunc initFunc([]() {
         },
         .events = {
             // Can either play the song for the Goron child to light torches then use sticks, or shoot the chandelier with fire arrows to skip needing the song(or I guess the small torches themselves, same result)
-            EVENT(RE_SPAWN_SIRLOIN, ((CAN_PLAY_SONG(LULLABY) && HAS_ITEM(ITEM_DEKU_STICK) || CAN_USE_MAGIC_ARROW(FIRE))) && CAN_BE_GORON && HAS_MAGIC),
+            EVENT(RE_SPAWN_SIRLOIN, ((CAN_PLAY_SONG(LULLABY) && CAN_GET_DEKU_STICK) || CAN_USE_MAGIC_ARROW(FIRE)) && CAN_BE_GORON && HAS_MAGIC),
+            // Five of its pots hold a Deku Stick, unless the pots are shuffled
+            EVENT(RE_ACCESS_STICK_AMMO, RANDO_SAVE_OPTIONS[RO_SHUFFLE_POT_DROPS] == RO_GENERIC_NO),
         },
     };
     Regions[RR_GORON_RACETRACK] = RandoRegion{ .sceneId = SCENE_GORONRACE,
