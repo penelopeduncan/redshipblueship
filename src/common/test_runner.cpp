@@ -738,6 +738,10 @@ int RandoTest_ScrubTextHintSetting(void);
 // get-item skip's adjusted category (a source anchor read under @p sourceDir). Body in
 // games/oot/soh/oot_merchant_text_fixes_test.cpp. Return 0 on pass.
 int RandoTest_OoTMerchantTextFixes(const char* sourceDir);
+// #2007: every shuffled drop and fairy spawn in the ten OoT randomizer files checks
+// for a null result before dereferencing it (read under @p sourceDir). Body in
+// games/oot/soh/oot_shuffled_drop_guard_test.cpp. Return 0 on pass.
+int OoT_ShuffledDropGuardTest_Run(const char* sourceDir);
 // #1187: CustomMessage::Replace returns when the replacement contains the search
 // string; a map's text names the map; every compass opens the compass text. Bodies
 // in games/oot/soh/oot_custom_message_text_test.cpp. Return 0 on pass.
@@ -4692,6 +4696,17 @@ TestResult Test_OoTMerchantTextFixes(void) {
     int rc = RandoTest_OoTMerchantTextFixes(RSBS_SOURCE_DIR);
     printf("[TEST] %s: oot merchant text fixes rc=%d\n", rc == 0 ? "PASS" : "FAIL", rc);
     return rc == 0 ? TEST_PASS : TEST_FAIL;
+}
+
+// #2007: source scan of the ten shuffled-drop and fairy files; no bring-up.
+// Assertions in games/oot/soh/oot_shuffled_drop_guard_test.cpp.
+TestResult Test_OoTShuffledDropGuard(void) {
+#ifndef RSBS_SOURCE_DIR
+    printf("[TEST] FAIL (oot-shuffled-drop-guard): RSBS_SOURCE_DIR is undefined\n");
+    return TEST_FAIL;
+#else
+    return OoT_ShuffledDropGuardTest_Run(RSBS_SOURCE_DIR) == 0 ? TEST_PASS : TEST_FAIL;
+#endif
 }
 
 // #1187: CustomMessage is plain strings, so no bring-up. Assertions in
@@ -14337,6 +14352,10 @@ const TestDescriptor gTests[] = {
       "salesman keeps the ROM's text, and a disguised ice trap is named and coloured as its disguise at merchants "
       "and the Skulltula house; the junk-only get-item skip reads the adjusted item category (#1749, #1917)",
       Test_OoTMerchantTextFixes },
+    { "oot-shuffled-drop-guard",
+      "Every shuffled drop and fairy spawn in the ten OoT randomizer files guards against a null result before "
+      "writing through it (#2007)",
+      Test_OoTShuffledDropGuard },
     { "map-compass-text",
       "A dungeon map's get-item text names the map and opens with its icon; every compass opens the compass text "
       "(#1187)",
