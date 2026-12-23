@@ -25,6 +25,9 @@ void ObjComb_RandomizerChooseItemDrop(ObjComb* objComb, PlayState* play) {
     if (RAND_GET_OPTION(RSK_SHUFFLE_BEEHIVES) && beehiveIdentity != nullptr &&
         !Flags_GetRandomizerInf(beehiveIdentity->randomizerInf)) {
         EnItem00* item00 = (EnItem00*)OoT_Item_DropCollectible2(play, &objComb->actor.world.pos, ITEM00_SOH_DUMMY);
+        if (item00 == nullptr) { // [RSBS #2007] the drop can fail
+            return;
+        }
         item00->randoInf = beehiveIdentity->randomizerInf;
         item00->itemEntry =
             OTRGlobals::Instance->gRandomizer->GetItemFromKnownCheck(beehiveIdentity->randomizerCheck, GI_NONE);

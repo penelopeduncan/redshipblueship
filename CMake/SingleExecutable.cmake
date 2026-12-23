@@ -4986,6 +4986,11 @@ redship --test combo-logic-give-probe, RSBS_COMBO_PROBE_FROM=<n> to resume past 
         LABEL rando
         TIMEOUT 300
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1")
+    # #2007: every shuffled drop and fairy spawn in the ten OoT randomizer files
+    # checks for a null result before dereferencing it (13 places). Reads the
+    # source files under RSBS_SOURCE_DIR; no game files, no generation: default
+    # tier. games/oot/soh/oot_shuffled_drop_guard_test.cpp.
+    redship_add_test(NAME OoTShuffledDropGuard COMMAND redship --test oot-shuffled-drop-guard)
     # #1187: a dungeon map's get-item text left "[[name]]" in place and was never
     # auto-formatted, and the Great Deku Tree Compass opened the map's text id.
     # Reads the real builder's text after a generation and every map and compass

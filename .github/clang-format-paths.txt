@@ -358,6 +358,7 @@ games/oot/soh/oot_abandoned_session_test.cpp
 games/oot/soh/oot_settings_fold_test.cpp
 games/oot/soh/oot_scrub_text_hint_test.cpp
 games/oot/soh/oot_merchant_text_fixes_test.cpp
+games/oot/soh/oot_shuffled_drop_guard_test.cpp
 games/mm/2s2h/mm_creation_new_file_test.cpp
 games/mm/2s2h/mm_foreign_hold_quit_test.cpp
 games/oot/soh/SohGui/SohMenuComboMmRandomizer.cpp

@@ -104,6 +104,9 @@ static bool SpawnFairy(f32 posX, f32 posY, f32 posZ, int32_t params, FairyType f
     if (!Flags_GetRandomizerInf(fairyIdentity.randomizerInf)) {
         Actor* fairy = OoT_Actor_Spawn(&OoT_gPlayState->actorCtx, OoT_gPlayState, ACTOR_EN_ELF, posX, posY - 30.0f,
                                        posZ, 0, 0, 0, fairyType);
+        if (fairy == nullptr) { // [RSBS #2007] the drop can fail
+            return true;
+        }
         OoT_WorldPickup_NoteHost(fairy, (uint16_t)fairyIdentity.randomizerCheck); // #1600 step 7
         ObjectExtension::GetInstance().Set<CheckIdentity>(fairy, std::move(fairyIdentity));
         fairy->draw = (ActorFunc)ShuffleFairies_DrawRandomizedItem;
