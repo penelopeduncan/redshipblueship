@@ -33,6 +33,17 @@
  *       ACTOR_EN_OE2, with no OnActorDestroy hook registered, is debited from
  *       ACTOR_PLAYER's numLoaded by DummyPlayer_Destroy's own id restore, and
  *       ACTOR_EN_OE2's count is left alone.
+ *   (g) GameInteractionEffect::SetSceneFlag / UnsetSceneFlag bounds (#1986):
+ *       out-of-range scene indices (124, -1, 0x10000) and flag numbers (switch
+ *       or collectible 0x40, treasure or clear 0x20, -1, 0x10000) return
+ *       NotPossible and leave gSaveContext.sceneFlags untouched; the last valid
+ *       scene and flag numbers are written.
+ *   (h) Anchor::HandlePacket_DamagePlayer (#1986): with a known client and no
+ *       loaded save or play state, DAMAGE_PLAYER returns before reading the
+ *       payload or player state.
+ *   (i) DummyPlayer_Destroy (#1986): clears the client's player pointer when it
+ *       still points to the destroyed actor, and leaves it untouched when
+ *       RefreshClientActors has already pointed it to a new actor.
  */
 
 #ifdef RSBS_SINGLE_EXECUTABLE
@@ -66,6 +77,10 @@ s32 OoT_GetItem_DrawTableCount(void);
 struct AnchorNetplayFixesTestAccess {
     static void HandlePlayerUpdate(Anchor& anchor, nlohmann::json payload) {
         anchor.HandlePacket_PlayerUpdate(std::move(payload));
+    }
+
+    static void HandleDamagePlayer(Anchor& anchor, nlohmann::json payload) {
+        anchor.HandlePacket_DamagePlayer(std::move(payload));
     }
 
     static void SetDummyPlayerClientId(Anchor& anchor, const Actor* actor, uint32_t clientId) {
@@ -280,6 +295,215 @@ int NetplayRunActorDeleteLeg() {
         delete ActorDB::Instance;
         ActorDB::Instance = nullptr;
     }
+    return failed;
+}
+
+struct NetplaySaveAndPlayGuard {
+    std::vector<uint8_t> savedSave;
+    PlayState* prevPlayState;
+
+    NetplaySaveAndPlayGuard() : savedSave(sizeof(SaveContext)), prevPlayState(OoT_gPlayState) {
+        memcpy(savedSave.data(), &gSaveContext, sizeof(SaveContext));
+    }
+
+    ~NetplaySaveAndPlayGuard() {
+        memcpy(&gSaveContext, savedSave.data(), sizeof(SaveContext));
+        OoT_gPlayState = prevPlayState;
+    }
+};
+
+GameInteractionEffectQueryResult NetplayApplySetSceneFlag(int32_t sceneNum, int32_t flagType, int32_t flag) {
+    GameInteractionEffect::SetSceneFlag effect;
+    effect.parameters[0] = sceneNum;
+    effect.parameters[1] = flagType;
+    effect.parameters[2] = flag;
+    return effect.Apply();
+}
+
+GameInteractionEffectQueryResult NetplayApplyUnsetSceneFlag(int32_t sceneNum, int32_t flagType, int32_t flag) {
+    GameInteractionEffect::UnsetSceneFlag effect;
+    effect.parameters[0] = sceneNum;
+    effect.parameters[1] = flagType;
+    effect.parameters[2] = flag;
+    return effect.Apply();
+}
+
+int NetplayRunSceneFlagBoundsLeg() {
+    NetplaySaveAndPlayGuard stateGuard;
+    std::unique_ptr<PlayState> localPlay = std::make_unique<PlayState>();
+    std::unique_ptr<Player> selfPlayer = std::make_unique<Player>();
+
+    const auto kPossible = GameInteractionEffectQueryResult::Possible;
+    const auto kNotPossible = GameInteractionEffectQueryResult::NotPossible;
+    const auto kTempNotPossible = GameInteractionEffectQueryResult::TemporarilyNotPossible;
+
+    memset(&gSaveContext, 0, sizeof(SaveContext));
+    gSaveContext.gameMode = GAMEMODE_NORMAL;
+    gSaveContext.fileNum = 0;
+
+    // Without a loaded play state, CanBeApplied stays TemporarilyNotPossible before the bounds check.
+    OoT_gPlayState = nullptr;
+    NETPLAY_ASSERT(NetplayApplySetSceneFlag(124, FLAG_SCENE_SWITCH, 0) == kTempNotPossible,
+                   "SetSceneFlag with no play state did not return TemporarilyNotPossible");
+    NETPLAY_ASSERT(NetplayApplyUnsetSceneFlag(124, FLAG_SCENE_SWITCH, 0) == kTempNotPossible,
+                   "UnsetSceneFlag with no play state did not return TemporarilyNotPossible");
+
+    localPlay->actorCtx.actorLists[ACTORCAT_PLAYER].head = &selfPlayer->actor;
+    OoT_gPlayState = localPlay.get();
+
+    const int32_t sceneCount = static_cast<int32_t>(ARRAY_COUNT(gSaveContext.sceneFlags));
+    NETPLAY_ASSERT(sceneCount == 124, "premise: gSaveContext.sceneFlags count is no longer 124");
+
+    struct BadSceneFlagCase {
+        int32_t sceneNum;
+        int32_t flagType;
+        int32_t flag;
+        const char* label;
+    };
+    const BadSceneFlagCase badCases[] = {
+        { sceneCount, FLAG_SCENE_SWITCH, 0, "scene 124 (one past sceneFlags)" },
+        { -1, FLAG_SCENE_SWITCH, 0, "scene -1 (negative scene index)" },
+        { 0x10000, FLAG_SCENE_SWITCH, 0, "scene 0x10000 (narrows to 0 as int16_t)" },
+        { 0, FLAG_SCENE_SWITCH, 0x40, "switch flag 0x40 (one past temporary switches)" },
+        { 0, FLAG_SCENE_SWITCH, -1, "switch flag -1 (negative flag number)" },
+        { 0, FLAG_SCENE_SWITCH, 0x10000, "switch flag 0x10000 (narrows to 0 as int16_t)" },
+        { 0, FLAG_SCENE_COLLECTIBLE, 0x40, "collectible flag 0x40 (one past temporary collectibles)" },
+        { 0, FLAG_SCENE_COLLECTIBLE, -1, "collectible flag -1 (negative flag number)" },
+        { 0, FLAG_SCENE_TREASURE, 0x20, "treasure flag 0x20 (one past chest word)" },
+        { 0, FLAG_SCENE_TREASURE, -1, "treasure flag -1 (negative flag number)" },
+        { 0, FLAG_SCENE_CLEAR, 0x20, "clear flag 0x20 (one past clear word)" },
+        { 0, FLAG_SCENE_CLEAR, -1, "clear flag -1 (negative flag number)" },
+        { 0, 0x10000 + FLAG_SCENE_SWITCH, 0x40, "flag type 0x10001 (narrows to FLAG_SCENE_SWITCH as int16_t)" },
+    };
+
+    std::vector<uint8_t> expectedFlags(sizeof(gSaveContext.sceneFlags), 0);
+    for (const BadSceneFlagCase& bad : badCases) {
+        if (NetplayApplySetSceneFlag(bad.sceneNum, bad.flagType, bad.flag) != kNotPossible) {
+            printf("[TEST] FAIL (oot-netplay-fixes): SetSceneFlag(%s) did not return NotPossible\n", bad.label);
+            return 1;
+        }
+        if (memcmp(gSaveContext.sceneFlags, expectedFlags.data(), sizeof(gSaveContext.sceneFlags)) != 0) {
+            printf("[TEST] FAIL (oot-netplay-fixes): SetSceneFlag(%s) modified gSaveContext.sceneFlags\n", bad.label);
+            return 1;
+        }
+    }
+
+    const int32_t lastScene = sceneCount - 1;
+    localPlay->sceneNum = static_cast<s16>(lastScene);
+    NETPLAY_ASSERT(NetplayApplySetSceneFlag(lastScene, FLAG_SCENE_SWITCH, 0x1F) == kPossible,
+                   "SetSceneFlag rejected last valid persistent switch flag");
+    NETPLAY_ASSERT(gSaveContext.sceneFlags[lastScene].swch == 0x80000000u,
+                   "SetSceneFlag did not write last valid scene persistent switch flag");
+    NETPLAY_ASSERT(NetplayApplySetSceneFlag(lastScene, FLAG_SCENE_SWITCH, 0x3F) == kPossible,
+                   "SetSceneFlag rejected last valid temporary switch flag (0x3F)");
+    NETPLAY_ASSERT(localPlay->actorCtx.flags.tempSwch == 0x80000000u,
+                   "SetSceneFlag did not write last valid temporary switch flag (0x3F)");
+    NETPLAY_ASSERT(NetplayApplySetSceneFlag(lastScene, FLAG_SCENE_COLLECTIBLE, 0x3F) == kPossible,
+                   "SetSceneFlag rejected last valid collectible flag (0x3F)");
+    NETPLAY_ASSERT(localPlay->actorCtx.flags.tempCollect == 0x80000000u,
+                   "SetSceneFlag did not write last valid temporary collectible flag (0x3F)");
+    NETPLAY_ASSERT(NetplayApplySetSceneFlag(lastScene, FLAG_SCENE_TREASURE, 0x1F) == kPossible,
+                   "SetSceneFlag rejected last valid treasure flag (0x1F)");
+    NETPLAY_ASSERT(gSaveContext.sceneFlags[lastScene].chest == 0x80000000u,
+                   "SetSceneFlag did not write last valid scene treasure flag (0x1F)");
+    NETPLAY_ASSERT(NetplayApplySetSceneFlag(lastScene, FLAG_SCENE_CLEAR, 0x1F) == kPossible,
+                   "SetSceneFlag rejected last valid clear flag (0x1F)");
+    NETPLAY_ASSERT(gSaveContext.sceneFlags[lastScene].clear == 0x80000000u,
+                   "SetSceneFlag did not write last valid scene clear flag (0x1F)");
+    NETPLAY_ASSERT(NetplayApplySetSceneFlag(0, FLAG_NONE, 0x40) == kPossible,
+                   "SetSceneFlag rejected an ignored non-scene flagType");
+
+    memset(gSaveContext.sceneFlags, 0xFF, sizeof(gSaveContext.sceneFlags));
+    memset(&localPlay->actorCtx.flags, 0xFF, sizeof(localPlay->actorCtx.flags));
+    expectedFlags.assign(sizeof(gSaveContext.sceneFlags), 0xFF);
+    for (const BadSceneFlagCase& bad : badCases) {
+        if (NetplayApplyUnsetSceneFlag(bad.sceneNum, bad.flagType, bad.flag) != kNotPossible) {
+            printf("[TEST] FAIL (oot-netplay-fixes): UnsetSceneFlag(%s) did not return NotPossible\n", bad.label);
+            return 1;
+        }
+        if (memcmp(gSaveContext.sceneFlags, expectedFlags.data(), sizeof(gSaveContext.sceneFlags)) != 0) {
+            printf("[TEST] FAIL (oot-netplay-fixes): UnsetSceneFlag(%s) modified gSaveContext.sceneFlags\n", bad.label);
+            return 1;
+        }
+    }
+
+    NETPLAY_ASSERT(NetplayApplyUnsetSceneFlag(lastScene, FLAG_SCENE_SWITCH, 0x1F) == kPossible,
+                   "UnsetSceneFlag rejected last valid persistent switch flag");
+    NETPLAY_ASSERT(gSaveContext.sceneFlags[lastScene].swch == 0x7FFFFFFFu,
+                   "UnsetSceneFlag did not clear last valid scene persistent switch flag");
+    NETPLAY_ASSERT(NetplayApplyUnsetSceneFlag(lastScene, FLAG_SCENE_SWITCH, 0x3F) == kPossible,
+                   "UnsetSceneFlag rejected last valid temporary switch flag (0x3F)");
+    NETPLAY_ASSERT(localPlay->actorCtx.flags.tempSwch == 0x7FFFFFFFu,
+                   "UnsetSceneFlag did not clear last valid temporary switch flag (0x3F)");
+    NETPLAY_ASSERT(NetplayApplyUnsetSceneFlag(lastScene, FLAG_SCENE_TREASURE, 0x1F) == kPossible,
+                   "UnsetSceneFlag rejected last valid treasure flag (0x1F)");
+    NETPLAY_ASSERT(gSaveContext.sceneFlags[lastScene].chest == 0x7FFFFFFFu,
+                   "UnsetSceneFlag did not clear last valid scene treasure flag (0x1F)");
+
+    return 0;
+}
+
+int NetplayRunDamagePlayerLeg(Anchor& anchor, uint32_t clientId, Player* dummyPlayer) {
+    NetplaySaveAndPlayGuard stateGuard;
+    std::unique_ptr<PlayState> localPlay = std::make_unique<PlayState>();
+    std::unique_ptr<Player> selfPlayer = std::make_unique<Player>();
+
+    AnchorClient& client = anchor.clients[clientId];
+    const std::string prevVersion = client.clientVersion;
+    Player* const prevClientPlayer = client.player;
+    client.clientVersion = Anchor::clientVersion;
+    client.player = dummyPlayer;
+
+    memset(&gSaveContext, 0, sizeof(SaveContext));
+    gSaveContext.gameMode = GAMEMODE_NORMAL;
+    gSaveContext.fileNum = 0;
+
+    // With a known client and no play state, HandlePacket_DamagePlayer returns before reading the payload or play.
+    OoT_gPlayState = nullptr;
+    nlohmann::json incompletePayload;
+    incompletePayload["type"] = Anchor::DAMAGE_PLAYER;
+    try {
+        AnchorNetplayFixesTestAccess::HandleDamagePlayer(anchor, std::move(incompletePayload));
+    } catch (const std::exception& e) {
+        printf("[TEST] FAIL (oot-netplay-fixes): HandlePacket_DamagePlayer read the payload with no save loaded: %s\n",
+               e.what());
+        return 1;
+    }
+
+    nlohmann::json stunPayload;
+    stunPayload["type"] = Anchor::DAMAGE_PLAYER;
+    stunPayload["clientId"] = clientId;
+    stunPayload["damageEffect"] = DUMMY_PLAYER_HIT_RESPONSE_STUN;
+    stunPayload["damage"] = 2;
+    stunPayload["quiet"] = true;
+
+    anchor.OnIncomingJson(stunPayload);
+    anchor.ProcessIncomingPacketQueue();
+
+    // With a play state and player present, an unloaded save still returns without applying damage.
+    localPlay->actorCtx.actorLists[ACTORCAT_PLAYER].head = &selfPlayer->actor;
+    OoT_gPlayState = localPlay.get();
+    gSaveContext.gameMode = GAMEMODE_TITLE_SCREEN;
+    anchor.OnIncomingJson(stunPayload);
+    anchor.ProcessIncomingPacketQueue();
+
+    int failed = 0;
+    if (selfPlayer->actor.colChkInfo.damage != 0 || selfPlayer->actor.freezeTimer != 0) {
+        printf("[TEST] FAIL (oot-netplay-fixes): DAMAGE_PLAYER applied damage while save was not loaded\n");
+        failed = 1;
+    } else {
+        // Anti-vacuity: once a save is loaded, the same packet reaches HandlePacket_DamagePlayer and stuns self.
+        gSaveContext.gameMode = GAMEMODE_NORMAL;
+        anchor.OnIncomingJson(stunPayload);
+        anchor.ProcessIncomingPacketQueue();
+        if (selfPlayer->actor.colChkInfo.damage != 16 || selfPlayer->actor.freezeTimer != 20) {
+            printf("[TEST] FAIL (oot-netplay-fixes): DAMAGE_PLAYER did not apply stun when save was loaded\n");
+            failed = 1;
+        }
+    }
+
+    client.clientVersion = prevVersion;
+    client.player = prevClientPlayer;
     return failed;
 }
 
@@ -542,9 +766,36 @@ extern "C" int OoT_NetplayFixes_RunHeadless(void) {
         return 1;
     }
 
+    // ---- (g) SetSceneFlag / UnsetSceneFlag bounds in CanBeApplied (#1986) ----
+    if (NetplayRunSceneFlagBoundsLeg() != 0) {
+        return 1;
+    }
+
+    // ---- (h) DAMAGE_PLAYER returns when !IsSaveLoaded() (#1986) ----
+    if (NetplayRunDamagePlayerLeg(*anchor, kClientId, player.get()) != 0) {
+        return 1;
+    }
+
+    // ---- (i) DummyPlayer_Destroy clears client.player only when it points to this actor (#1986) ----
+    client.player = player.get();
+    player->actor.id = ACTOR_EN_OE2;
+    DummyPlayer_Destroy(&player->actor, play.get());
+    NETPLAY_ASSERT(client.player == nullptr, "DummyPlayer_Destroy did not clear client.player for its own actor");
+    NETPLAY_ASSERT(player->actor.id == ACTOR_PLAYER, "DummyPlayer_Destroy did not restore actor->id to ACTOR_PLAYER");
+
+    std::unique_ptr<Player> replacementDummy = std::make_unique<Player>();
+    client.player = replacementDummy.get();
+    player->actor.id = ACTOR_EN_OE2;
+    DummyPlayer_Destroy(&player->actor, play.get());
+    NETPLAY_ASSERT(client.player == replacementDummy.get(),
+                   "DummyPlayer_Destroy cleared client.player when it already pointed to another actor");
+    NETPLAY_ASSERT(player->actor.id == ACTOR_PLAYER, "DummyPlayer_Destroy did not restore actor->id on old dummy");
+    client.player = nullptr;
+
     printf("[TEST] PASS: oot-netplay-fixes - PlayerUpdate partial/full payload, DummyPlayer unk_862 clamp, null "
-           "PlayState paused check, rando Great Fairy VB, PLAYER_UPDATE coalescing, and DummyPlayer delete "
-           "ActorDB debit\n");
+           "PlayState paused check, rando Great Fairy VB, PLAYER_UPDATE coalescing, DummyPlayer delete "
+           "ActorDB debit, scene flag bounds, DAMAGE_PLAYER IsSaveLoaded guard, and DummyPlayer_Destroy client "
+           "pointer cleanup\n");
     return 0;
 }
 

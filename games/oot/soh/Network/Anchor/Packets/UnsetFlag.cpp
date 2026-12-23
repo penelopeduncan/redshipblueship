@@ -59,10 +59,10 @@ void Anchor::HandlePacket_UnsetFlag(nlohmann::json payload) {
             SPDLOG_ERROR("[Anchor] UNSET_FLAG: randomizer flag {} on a save that is not a randomizer save", flag);
             return;
         }
-        auto effect = new GameInteractionEffect::UnsetFlag();
-        effect->parameters[0] = flagType;
-        effect->parameters[1] = flag;
-        effect->Apply();
+        GameInteractionEffect::UnsetFlag effect;
+        effect.parameters[0] = flagType;
+        effect.parameters[1] = flag;
+        effect.Apply();
 
         // Special case: If an adult trade item flag is unset, replace the item if the player has it equipped
         if (flagType == FLAG_RANDOMIZER_INF &&
@@ -117,10 +117,10 @@ void Anchor::HandlePacket_UnsetFlag(nlohmann::json payload) {
             return;
         }
 
-        auto effect = new GameInteractionEffect::UnsetSceneFlag();
-        effect->parameters[0] = sceneNum;
-        effect->parameters[1] = flagType;
-        effect->parameters[2] = flag;
-        effect->Apply();
+        GameInteractionEffect::UnsetSceneFlag effect;
+        effect.parameters[0] = sceneNum;
+        effect.parameters[1] = flagType;
+        effect.parameters[2] = flag;
+        effect.Apply();
     }
 }

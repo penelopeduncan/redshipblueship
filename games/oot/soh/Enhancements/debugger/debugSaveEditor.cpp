@@ -163,10 +163,12 @@ static int8_t GetMaxKeysForDungeon(int32_t dungeonIndex) {
     return static_cast<int8_t>(dungeon->GetSmallKeyCount());
 }
 
-// Ship of Harkinian 490e13616: the B-button selector's sword test. Kokiri to Biggoron's are 0x3B-0x3D and the broken
-// Giant's Knife is 0x33, so the old KOKIRI..BROKEN range was always empty. Not static: OoTSaveEditorSwordRange drives it.
+// Ship of Harkinian 490e13616, extended for RSBS (#1986): the B-button selector's sword test. Kokiri to Biggoron's are
+// 0x3B-0x3D and ITEM_SWORD_BROKEN (the adult trade-quest broken Goron's Sword) is 0x33, so the old KOKIRI..BROKEN
+// range was always empty; the broken Giant's Knife on B is ITEM_SWORD_KNIFE (0x55), which is accepted too. Not static:
+// OoTSaveEditorSwordRange drives it.
 bool OoT_SaveEditor_IsSwordItem(u32 id) {
-    return (id >= ITEM_SWORD_KOKIRI && id <= ITEM_SWORD_BGS) || id == ITEM_SWORD_BROKEN;
+    return (id >= ITEM_SWORD_KOKIRI && id <= ITEM_SWORD_BGS) || id == ITEM_SWORD_BROKEN || id == ITEM_SWORD_KNIFE;
 }
 
 // Check if a dungeon has a boss key
@@ -338,7 +340,9 @@ static void DrawButtonItemSelector(const char* label, int buttonIndex, UIWidgets
                         if (player != nullptr) {
                             // Check item type and update corresponding equipment
                             if (OoT_SaveEditor_IsSwordItem(slotEntry.id)) {
-                                player->currentSwordItemId = slotEntry.id;
+                                // The game stores the broken Giant's Knife as Biggoron's Sword here (B_BTN_ITEM).
+                                player->currentSwordItemId =
+                                    slotEntry.id == ITEM_SWORD_KNIFE ? ITEM_SWORD_BGS : slotEntry.id;
                             } else if (slotEntry.id >= ITEM_SHIELD_DEKU && slotEntry.id <= ITEM_SHIELD_MIRROR) {
                                 if (slotEntry.id == ITEM_SHIELD_DEKU)
                                     player->currentShield = PLAYER_SHIELD_DEKU;
