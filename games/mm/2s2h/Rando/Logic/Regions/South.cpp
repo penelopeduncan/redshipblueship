@@ -648,6 +648,10 @@ static RegisterShipInitFunc initFunc([]() {
         .connections = {
             CONNECTION(RR_WOODFALL, CAN_BE_DEKU),
         },
+        .events = {
+            // Pot 03 holds a Deku Stick, unless the pots are shuffled
+            EVENT(RE_ACCESS_STICK_AMMO, RANDO_SAVE_OPTIONS[RO_SHUFFLE_POT_DROPS] == RO_GENERIC_NO),
+        },
         .oneWayEntrances = {
             ENTRANCE(WOODFALL, 4), // From Song of Soaring
         },

@@ -3592,6 +3592,13 @@ if(BUILD_TESTING)
         LABEL rando
         TIMEOUT 300
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1;RSBS_FORCE_PLACEMENTS=none;RSBS_DEBUG_SEED=RSBSBUTTERFLYSTICKS;RSBS_DEBUG_SEED_MIN_POOL_ROWS=180,800;RSBS_DIAG_CVARS=gRando.Options.RO_SHUFFLE_BUTTERFLIES=1,gRando.Options.RO_SHUFFLE_POT_DROPS=1,gRando.Options.RO_SHUFFLE_SHOPS=1")
+    # The same world with the pair's Deku Stick Bag shuffled as well: the bag's own
+    # sticks do not count (#2004), so a butterfly waits for the bag and for a weapon
+    # that cuts a Deku Baba. The hardest stick rule there is; it must still be created.
+    redship_add_test(NAME MMButterflySticksBagWorld COMMAND redship --test debug-seed-forced-placements
+        LABEL rando
+        TIMEOUT 300
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;RSBS_DISABLE_OTR_INIT=1;RSBS_FORCE_PLACEMENTS=none;RSBS_DEBUG_SEED=RSBSBUTTERFLYSTICKS;RSBS_DEBUG_SEED_MIN_POOL_ROWS=180,800;RSBS_DIAG_CVARS=gRandoSettings.ShuffleDekuStickBag=1,gRando.Options.RO_SHUFFLE_BUTTERFLIES=1,gRando.Options.RO_SHUFFLE_POT_DROPS=1,gRando.Options.RO_SHUFFLE_SHOPS=1")
     # The rows above generate the default seed with the default settings and
     # read Randomizer/<icons>.json in the build tree (the round trip twice, around
     # its package write): one at a time under ctest -j, so none reads another's
@@ -3600,9 +3607,10 @@ if(BUILD_TESTING)
     # works in its own home (rsbs-rows/<row>), so each has its own Randomizer/ and
     # the lock is redundant; it is kept for the first -j trial and goes in a
     # follow-up once a serial run and a parallel run are seen to agree (it
-    # serialises six of the heaviest rows).
+    # serialises nine rows, some of them the heaviest).
     set_tests_properties(GoldenSeedDigestPlayerPath GoldenSeedDigestPackagePath SeedPackageRoundTrip
         SeedPackageCVarsCannotMoveWorld DebugSeedForcedPlacements CreationHeavyProfileBudget MMButterflySticksWorld
+        MMButterflySticksBagWorld
         PROPERTIES RESOURCE_LOCK rsbs_default_seed_spoiler)
 
     # Ocarina of Time's Shuffle Open Chest and nothing else: with Closed Forest On every

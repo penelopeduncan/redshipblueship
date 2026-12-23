@@ -472,10 +472,12 @@ bool IsSubset(const std::set<uint16_t>& part, const std::set<uint16_t>& whole) {
 
 /** #1652 A1's condition, simulated: no stick or nut capacity, neither item held,
  *  and every other term of RC_CLOCK_TOWN_EAST_WONDER_ITEM_01's rule (Central.cpp:
- *  CAN_USE_SWORD || CAN_USE_PROJECTILE || HAS_ITEM(ITEM_DEKU_STICK) ||
- *  HAS_ITEM(ITEM_DEKU_NUT)) removed: no human sword, Great Fairy's Sword, Fierce
- *  Deity Mask, bow, hookshot, Deku Mask, magic or Zora Mask, in human form
- *  (Logic.h's IS_* read the save's playerForm; 0 is the Fierce Deity). */
+ *  CAN_USE_SWORD || CAN_USE_PROJECTILE || CAN_GET_DEKU_STICK ||
+ *  HAS_ITEM(ITEM_DEKU_NUT)) removed but the places that sell or hold a stick
+ *  (Leg17StickSources): no human sword, Great Fairy's Sword, Fierce Deity Mask,
+ *  bow, hookshot, Deku Mask, magic or Zora Mask, in human form (Logic.h's IS_* read
+ *  the save's playerForm; 0 is the Fierce Deity). No Goron Mask either: with it, as
+ *  with a sword, a withered Deku Baba leaves a stick (CanKillEnemy). */
 void Leg17StripBagsAndWeapons() {
     MM_Inventory_ChangeUpgrade(UPG_DEKU_STICKS, 0);
     MM_Inventory_ChangeUpgrade(UPG_DEKU_NUTS, 0);
@@ -490,8 +492,18 @@ void Leg17StripBagsAndWeapons() {
     INV_CONTENT(ITEM_HOOKSHOT) = ITEM_NONE;
     INV_CONTENT(ITEM_MASK_DEKU) = ITEM_NONE;
     INV_CONTENT(ITEM_MASK_ZORA) = ITEM_NONE;
+    INV_CONTENT(ITEM_MASK_GORON) = ITEM_NONE;
     gSaveContext.save.saveInfo.playerData.isMagicAcquired = false;
     gSaveContext.save.playerForm = PLAYER_FORM_HUMAN;
+}
+
+/** The places besides the Deku Babas that give a stick in every cycle
+ *  (CAN_GET_DEKU_STICK, Logic.h): the Trading Post's shelf while the shops are
+ *  @p shops (not shuffled), and Goron Shrine's and Woodfall's pots while the pots
+ *  are @p pots (not shuffled). The caller's SaveGuard puts the options back. */
+void Leg17StickSources(bool shops, bool pots) {
+    RANDO_SAVE_OPTIONS[RO_SHUFFLE_SHOPS] = shops ? RO_GENERIC_NO : RO_GENERIC_YES;
+    RANDO_SAVE_OPTIONS[RO_SHUFFLE_POT_DROPS] = pots ? RO_GENERIC_NO : RO_GENERIC_YES;
 }
 
 /** Leg 17e: freeze the default combo settings with both of the pair's bag
@@ -518,6 +530,7 @@ struct Leg17BagObservation {
     unsigned stickTier = 0;
     unsigned nutTier = 0;
     int stickAmmo = 0;
+    int stickAfter = 0; // leg 17e: a stick held after the expands (a harvested one)
     int eastReached = 0;
     int wonderReached = 0;
     int fieldReached = 0;     // leg 17f
@@ -547,6 +560,7 @@ Leg17BagObservation Leg17BagRound(const std::vector<uint16_t>& assume) {
                 break;
             }
         }
+        obs.stickAfter = INV_CONTENT(ITEM_DEKU_STICK) == ITEM_DEKU_STICK ? 1 : 0;
         obs.wonderReached = gEngine->checkReached(gEngine->self, (uint16_t)RC_CLOCK_TOWN_EAST_WONDER_ITEM_01);
         obs.butterflyReached = gEngine->checkReached(gEngine->self, (uint16_t)RC_TERMINA_FIELD_BUTTERFLY_01);
         const int regionTotal = MM_ComboLogic_TestRoundRegions(nullptr, nullptr, 0);
@@ -1952,18 +1966,20 @@ int RunLegs() {
     //   17a they are no fill item, no Items row, not giveable by any other MM gate,
     //       never placed, and a pool row of one is refused by the composer;
     //   17b MM's registrar names exactly them for the stick and nut tiers;
-    //   17c #1652 A1's condition simulated (tier 0, nothing that opens the East
-    //       Clock Town wonder item): the check is out; the stick bag alone brings
-    //       it in at tier 1 with sticks held, the nut bag alone likewise, each
-    //       leaving the other bag's tier at 0;
+    //   17c #1652 A1's condition (the bag shuffles frozen on, tier 0, nothing that
+    //       opens the East Clock Town wonder item but the Trading Post's sticks):
+    //       the check is out; the stick bag alone brings it in at tier 1 with sticks
+    //       held, for the shelf sells from then on; the nut bag alone likewise, for
+    //       a held nut counts; each leaves the other bag's tier at 0;
     //   17d THE NO-OP: at the tier-1 birth (z_sram_NES.c, every half with the
     //       bag shuffles off) four copies of each leave the save byte-identical,
     //       which is why no world without the shuffles moves;
     //   17e (#1652 A1, below) the real gate: under the frozen bag bits a stick
-    //       placed on a reached host gives junk, so the stick-gated check stays
-    //       out until the credit arrives; with the bits clear the same placement
-    //       opens it through MM's own give (the control).
+    //       placed on a reached host gives junk; with the bits clear the same
+    //       placement gives the stick through MM's own give (the control). Neither
+    //       opens the stick-gated check (#2004).
     {
+        ComboCtxGuard leg17Combo;
         SaveGuard leg17Save;
         PlacementsGuard leg17Placements;
         const uint16_t standIns[2] = { (uint16_t)RI_DEKU_STICK_BAG, (uint16_t)RI_DEKU_NUT_BAG };
@@ -2017,20 +2033,24 @@ int RunLegs() {
 
         // ---- 17c. A1's condition, simulated. The precondition is CHECKED: if the
         // strip leaves any term of the check's rule, the bare round reaches it and
-        // the leg goes red instead of passing vacuously.
+        // the leg goes red instead of passing vacuously. Catches too: the gate
+        // dropped from CAN_GET_DEKU_STICK (the shelf refuses the sale without the bag).
         Leg17StripBagsAndWeapons();
+        Leg17eFreezeBags(true);
+        Leg17StickSources(true, false);
         const Leg17BagObservation bare = Leg17BagRound({});
         printf("[TEST] mm-combo-logic-engine: leg 17c bare: began %d, East Clock Town %d, wonder item %d\n",
                bare.beganOk, bare.eastReached, bare.wonderReached);
         CE_ASSERT(bare.beganOk != 0 && bare.eastReached == 1, 17,
                   "East Clock Town is not reached on the stripped save - 17c would measure the region, not the bag");
         CE_ASSERT(bare.wonderReached == 0, 17,
-                  "the East Clock Town wonder item is reached with no bag and no weapon - the strip left a term of "
-                  "its rule, so the bag halves below cannot tell the bag from that term");
+                  "the East Clock Town wonder item is reached with no bag and no weapon - the Trading Post's sticks "
+                  "count without the bag, or the strip left a term of the check's rule, so the bag halves below "
+                  "cannot tell the bag from that term");
 
-        // Catches: the INV_CONTENT write omitted (the check stays out), the stick
-        // and nut cases swapped (the other tier moves), the stand-in refused by
-        // AssumeOwnItem's giveable test (nothing moves).
+        // Catches: the INV_CONTENT write omitted (no stick held), the stick and nut
+        // cases swapped (the other tier moves), the stand-in refused by
+        // AssumeOwnItem's giveable test (nothing moves), the Trading Post's event gone.
         const Leg17BagObservation stick = Leg17BagRound({ (uint16_t)RI_DEKU_STICK_BAG });
         printf("[TEST] mm-combo-logic-engine: leg 17c stick bag: stick %d tier %u ammo %d, nut %d tier %u, "
                "wonder item %d\n",
@@ -2040,7 +2060,8 @@ int RunLegs() {
                   17,
                   "the stick bag stand-in did not give the bag (tier 1, sticks held, 10 sticks) or touched the nuts");
         CE_ASSERT(stick.wonderReached == 1, 17,
-                  "the stick bag stand-in did not bring the stick-gated wonder item into MM's logic");
+                  "the stick bag stand-in did not bring the stick-gated wonder item into MM's logic: the Trading Post, "
+                  "whose shop is not shuffled, sells sticks once the bag is found");
 
         // The round restored the stripped save; the strip is re-applied anyway, so
         // the nut half cannot inherit anything from the stick half.
@@ -2056,8 +2077,11 @@ int RunLegs() {
 
         // ---- 17d. THE NO-OP at the tier-1 birth. Catches: the tier-0 guard
         // dropped, or the bag routed through MM's ITEM_DEKU_STICK_UPGRADE_* gives
-        // (both write the save at tier 1).
+        // (both write the save at tier 1). No place gives a stick here, so the credit
+        // is the only thing that could open the wonder item.
         Leg17StripBagsAndWeapons();
+        Leg17eFreezeBags(false);
+        Leg17StickSources(false, false);
         MM_Inventory_ChangeUpgrade(UPG_DEKU_STICKS, 1);
         MM_Inventory_ChangeUpgrade(UPG_DEKU_NUTS, 1);
         const std::vector<uint16_t> fourOfEach = {
@@ -2084,6 +2108,8 @@ int RunLegs() {
             SaveGuard leg17eSave;
             PlacementsGuard leg17ePlacements;
             Leg17StripBagsAndWeapons();
+            // No place gives a stick: the placed one and the bag's own are all there is.
+            Leg17StickSources(false, false);
             const std::vector<uint16_t> reached = ReachedHostList();
             CE_ASSERT(!reached.empty(), 17, "the stripped save reaches no host to put a stick on");
             SharedItem stick;
@@ -2105,58 +2131,124 @@ int RunLegs() {
             // The credit opens it. Catches: the gate reading anything but MM's own
             // tier (the stand-in sets it to 1).
             const Leg17BagObservation open = Leg17BagRound({ (uint16_t)RI_DEKU_STICK_BAG });
-            printf("[TEST] mm-combo-logic-engine: leg 17e stick on host %u: off %d, bag shuffled %d, with the bag %d\n",
-                   (unsigned)reached.front(), off.wonderReached, closed.wonderReached, open.wonderReached);
-            CE_ASSERT(off.beganOk != 0 && off.wonderReached == 1, 17,
-                      "with the bag shuffles off a stick on a reached host did not open the stick-gated wonder item - "
-                      "the leg cannot tell the gate from its absence");
-            CE_ASSERT(closed.beganOk != 0 && closed.wonderReached == 0, 17,
-                      "under the frozen stick bag shuffle a stick on a reached host opened the wonder item before the "
-                      "pair's bag (#1652 A1)");
-            CE_ASSERT(open.beganOk != 0 && open.wonderReached == 1, 17,
-                      "under the frozen stick bag shuffle the pair's bag did not open the wonder item");
+            // With the shop not shuffled, the same round has a stick that comes back.
+            Leg17StickSources(true, false);
+            const Leg17BagObservation shelf = Leg17BagRound({ (uint16_t)RI_DEKU_STICK_BAG });
+            printf(
+                "[TEST] mm-combo-logic-engine: leg 17e stick on host %u, held / wonder item: off %d/%d, bag shuffled "
+                "%d/%d, with the bag %d/%d, and an unshuffled shop %d/%d\n",
+                (unsigned)reached.front(), off.stickAfter, off.wonderReached, closed.stickAfter, closed.wonderReached,
+                open.stickAfter, open.wonderReached, shelf.stickAfter, shelf.wonderReached);
+            CE_ASSERT(off.beganOk != 0 && off.stickHeld == 0 && off.stickAfter == 1, 17,
+                      "with the bag shuffles off a stick on a reached host did not give Link a stick - the leg cannot "
+                      "tell the gate from its absence");
+            CE_ASSERT(
+                closed.beganOk != 0 && closed.stickAfter == 0, 17,
+                "under the frozen stick bag shuffle a stick on a reached host gave Link a stick before the pair's "
+                "bag (#1652 A1)");
+            CE_ASSERT(open.beganOk != 0 && open.stickAfter == 1, 17,
+                      "under the frozen stick bag shuffle the pair's bag did not give Link its sticks");
+            // #2004. Catches: HAS_ITEM(ITEM_DEKU_STICK) back in CAN_GET_DEKU_STICK or
+            // in the wonder item's own rule.
+            CE_ASSERT(off.wonderReached == 0 && closed.wonderReached == 0, 17,
+                      "a found stick pack opened the stick-gated wonder item: after the Song of Time it is empty, and "
+                      "no place gives another (#2004)");
+            CE_ASSERT(open.wonderReached == 0, 17,
+                      "the bag's own sticks opened the stick-gated wonder item: after the Song of Time they are gone, "
+                      "and no place gives another (#2004)");
+            CE_ASSERT(shelf.beganOk != 0 && shelf.wonderReached == 1, 17,
+                      "with the bag and an unshuffled Trading Post the stick-gated wonder item stays out, so the three "
+                      "rounds above cannot tell a missing stick from a missing check");
         }
     }
     CE_ASSERT(!Combo_ComboStickBagShuffled() && !Combo_ComboNutBagShuffled(), 17,
               "leg 17e left a bag shuffle frozen on for the rest of the process");
 
-    // ---- Leg 17f: THE DEKU BABAS' STICKS (CAN_GET_DEKU_STICK, Logic.h) --------
+    // ---- Leg 17f: A STICK WHENEVER ONE IS NEEDED (CAN_GET_DEKU_STICK, Logic.h; #1999, #2004) ----
     //
-    // A Termina Field butterfly wants a Deku Stick. The save holds none and nothing is
-    // placed, so a stick can only come from a Deku Baba, which takes a weapon that cuts it.
+    // A Termina Field butterfly wants a Deku Stick and nothing else, so it shows the
+    // definition alone. A held stick is no answer: the Song of Time empties it. A place
+    // that gives one in every cycle is: a Deku Baba, with a weapon that cuts it, or a
+    // shelf or a pot that is reached and not shuffled.
     {
         ComboCtxGuard leg17fCombo;
         SaveGuard leg17fSave;
         PlacementsGuard leg17fPlacements;
         Leg17StripBagsAndWeapons();
-        INV_CONTENT(ITEM_MASK_GORON) = ITEM_NONE; // kills one too (CanKillEnemy)
+        SetResetKit(true, kAllOcarinaButtons);
+        gSaveContext.save.saveInfo.playerData.owlActivationFlags = 0;
         // Born with the bag, as every MM half without the shuffle is.
         MM_Inventory_ChangeUpgrade(UPG_DEKU_STICKS, 1);
         Leg17eFreezeBags(false);
-        // The precondition. Catches: a stick source that asks for no weapon.
+
+        // Shops and pots shuffled: the babas are the only source.
+        Leg17StickSources(false, false);
+        // The precondition. Catches: a stick source that asks for no weapon, or one that
+        // counts although its shelf or pots are shuffled and in reach.
         const Leg17BagObservation unarmed = Leg17BagRound({});
-        // Catches: the held stick dropped from CAN_GET_DEKU_STICK (it kills no baba for a stick).
+        // Catches: a held stick counted on its own (#2004).
         const Leg17BagObservation held = Leg17BagRound({ (uint16_t)RI_DEKU_STICK });
         SET_EQUIP_VALUE(EQUIP_TYPE_SWORD, EQUIP_VALUE_SWORD_KOKIRI);
-        // Catches: the stick term dropped from CAN_GET_DEKU_STICK, or its events from the regions.
+        // Catches: the stick event dropped from CAN_GET_DEKU_STICK, or from the baba regions.
         const Leg17BagObservation armed = Leg17BagRound({});
-        // Under the shuffled bag a baba gives no stick (EnItem00.cpp). Catches: the gate dropped.
+        const Leg17BagObservation armedHeld = Leg17BagRound({ (uint16_t)RI_DEKU_STICK });
+        SET_EQUIP_VALUE(EQUIP_TYPE_SWORD, EQUIP_VALUE_SWORD_NONE);
+
+        // No weapon again; one source at a time.
+        Leg17StickSources(true, false);
+        const Leg17BagObservation shelf = Leg17BagRound({});
+        // Pots not shuffled, but out of reach: Goron Shrine needs the way north open, and
+        // Woodfall the Deku Mask or its owl. Catches: the option read as a source by itself.
+        Leg17StickSources(false, true);
+        const Leg17BagObservation farPots = Leg17BagRound({});
+        // The Song of Soaring lands beside Woodfall's pots.
+        SET_QUEST_ITEM(QUEST_SONG_SOARING);
+        SET_OWL_WARP(OWL_WARP_WOODFALL);
+        const Leg17BagObservation nearPots = Leg17BagRound({});
+        Leg17StickSources(false, false);
+        const Leg17BagObservation shuffledPots = Leg17BagRound({});
+        gSaveContext.save.saveInfo.playerData.owlActivationFlags = 0;
+
+        // Under the shuffled bag no place gives a stick (EnItem00.cpp, ConvertItem.cpp).
+        // Catches: the gate dropped.
         MM_Inventory_ChangeUpgrade(UPG_DEKU_STICKS, 0);
         Leg17eFreezeBags(true);
+        // Catches: the bag's own sticks counted (MmGiveBagStandIn puts one in the slot).
+        const Leg17BagObservation bagOnly = Leg17BagRound({ (uint16_t)RI_DEKU_STICK_BAG });
+        SET_EQUIP_VALUE(EQUIP_TYPE_SWORD, EQUIP_VALUE_SWORD_KOKIRI);
         const Leg17BagObservation gated = Leg17BagRound({});
         const Leg17BagObservation bagged = Leg17BagRound({ (uint16_t)RI_DEKU_STICK_BAG });
-        printf("[TEST] mm-combo-logic-engine: leg 17f field %d, butterfly: unarmed %d, a stick held %d, sword %d, "
-               "bag shuffled %d, with the bag %d\n",
+
+        printf("[TEST] mm-combo-logic-engine: leg 17f field %d, butterfly: unarmed %d, a stick held %d, sword %d, both "
+               "%d; shop not shuffled %d; pots not shuffled, far %d, near %d, near and shuffled %d; bag shuffled: bag "
+               "alone %d, sword %d, sword and bag %d\n",
                unarmed.fieldReached, unarmed.butterflyReached, held.butterflyReached, armed.butterflyReached,
-               gated.butterflyReached, bagged.butterflyReached);
-        CE_ASSERT(
-            unarmed.beganOk != 0 && unarmed.fieldReached == 1 && unarmed.butterflyReached == 0, 17,
-            "the stripped save does not reach Termina Field, or reaches its butterfly with no stick and no weapon");
-        CE_ASSERT(held.beganOk != 0 && held.stickHeld == 1 && held.butterflyReached == 1, 17,
-                  "a Deku Stick in the inventory does not open the butterfly");
+               armedHeld.butterflyReached, shelf.butterflyReached, farPots.butterflyReached, nearPots.butterflyReached,
+               shuffledPots.butterflyReached, bagOnly.butterflyReached, gated.butterflyReached,
+               bagged.butterflyReached);
+        CE_ASSERT(unarmed.beganOk != 0 && unarmed.fieldReached == 1 && unarmed.butterflyReached == 0, 17,
+                  "the stripped save does not reach Termina Field, or reaches its butterfly with no stick, no weapon "
+                  "and no shelf or pot that gives one");
+        CE_ASSERT(held.beganOk != 0 && held.stickHeld == 1 && held.butterflyReached == 0, 17,
+                  "a held Deku Stick opens the butterfly although no place gives another: after the Song of Time the "
+                  "player has none (#2004)");
         CE_ASSERT(armed.beganOk != 0 && armed.stickHeld == 0 && armed.butterflyReached == 1, 17,
                   "a sword does not open the butterfly: no Deku Baba's stick counts, so a world that shuffles the "
                   "pots and the shops refuses All Locations");
+        CE_ASSERT(armedHeld.beganOk != 0 && armedHeld.stickHeld == 1 && armedHeld.butterflyReached == 1, 17,
+                  "a held Deku Stick and a Deku Baba to cut do not open the butterfly");
+        CE_ASSERT(shelf.beganOk != 0 && shelf.butterflyReached == 1, 17,
+                  "the Trading Post's Deku Stick does not open the butterfly although the shops are not shuffled");
+        CE_ASSERT(farPots.beganOk != 0 && farPots.butterflyReached == 0, 17,
+                  "a pot's Deku Stick opens the butterfly although no pot that holds one is reached");
+        CE_ASSERT(
+            nearPots.beganOk != 0 && nearPots.butterflyReached == 1, 17,
+            "Woodfall's Deku Stick pot, reached by Soaring, does not open the butterfly although the pots are not "
+            "shuffled");
+        CE_ASSERT(shuffledPots.beganOk != 0 && shuffledPots.butterflyReached == 0, 17,
+                  "Woodfall's Deku Stick pot opens the butterfly although the pots are shuffled");
+        CE_ASSERT(bagOnly.beganOk != 0 && bagOnly.stickHeld == 1 && bagOnly.butterflyReached == 0, 17,
+                  "the Deku Stick Bag's own sticks open the butterfly although no place gives another (#2004)");
         CE_ASSERT(gated.beganOk != 0 && gated.butterflyReached == 0, 17,
                   "a Deku Baba's stick counts while the pair's Deku Stick Bag is shuffled and not found");
         CE_ASSERT(bagged.beganOk != 0 && bagged.butterflyReached == 1, 17,
