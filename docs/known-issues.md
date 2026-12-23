@@ -31,11 +31,11 @@ Everything below passed the automated gates. None of it has been checked by a pe
   height of the other game's models in pots, grass and trees, and how smoothly a room full of shuffled grass runs with
   Containers Match Contents on, can only be judged by looking.
 - Shuffled items that a save or a return could lose (issue #1993). The held save, with its notice, and the items that
-  now lie in their place again in Majora's Mask were checked by tests only. Two cases are left:
+  now lie in their place again in Majora's Mask were checked by tests only. So was crossing from Ocarina of Time to
+  Majora's Mask while an item is still on its way, saving there and quitting: the item is given after you load the
+  file. One case is left:
   - Majora's Mask, Shuffle Enemy Drops on: the items of Igos du Ikana and Gomess appear once, when they are beaten.
     Leave the room without taking one and it is gone until the next Song of Time.
-  - If you cross from Ocarina of Time to Majora's Mask while an item is still on its way, save there, and quit before
-    you return, the place counts as taken and the item is lost.
 - Ocarina of Time: a shuffled item in a room that has no space left for another object can crash the game (issue
   #2007). It concerns the items of pots, crates, grass, trees, rocks, icicles, red ice, beehives, wonder items and
   fairies. Found by reading the code, inherited from Ship of Harkinian; nobody has reported it. `v0.5.3-alpha` has it

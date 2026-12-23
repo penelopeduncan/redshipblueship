@@ -51,6 +51,11 @@ extern void OoT_ApplySharedResources(void);
 // next draw (soh/OTRGlobals.cpp, #990). Declared for the same reason.
 extern void CheckTracker_ArmAvailableChecksRecalc(void);
 
+// Empties the save's list of checks whose item still waited when OoT was left
+// (gComboCtx.pendingGivesOoT, src/common/context.cpp, #1993). Declared for the
+// same reason.
+extern void Combo_PendingGivesOoT_Clear(void);
+
 // What a cross-game arrival into OoT does with the other game's contributions,
 // once the frozen save is restored and settled: apply the shared resources,
 // redeem the shared items, then tell the Check Tracker that the live state
@@ -59,10 +64,15 @@ extern void CheckTracker_ArmAvailableChecksRecalc(void);
 // recalculation: the arrival commits through RsbsSave_Save (no Save_LoadFile, so
 // no OnLoadGame) and OoT_gPlayState is not assigned yet, so every OnItemReceive
 // handler and RecalculateAvailableChecks itself bail on IsSaveLoaded (#990).
+// Last, OoT is running again and its own queue still holds the items that waited
+// when it was left (#1993), so the list of them the crossing saved is emptied:
+// kept, it would go into OoT's next save and a load of that would give them again.
+// Not earlier than here: the commit of the crossing that led here must carry it.
 void OoT_Play_ApplyArrivalShared(void) {
     OoT_ApplySharedResources();
     OoT_ConsumeSharedItems();
     CheckTracker_ArmAvailableChecksRecalc();
+    Combo_PendingGivesOoT_Clear();
 }
 
 #ifdef RSBS_SINGLE_EXECUTABLE

@@ -830,6 +830,9 @@ if(BUILD_TESTING)
     # RAM, so a quit lost its item once its flag reached the save. Drives both
     # flag hooks, the hold, two real commits, the real OnLoadFile seam and
     # OnLoadGame's queue reset; a second save and load proves one row per host.
+    # #1993: OoT's own items that wait when the player crosses are listed in the
+    # save, so a save in Termina and a quit keep them (the real F10 departure,
+    # crossing commit and arrival).
     # ROM-free. games/oot/soh/oot_foreign_hold_quit_test.cpp.
     redship_add_test(NAME ForeignHoldSurvivesQuitOoT COMMAND redship --test foreign-hold-survives-quit-oot)
     # #1635, MM: a held host stays eligible through the owl commit, the real moon

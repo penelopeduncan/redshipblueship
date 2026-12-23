@@ -289,8 +289,11 @@ static bool RandomizerGiveInFlight() {
 // the give slot. Both wait while Link carries something, and pausing does not, so a heart
 // piece, key, token, freestanding item or silver rupee touched while carrying can reach a
 // save before its item does. The queue is RAM only, and the flag-set hooks never fire for a
-// flag that is already set, so after that save the item could never be given. A host of an
-// MM item is left out: its pending bit (#1635) is saved with it and requeues it at the load.
+// flag that is already set, so after that save the item could never be given: OoT refuses its
+// own saves meanwhile. A crossing cannot be refused, so it lists these checks in the file
+// (OoT_Rando_RecordPendingGives below, #1993) and the load hands them back to the queue. A
+// host of an MM item is left out: its pending bit (#1635) is saved with it and requeues it at
+// the load.
 static bool RandomizerNativeCheckPending(RandomizerCheck rc) {
     auto ctx = Rando::Context::GetInstance();
     auto loc = ctx != nullptr ? ctx->GetItemLocation(rc) : nullptr;
@@ -317,6 +320,37 @@ extern "C" int OoT_Rando_SaveWouldStrandGive(void) {
         }
     }
     return 0;
+}
+
+// #1993: list the checks above in the file's shared record (gComboCtx.pendingGivesOoT), in the
+// order they are given: the slot, then the queue. Called by the departure flush right before
+// OoT's half is frozen (Combo_FlushLiveStateForFreeze, switch.cpp), on both ways out of OoT, so
+// the record says what the frozen half still owes, up to RSBS_PENDING_GIVES_OOT_CAP items (its
+// count says when more waited). Rewritten in full each time. A
+// departure from the title screen or the file select lists nothing: the queue is then only what
+// the file quit from left behind, and the next load drops it.
+extern "C" int OoT_Combo_DepartureIsLiveFile(void); // GameExports_SingleExe.cpp
+extern "C" void OoT_Rando_RecordPendingGives(void) {
+    Combo_PendingGivesOoT_Clear();
+    if (!OoT_Combo_DepartureIsLiveFile()) {
+        return;
+    }
+    if (randomizerQueuedCheck != RC_UNKNOWN_CHECK && RandomizerNativeCheckPending(randomizerQueuedCheck)) {
+        Combo_PendingGivesOoT_Add((uint16_t)randomizerQueuedCheck);
+    }
+    std::queue<RandomizerCheck> queued = randomizerQueuedChecks;
+    for (; !queued.empty(); queued.pop()) {
+        if (RandomizerNativeCheckPending(queued.front())) {
+            Combo_PendingGivesOoT_Add((uint16_t)queued.front());
+        }
+    }
+    if (gComboCtx.pendingGivesOoT.count != 0) {
+        fprintf(stderr,
+                "[OoT] pending gives: %u check(s) still wait for their item at this departure; the save lists %d "
+                "of them (#1993)\n",
+                (unsigned)gComboCtx.pendingGivesOoT.count, Combo_PendingGivesOoT_Listed());
+        fflush(stderr);
+    }
 }
 
 // The pause menu's and the game over's save: refused, with a toast, while a give is pending
@@ -644,11 +678,72 @@ extern "C" int OoT_Rando_Foreign_PlaytestQueueCheck(uint16_t rc) {
     return 1;
 }
 
+// #1993: hand the loaded file's pending-give record (gComboCtx.pendingGivesOoT) back to the
+// queue, in its order, and empty it. Runs from OnLoadGame, after the load seam put the file's
+// shared record and its OoT half in place (SaveManager.cpp, OoT_Combo_OnLoadFileSeam). The
+// record lists something only when the file was last saved in Majora's Mask, whose saves write
+// OoT's half as it was left. THE RULES, those of the crossing hosts
+// (OoT_Rando_Foreign_RestoreHolds):
+//  - The check's own flag must be set in the loaded save: that is the pickup. If it is unset
+//    the check is still in the world and its flag hook queues it when it is collected again;
+//    queueing it here too would give it twice.
+//  - The record beats the tracker status. It is written with the flag and only while the item
+//    waits, so a check that reads found here was read so from the flag, not from a give.
+//  - A flag no save half holds (a temporary collectible flag) says nothing, and the record is
+//    then the only proof of the pickup, so the item is given, unless its status says it was:
+//    nothing derives such a check's status from a flag, so here the status is a give's.
+//  - An id with no location or nothing placed there gives nothing. Nor does a host of an MM
+//    item: its pending bit (#1635) decides.
+// Returns how many it queued.
+extern "C" int OoT_Combo_CollectionFlagSetIn(const SaveContext* save, uint16_t rc); // CheckStateLoadSingleExe.cpp
+static int RandomizerRestorePendingGives() {
+    const int listed = Combo_PendingGivesOoT_Listed();
+    if (listed == 0) {
+        return 0;
+    }
+    const unsigned waited = gComboCtx.pendingGivesOoT.count;
+    auto ctx = Rando::Context::GetInstance();
+    int queued = 0;
+    for (int i = 0; i < listed; i++) {
+        const uint16_t rc = gComboCtx.pendingGivesOoT.checks[i];
+        const bool isCheck = rc != RC_UNKNOWN_CHECK && rc < RC_MAX && ctx != nullptr;
+        Rando::ItemLocation* loc = isCheck ? ctx->GetItemLocation((RandomizerCheck)rc) : nullptr;
+        if (loc == nullptr || loc->GetPlacedRandomizerGet() == RG_NONE ||
+            Combo_GetForeignPlacementForOoTCheck(rc) != nullptr) {
+            fprintf(stderr, "[OoT] pending gives: check %u has no item of its own in this file; not given (#1993)\n",
+                    (unsigned)rc);
+            continue;
+        }
+        const int flag = OoT_Combo_CollectionFlagSetIn(&gSaveContext, rc);
+        if (flag == 0) {
+            fprintf(stderr,
+                    "[OoT] pending gives: check %u waited for its item, but its flag is unset in the loaded save; it "
+                    "is given when collected again (#1993)\n",
+                    (unsigned)rc);
+            continue;
+        }
+        if (loc->HasObtained()) {
+            if (flag < 0) {
+                continue; // given already (see the rules)
+            }
+            loc->SetCheckStatus(RCSHOW_UNCHECKED);
+        }
+        randomizerQueuedChecks.push((RandomizerCheck)rc);
+        queued++;
+    }
+    fprintf(stderr, "[OoT] pending gives: %u check(s) waited for their item in the loaded file; %d queued (#1993)\n",
+            waited, queued);
+    fflush(stderr);
+    Combo_PendingGivesOoT_Clear(); // the queue has them now; OoT's next save must not list them again
+    return queued;
+}
+
 // #1635: what OnLoadGame does to the drain's queues. The previous file's queue,
 // give slot and RAM holds are dropped, then the loaded file's pending crossing
 // hosts whose own flag the loaded save holds go back on the queue
 // (OoT_Rando_Foreign_RestoreHolds), so a host held or queued at a quit is given
-// after the reload. Returns how many it queued.
+// after the reload; then the checks of OoT's own items the file lists as waiting
+// (#1993, above). Returns how many it queued.
 static int RandomizerResetQueuesForLoad() {
     randomizerQueuedChecks = std::queue<RandomizerCheck>();
     randomizerQueuedCheck = RC_UNKNOWN_CHECK;
@@ -660,7 +755,7 @@ static int RandomizerResetQueuesForLoad() {
     for (int i = 0; i < restored; i++) {
         randomizerQueuedChecks.push((RandomizerCheck)sRestored[i]);
     }
-    return restored;
+    return restored + RandomizerRestorePendingGives();
 }
 
 // TEST BRIDGE (foreign-hold-survives-quit-oot, #1635): OnLoadGame's queue reset.
@@ -3725,8 +3820,8 @@ static void RandomizerRegisterHooks() {
         ShipInit::Init("IS_RANDO");
 
 #ifdef RSBS_SINGLE_EXECUTABLE
-        // #1204, #1222, #1635: the previous file's queues go, the loaded file's
-        // pending crossing hosts come back.
+        // #1204, #1222, #1635, #1993: the previous file's queues go, the loaded
+        // file's pending crossing hosts and waiting items come back.
         (void)RandomizerResetQueuesForLoad();
         RandomizerTriforceHuntCreditsResetForLoad(); // 39dcc0a73: never into the next file
 #else

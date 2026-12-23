@@ -143,8 +143,14 @@
 // multiple of 2, so no padding precedes it; it is 64 x 6 = 384 bytes and ends at
 // 3392, a multiple of ComboContext's 4-byte alignment, so no tail padding
 // follows. The gate re-measures.
-#define RSBS_PIN_COMBO_SHARED_HOSTS 3008u   // offsetof(ComboContext, comboSharedHosts)
-#define RSBS_PIN_COMBO_CONTEXT_SIZEOF 3392u // sizeof(ComboContext)
+#define RSBS_PIN_COMBO_SHARED_HOSTS 3008u // offsetof(ComboContext, comboSharedHosts)
+// Layout revision 10 (#1993): pendingGivesOoT appended directly after
+// comboSharedHosts, by hand 3008 + 384 = 3392. It has alignment 2 and 3392 is a
+// multiple of 2, so no padding precedes it; it is 2 + 127 x 2 = 256 bytes and ends
+// at 3648, a multiple of ComboContext's 4-byte alignment, so no tail padding
+// follows. The gate re-measures.
+#define RSBS_PIN_COMBO_PENDING_GIVES_OOT 3392u // offsetof(ComboContext, pendingGivesOoT)
+#define RSBS_PIN_COMBO_CONTEXT_SIZEOF 3648u    // sizeof(ComboContext)
 
 // ---- Tier-2: OoT SaveContext (games/oot/include/z64save.h) -------------------
 // The fields src/common and the arrival/identity readers take by offset
